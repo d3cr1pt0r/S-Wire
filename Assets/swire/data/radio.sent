@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/data/radio.prefab",
+  "Title": "Wire Radio",
+  "Description": "Match channel numbers on a transmitter and receivers belonging to the same player.",
+  "Category": "Wire/Data",
+  "__references": [],
+  "__version": 0
+}

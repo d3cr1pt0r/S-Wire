@@ -1,0 +1,178 @@
+{
+  "RootObject": {
+    "__guid": "b5f08710-30f0-5171-92b7-64fc5bfcbbea",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Radio",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWRadio",
+        "__guid": "de99524e-92ea-5e21-a25b-dda08dfd942a",
+        "__enabled": true,
+        "Flags": 0,
+        "Display": {
+          "_type": "component",
+          "component_id": "3833240d-bc28-5e8d-b8c8-51c760c5be99",
+          "go": "28b58e42-cac3-5101-aca3-f232e4508da5",
+          "component_type": "TextRenderer"
+        }
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "2b10c14a-903b-5dda-b392-0f73c7f0caeb",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "e28a78c3-c71e-5a82-8840-33a98684ec2a",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "2938b302-319d-5a19-8382-fc817f90fd0b",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Case",
+        "Position": "0,0,1.3",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.28,0.4,0.052",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "1e7747de-7ad5-5382-a6c6-d84bcb74c8b9",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.036,0.047,0.07,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "97a19319-2612-51f4-a9b7-d936fee4b57d",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Stripe",
+        "Position": "-5.75,0,2.7",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.013,0.3,0.0048",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "7fa17351-3881-59cf-aa5c-95e7760ee170",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.37,0.52,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "6e4974ee-e7d9-5414-b3a1-9d9655a7fb4b",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Glass",
+        "Position": "0.6,0,2.7",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.208,0.37,0.0048",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "0ef331f2-597f-5c8a-9334-95adbf460f3f",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.009,0.014,0.022,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "28b58e42-cac3-5101-aca3-f232e4508da5",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Display",
+        "Position": "0.6,0,2.92",
+        "Rotation": "0,0.70710678,0,0.70710678",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.TextRenderer",
+            "__guid": "3833240d-bc28-5e8d-b8c8-51c760c5be99",
+            "__enabled": true,
+            "Flags": 0,
+            "__version": 2,
+            "Scale": 0.035,
+            "HorizontalAlignment": "Center",
+            "VerticalAlignment": "Center",
+            "TextScope": {
+              "Text": "Radio",
+              "FontName": "Poppins",
+              "FontSize": 56,
+              "FontWeight": 700,
+              "TextColor": "0.37,0.52,1,1",
+              "LineHeight": 1
+            }
+          }
+        ],
+        "Children": []
+      }
+    ],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

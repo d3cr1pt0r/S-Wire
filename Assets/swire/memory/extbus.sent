@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/memory/extbus.prefab",
+  "Title": "Wire Extended Bus",
+  "Description": "Configure eight inclusive address ranges through registers 0 to 15. User data starts at register 32 by default.",
+  "Category": "Wire/Memory",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,178 @@
+{
+  "RootObject": {
+    "__guid": "656ea571-a6fd-55f1-a244-bac845c7a73d",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Address Bus",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWAddressBus",
+        "__guid": "441c4240-6b0c-5575-a329-f01b8a4720a6",
+        "__enabled": true,
+        "Flags": 0,
+        "Display": {
+          "_type": "component",
+          "component_id": "cfe9116e-65e0-5d0b-bccd-a74e625adc99",
+          "go": "0361f359-c15f-59d8-83c4-bb09f7e66486",
+          "component_type": "TextRenderer"
+        }
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "d1ccffca-a0c5-5872-a562-3f8a458534b5",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "33ab97bc-e8d3-5c11-a127-a57a14527e3a",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "283deff9-6aea-587c-a296-f17ad19c4dcb",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Case",
+        "Position": "0,0,1.3",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.28,0.4,0.052",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "efd40575-6aea-51c8-bb72-adc04b46c5b9",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.036,0.047,0.07,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "e155e7dc-91a2-5729-9c38-aa0328072227",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Stripe",
+        "Position": "-5.75,0,2.7",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.013,0.3,0.0048",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "6d69507c-c737-5f4d-9310-6bca5077b71c",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.67,0.48,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "33802842-6533-5c1b-b731-9c8a00964ae8",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Glass",
+        "Position": "0.6,0,2.7",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.208,0.37,0.0048",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "a6745b0d-453e-529f-807a-415173e4525a",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.009,0.014,0.022,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "0361f359-c15f-59d8-83c4-bb09f7e66486",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Display",
+        "Position": "0.6,0,2.92",
+        "Rotation": "0,0.70710678,0,0.70710678",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.TextRenderer",
+            "__guid": "cfe9116e-65e0-5d0b-bccd-a74e625adc99",
+            "__enabled": true,
+            "Flags": 0,
+            "__version": 2,
+            "Scale": 0.035,
+            "HorizontalAlignment": "Center",
+            "VerticalAlignment": "Center",
+            "TextScope": {
+              "Text": "Address Bus",
+              "FontName": "Poppins",
+              "FontSize": 56,
+              "FontWeight": 700,
+              "TextColor": "0.67,0.48,1,1",
+              "LineHeight": 1
+            }
+          }
+        ],
+        "Children": []
+      }
+    ],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

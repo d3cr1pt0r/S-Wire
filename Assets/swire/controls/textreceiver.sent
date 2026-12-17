@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/textreceiver.prefab",
+  "Title": "Wire Text Receiver",
+  "Description": "Receive submitted Wire messages on the same channel, optionally filtered by prefix.",
+  "Category": "Wire/Controls",
+  "__references": [],
+  "__version": 0
+}

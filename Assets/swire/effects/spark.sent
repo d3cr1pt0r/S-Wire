@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/spark.prefab",
+  "Title": "Wire Spark Light",
+  "Description": "Play a local spark animation while Lit is high.",
+  "Category": "Wire/Effects",
+  "__references": [],
+  "__version": 0
+}

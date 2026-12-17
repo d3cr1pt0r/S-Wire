@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/connectors/datasocket.prefab",
+  "Title": "Wire Data Socket",
+  "Description": "Connect a local bank to Memory. The opposite Data Plug can read or write it.",
+  "Category": "Wire/Connectors",
+  "__references": [],
+  "__version": 0
+}

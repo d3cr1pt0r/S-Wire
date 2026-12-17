@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/graphics_tablet.prefab",
+  "Title": "Wire Graphics Tablet",
+  "Description": "Aim at the face for normalized X and Y coordinates. Hold Use to draw.",
+  "Category": "Wire/Controls",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/mechanics/spawner.prefab",
+  "Title": "Wire Prop Spawner",
+  "Description": "Sample a marked or mounted prop model. Pulse Spawn or Undo. The limit caps the number of live copies.",
+  "Category": "Wire/Mechanics",
+  "__references": [],
+  "__version": 0
+}

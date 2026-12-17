@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/vehicles/pod.prefab",
+  "Title": "Wire Pod Controller",
+  "Description": "Mount on a chair or link a marked vehicle. Read occupancy, driver, heading, movement and speed.",
+  "Category": "Wire/Vehicles",
+  "__references": [],
+  "__version": 0
+}

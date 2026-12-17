@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/keypad.prefab",
+  "Title": "Wire Keypad",
+  "Description": "Press digits on the face. The star clears the entry and the hash confirms. Valid and Invalid pulse separately.",
+  "Category": "Wire/Controls",
+  "__references": [],
+  "__version": 0
+}

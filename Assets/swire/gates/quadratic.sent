@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/gates/quadratic.prefab",
+  "Title": "Wire Quadratic",
+  "Description": "Find both real roots of A x squared plus B x plus C. Valid is zero for no solution.",
+  "Category": "Wire/Gates",
+  "__references": [],
+  "__version": 0
+}

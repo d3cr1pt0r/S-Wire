@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/materializer.prefab",
+  "Title": "Wire Materializer",
+  "Description": "Pulse Paint to change the hit prop material. Choose Steel, Tiles, White, Glow or Restore.",
+  "Category": "Wire/Effects",
+  "__references": [],
+  "__version": 0
+}

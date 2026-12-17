@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/sensors/locator.prefab",
+  "Title": "Wire Locator",
+  "Description": "Output a beacon position and VX, VY and VZ velocity components.",
+  "Category": "Wire/Sensors",
+  "__references": [],
+  "__version": 0
+}

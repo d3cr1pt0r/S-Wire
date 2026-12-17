@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/time/delay.prefab",
+  "Title": "Wire Delay",
+  "Description": "A pulse on Clk triggers the delay then the hold. Set zero delay for a one-shot.",
+  "Category": "Wire/Time",
+  "__references": [],
+  "__version": 0
+}

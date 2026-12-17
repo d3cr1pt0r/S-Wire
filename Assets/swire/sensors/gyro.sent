@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/sensors/gyro.prefab",
+  "Title": "Wire Gyroscope",
+  "Description": "Pitch, yaw and roll in degrees on X, Y and Z. Signed or unsigned.",
+  "Category": "Wire/Sensors",
+  "__references": [],
+  "__version": 0
+}

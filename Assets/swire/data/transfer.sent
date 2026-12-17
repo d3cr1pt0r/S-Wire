@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/data/transfer.prefab",
+  "Title": "Wire Data Transferer",
+  "Description": "Aim up from the glass at another transferer, a satellite dish or a data store. Send enables store writes.",
+  "Category": "Wire/Data",
+  "__references": [],
+  "__version": 0
+}

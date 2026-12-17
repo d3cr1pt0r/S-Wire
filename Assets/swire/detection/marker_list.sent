@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/detection/marker_list.prefab",
+  "Title": "Wire Advanced Marker",
+  "Description": "Store entities from a marker, select by one-based Index, remove one or clear the list.",
+  "Category": "Wire/Detection",
+  "__references": [],
+  "__version": 0
+}

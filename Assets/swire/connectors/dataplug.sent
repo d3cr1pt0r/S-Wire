@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/connectors/dataplug.prefab",
+  "Title": "Wire Data Plug",
+  "Description": "Plug into a nearby Data Socket and address the memory connected at the other end.",
+  "Category": "Wire/Connectors",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/detection/target_finder.prefab",
+  "Title": "Wire Target Finder",
+  "Description": "Scan a cone, sphere or box for nearby physics props. Hold locks the current target. Next cycles matches.",
+  "Category": "Wire/Detection",
+  "__references": [],
+  "__version": 0
+}

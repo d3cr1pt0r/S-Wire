@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/gates/decoder.prefab",
+  "Title": "Wire Seven Segment",
+  "Description": "Display the last digit, or turn on Manual to light segments A through G individually.",
+  "Category": "Wire/Gates",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/mechanics/buoyancy.prefab",
+  "Title": "Wire Buoyancy",
+  "Description": "Mount on a prop or link an Entity. Percent controls how much gravity to counteract while in water.",
+  "Category": "Wire/Mechanics",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/physics/vthruster.prefab",
+  "Title": "Wire Vector Thruster",
+  "Description": "Set direction by vector or XYZ inputs. Mul sets signed force. Link Entity to push a marked prop.",
+  "Category": "Wire/Physics",
+  "__references": [],
+  "__version": 0
+}

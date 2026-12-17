@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/time/timer.prefab",
+  "Title": "Wire Timer",
+  "Description": "Time Run, accumulate A, derive, smooth or measure change.",
+  "Category": "Wire/Time",
+  "__references": [],
+  "__version": 0
+}

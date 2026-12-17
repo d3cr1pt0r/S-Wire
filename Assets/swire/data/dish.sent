@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/data/dish.prefab",
+  "Title": "Wire Satellite Dish",
+  "Description": "Link the Receiver socket to a Data Transferer. Aim a second transferer at this dish.",
+  "Category": "Wire/Data",
+  "__references": [],
+  "__version": 0
+}

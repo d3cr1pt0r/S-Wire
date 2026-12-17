@@ -1,0 +1,172 @@
+// Use the game's input actions and actual toolgun trace in an isolated scene.
+void SWPress( ToolMode tool, string action )
+{
+	Input.SetAction( action, true );
+	try { tool.OnControl(); }
+	finally { Input.SetAction( action, false ); }
+}
+
+bool SWPortVisible( ScreenPanel screen, string text, string rowState )
+{
+	if ( !screen.IsValid() ) return false;
+	foreach ( var panel in screen.GetPanel().Descendants )
+	{
+		var label = panel as Sandbox.UI.Label;
+		if ( label == null || label.Text != text ) continue;
+		if ( rowState != "" && !label.Parent.HasClass( rowState ) ) continue;
+		bool visible = true;
+		for ( var p = panel; p != null; p = p.Parent )
+			if ( p.HasClass( "hidden" ) ) visible = false;
+		if ( visible ) return true;
+	}
+	return false;
+}
+
+void CheckTools( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var obj = new GameObject();
+			var gun = obj.AddComponent<Toolgun>();
+			gun.CreateToolComponents();
+			var avatar = GameObject.Clone( "prefabs/engine/player.prefab" );
+			var player = avatar.GetComponent<Player>();
+			player.Controller.EyeAngles = new Angles( 0f, 0f, 0f );
+			new GameObject().AddComponent<CameraComponent>();
+			scene.GameTick( 0.02 );
+			obj.Parent = avatar;
+			avatar.NetworkSpawn( true, Connection.Local );
+			var aim = player.EyeTransform;
+			t.Check( aim.Forward.Length > 0.99f, "tool trace has a direction" );
+
+			gun.SetToolMode( "SWWiringTool" );
+			var tool = gun.GetMode<SWWiringTool>();
+			t.Check( gun.GetCurrentMode() == tool && tool.Name == "Wiring Tool", "select wiring tool" );
+			var screen = GameObject.Clone( "swire/outputs/screen.prefab" ).GetComponent<SWScreen>();
+			screen.WorldPosition = aim.Position + aim.Forward * 100f - Vector3.Up * 1.5f;
+			tool.OnControl();
+			var hud = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire port list" );
+			t.Check( SWPortVisible( hud, "Inputs", "" ) && SWPortVisible( hud, "A", "current" )
+				&& SWPortVisible( hud, "B", "" ) && SWPortVisible( hud, "Hold", "" ), "aim shows input list before clicking" );
+			SWPress( tool, "attack2" );
+			t.Check( SWPortVisible( hud, "B", "current" ) && !SWPortVisible( hud, "A", "current" ), "highlight follows right click" );
+			t.Check( tool.SelectedPort == "B", "right click next input" );
+			tool.Cycle( -1 );
+			SWPress( tool, "attack1" );
+			t.Check( tool.Stage == SWStage.Source && tool.SelectedPort == "A", "click destination first" );
+			SWPress( tool, "attack2" );
+			t.Check( tool.BendCount == 1, "right click adds bend" );
+			SWPress( tool, "ToolMenu" );
+			t.Check( tool.BendCount == 0, "undo bend" );
+			tool.Bend( screen.GameObject, screen.WorldPosition + Vector3.Up * 10f );
+			var value = GameObject.Clone( "swire/inputs/value.prefab" ).GetComponent<SWValue>();
+			value.WorldPosition = screen.WorldPosition - aim.Forward * 40f;
+			tool.OnControl();
+			t.Check( SWPortVisible( hud, "A", "picked" ) && SWPortVisible( hud, "Out", "current" ), "preview both ends" );
+			SWPress( tool, "attack1" );
+			t.Check( SWPortVisible( hud, "Select an input first", "" ), "source-only hint" );
+			var cable = SWCable.At( screen, "A" );
+			t.Check( tool.Stage == SWStage.Input && cable != null && cable.Source == value, "single output auto-connects" );
+			t.Check( cable != null && cable.Anchors.Count == 1 && cable.Offsets[0].z == 10f, "save bend in local space" );
+			value.Out.Emit( value, 49f );
+			t.Near( screen.A, 49f, "live tool connection" );
+			value.WorldPosition = screen.WorldPosition + Vector3.Up * 50f;
+			tool.OnControl();
+			t.Check( SWPortVisible( hud, "A", "wired" ), "occupied input visible" );
+			SWPress( tool, "attack1" );
+			SWPress( tool, "reload" );
+			t.Check( tool.Stage == SWStage.Input && SWCable.At( screen, "A" ) != null, "cancel keeps existing wire" );
+			SWPress( tool, "reload" );
+			t.Check( SWCable.At( screen, "A" ) == null && value.Out.Connections.Count == 0, "reload unlinks both ends" );
+			t.Near( screen.A, 0f, "unlink clears number" );
+
+			SWPress( tool, "attack1" );
+			var gps = GameObject.Clone( "swire/sensors/gps.prefab" ).GetComponent<SWGps>();
+			gps.WorldPosition = screen.WorldPosition - aim.Forward * 40f;
+			SWPress( tool, "attack1" );
+			t.Check( tool.Stage == SWStage.Output && tool.SelectedPort == "X", "multiple output selector" );
+			SWPress( tool, "attack2" );
+			t.Check( tool.SelectedPort == "Y", "cycle output" );
+			t.Check( SWPortVisible( hud, "Y", "current" ) && SWPortVisible( hud, "Position", "blocked" ), "output compatibility and highlight" );
+			SWPress( tool, "attack1" );
+			gps.Y.Emit( gps, 16f );
+			t.Near( screen.A, 16f, "selected output reaches input" );
+			tool.ConnectRequest( gps, "Position", Vector3.Zero, screen, "A", Vector3.Zero, new GameObject[0], new Vector3[0], 1f, Color.White );
+			t.Near( screen.A, 16f, "incompatible replacement preserves wire" );
+			var gate = GameObject.Clone( "swire/gates/gate.prefab" ).GetComponent<SWGate>();
+			gate.WorldPosition = screen.WorldPosition + Vector3.Up * 100f;
+			tool.Focus( gate.GameObject );
+			tool.PickInput( gate.WorldPosition, true, false );
+			tool.PickInput( gate.WorldPosition, true, false );
+			tool.FinishInputs();
+			tool.Focus( value.GameObject );
+			tool.PickSource( value.WorldPosition );
+			tool.Complete( false );
+			t.Near( gate.Evaluate( 0.02f ), 98f, "multiple inputs fan out" );
+			SWCable.Connect( value, "Out", screen, "A" );
+			t.Check( gps.Y.Connections.Count == 0 && screen.A == 49f, "replace only previous driver" );
+			var vec = new GameObject().AddComponent<SWVectorGate>();
+			SWCable.Connect( gps, "Position", vec, "A" );
+			t.Check( vec.A == gps, "typed link" );
+			SWCable.Unlink( vec, "A" );
+			t.Check( vec.A == null, "typed unlink" );
+
+			gun.SetToolMode( "SWPlaceGate" );
+			t.Check( !SWPortVisible( hud, "Outputs", "" ), "hide port list on switch" );
+			var placer = gun.GetMode<SWPlaceGate>();
+			placer.Operation = SWBinaryOp.Multiply;
+			SWPress( placer, "reload" );
+			SWPress( placer, "attack1" );
+			var placed = scene.GetAllComponents<SWGate>().FirstOrDefault( x => x != gate );
+			t.Check( placed != null && placed.Operation == SWBinaryOp.Multiply, "tool places configured gate" );
+			t.Check( placed != null && placed.GetComponent<FixedJoint>().Body == gps.GameObject, "attached to prop" );
+			t.Check( placed != null && placed.WorldRotation.Up.Dot( aim.Forward ) < -0.99f, "flush with aimed face" );
+			placer.Operation = SWBinaryOp.Subtract;
+			SWPress( placer, "attack2" );
+			t.Check( placer.Operation == SWBinaryOp.Multiply, "copy gate" );
+			placer.Operation = SWBinaryOp.Divide;
+			SWPress( placer, "attack1" );
+			t.Check( placed.Operation == SWBinaryOp.Divide && scene.GetAllComponents<SWGate>().Count() == 2, "update in place" );
+
+			var button = GameObject.Clone( "swire/controls/dynamic_button.prefab" ).GetComponent<SWDynamicButton>();
+			button.WorldPosition = aim.Position + aim.Forward * 35f - Vector3.Up * 1.5f;
+			var press = new Component.IPressable.Event( player, null );
+			var interactive = button as Component.IPressable;
+			t.Check( interactive.Press( press ) && button.Held, "use button through player eye ray" );
+			interactive.Release( press );
+			t.Check( !button.Held, "release through pressable interface" );
+			gun.SetToolMode( "SWPointer" );
+			var pointer = gun.GetMode<SWPointer>();
+			var receiver = new GameObject().AddComponent<SWLaserReceiver>();
+			Ownable.Set( receiver.GameObject, Connection.Local );
+			SWPress( pointer, "attack1" );
+			var sample = receiver.Calculate( 0.02f );
+			t.Check( receiver.ActiveSignal.Value == 1f && (sample - button.WorldPosition).Length < 12f, "pointer tool traces to owned receiver" );
+			var entry = new GameObject().AddComponent<SWTextEntry>();
+			entry.WorldPosition = button.WorldPosition;
+			var inbox = new GameObject().AddComponent<SWTextReceiver>();
+			t.Check( entry.Press( press ), "use opens text entry" );
+			var window = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire text field" );
+			if ( window.IsValid() )
+			{
+				var field = window.GetPanel().Descendants.OfType<Sandbox.UI.TextEntry>().FirstOrDefault();
+				t.Check( field.IsValid(), "text entry control available" );
+				if ( field.IsValid() )
+				{
+					field.Text = "Wire test";
+					// GameTick in a detached scene has no application UI event pump.
+					// Exercise the field and the same callback that handles Enter.
+					scene.GameTick( 0.02 );
+					t.Check( window.IsValid(), "field survives initial pending focus" );
+					entry.Submit();
+					t.Check( inbox.Text == "Wire test", "text entry submit reaches receiver" );
+				}
+			}
+			else t.Check( false, "text field window" );
+		}
+	}
+	finally { scene.Destroy(); }
+}

@@ -1,0 +1,613 @@
+// Two passes: collect the port schema and callable signatures, then emit typed
+// stack instructions. No player string is passed to the engine script compiler.
+public sealed class SW2Compiler
+{
+	public List<SW2Symbol> Fields = new List<SW2Symbol>();
+	public Dictionary<string, SW2Function> Methods = new Dictionary<string, SW2Function>();
+	public List<SW2Op> Code = new List<SW2Op>();
+	public List<SW2Token> Tokens = new List<SW2Token>();
+	public string Error = "";
+	public int Offset;
+	public int ErrorLine;
+	public string Schema = "";
+	public SW2Api Api;
+	int _pos;
+	int _depth;
+	int _ports;
+	SW2Function _method;
+	List<SW2Symbol> _locals = new List<SW2Symbol>();
+	List<SW2Op> _breaks;
+	int _continue;
+	string Word => _pos < Tokens.Count ? Tokens[_pos].Text : "";
+	string Peek => _pos + 1 < Tokens.Count ? Tokens[_pos + 1].Text : "";
+	int Line => _pos < Tokens.Count ? Tokens[_pos].Line : (Tokens.Count == 0 ? 1 : Tokens[Tokens.Count-1].Line);
+
+	public static bool Letter( char c ) => c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+	public static bool Digit( char c ) => c >= '0' && c <= '9';
+	public static string Kind( string name )
+	{
+		switch ( name )
+		{
+			case "bool": case "float": case "double": case "int": case "number": return "n";
+			case "string": return "s";
+			case "Vector3": case "Vector": return "v";
+			case "Vector2": return "2";
+			case "Vector4": return "4";
+			case "Angles": return "a";
+			case "Quaternion": case "Rotation": return "q";
+			case "Complex": return "c";
+			case "Matrix": return "m";
+			case "Entity": return "e";
+			case "Wirelink": case "Memory": case "Graphics": return "w";
+			case "Ranger": return "h";
+			case "Array": return "r";
+			case "Table": return "t";
+			case "void": return "-";
+		}
+		return "";
+	}
+	void Fail( string reason )
+	{
+		if ( Error != "" ) return;
+		Offset = _pos < Tokens.Count ? Tokens[_pos].Start : Offset;
+		ErrorLine = Line;
+		Error = "Line " + Line + "  " + reason;
+	}
+	bool Take( string t )
+	{
+		if ( Error != "" || Word != t ) return false;
+		_pos++;
+		return true;
+	}
+	void Need( string t ) { if ( !Take( t ) ) Fail( "Expected " + t ); }
+	string Next()
+	{
+		string t = Word;
+		if ( t == "" ) Fail( "Unexpected end" );
+		else _pos++;
+		return t;
+	}
+	string Name()
+	{
+		string n = Word;
+		if ( n.Length == 0 || !Letter( n[0] ) || n.Length > 40 ) { Fail( "Expected identifier" ); return ""; }
+		_pos++;
+		return n;
+	}
+	void Scan( string source )
+	{
+		int line = 1;
+		int i = 0;
+		while ( i < source.Length && Error == "" )
+		{
+			int start = i;
+			char c = source[i++];
+			if ( c == '\n' ) { line++; continue; }
+			if ( c == ' ' || c == '\t' || c == '\r' ) continue;
+			if ( c == '/' && i < source.Length && source[i] == '/' )
+			{
+				while ( i < source.Length && source[i] != '\n' ) i++;
+				continue;
+			}
+			var token = new SW2Token();
+			token.Line = line;
+			token.Start = start;
+			token.Text = "";
+			Tokens.Add( token );
+			_pos = Tokens.Count - 1;
+			if ( Tokens.Count > 4096 ) { Fail( "Token limit" ); break; }
+			if ( c == '/' && i < source.Length && source[i] == '*' )
+			{
+				i++;
+				while ( i+1 < source.Length && !(source[i] == '*' && source[i+1] == '/') )
+					if ( source[i++] == '\n' ) line++;
+				if ( i+1 >= source.Length ) { Fail( "Unclosed comment" ); break; }
+				i += 2;
+				Tokens.RemoveAt( _pos );
+				continue;
+			}
+			if ( Letter( c ) )
+			{
+				while ( i < source.Length && (Letter( source[i] ) || Digit( source[i] )) ) i++;
+			}
+			else if ( Digit( c ) || (c == '.' && i < source.Length && Digit( source[i] )) )
+			{
+				while ( i < source.Length && (Digit( source[i] ) || source[i] == '.') ) i++;
+				if ( i < source.Length && (source[i] == 'e' || source[i] == 'E') )
+				{
+					i++;
+					if ( i < source.Length && (source[i] == '-' || source[i] == '+') ) i++;
+					while ( i < source.Length && Digit( source[i] ) ) i++;
+				}
+				if ( i < source.Length && (source[i] == 'f' || source[i] == 'F') ) i++;
+			}
+			else if ( c == '"' )
+			{
+				while ( i < source.Length && source[i] != '"' && source[i] != '\n' )
+				{
+					if ( source[i] == '\\' ) i++;
+					i++;
+				}
+				if ( i >= source.Length || source[i] != '"' ) { Fail( "Unclosed string" ); break; }
+				i++;
+				if ( i-start > 1026 ) Fail( "String limit" );
+			}
+			else if ( i < source.Length && ((source[i] == '=' && "=<>!+-*/%".Contains( c )) ||
+				(source[i] == c && "+-&|<>".Contains( c ))) ) i++;
+			token.Text = source.Substring( start, i - start );
+		}
+		_pos = 0;
+	}
+	SW2Value Literal()
+	{
+		string w = Next();
+		if ( w.StartsWith( "\"" ) )
+		{
+			string s = w.Substring( 1, w.Length - 2 );
+			return SW2Value.Text( s.Replace( "\\n", "\n" ).Replace( "\\t", "\t" ).Replace( "\\\"", "\"" ).Replace( "\\\\", "\\" ) );
+		}
+		if ( w == "true" ) return SW2Value.Number( 1 );
+		if ( w == "false" ) return SW2Value.Number( 0 );
+		if ( w == "null" ) return SW2Value.Entity( null );
+		if ( w == "_PI" || w == "PI" ) return SW2Value.Number( MathF.PI );
+		if ( w.EndsWith( "f" ) || w.EndsWith( "F" ) ) w = w.Substring( 0, w.Length-1 );
+		float n;
+		if ( !float.TryParse( w, out n ) || !float.IsFinite( n ) ) { Fail( "Expected literal" ); n = 0f; }
+		return SW2Value.Number( n );
+	}
+	SW2Symbol Lookup( string name )
+	{
+		for ( int i = _locals.Count-1; i >= 0; i-- ) if ( _locals[i].Name == name ) return _locals[i];
+		foreach ( var field in Fields ) if ( field.Name == name ) return field;
+		return null;
+	}
+	void Declaration()
+	{
+		string mode = "Local";
+		if ( Take( "[" ) )
+		{
+			mode = Name();
+			if ( mode != "Input" && mode != "Output" && mode != "Local" && mode != "Persist" ) Fail( "Unknown attribute " + mode );
+			Need( "]" );
+		}
+		string type = Name();
+		string kind = Kind( type );
+		if ( kind == "" ) { Fail( "Unknown type " + type ); return; }
+		string name = Name();
+		if ( Lookup( name ) != null || Methods.ContainsKey( name ) || name == "Wirelink" || name == "Fault" || name == "Restart" || name == "Pause" ) Fail( "Duplicate or reserved name " + name );
+		if ( Error != "" ) return;
+		if ( Take( "(" ) )
+		{
+			if ( mode != "Local" || Methods.Count >= 64 ) { Fail( "Invalid method declaration" ); return; }
+			var f = new SW2Function();
+			f.Name = name;
+			f.Kind = kind;
+			while ( Word != ")" && Error == "" )
+			{
+				string k = Kind( Name() );
+				string arg = Name();
+				if ( k == "" || k == "-" || f.Names.Count >= 12 || f.Names.Contains( arg ) || Lookup( arg ) != null ) Fail( "Invalid parameter " + arg );
+				f.Names.Add( arg );
+				f.Args += k;
+				if ( !Take( "," ) ) break;
+			}
+			Need( ")" );
+			Need( "{" );
+			f.Body = _pos;
+			int level = 1;
+			while ( level > 0 && Error == "" )
+			{
+				string t = Next();
+				if ( t == "{" ) level++;
+				if ( t == "}" ) level--;
+			}
+			Methods.Add( name, f );
+			return;
+		}
+		if ( kind == "-" || Fields.Count >= 96 ) { Fail( "Field limit or invalid type" ); return; }
+		var field = new SW2Symbol();
+		field.Kind = kind;
+		field.Name = name;
+		field.Mode = mode;
+		field.Slot = Fields.Count;
+		field.Initial = SW2Value.Zero( kind );
+		if ( mode == "Input" || mode == "Output" )
+		{
+			if ( ++_ports > 48 ) Fail( "48 port limit" );
+			if ( type == "Graphics" && mode == "Output" ) Fail( "Use Wirelink for graphics outputs" );
+			Schema += (mode == "Input" ? "I" : "O") + (type == "Graphics" ? "g" : kind) + name + " ";
+		}
+		if ( Take( "=" ) )
+		{
+			if ( mode == "Input" ) Fail( "Read-only input" );
+			bool minus = Take( "-" );
+			var v = Literal();
+			if ( kind != v.Kind || (minus && kind != "n") ) Fail( "Initializer type" );
+			if ( minus ) v.N = -v.N;
+			field.Initial = v;
+		}
+		Fields.Add( field );
+		Need( ";" );
+	}
+	SW2Op Emit( string op, int index = 0 )
+	{
+		var ins = new SW2Op();
+		ins.Op = op;
+		ins.Index = index;
+		ins.Line = Line;
+		if ( Code.Count >= 3072 ) Fail( "Program limit" );
+		else Code.Add( ins );
+		return ins;
+	}
+	string Push( SW2Value v )
+	{
+		Emit( "push" ).Literal = v;
+		return v.Kind;
+	}
+	int Priority( string op )
+	{
+		switch ( op )
+		{
+			case "||": return 1;
+			case "&&": return 2;
+			case "|": return 3;
+			case "^": return 4;
+			case "&": return 5;
+			case "==": case "!=": return 6;
+			case "<": case ">": case "<=": case ">=": return 7;
+			case "<<": case ">>": return 8;
+			case "+": case "-": return 9;
+			case "*": case "/": case "%": return 10;
+		}
+		return -1;
+	}
+	string Binary( string op, string left, string right )
+	{
+		if ( left == "-" || right == "-" ) Fail( "Void operand" );
+		Emit( op );
+		if ( op == "+" && (left == "s" || right == "s") ) return "s";
+		if ( (op == "==" || op == "!=") && left == right ) return "n";
+		if ( left == "n" && right == "n" ) return "n";
+		if ( "+-*/".Contains( op ) && "v2a4qc".Contains( left ) && (left == right || right == "n") ) return left;
+		if ( op == "*" && left == "n" && "v2a4qc".Contains( right ) ) return right;
+		if ( left == "m" && op == "*" && (right == "v" || right == "m") ) return right;
+		Fail( "Invalid operands for " + op );
+		return "n";
+	}
+	string Call( string name, string args, bool property )
+	{
+		if ( !property )
+		{
+			Need( "(" );
+			while ( Word != ")" && Error == "" )
+			{
+				args += Expr( 0 );
+				if ( args.Contains( "-" ) ) Fail( "Void argument" );
+				if ( args.Length > 12 ) Fail( "Argument limit" );
+				if ( !Take( "," ) ) break;
+			}
+			Need( ")" );
+		}
+		if ( Error != "" ) return "n";
+		if ( Methods.ContainsKey( name ) )
+		{
+			var f = Methods[name];
+			if ( f.Args != args || name.StartsWith( "On" ) ) Fail( "Invalid call " + name );
+			Emit( "call", args.Length ).Function = f;
+			return f.Kind;
+		}
+		var native = Api.Resolve( name, args );
+		if ( native == null )
+		{
+			Fail( "Unknown or invalid call " + name + "(" + args + ")" );
+			return "n";
+		}
+		Emit( "api", args.Length ).Native = native;
+		return native.Result;
+	}
+	string Atom()
+	{
+		string w = Word;
+		if ( Take( "(" ) )
+		{
+			if ( (Word == "int" || Word == "float") && Peek == ")" )
+			{
+				string cast = Next();
+				Next();
+				if ( Expr( 11 ) != "n" ) Fail( "Numeric cast required" );
+				if ( cast == "int" ) Emit( "int" );
+				return "n";
+			}
+			string k = Expr( 0 );
+			Need( ")" );
+			return k;
+		}
+		if ( Take( "-" ) || Take( "!" ) || Take( "+" ) || Take( "~" ) )
+		{
+			string k = Expr( 11 );
+			if ( k != "n" && !(w == "-" && "v2a4qc".Contains( k )) ) Fail( "Invalid unary operator" );
+			if ( w != "+" ) Emit( w == "-" ? "neg" : w );
+			return k;
+		}
+		if ( w == "" ) { Fail( "Expected expression" ); return "n"; }
+		if ( !Letter( w[0] ) || w == "true" || w == "false" || w == "null" || w == "_PI" ) return Push( Literal() );
+		bool create = Take( "new" );
+		w = Name();
+		if ( (w == "Math" || w == "MathF" || w == "Vector3" || w == "Vector2") && Take( "." ) )
+		{
+			string member = Name();
+			if ( member == "PI" ) return Push( SW2Value.Number( MathF.PI ) );
+			if ( member == "Zero" || member == "One" || member == "Up" || member == "Forward" || member == "Right" )
+			{
+				var v = member == "Up" ? Vector3.Up : (member == "Forward" ? Vector3.Forward : (member == "Right" ? Vector3.Right : (member == "One" ? Vector3.One : Vector3.Zero)));
+				return Push( SW2Value.Vector( v, w == "Vector2" ? "2" : "v" ) );
+			}
+			if ( w == "Math" || w == "MathF" ) member = "math." + member;
+			return Call( member, "", false );
+		}
+		if ( create || Word == "(" ) return Call( w, "", false );
+		var sym = Lookup( w );
+		if ( sym == null ) { Fail( "Unknown variable " + w ); return "n"; }
+		Emit( "load", sym.Slot );
+		return sym.Kind;
+	}
+	string Expr( int min )
+	{
+		if ( Error != "" ) return "n";
+		if ( _depth >= 24 ) { Fail( "Expression nesting limit" ); return "n"; }
+		_depth++;
+		string k = Atom();
+		while ( Error == "" )
+		{
+			if ( Take( "." ) )
+			{
+				string member = Name();
+				k = Call( member, k, Word != "(" );
+				continue;
+			}
+			if ( Take( "[" ) )
+			{
+				string index = Expr( 0 );
+				Need( "]" );
+				if ( k != "r" && k != "t" && k != "s" && k != "w" ) Fail( "Not indexable" );
+				if ( index != "n" && !(k == "t" && index == "s") ) Fail( "Invalid index" );
+				Emit( "read" );
+				k = k == "s" ? "s" : "n";
+				continue;
+			}
+			int p = Priority( Word );
+			if ( p < min ) break;
+			string op = Next();
+			if ( op == "&&" || op == "||" )
+			{
+				var branch = Emit( op );
+				if ( k != "n" || Expr( p+1 ) != "n" ) Fail( "Expected condition" );
+				Emit( "bool" );
+				branch.Index = Code.Count;
+			}
+			else k = Binary( op, k, Expr( p+1 ) );
+		}
+		if ( min == 0 && Take( "?" ) )
+		{
+			if ( k != "n" ) Fail( "Expected condition" );
+			var test = Emit( "if" );
+			k = Expr( 0 );
+			Need( ":" );
+			var skip = Emit( "jmp" );
+			test.Index = Code.Count;
+			if ( Expr( 0 ) != k ) Fail( "Different result types" );
+			skip.Index = Code.Count;
+		}
+		_depth--;
+		return k;
+	}
+
+	SW2Symbol Local( string name, string kind )
+	{
+		var s = new SW2Symbol();
+		s.Name = name;
+		s.Kind = kind;
+		if ( Lookup( name ) != null || _method.Size >= 96 || kind == "-" ) Fail( "Invalid or duplicate local " + name );
+		s.Slot = -1 - _method.Size++;
+		_locals.Add( s );
+		return s;
+	}
+	void Simple()
+	{
+		if ( (Kind( Word ) != "" || Word == "var") && Peek != "." && Peek != "(" )
+		{
+			string kind = Kind( Next() );
+			string name = Name();
+			if ( Take( "=" ) )
+			{
+				string init = Expr( 0 );
+				if ( kind == "" ) kind = init;
+				if ( kind != init ) Fail( "Wrong value for " + name );
+			}
+			else
+			{
+				if ( kind == "" ) Fail( "Expected initializer" );
+				Emit( "zero" ).Literal = SW2Value.Zero( kind );
+			}
+			Emit( "store", Local( name, kind ).Slot );
+			return;
+		}
+		var sym = Lookup( Word );
+		if ( sym == null || Peek == "." || Peek == "(" )
+		{
+			if ( Expr( 0 ) != "-" ) Emit( "pop" );
+			return;
+		}
+		Next();
+		if ( sym.Mode == "Input" && !(sym.Kind == "w" && Word == "[") ) { Fail( "Read-only input " + sym.Name ); return; }
+		if ( Take( "[" ) )
+		{
+			Emit( "load", sym.Slot );
+			string index = Expr( 0 );
+			if ( (index != "n" && !(index == "s" && sym.Kind == "t")) || !"rtw".Contains( sym.Kind ) ) Fail( "Invalid index" );
+			Need( "]" );
+			Need( "=" );
+			if ( Expr( 0 ) != "n" ) Fail( "Expected number" );
+			Emit( "write" );
+			return;
+		}
+		string op = Next();
+		string result = "";
+		if ( op == "=" ) result = Expr( 0 );
+		else if ( op == "++" || op == "--" || op == "+=" || op == "-=" || op == "*=" || op == "/=" || op == "%=" )
+		{
+			Emit( "load", sym.Slot );
+			string rhs = op == "++" || op == "--" ? Push( SW2Value.Number( 1 ) ) : Expr( 0 );
+			result = Binary( op.Substring( 0, 1 ), sym.Kind, rhs );
+		}
+		else Fail( "Expected assignment" );
+		if ( result != sym.Kind ) Fail( "Wrong value for " + sym.Name );
+		Emit( "store", sym.Slot );
+	}
+	void Loop( bool counting )
+	{
+		Need( "(" );
+		if ( counting )
+		{
+			if ( Word != ";" ) Simple();
+			Need( ";" );
+		}
+		int test = Code.Count;
+		if ( counting && Word == ";" ) Push( SW2Value.Number( 1 ) );
+		else if ( Expr( 0 ) != "n" ) Fail( "Expected loop condition" );
+		var stop = Emit( "if" );
+		int increment = test;
+		if ( counting )
+		{
+			Need( ";" );
+			var toBody = Emit( "jmp" );
+			increment = Code.Count;
+			if ( Word != ")" )
+			{
+				if ( Kind(Word) != "" || Word == "var" ) Fail("No declaration in loop increment");
+				else Simple();
+			}
+			Emit( "jmp", test );
+			toBody.Index = Code.Count;
+		}
+		Need( ")" );
+		var outer = _breaks;
+		int next = _continue;
+		_breaks = new List<SW2Op>();
+		_continue = increment;
+		Statement();
+		Emit( "jmp", increment );
+		stop.Index = Code.Count;
+		foreach ( var b in _breaks ) b.Index = Code.Count;
+		_breaks = outer;
+		_continue = next;
+	}
+	bool Block()
+	{
+		bool returns = false;
+		while ( Word != "}" && Error == "" )
+		{
+			int before = _pos;
+			if ( Statement() ) returns = true;
+			if ( _pos == before ) Fail( "Expected statement" );
+		}
+		Need( "}" );
+		return returns;
+	}
+	bool Statement()
+	{
+		if ( Error != "" ) return false;
+		if ( _depth >= 24 ) { Fail( "Statement nesting limit" ); return false; }
+		_depth++;
+		int count = _locals.Count;
+		bool returns = false;
+		if ( Take( "{" ) ) returns = Block();
+		else if ( Take( "if" ) )
+		{
+			Need( "(" );
+			if ( Expr( 0 ) != "n" ) Fail( "Expected condition" );
+			Need( ")" );
+			var test = Emit( "if" );
+			bool yes = Statement();
+			while ( _locals.Count > count ) _locals.RemoveAt( _locals.Count-1 );
+			if ( Take( "else" ) )
+			{
+				var skip = Emit( "jmp" );
+				test.Index = Code.Count;
+				returns = Statement() && yes;
+				skip.Index = Code.Count;
+			}
+			else test.Index = Code.Count;
+		}
+		else if ( Take( "while" ) ) Loop( false );
+		else if ( Take( "for" ) ) Loop( true );
+		else if ( Take( "return" ) )
+		{
+			string result = Word == ";" ? "-" : Expr( 0 );
+			if ( result != _method.Kind ) Fail( "Wrong return type" );
+			Need( ";" );
+			Emit( "ret" );
+			returns = true;
+		}
+		else if ( Word == "break" || Word == "continue" )
+		{
+			if ( _breaks == null ) Fail( "Outside loop" );
+			else if ( Next() == "break" ) _breaks.Add( Emit( "jmp" ) );
+			else Emit( "jmp", _continue );
+			Need( ";" );
+		}
+		else
+		{
+			if ( Word != ";" ) Simple();
+			Need( ";" );
+			count = _locals.Count;
+		}
+		while ( _locals.Count > count ) _locals.RemoveAt( _locals.Count-1 );
+		_depth--;
+		return returns;
+	}
+	void Body( SW2Function f )
+	{
+		_method = f;
+		_pos = f.Body;
+		_locals.Clear();
+		if ( f.Name.StartsWith( "On" ) )
+		{
+			string args = "";
+			switch ( f.Name )
+			{
+				case "OnStart": case "OnTick": case "OnInterval": case "OnStop": break;
+				case "OnDataSignal": case "OnInput": case "OnTimer": case "OnKey": args = "s"; break;
+				case "OnPlayerDamage": case "OnLand": args = "en"; break;
+				case "OnJump": case "OnSpawn": case "OnDeath": case "OnRemote": case "OnTouch": args = "e"; break;
+				case "OnFile": case "OnFileList": case "OnSignal": args = "sn"; break;
+				case "OnUse": case "OnPlayerConnect": case "OnPlayerDisconnect": args = "e"; break;
+				case "OnDamage": args = "n"; break;
+				default: Fail( "Unknown event " + f.Name ); break;
+			}
+			if ( f.Kind != "-" || (f.Args != args && f.Args != "") ) Fail( "Invalid event signature " + f.Name );
+		}
+		for ( int i = 0; i < f.Names.Count; i++ ) Local( f.Names[i], f.Args.Substring( i, 1 ) );
+		f.Entry = Code.Count;
+		bool returns = Block();
+		if ( f.Kind != "-" && !returns ) Fail( "Missing return in " + f.Name );
+		Emit( "ret" );
+	}
+	public bool Compile( string source )
+	{
+		if ( source == null || source.Length > 16384 || Tokens.Count > 0 ) { Fail( "Invalid source or over 16384 characters" ); return false; }
+		Offset = source.Length;
+		Api = SW2Api.Library();
+		Scan( source );
+		while ( Word != "" && Error == "" ) Declaration();
+		bool eventFound = false;
+		foreach ( var name in Methods.Keys )
+		{
+			if ( Error != "" ) break;
+			if ( name.StartsWith( "On" ) ) eventFound = true;
+			Body( Methods[name] );
+		}
+		if ( !eventFound ) Fail( "Declare void OnTick() or another event" );
+		return Error == "";
+	}
+}

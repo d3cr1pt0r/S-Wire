@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/data/vector.prefab",
+  "Title": "Wire Vector",
+  "Description": "Assemble X, Y and Z and an editable offset into a single vector.",
+  "Category": "Wire/Data",
+  "__references": [],
+  "__version": 0
+}

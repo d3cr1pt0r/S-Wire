@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/connectors/plug.prefab",
+  "Title": "Wire Plug",
+  "Description": "Bring this plug within range of a Socket on the same channel for eight bidirectional lines.",
+  "Category": "Wire/Connectors",
+  "__references": [],
+  "__version": 0
+}

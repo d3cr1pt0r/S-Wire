@@ -1,0 +1,62 @@
+GameObject SWMounted( string path, float x, float z )
+{
+	var go = GameObject.Clone( path );
+	go.WorldPosition = new Vector3( x, 0, z );
+	go.GetComponent<Rigidbody>().MotionEnabled = false;
+	return go;
+}
+
+void CheckTransfer( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var sender = SWMounted( "swire/data/transfer.prefab", 0f, 0f ).GetComponent<SWTransfer>();
+			var store = SWMounted( "swire/data/store.prefab", 0f, 50f ).GetComponent<SWDataStore>();
+			var rx = SWMounted( "swire/data/transfer.prefab", 100f, 0f ).GetComponent<SWTransfer>();
+			var dish = SWMounted( "swire/data/dish.prefab", 200f, 50f ).GetComponent<SWDish>();
+			var meter = SWMounted( "swire/data/meter.prefab", 300f, 0f ).GetComponent<SWDataRate>();
+			dish.Receiver = rx;
+			meter.Source = store;
+			meter.Interval = 0.5f;
+			var display = new GameObject().AddComponent<SWScreen>();
+			var rate = new GameObject().AddComponent<SWScreen>();
+			SWCable.Connect( sender, "Port7", display, "A" );
+			SWCable.Connect( rx, "Port7", display, "B" );
+			SWCable.Connect( meter, "MemoryRate", rate, "A" );
+			SWCable.Connect( meter, "WireRate", rate, "B" );
+			sender.In7 = 23f;
+			sender.StoreEnabled = 1f;
+			for ( int i = 0; i < 20; i++ ) scene.GameTick( 0.02 );
+			t.Near( meter.Read( 7f ), 23f, "transfer to physical store" );
+			t.Near( display.A, 23f, "read store back" );
+			sender.StoreEnabled = 0f;
+			meter.WriteCell( 7f, 91f );
+			meter.Input( 3f ); meter.Input( 3f );
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Near( meter.Reading, 3f, "meter pass through" );
+			t.Near( display.A, 91f, "read only transfer" );
+			t.Check( rate.A > 3f && rate.A < 5f && rate.B > 1f && rate.B < 3f, "meter counts changes and accesses" );
+
+			store.GameObject.Destroy();
+			dish.WorldPosition = new Vector3( 0, 0, 50 );
+			for ( int i = 0; i < 15; i++ ) scene.GameTick( 0.02 );
+			t.Near( display.B, 23f, "dish redirect" );
+			dish.GameObject.Destroy();
+			rx.WorldPosition = new Vector3( 0, 0, 50 );
+			sender.In7 = 76f;
+			for ( int i = 0; i < 15; i++ ) scene.GameTick( 0.02 );
+			t.Near( display.B, 76f, "direct transfer" );
+			rx.IgnoreZero = true;
+			sender.In7 = 0f;
+			for ( int i = 0; i < 15; i++ ) scene.GameTick( 0.02 );
+			t.Near( display.B, 76f, "ignore zero" );
+			rx.WorldPosition = new Vector3( 100, 0, 50 );
+			for ( int i = 0; i < 35; i++ ) scene.GameTick( 0.02 );
+			t.Near( display.B, 0f, "transfer timeout" );
+		}
+	}
+	finally { scene.Destroy(); }
+}

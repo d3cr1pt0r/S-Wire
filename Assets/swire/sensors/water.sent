@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/sensors/water.prefab",
+  "Title": "Wire Water Sensor",
+  "Description": "Detect whether the device is inside water.",
+  "Category": "Wire/Sensors",
+  "__references": [],
+  "__version": 0
+}

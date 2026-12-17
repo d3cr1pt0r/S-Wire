@@ -1,0 +1,297 @@
+// Runtime, editor, and tool tests use real addon classes in detached scenes.
+// Transient editor sessions never read or write a player's private documents.
+void CheckExpression2( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var chip = new GameObject().AddComponent<SW2Chip>();
+			var l = new GameObject().AddComponent<SWValue>();
+			var s = new GameObject().AddComponent<SWScreen>();
+			l.Value = 11;
+			for ( int i=0; i<2; i++ ) scene.GameTick(0.02);
+			SWCable.Connect(l,"Out",chip,"A");
+			SWCable.Connect(chip,"Out",s,"A");
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			t.Near(s.First,11,"E2 default circuit");
+			string source = "[Input] float A; [Input] Wirelink Ram; [Output] float Out; [Output] Vector3 Pos; [Output] string Label; void OnTick() { Out = A*3; Pos = entity().pos(); Label = \"Hi\"; Ram[2] = Out; }";
+			t.Check(chip.Upload(source),"E2 schema change");
+			var ram = new GameObject().AddComponent<SWRam>();
+			SWCable.Connect(ram,"Memory",chip,"Ram");
+			var screen = new GameObject().AddComponent<SWTextScreen>();
+			SWCable.Connect(chip,"Label",screen,"Source");
+			var gate = new GameObject().AddComponent<SWVectorGate>();
+			SWCable.Connect(chip,"Pos",gate,"A");
+			chip.WorldPosition = new Vector3(2,7,9);
+			for ( int i=0; i<5; i++ ) scene.GameTick(0.02);
+			t.Check(chip.Problem == "", "E2 healthy " + chip.Problem);
+			t.Near(s.First,33,"E2 retained cables");
+			t.Near(ram.Read(2),33,"E2 indexed memory write");
+			t.Check(screen.Source.IsValid() && screen.Source.Text=="Hi","E2 text output");
+			t.Check(gate.A.IsValid() && gate.A.Sample == chip.WorldPosition,"E2 vector output");
+			var previous = chip.Machine;
+			int revision = chip.Revision;
+			foreach ( var invalid in new string[] {
+				"", "void OnTick(){Game.ActiveScene.Destroy();}", "void OnTick(){ System.IO.File.Delete(\"file\"); }",
+				"void OnTick(){ Math.Entity(); }", "void OnTick(){ var bad = print(1); }",
+				"[Input] float A; void OnTick(){ A = 7; }", "[Input] Entity X; [Output] float X; void OnTick(){}",
+				"void OnTimer(float bad){}", "void OnTick(){ if(1) float x=5; else print(x); }",
+				"[Output] float Fault; void OnTick(){}", "void OnTick(){ break; }", "void OnTick(){ /*" } )
+			{
+				t.Check(!chip.Upload(invalid),"E2 rejects invalid program "+invalid);
+				t.Check(chip.Revision==revision && chip.Machine==previous && chip.SourceCode==source,"E2 invalid upload is atomic");
+			}
+			chip.Control("Pause");
+			l.Value = 7;
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			t.Near(s.First,33,"E2 pause retains output");
+			chip.Control("Restart");
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			t.Near(s.First,21,"E2 restart preserves wire levels");
+			t.Near(ram.Read(2),21,"E2 restart retains memory link");
+			t.Check(chip.Upload("[Output] float Out; void OnTick(){while(true){}}"),"E2 bounded loop compiles");
+			for ( int i=0; i<3; i++ ) scene.GameTick(0.02);
+			t.Check(chip.Problem.Contains("Instruction limit"),"E2 infinite loop quota");
+			t.Near(s.First,0,"E2 fault clears output");
+			t.Check(SWCable.At(chip,"A")==null && SWCable.At(screen,"Source")==null && SWCable.At(gate,"A")==null,"E2 invalidated pins disconnected");
+			t.Check(chip.Upload("[Output] float Out; int F(int n){return F(n+1);} void OnTick(){Out=F(0);}"),"E2 recursive program");
+			scene.GameTick(0.02);
+			t.Check(chip.Problem.Contains("Call depth"),"E2 recursion quota");
+			t.Check(chip.Upload("[Output] float Out; int fib(int n){ if(n<2) return n; return fib(n-1)+fib(n-2); } void OnStart(){ Out=fib(6); for(int i=0;i<6;i++){ if(i==2)continue; if(i==4)break; Out+=i; } if(false && fib(50)>0) Out=0; }"),"E2 nested calls");
+			for ( int i=0; i<3; i++ ) scene.GameTick(0.02);
+			t.Near(s.First,12,"E2 return, loop and short circuit");
+			t.Check(chip.Upload("[Output] float Out; void OnStart(){ Timer(\"step\",30,3); } void OnTimer(string name){ if(name==\"step\") Out++; }"),"E2 timer");
+			for ( int i=0; i<18; i++ ) scene.GameTick(0.02);
+			t.Near(s.First,3,"E2 finite timer");
+			t.Check(chip.Upload("[Output] float Out; void OnStart(){ Array a=array(1,2); a.insert(1,3); a.unshift(4); Table b=table(); b.setString(\"g\",\"ok\"); if(b.getString(\"g\")==\"ok\") Out=a.sum()+vec(1,2,2).Length; }"),"E2 mixed values");
+			for ( int i=0; i<3; i++ ) scene.GameTick(0.02);
+			t.Near(s.First,13,"E2 vector, table and array");
+			t.Check(chip.Upload("[Output] float Out; void OnSignal(string key,float amount){ if(key==\"test\") Out=amount+gGetNumber(\"G\",\"N\"); }"),"E2 signal receiver");
+			var sender = new GameObject().AddComponent<SW2Chip>();
+			t.Check(sender.Upload("void OnStart(){gSetNumber(\"G\",\"N\",2); SignalSend(\"test\",3);}"),"E2 signal sender");
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			t.Near(s.First,5,"E2 signal and group delivery");
+			var display = GameObject.Clone("swire/outputs/graphics.prefab").GetComponent<SWGraphics>();
+			t.Check(chip.Upload("[Input] Graphics D; [Output] float Out; void OnTick(){ D.egpText(1,\"Hi\",vec2(125,75)); D.egpBox(2,vec2(40,40),vec2(10,20)); D.egpAngle(2,60); D.egpColor(2,12,100,230,215); D.egpRoundedBox(3,vec2(72,20),vec2(18,30)); D.egpRadius(3,10); D.egpOrderAbove(1,2); Out = D.egpAlpha(2)+D.egpNumObjects(); }"),"E2 graphics");
+			SWCable.Connect(display,"EGP",chip,"D");
+			for ( int i=0; i<18; i++ ) scene.GameTick(.02);
+			t.Near(s.First,218,"E2 graphic properties");
+			t.Check(display.Frame.Length==450 && display.Option(1,"egpOrder")==2,"E2 extended frame and drawing order");
+			t.Check(chip.Upload("[Output] Entity H; void OnStart(){ H=holoCreate(1); HoloLocalAng(1,ang(0,40,0)); }"),"E2 hologram");
+			scene.GameTick(0.02);
+			var holo = chip.Machine.Fields[0].Object;
+			t.Check(holo.IsValid(),"E2 created hologram");
+			chip.Upload(SW2Chip.Example);
+			scene.GameTick(0.02);
+			t.Check(!holo.IsValid(),"E2 cleanup on replacement");
+			t.Check(chip.Upload("[Output] float Out; void OnStart(){ Out=sqrt(comp(-4,0)).imag()+matrix().setRow(1,1,2,3).row(1).z+lerp(vec(0),vec(4),0.25).x; }"),"E2 algebra program");
+			scene.GameTick(0.02);
+			t.Near(chip.Machine.Fields[0].N,6,"E2 complex root, matrix setter and vector interpolation");
+			t.Check(chip.Upload("[Output] float Out; void OnStart(){ Out=dateUTC(0).getNumber(\"year\")+toNumber(toString(255,16),16)+convertUnit(\"m\",\"cm\",2); }"),"E2 conversions");
+			scene.GameTick(0.02);
+			t.Near(chip.Machine.Fields[0].N,2425,"E2 UTC, base conversion and distance units");
+			// Pass collections through live pins and mutate the receiving copy.
+			t.Check(chip.Upload("[Output] Array A; [Output] Table T; void OnStart(){ A=array(1,2); T.setNumber(\"n\",6); }"),"E2 typed outputs");
+			t.Check(sender.Upload("[Input] Array Data; [Input] Table T; [Output] float Out; void OnTick(){ Out=Data.sum()+T.getNumber(\"n\"); Data.add(5); }"),"E2 typed inputs");
+			SWCable.Connect(chip,"A",sender,"Data");
+			SWCable.Connect(chip,"T",sender,"T");
+			for ( int i=0; i<6; i++ ) scene.GameTick(0.02);
+			t.Near(sender.Machine.Fields[2].N,9,"E2 collection delivery");
+			t.Check(chip.Machine.Fields[0].Items.Keys.Count==2,"E2 collection isolation");
+			t.Check(chip.Upload("[Output] float Out; void OnStart(){dsJoinGroup(\"team\");} void OnDataSignal(string name){ Out+=dsGetVector().Length; } void OnRemote(Entity sender){Out+=dsGetTable().getNumber(\"n\");}"),"E2 data receiver");
+			scene.GameTick(0.02);
+			t.Check(sender.Upload("void OnStart(){dsSend(\"gps\",\"team\",vec(3,4,0));Table t=table(); t.setNumber(\"n\",2);broadcastRemoteEvent(t);}"),"E2 data sender");
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			t.Near(chip.Machine.Fields[0].N,7,"E2 named group and remote table event");
+			t.Check(chip.Upload("void OnStart(){fileWrite(\"state\",jsonEncode(array(4,5)));}"),"E2 save state");
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			t.Check(chip.Upload("[Output] float Out; void OnStart(){fileLoad(\"state\");} void OnFile(string path,float result){ Wirelink mem=wirelink(); mem[3]=jsonDecodeArray(fileRead()).sum(); Out=mem[3]; }"),"E2 restore state");
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			t.Near(chip.Machine.Fields[0].N,9,"E2 storage across programs, JSON and chip memory");
+			var touch = new GameObject();
+			touch.WorldPosition = new Vector3(800,0,0);
+			touch.AddComponent<BoxCollider>().Scale = new Vector3(14,20,3);
+			touch.AddComponent<Rigidbody>().MotionEnabled = false;
+			var sensor = touch.AddComponent<SW2Chip>();
+			t.Check(sensor.Upload("[Output] float Hits; void OnTouch(Entity other){ Hits++; }"),"E2 touch program");
+			var other = new GameObject();
+			other.AddComponent<BoxCollider>().Scale = Vector3.One*3f;
+			other.WorldPosition = new Vector3(800,0,3.05f);
+			for ( int i=0; i<6; i++ ) scene.GameTick(0.02);
+			t.Near(sensor.Machine.Fields[0].N,1,"E2 touch edge");
+			var npcObject = GameObject.Clone("entities/sents/npc/scientist.prefab");
+			var npc = npcObject.GetComponent<BaseNpc>();
+			t.Check(chip.Upload("[Input] Entity Actor; [Output] float Out; void OnStart(){ Out=Actor.npcGoWalk(vec(200,150,0)) + Actor.npcFace(vec(30,40,50)); }"),"E2 NPC commands");
+			chip.Machine.InputValue(0,SW2Value.Entity(npcObject));
+			chip.Machine.Begin(0.02f);
+			chip.Machine.End();
+			t.Near(chip.Machine.Fields[1].N,2,"E2 NPC movement and look target");
+			t.Check(npc.Movement.MoveTarget==new Vector3(200,150,0),"E2 scientist destination");
+			chip.Upload(SW2Chip.Example);
+			t.Check(npc.Movement.MoveTarget==null,"E2 releases NPC movement");
+			CheckExpression2Editor(t,scene,chip);
+		}
+	}
+	finally { scene.Destroy(); }
+	CheckExpression2Tool(t);
+	CheckExpression2API(t);
+}
+
+void CheckExpression2Editor( SWChecks t, Scene scene, SW2Chip chip )
+{
+	var ui = new SW2Editor();
+	ui.Transient = true;
+	ui.Open(null);
+	t.Check(ui.Visible && ui.Code.Multiline && ui.Code.AcceptsFocus,"E2 editable panel");
+	var window = scene.GetAllComponents<ScreenPanel>().FirstOrDefault(x=>x.GameObject.Name=="Expression 2 editor");
+	var panel = window.GetPanel();
+	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="A+").Activate();
+	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="Theme").Activate();
+	t.Check(ui.Font==19 && ui.Light,"E2 font size and theme actions");
+	foreach ( var name in "Adder Cruise Counter Oscillator Radar Timer Beacon Balloon".Split(' ') )
+	{
+		ui.NewTab(name,ui.Template(name));
+		ui.Tick(0.3f);
+		t.Check(ui.Program.Error=="","E2 example "+name+" "+ui.Program.Error);
+	}
+	ui.Code.Text = "void OnTick(){ prin";
+	ui.Code.CaretPosition = ui.Code.Text.Length;
+	ui.Tick(0.4f);
+	t.Check(ui.Program.Error!="","E2 editor diagnostics");
+	ui.Shortcut(ui.Code,"space",true);
+	ui.Shortcut(ui.Code,"tab",false);
+	t.Check(ui.Code.Text=="void OnTick(){ print(","E2 completion");
+	ui.Insert("5); }");
+	t.Check(ui.Validate() && ui.Active.Dirty,"E2 editing and revalidation");
+	t.Check(ui.Save("Vehicles/Test","Save",false),"E2 local library");
+	t.Check(ui.Save("Vehicles/Copy","Rename",false) && !ui.Files.ContainsKey("Vehicles/Test"),"E2 library rename");
+	t.Check(!ui.Save("../unsafe","Save",false),"E2 library key validation");
+	t.Check(!ui.Save("Vehicles/Copy","Delete",false) && ui.Save("Vehicles/Copy","Delete",true),"E2 deletion confirmation");
+	ui.Edit(chip,chip.SourceCode,chip.Revision);
+	ui.Code.Text = "unfinished";
+	ui.Edit(chip,chip.SourceCode,chip.Revision);
+	t.Check(ui.Active.Code=="unfinished","E2 reopen retains unsaved edits");
+	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="Close   Esc").Activate();
+	t.Check(!ui.Visible,"E2 editor closes");
+}
+
+void CheckExpression2Tool( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var obj = new GameObject();
+			var gun = obj.AddComponent<Toolgun>();
+			gun.CreateToolComponents();
+			var avatar = GameObject.Clone("prefabs/engine/player.prefab");
+			var player = avatar.GetComponent<Player>();
+			player.Controller.EyeAngles = new Angles(0f,0f,0f);
+			new GameObject().AddComponent<CameraComponent>();
+			scene.GameTick(0.02);
+			obj.Parent = avatar;
+			avatar.NetworkSpawn(true,Connection.Local);
+			var aim = player.EyeTransform;
+			gun.SetToolMode("SWPlaceExpression2");
+			var tool = gun.GetMode<SWPlaceExpression2>();
+			tool.Editor = new SW2Editor();
+			var ui = tool.Editor;
+			ui.Transient = true;
+			var screen = GameObject.Clone("swire/outputs/screen.prefab").GetComponent<SWScreen>();
+			screen.WorldPosition = aim.Position+aim.Forward*100f-Vector3.Up*1.5f;
+			SWPress(tool,"attack2");
+			t.Check(ui.Visible && tool.AbsorbMouseInput,"E2 secondary opens editor");
+			ui.Code.Text = "[Output] float Out; void OnTick(){ Out=55; }";
+			ui.Close();
+			for ( int i=0; i<16; i++ ) scene.GameTick(0.02);
+			SWPress(tool,"attack1");
+			var chip = scene.GetAllComponents<SW2Chip>().FirstOrDefault();
+			t.Check(chip.IsValid(),"E2 placement through tool");
+			if ( !chip.IsValid() ) return;
+			for ( int i=0; i<28; i++ ) scene.GameTick(0.02);
+			t.Near(chip.Machine.Fields[0].N,55,"E2 placed source");
+			chip.WorldPosition = player.EyeTransform.Position+player.EyeTransform.Forward*40;
+			SWPress(tool,"attack2");
+			t.Check(ui.Visible && ui.Active.Target == chip && ui.Active.Revision==1,"E2 owner edit request");
+			ui.Tick(0.1f);
+			ui.Code.Text = "[Output] float Out; void OnTick(){ Out=66; }";
+			var panel = scene.GetAllComponents<ScreenPanel>().First(x=>x.GameObject.Name=="Expression 2 editor").GetPanel();
+			panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="Upload").Activate();
+			t.Check(chip.Revision==2 && ui.Active.Revision==2,"E2 acknowledges upload");
+			for ( int i=0; i<28; i++ ) scene.GameTick(0.02);
+			t.Near(chip.Machine.Fields[0].N,66,"E2 uploaded source runs");
+			tool.Request(chip,"Upload",1,SW2Chip.Example);
+			t.Check(chip.Revision==2 && chip.SourceCode==ui.Active.Code,"E2 stale upload rejected");
+			ui.Send("Pause");
+			t.Check(chip.Paused,"E2 host pause");
+			gun.SetToolMode("SWPlaceGate");
+			t.Check(!ui.Visible && !tool.AbsorbMouseInput,"E2 switch closes editor");
+			t.Check(chip.Upload("[Output] float Out; void OnPlayerDamage(Entity who,float dmg){Out+=dmg;} void OnDeath(Entity who){Out+=deathClk();} void OnSpawn(Entity who){Out+=spawnClk();} void OnLand(Entity who,float height){Out+=height;} void OnPlayerConnect(Entity who){}"),"E2 player event handlers");
+			var listener = chip.GetComponent<SW2Players>();
+			var damage = new PlayerDamageParams();
+			damage.DamageTaken = 20;
+			listener.OnPlayerDamage(player,damage);
+			listener.OnPlayerDied(player,new PlayerDiedParams());
+			listener.OnPlayerSpawned(player);
+			listener.OnPlayerLanded(player,7,Vector3.Zero);
+			t.Near(chip.Machine.Fields[0].N,0,"E2 player callbacks wait for host step");
+			scene.GameTick(0.02);
+			t.Near(chip.Machine.Fields[0].N,29,"E2 dispatches player events");
+			chip.Upload(SW2Chip.Example);
+			scene.GameTick(0.02);
+			t.Check(!listener.IsValid(),"E2 releases event listener");
+		}
+	}
+	finally { scene.Destroy(); }
+}
+// Check the public registry against runtime dispatch. Each entry is run in
+// isolation with neutral arguments. This verifies types, not behavioral parity.
+void CheckExpression2API( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var chip = new GameObject().AddComponent<SW2Chip>();
+			chip.Upload("void OnTick(){}");
+			var vm = chip.Machine;
+			var code = vm.Program.Code;
+			var lib = SW2Api.Library();
+			var run = new SW2Op();
+			run.Op = "api";
+			var end = new SW2Op();
+			end.Op = "ret";
+			foreach ( var sig in lib.Entries.Values )
+			{
+				code.Clear();
+				for ( int i=0; i<sig.Args.Length; i++ )
+				{
+					var kind = sig.Args.Substring(i,1);
+					var arg = new SW2Op();
+					arg.Op = "push";
+					arg.Literal = SW2Value.Zero(kind);
+					if ( kind=="e" ) arg.Literal.Object = chip.GameObject;
+					if ( kind=="w" ) arg.Literal.Link = chip;
+					if ( kind=="q" || (kind=="n" && sig.Group=="Core") ) arg.Literal.N = 1;
+					code.Add(arg);
+				}
+				run.Native = sig;
+				run.Index = sig.Args.Length;
+				code.Add(run);
+				code.Add(end);
+				vm.Error = "";
+				vm.Restart = false;
+				vm.Ticking = true;
+				vm.Begin(0.02f);
+				vm.End();
+				t.Check(sig.Name=="error" ? vm.Error!="" : vm.Error=="", "E2 API "+sig.Label()+" "+vm.Error);
+			}
+			Log.Info("SWire E2 tested "+lib.Entries.Count+" signatures");
+		}
+	}
+	finally { scene.Destroy(); }
+}

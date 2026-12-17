@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/memory/cd_ray.prefab",
+  "Title": "Wire Optical Head",
+  "Description": "Read or write the disk sector under the ray. Moving or rotating the disk changes the address.",
+  "Category": "Wire/Memory",
+  "__references": [],
+  "__version": 0
+}

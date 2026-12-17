@@ -1,0 +1,105 @@
+
+void CheckMechanics( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var prop = new GameObject();
+			prop.AddComponent<BoxCollider>();
+			var body = prop.AddComponent<Rigidbody>();
+			body.Gravity = false;
+			prop.WorldPosition = Vector3.Up * 40f;
+			var marker = new GameObject().AddComponent<SWMarker>();
+			marker.Support = prop;
+			var list = new GameObject().AddComponent<SWMarkerList>();
+			SWCable.Connect( marker, "Entity", list, "Source" );
+			list.Add();
+			list.Add();
+			t.Check( list.Items.Count == 1 && list.Marked == prop, "marker list de-duplicates" );
+			var gate = new GameObject().AddComponent<SWEntityProbe>();
+			SWCable.Connect( list, "Entity", gate, "Entity" );
+			t.Near( gate.Calculate( 0.02f ).z, 40f, "entity probe by marker" );
+			var finder = new GameObject().AddComponent<SWFinder>();
+			finder.Shape = SWFindShape.Cone;
+			finder.Calculate( 0.2f );
+			t.Check( finder.Marked == prop, "find in cone" );
+			finder.Ignore = marker;
+			finder.Calculate( 0.2f );
+			t.Check( finder.Marked == null, "finder ignore" );
+			var weight = GameObject.Clone( "swire/physics/weight.prefab" ).GetComponent<SWWeight>();
+			weight.WorldPosition = Vector3.Left * 300f;
+			body.MassOverride = 7f;
+			SWCable.Connect( marker, "Entity", weight, "Entity" );
+			weight.Mass = 33f;
+			weight.Evaluate( 0.02f );
+			t.Near( body.MassOverride, 33f, "weight from entity" );
+			weight.Enabled = false;
+			t.Near( body.MassOverride, 7f, "release previous mass" );
+			var freezer = GameObject.Clone( "swire/physics/freezer.prefab" ).GetComponent<SWFreezer>();
+			freezer.WorldPosition = Vector3.Left * 350f;
+			SWCable.Connect( marker, "Entity", freezer, "Entity" );
+			freezer.Freeze( 1f );
+			t.Check( !body.MotionEnabled, "freeze marked body" );
+			freezer.Freeze( 0f );
+			t.Check( body.MotionEnabled, "unfreeze marked body" );
+			var force = new GameObject().AddComponent<SWForcer>();
+			force.Velocity = 5f;
+			t.Check( force.Evaluate( 0.02f ) == 1f && body.Velocity.z == 5f, "apply axial velocity to aimed prop" );
+			var clamp = GameObject.Clone( "swire/mechanics/latch_joint.prefab" ).GetComponent<SWLatchJoint>();
+			clamp.GetComponent<Rigidbody>().MotionEnabled = false;
+			SWCable.Connect( marker, "Entity", clamp, "Target" );
+			clamp.Activate = 1f;
+			t.Check( clamp.Evaluate( 0.02f ) == 1f && clamp.Link.Body == prop, "physical latch" );
+			clamp.Activate = 0f;
+			t.Check( clamp.Evaluate( 0.02f ) == 0f && clamp.Link == null, "physical release" );
+			var motor = GameObject.Clone( "swire/mechanics/motor.prefab" ).GetComponent<SWMotor>();
+			motor.Target = marker;
+			motor.Mul = -1f;
+			motor.Evaluate( 0.02f );
+			t.Near( (motor.Link as HingeJoint).TargetVelocity, -120f, "hinge drive" );
+			motor.Enabled = false;
+			var ram = GameObject.Clone( "swire/mechanics/hydraulic.prefab" ).GetComponent<SWHydraulic>();
+			ram.Target = marker;
+			ram.Length = 32f;
+			ram.Evaluate( 0.02f );
+			t.Near( (ram.Link as SpringJoint).MaxLength, 32f, "hydraulic length" );
+			ram.Enabled = false;
+			var grabber = GameObject.Clone( "swire/mechanics/grabber.prefab" ).GetComponent<SWGrabber>();
+			grabber.Grab = 1f;
+			grabber.Target = marker;
+			t.Check( grabber.Evaluate( 0.02f ) == 1f && grabber.Marked == prop, "grab target" );
+			grabber.Enabled = false;
+			t.Check( grabber.Marked == null, "release held body" );
+			var clutch = GameObject.Clone( "swire/mechanics/clutch.prefab" ).GetComponent<SWClutch>();
+			clutch.Target = marker;
+			clutch.Friction = 82f;
+			clutch.Evaluate( 0.02f );
+			t.Near( (clutch.Link as HingeJoint).MaxTorque, 82f, "clutch resistance" );
+			clutch.Enabled = false;
+			var fastener = GameObject.Clone( "swire/mechanics/nailer.prefab" ).GetComponent<SWFastener>();
+			fastener.Target = marker;
+			fastener.Weld(); fastener.Evaluate( 0.02f );
+			t.Check( fastener.Link is FixedJoint, "fastener weld" );
+			fastener.Axis(); fastener.Evaluate( 0.02f );
+			t.Check( fastener.Link is HingeJoint, "fastener hinge" );
+			fastener.Ballsocket(); fastener.Evaluate( 0.02f );
+			t.Check( fastener.Link is BallJoint, "fastener ball" );
+			fastener.Release(); fastener.Evaluate( 0.02f );
+			t.Check( fastener.Link == null, "fastener release" );
+			var gimbal = new GameObject().AddComponent<SWGimbal>();
+			gimbal.Entity = marker;
+			gimbal.On = 1f;
+			gimbal.Y = 80f;
+			t.Check( gimbal.Evaluate( 0.02f ) > 0f, "gimbal error" );
+			var teleport = new GameObject().AddComponent<SWTeleporter>();
+			teleport.Entity = marker;
+			teleport.X = 64f;
+			teleport.Jump();
+			t.Near( teleport.Evaluate( 0.02f ), 1f, "teleport accepted" );
+			t.Near( prop.WorldPosition.x, 64f, "teleport position" );
+		}
+	}
+	finally { scene.Destroy(); }
+}

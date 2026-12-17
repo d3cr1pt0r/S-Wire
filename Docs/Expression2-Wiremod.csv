@@ -1,0 +1,1678 @@
+Wiremod help key,Registry comparison,S&Wire call
+aabbMax(e:),absent,
+aabbMin(e:),absent,
+aabbSize(e:),absent,
+aabbWorldMax(e:),argument match,aabbWorldMax(Entity)
+aabbWorldMin(e:),argument match,aabbWorldMin(Entity)
+aabbWorldSize(e:),argument match,aabbWorldSize(Entity)
+abs(c),argument match,abs(Complex)
+abs(n),argument match,abs(float)
+abs(q),argument match,abs(Quaternion)
+accountID(e:),absent,
+acos(c),argument match,acos(Complex)
+acos(n),argument match,acos(float)
+acosr(n),argument match,acosr(float)
+add(r:r),name only,
+add(t:t),name only,
+adj(m),argument match,adj(Matrix)
+adj(xm2),name only,
+aimBone(e:),absent,
+aimEntity(e:),argument match,aimEntity(Entity)
+aimNormal(e:),argument match,aimNormal(Entity)
+aimPos(e:),argument match,aimPos(Entity)
+airDensity(),absent,
+ammoCount(e:s),name only,
+ang(),argument match,ang()
+ang(n),argument match,ang(float)
+ang(nnn),argument match,"ang(float, float, float)"
+ang(v),argument match,ang(Vector3)
+angSpeedLimit(),absent,
+angVel(b:),name only,
+angVel(e:),argument match,angVel(Entity)
+angVelVector(b:),name only,
+angVelVector(e:),argument match,angVelVector(Entity)
+angles(b:),name only,
+angles(e:),argument match,angles(Entity)
+angnorm(a),argument match,angnorm(Angles)
+angnorm(n),argument match,angnorm(float)
+applyAngForce(a),argument match,applyAngForce(Angles)
+applyAngForce(b:a),name only,
+applyAngForce(e:a),argument match,"applyAngForce(Entity, Angles)"
+applyForce(b:v),name only,
+applyForce(e:v),argument match,"applyForce(Entity, Vector3)"
+applyForce(v),argument match,applyForce(Vector3)
+applyOffsetForce(b:vv),name only,
+applyOffsetForce(e:vv),argument match,"applyOffsetForce(Entity, Vector3, Vector3)"
+applyOffsetForce(vv),argument match,"applyOffsetForce(Vector3, Vector3)"
+applyTorque(b:v),name only,
+applyTorque(e:v),argument match,"applyTorque(Entity, Vector3)"
+applyTorque(v),argument match,applyTorque(Vector3)
+arg(c),argument match,arg(Complex)
+armor(e:),absent,
+array(...),name only,
+asin(c),argument match,asin(Complex)
+asin(n),argument match,asin(float)
+asinr(n),argument match,asinr(float)
+assert(n),argument match,assert(float)
+assert(ns),argument match,"assert(float, string)"
+assertSoft(n),argument match,assertSoft(float)
+assertSoft(ns),argument match,"assertSoft(float, string)"
+atan(c),argument match,atan(Complex)
+atan(n),argument match,atan(float)
+atan(nn),argument match,"atan(float, float)"
+atan2(c),name only,
+atanr(n),argument match,atanr(float)
+atanr(nn),argument match,"atanr(float, float)"
+attachmentAng(e:n),absent,
+attachmentAng(e:s),absent,
+attachmentPos(e:n),absent,
+attachmentPos(e:s),absent,
+attachments(e:),absent,
+average(r:),argument match,average(Array)
+bAnd(nn),argument match,"bAnd(float, float)"
+bNot(n),argument match,bNot(float)
+bNot(nn),name only,
+bOr(nn),argument match,"bOr(float, float)"
+bRol(nn),argument match,"bRol(float, float)"
+bRor(nn),argument match,"bRor(float, float)"
+bShar(nn),argument match,"bShar(float, float)"
+bShl(nn),argument match,"bShl(float, float)"
+bShr(nn),argument match,"bShr(float, float)"
+bSwap(n),argument match,bSwap(float)
+bToBit(n),argument match,bToBit(float)
+bToHex(n),argument match,bToHex(float)
+bToHex(nn),argument match,"bToHex(float, float)"
+bXor(nn),argument match,"bXor(float, float)"
+bearing(b:v),name only,
+bearing(e:v),argument match,"bearing(Entity, Vector3)"
+bearing(vav),argument match,"bearing(Vector3, Angles, Vector3)"
+bezier(vvvn),absent,
+bezier(vvvvn),absent,
+bezier(xv2xv2xv2n),absent,
+blastDamage(vnn),absent,
+bone(e:n),argument match,"bone(Entity, float)"
+bone(xrd:),name only,
+boneCount(e:),argument match,boneCount(Entity)
+boneGravity(b:n),absent,
+bones(e:),argument match,bones(Entity)
+boxCenter(e:),argument match,boxCenter(Entity)
+boxCenterW(e:),absent,
+boxMax(e:),argument match,boxMax(Entity)
+boxMin(e:),argument match,boxMin(Entity)
+boxSize(e:),argument match,boxSize(Entity)
+broadcastRemoteEvent(t),argument match,broadcastRemoteEvent(Table)
+canDamage(e:e),absent,
+canDrive(e:e),absent,
+canEditVariable(e:ess),absent,
+canPhysgun(e:e),name only,
+canPickup(e:e),absent,
+canProperty(e:es),absent,
+canPunt(e:e),absent,
+canTool(e:es),name only,
+canUse(e:e),absent,
+cbrt(n),argument match,cbrt(float)
+ceil(a),argument match,ceil(Angles)
+ceil(an),argument match,"ceil(Angles, float)"
+ceil(n),argument match,ceil(float)
+ceil(nn),argument match,"ceil(float, float)"
+ceil(v),argument match,ceil(Vector3)
+ceil(vn),argument match,"ceil(Vector3, float)"
+ceil(xv2),argument match,ceil(Vector2)
+ceil(xv2n),argument match,"ceil(Vector2, float)"
+ceil(xv4),argument match,ceil(Vector4)
+ceil(xv4n),argument match,"ceil(Vector4, float)"
+chatClk(),absent,
+chatClk(e),absent,
+children(e:),argument match,children(Entity)
+clamp(aaa),argument match,"clamp(Angles, Angles, Angles)"
+clamp(ann),argument match,"clamp(Angles, float, float)"
+clamp(nnn),argument match,"clamp(float, float, float)"
+clamp(vnn),argument match,"clamp(Vector3, float, float)"
+clamp(vvv),argument match,"clamp(Vector3, Vector3, Vector3)"
+clamp(xv2nn),argument match,"clamp(Vector2, float, float)"
+clamp(xv2xv2xv2),argument match,"clamp(Vector2, Vector2, Vector2)"
+clamp(xv4nn),argument match,"clamp(Vector4, float, float)"
+clamp(xv4xv4xv4),argument match,"clamp(Vector4, Vector4, Vector4)"
+clear(r:),argument match,clear(Array)
+clear(t:),argument match,clear(Table)
+clear(xgt:),name only,
+clip1(e:),argument match,clip1(Entity)
+clip1Size(e:),argument match,clip1Size(Entity)
+clip2(e:),argument match,clip2(Entity)
+clip2Size(e:),absent,
+clipFromTypeid(t:s),argument match,"clipFromTypeid(Table, string)"
+clipToTypeid(t:s),argument match,"clipToTypeid(Table, string)"
+clk(),argument match,clk()
+clk(s),argument match,clk(string)
+clkName(),argument match,clkName()
+clone(r:),argument match,clone(Array)
+clone(t:),argument match,clone(Table)
+column(m:n),argument match,"column(Matrix, float)"
+column(xm2:n),name only,
+column(xm4:n),name only,
+comp(),argument match,comp()
+comp(n),argument match,comp(float)
+comp(nn),argument match,"comp(float, float)"
+compress(s),absent,
+concat(r:),argument match,concat(Array)
+concat(r:n),argument match,"concat(Array, float)"
+concat(r:nn),argument match,"concat(Array, float, float)"
+concat(r:s),argument match,"concat(Array, string)"
+concat(r:sn),argument match,"concat(Array, string, float)"
+concat(r:snn),argument match,"concat(Array, string, float, float)"
+concat(t:),argument match,concat(Table)
+concat(t:n),argument match,"concat(Table, float)"
+concat(t:nn),argument match,"concat(Table, float, float)"
+concat(t:s),argument match,"concat(Table, string)"
+concat(t:sn),argument match,"concat(Table, string, float)"
+concat(t:snn),argument match,"concat(Table, string, float, float)"
+concmd(s),absent,
+conj(c),argument match,conj(Complex)
+conj(q),argument match,conj(Quaternion)
+containsPoint(xeo:xv2),absent,
+convar(s),absent,
+convarnum(s),absent,
+convertUnit(ssn),argument match,"convertUnit(string, string, float)"
+copy(t:),argument match,copy(Table)
+copyFrom(xeo:xeo),absent,
+cos(c),argument match,cos(Complex)
+cos(n),argument match,cos(float)
+cosh(c),argument match,cosh(Complex)
+cosh(n),argument match,cosh(float)
+coshr(n),argument match,coshr(float)
+cosr(n),argument match,cosr(float)
+cot(c),argument match,cot(Complex)
+cot(n),argument match,cot(float)
+coth(c),argument match,coth(Complex)
+coth(n),argument match,coth(float)
+cothr(n),argument match,cothr(float)
+cotr(n),argument match,cotr(float)
+count(r:),argument match,count(Array)
+count(t:),argument match,count(Table)
+count(xgt:),name only,
+cpuUsage(),absent,
+cpuUsage(e:),absent,
+creationID(e:),absent,
+creationTime(e:),absent,
+cross(v:v),argument match,"cross(Vector3, Vector3)"
+cross(xv2:xv2),argument match,"cross(Vector2, Vector2)"
+csc(c),argument match,csc(Complex)
+csc(n),argument match,csc(float)
+csch(c),argument match,csch(Complex)
+csch(n),argument match,csch(float)
+cschr(n),argument match,cschr(float)
+cscr(n),argument match,cscr(float)
+csqrt(n),argument match,csqrt(float)
+curtime(),argument match,curtime()
+date(),argument match,date()
+date(n),argument match,date(float)
+dateUTC(),argument match,dateUTC()
+dateUTC(n),argument match,dateUTC(float)
+deathClk(),argument match,deathClk()
+deaths(e:),argument match,deaths(Entity)
+decompress(s),absent,
+dehomogenized(v:),absent,
+dehomogenized(xv4:),absent,
+depth(t:),absent,
+det(m),argument match,det(Matrix)
+det(xm2),name only,
+diagonal(m),argument match,diagonal(Matrix)
+diagonal(xm2),name only,
+diagonal(xm4),name only,
+difference(t:t),argument match,"difference(Table, Table)"
+distance(v:v),argument match,"distance(Vector3, Vector3)"
+distance(xrd:),argument match,distance(Ranger)
+distance(xv2:xv2),argument match,"distance(Vector2, Vector2)"
+distance(xv4:xv4),argument match,"distance(Vector4, Vector4)"
+distance2(v:v),argument match,"distance2(Vector3, Vector3)"
+distance2(xv2:xv2),argument match,"distance2(Vector2, Vector2)"
+distance2(xv4:xv4),argument match,"distance2(Vector4, Vector4)"
+distanceLeftSolid(xrd:),absent,
+dot(q:q),argument match,"dot(Quaternion, Quaternion)"
+dot(v:v),argument match,"dot(Vector3, Vector3)"
+dot(xv2:xv2),argument match,"dot(Vector2, Vector2)"
+dot(xv4:xv4),argument match,"dot(Vector4, Vector4)"
+draw(xeo:),absent,
+driver(e:),argument match,driver(Entity)
+dsClearGroups(),argument match,dsClearGroups()
+dsClk(),argument match,dsClk()
+dsClk(s),argument match,dsClk(string)
+dsClkName(),argument match,dsClkName()
+dsGetGroup(),argument match,dsGetGroup()
+dsGetGroups(),argument match,dsGetGroups()
+dsGetHash(),absent,
+dsGetScope(),absent,
+dsGetSender(),argument match,dsGetSender()
+dsGetType(),argument match,dsGetType()
+dsJoinGroup(s),argument match,dsJoinGroup(string)
+dsLeaveGroup(s),argument match,dsLeaveGroup(string)
+dsSetScope(n),absent,
+duped(),absent,
+dupefinished(),absent,
+e(),argument match,e()
+effect(),absent,
+effectCanPlay(),absent,
+effectCanPlay(s),absent,
+egp3DTracker(xwl:nv),absent,
+egp3DTracker(xwl:nvn),absent,
+egpAlign(xwl:nn),absent,
+egpAlign(xwl:nnn),absent,
+egpAlpha(xwl:nn),argument match,"egpAlpha(Wirelink, float, float)"
+egpAngle(xwl:nn),argument match,"egpAngle(Wirelink, float, float)"
+egpAngle(xwl:nxv2xv2n),name only,
+egpBox(xwl:nxv2xv2),argument match,"egpBox(Wirelink, float, Vector2, Vector2)"
+egpBoxOutline(xwl:nxv2xv2),argument match,"egpBoxOutline(Wirelink, float, Vector2, Vector2)"
+egpCanSendUmsg(),absent,
+egpCircle(xwl:nxv2xv2),argument match,"egpCircle(Wirelink, float, Vector2, Vector2)"
+egpCircleOutline(xwl:nxv2xv2),argument match,"egpCircleOutline(Wirelink, float, Vector2, Vector2)"
+egpClear(xwl:),argument match,egpClear(Wirelink)
+egpClearQueue(),absent,
+egpColor(xwl:nnnnn),argument match,"egpColor(Wirelink, float, float, float, float, float)"
+egpColor(xwl:nv),argument match,"egpColor(Wirelink, float, Vector3)"
+egpColor(xwl:nxv4),argument match,"egpColor(Wirelink, float, Vector4)"
+egpConnectedUsers(xwl:),absent,
+egpCursor(xwl:e),absent,
+egpDrawTopLeft(xwl:n),absent,
+egpFidelity(xwl:nn),absent,
+egpFiltering(xwl:nn),absent,
+egpFont(xwl:nsn),absent,
+egpGlobalFiltering(xwl:n),absent,
+egpHasObject(xwl:n),argument match,"egpHasObject(Wirelink, float)"
+egpHasObject(xwl:xeo),name only,
+egpHudEnable(xwl:n),absent,
+egpHudToggle(xwl:),absent,
+egpLine(xwl:nxv2xv2),argument match,"egpLine(Wirelink, float, Vector2, Vector2)"
+egpLineStrip(xwl:n...),absent,
+egpLineStrip(xwl:nr),absent,
+egpLoadFrame(xwl:n),absent,
+egpLoadFrame(xwl:s),absent,
+egpMaterial(xwl:ns),absent,
+egpMaterialFromScreen(xwl:ne),absent,
+egpMaxObjects(),argument match,egpMaxObjects()
+egpMaxUmsgPerSecond(),absent,
+egpNumObjects(xwl:),argument match,egpNumObjects(Wirelink)
+egpObjectContainsPoint(xwl:nxv2),absent,
+egpObjectIndexes(xwl:),absent,
+egpObjectTypes(xwl:),absent,
+egpOrder(xwl:nn),argument match,"egpOrder(Wirelink, float, float)"
+egpOrderAbove(xwl:nn),argument match,"egpOrderAbove(Wirelink, float, float)"
+egpOrderBelow(xwl:nn),argument match,"egpOrderBelow(Wirelink, float, float)"
+egpParent(xwl:ne),absent,
+egpParent(xwl:nn),absent,
+egpParent(xwl:xeoxeo),absent,
+egpParentToCursor(xwl:n),absent,
+egpPoly(xwl:n...),absent,
+egpPoly(xwl:nr),absent,
+egpPolyOutline(xwl:n...),absent,
+egpPolyOutline(xwl:nr),absent,
+egpPos(xwl:n),argument match,"egpPos(Wirelink, float)"
+egpPos(xwl:nv),argument match,"egpPos(Wirelink, float, Vector3)"
+egpQueue(),absent,
+egpQueueClk(),absent,
+egpQueueClk(e),absent,
+egpQueueClk(xwl),absent,
+egpQueueClkPly(e),absent,
+egpQueuePlayer(),absent,
+egpQueueScreen(),absent,
+egpQueueScreenWirelink(),absent,
+egpRadius(xwl:nn),argument match,"egpRadius(Wirelink, float, float)"
+egpResolution(xwl:xv2xv2),absent,
+egpRoundedBox(xwl:nxv2xv2),argument match,"egpRoundedBox(Wirelink, float, Vector2, Vector2)"
+egpRoundedBoxOutline(xwl:nxv2xv2),argument match,"egpRoundedBoxOutline(Wirelink, float, Vector2, Vector2)"
+egpRunOnQueue(xwl:n),absent,
+egpSaveFrame(xwl:n),absent,
+egpSaveFrame(xwl:s),absent,
+egpScale(xwl:xv2xv2),absent,
+egpScrH(e),argument match,egpScrH(Entity)
+egpScrSize(e),argument match,egpScrSize(Entity)
+egpScrW(e),argument match,egpScrW(Entity)
+egpSetText(xwl:ns),argument match,"egpSetText(Wirelink, float, string)"
+egpSize(xwl:n),argument match,"egpSize(Wirelink, float)"
+egpSize(xwl:nn),argument match,"egpSize(Wirelink, float, float)"
+egpText(xwl:nsxv2),argument match,"egpText(Wirelink, float, string, Vector2)"
+egpTextLayout(xwl:nsxv2xv2),absent,
+egpToWorld(xwl:xv2),absent,
+egpTriangle(xwl:nxv2xv2xv2),absent,
+egpTriangleOutline(xwl:nxv2xv2xv2),absent,
+egpUnParent(xwl:n),absent,
+egpWedge(xwl:nxv2xv2),absent,
+egpWedgeOutline(xwl:nxv2xv2),absent,
+egpobject(xwl:n),absent,
+ejectPod(e:),absent,
+element(m:nn),argument match,"element(Matrix, float, float)"
+element(xm2:nn),name only,
+element(xm4:nn),name only,
+elevation(b:v),name only,
+elevation(e:v),argument match,"elevation(Entity, Vector3)"
+elevation(vav),argument match,"elevation(Vector3, Angles, Vector3)"
+emitSound(e:s),absent,
+emitSound(e:sn),absent,
+emitSound(e:snn),absent,
+emitSound(e:snnn),absent,
+emitSoundStop(e:s),absent,
+entities(),absent,
+entity(),argument match,entity()
+entity(b:),name only,
+entity(n),argument match,entity(float)
+entity(xrd:),argument match,entity(Ranger)
+entity(xwl:),argument match,entity(Wirelink)
+error(s),argument match,error(string)
+exists(r:n),argument match,"exists(Array, float)"
+exists(t:n),argument match,"exists(Table, float)"
+exists(t:s),argument match,"exists(Table, string)"
+exit(),argument match,exit()
+exp(c),argument match,exp(Complex)
+exp(n),argument match,exp(float)
+exp(q),argument match,exp(Quaternion)
+explode(s:s),argument match,"explode(string, string)"
+explodeRE(s:s),absent,
+extinguish(e:),absent,
+eye(e:),argument match,eye(Entity)
+eyeAngles(e:),argument match,eyeAngles(Entity)
+eyeAnglesVehicle(e:),argument match,eyeAnglesVehicle(Entity)
+eyeTrace(e:),argument match,eyeTrace(Entity)
+eyeTraceCursor(e:),absent,
+factorial(n),argument match,factorial(float)
+fileAppend(ss),argument match,"fileAppend(string, string)"
+fileCanList(),argument match,fileCanList()
+fileCanLoad(),argument match,fileCanLoad()
+fileCanWrite(),argument match,fileCanWrite()
+fileClk(),argument match,fileClk()
+fileClk(s),argument match,fileClk(string)
+fileList(s),argument match,fileList(string)
+fileListClk(),argument match,fileListClk()
+fileListClk(s),argument match,fileListClk(string)
+fileListQueued(),argument match,fileListQueued()
+fileListTable(),argument match,fileListTable()
+fileLoad(s),argument match,fileLoad(string)
+fileLoadQueued(),argument match,fileLoadQueued()
+fileLoaded(),absent,
+fileLoadedList(),absent,
+fileLoading(),argument match,fileLoading()
+fileLoadingList(),argument match,fileLoadingList()
+fileMaxSize(),argument match,fileMaxSize()
+fileName(),argument match,fileName()
+fileRead(),argument match,fileRead()
+fileReadList(),argument match,fileReadList()
+fileStatus(),argument match,fileStatus()
+fileWrite(ss),argument match,"fileWrite(string, string)"
+fileWriteQueued(),argument match,fileWriteQueued()
+find(),name only,
+find(s:s),argument match,"find(string, string)"
+find(s:sn),argument match,"find(string, string, float)"
+findAllowBlockedClasses(n),absent,
+findAllowClass(s),argument match,findAllowClass(string)
+findAllowEntities(r),argument match,findAllowEntities(Array)
+findAllowEntity(e),argument match,findAllowEntity(Entity)
+findAllowModel(s),argument match,findAllowModel(string)
+findAllowPlayer(e),argument match,findAllowPlayer(Entity)
+findAllowPlayer(s),name only,
+findAllowPlayerProps(e),argument match,findAllowPlayerProps(Entity)
+findAllowPlayerProps(s),name only,
+findByClass(s),argument match,findByClass(string)
+findByModel(s),argument match,findByModel(string)
+findByName(s),argument match,findByName(string)
+findCanQuery(),argument match,findCanQuery()
+findClearBlackClassList(),argument match,findClearBlackClassList()
+findClearBlackEntityList(),argument match,findClearBlackEntityList()
+findClearBlackList(),argument match,findClearBlackList()
+findClearBlackModelList(),argument match,findClearBlackModelList()
+findClearBlackPlayerPropList(),argument match,findClearBlackPlayerPropList()
+findClearWhiteClassList(),argument match,findClearWhiteClassList()
+findClearWhiteEntityList(),argument match,findClearWhiteEntityList()
+findClearWhiteList(),argument match,findClearWhiteList()
+findClearWhiteModelList(),argument match,findClearWhiteModelList()
+findClearWhitePlayerPropList(),argument match,findClearWhitePlayerPropList()
+findClipFromBox(vv),argument match,"findClipFromBox(Vector3, Vector3)"
+findClipFromClass(s),argument match,findClipFromClass(string)
+findClipFromEntities(r),argument match,findClipFromEntities(Array)
+findClipFromEntity(e),argument match,findClipFromEntity(Entity)
+findClipFromModel(s),argument match,findClipFromModel(string)
+findClipFromName(s),argument match,findClipFromName(string)
+findClipFromSphere(vn),argument match,"findClipFromSphere(Vector3, float)"
+findClipToBox(vv),argument match,"findClipToBox(Vector3, Vector3)"
+findClipToClass(s),argument match,findClipToClass(string)
+findClipToEntities(r),argument match,findClipToEntities(Array)
+findClipToEntity(e),argument match,findClipToEntity(Entity)
+findClipToModel(s),argument match,findClipToModel(string)
+findClipToName(s),argument match,findClipToName(string)
+findClipToRegion(vv),argument match,"findClipToRegion(Vector3, Vector3)"
+findClipToSphere(vn),argument match,"findClipToSphere(Vector3, float)"
+findClosest(v),argument match,findClosest(Vector3)
+findCount(),argument match,findCount()
+findDisallowClass(s),argument match,findDisallowClass(string)
+findDisallowEntities(r),argument match,findDisallowEntities(Array)
+findDisallowEntity(e),argument match,findDisallowEntity(Entity)
+findDisallowModel(s),argument match,findDisallowModel(string)
+findDisallowPlayer(e),argument match,findDisallowPlayer(Entity)
+findDisallowPlayer(s),name only,
+findDisallowPlayerProps(e),argument match,findDisallowPlayerProps(Entity)
+findDisallowPlayerProps(s),name only,
+findExcludeClass(s),argument match,findExcludeClass(string)
+findExcludeEntities(r),argument match,findExcludeEntities(Array)
+findExcludeEntity(e),argument match,findExcludeEntity(Entity)
+findExcludeModel(s),argument match,findExcludeModel(string)
+findExcludePlayer(e),argument match,findExcludePlayer(Entity)
+findExcludePlayer(s),name only,
+findExcludePlayerProps(e),argument match,findExcludePlayerProps(Entity)
+findExcludePlayerProps(s),name only,
+findInBox(vv),argument match,"findInBox(Vector3, Vector3)"
+findInCone(vvnn),argument match,"findInCone(Vector3, Vector3, float, float)"
+findInSphere(vn),argument match,"findInSphere(Vector3, float)"
+findIncludeClass(s),argument match,findIncludeClass(string)
+findIncludeEntities(r),argument match,findIncludeEntities(Array)
+findIncludeEntity(e),argument match,findIncludeEntity(Entity)
+findIncludeModel(s),argument match,findIncludeModel(string)
+findIncludePlayer(e),argument match,findIncludePlayer(Entity)
+findIncludePlayer(s),name only,
+findIncludePlayerProps(e),argument match,findIncludePlayerProps(Entity)
+findIncludePlayerProps(s),name only,
+findMax(),argument match,findMax()
+findPlayerByName(s),argument match,findPlayerByName(string)
+findPlayerBySteamID(s),absent,
+findPlayerBySteamID64(s),argument match,findPlayerBySteamID64(string)
+findPlayerUpdateRate(),absent,
+findRE(s:s),absent,
+findRE(s:sn),absent,
+findResult(n),argument match,findResult(float)
+findSortByDistance(v),argument match,findSortByDistance(Vector3)
+findToArray(),argument match,findToArray()
+findToTable(),argument match,findToTable()
+findUpdateRate(),argument match,findUpdateRate()
+finite(n),argument match,finite(float)
+first(),argument match,first()
+flip(t:),argument match,flip(Table)
+floor(a),argument match,floor(Angles)
+floor(an),argument match,"floor(Angles, float)"
+floor(n),argument match,floor(float)
+floor(nn),argument match,"floor(float, float)"
+floor(v),argument match,floor(Vector3)
+floor(vn),argument match,"floor(Vector3, float)"
+floor(xv2),argument match,floor(Vector2)
+floor(xv2n),argument match,"floor(Vector2, float)"
+floor(xv4),argument match,floor(Vector4)
+floor(xv4n),argument match,"floor(Vector4, float)"
+format(s...),absent,
+forward(a:),argument match,forward(Angles)
+forward(b:),name only,
+forward(e:),argument match,forward(Entity)
+forward(q:),argument match,forward(Quaternion)
+frac(n),argument match,frac(float)
+fraction(xrd:),argument match,fraction(Ranger)
+fractionLeftSolid(xrd:),absent,
+frags(e:),argument match,frags(Entity)
+frexp(n),absent,
+frictionSnapshot(e:),absent,
+friends(e:),absent,
+fromModelBone(e:n),absent,
+fromUnit(sn),argument match,"fromUnit(string, float)"
+gGetGroup(),argument match,gGetGroup()
+gGetShare(),absent,
+gRemoveAll(),argument match,gRemoveAll()
+gResetGroup(),argument match,gResetGroup()
+gSetGroup(s),argument match,gSetGroup(string)
+gShare(n),absent,
+gTable(s),absent,
+gTable(sn),absent,
+gTableSafe(n),absent,
+gamemode(),argument match,gamemode()
+getAlpha(e:),argument match,getAlpha(Entity)
+getAlpha(xeo:),name only,
+getAmmoType(xdm:),absent,
+getAmount(xdm:),absent,
+getAngle(xeo:),absent,
+getAttacker(xdm:),absent,
+getBloodColor(e:),absent,
+getBodygroupName(e:n),absent,
+getBodygroups(e:n),absent,
+getBoneName(b:),name only,
+getCode(),absent,
+getCodeIncludes(),absent,
+getCollisionGroup(e:),absent,
+getColor(e:),argument match,getColor(Entity)
+getColor(xeo:),name only,
+getColor4(e:),argument match,getColor4(Entity)
+getColor4(xeo:),name only,
+getConnectedEntities(e:...),name only,
+getConnectedEntities(e:r),name only,
+getConstraints(e:),absent,
+getDamageType(xdm:),absent,
+getEditData(e:),absent,
+getEditProperty(e:s),absent,
+getEffects(e:),absent,
+getExtensionStatus(),absent,
+getExtensionStatus(s),absent,
+getExtensions(),absent,
+getFidelity(xeo:),absent,
+getFlexCount(e:),absent,
+getFlexID(e:s),absent,
+getFlexName(e:n),absent,
+getFlexScale(e:),absent,
+getFlexes(e:),absent,
+getForce(xdm:),absent,
+getForwardMove(xuc:),absent,
+getForwardSpeed(xmv:),name only,
+getGravity(e:),absent,
+getGroundEntity(e:),absent,
+getInflictor(xdm:),absent,
+getMaterial(e:),absent,
+getMaterial(xeo:),absent,
+getMaterialType(e:),absent,
+getMaxAmount(xdm:),absent,
+getMaxSpeed(xmv:),absent,
+getModelBoneCount(e:),absent,
+getModelBoneIndex(e:s),absent,
+getModelBoneName(e:n),absent,
+getModelBones(e:),absent,
+getModelRadius(e:),absent,
+getModelScale(e:),argument match,getModelScale(Entity)
+getMouseDeltaX(xuc:),absent,
+getMouseDeltaY(xuc:),absent,
+getMoveAngles(xmv:),absent,
+getMoveType(e:),absent,
+getName(e:),argument match,getName(Entity)
+getNoDraw(e:),absent,
+getObjectType(xeo:),absent,
+getOrder(xeo:),absent,
+getParameterTypes(f:),absent,
+getPlayerColor(e:),absent,
+getPos(xeo:),absent,
+getPosAng(xeo:),absent,
+getPosition(xdm:),absent,
+getRadius(xeo:),absent,
+getRenderFX(e:),absent,
+getRenderMode(e:),absent,
+getReturnType(f:),absent,
+getSideMove(xuc:),absent,
+getSideSpeed(xmv:),name only,
+getSize(xeo:),absent,
+getSizeNum(xeo:),absent,
+getSkin(e:),absent,
+getSkinCount(e:),absent,
+getSolid(e:),absent,
+getSubMaterial(e:n),absent,
+getTimers(),argument match,getTimers()
+getUpMove(xuc:),absent,
+getUpSpeed(xmv:),name only,
+getUserGroup(e:),absent,
+getVertices(xeo:),absent,
+getWeapon(xdm:),absent,
+getWeaponColor(e:),absent,
+giveAmmo(e:ns),absent,
+giveAmmo(e:nsn),absent,
+giveWeapon(e:s),absent,
+giveWeapon(e:sn),absent,
+globalPos(xeo:),absent,
+globalVertices(xeo:),absent,
+glonDecode(s),absent,
+glonDecodeTable(s),absent,
+glonEncode(r),absent,
+glonEncode(t),absent,
+glonError(),absent,
+gmatch(s:s),absent,
+gmatch(s:sn),absent,
+gravity(),argument match,gravity()
+hardQuota(),argument match,hardQuota()
+hasConstraints(e:),argument match,hasConstraints(Entity)
+hasConstraints(e:s),name only,
+hasFlexes(e:),absent,
+hasInput(xwl:s),argument match,"hasInput(Wirelink, string)"
+hasOutput(xwl:s),argument match,"hasOutput(Wirelink, string)"
+hasWeapon(e:s),argument match,"hasWeapon(Entity, string)"
+hash(),absent,
+hash(s),absent,
+hashCRC(s),absent,
+hashMD5(s),absent,
+hashNoComments(),absent,
+hashSHA1(s),absent,
+hashSHA256(s),absent,
+heading(b:v),name only,
+heading(e:v),argument match,"heading(Entity, Vector3)"
+heading(vav),argument match,"heading(Vector3, Angles, Vector3)"
+health(e:),argument match,health(Entity)
+height(e:),argument match,height(Entity)
+hide(xeo:),absent,
+hideChat(n),absent,
+hint(sn),name only,
+hintDriver(e:sn),absent,
+hispeedReturnValue(n),absent,
+hispeedSetError(n),absent,
+hit(xrd:),argument match,hit(Ranger)
+hitGroup(xrd:),absent,
+hitNormal(xrd:),argument match,hitNormal(Ranger)
+hitSky(xrd:),argument match,hitSky(Ranger)
+hitTexture(xrd:),absent,
+hitWorld(xrd:),argument match,hitWorld(Ranger)
+holoAlpha(nn),argument match,"holoAlpha(float, float)"
+holoAng(n),argument match,holoAng(float)
+holoAng(na),argument match,"holoAng(float, Angles)"
+holoAnim(nn),absent,
+holoAnim(nnnn),absent,
+holoAnim(ns),absent,
+holoAnim(nsnn),absent,
+holoAnimLength(n),absent,
+holoAnimNum(ns),absent,
+holoBodygroup(nnn),absent,
+holoBodygroups(nn),absent,
+holoBoneAng(nn),absent,
+holoBoneAng(ns),absent,
+holoBonePos(nn),absent,
+holoBonePos(ns),absent,
+holoBoneScale(nn),absent,
+holoBoneScale(nnv),absent,
+holoBoneScale(ns),absent,
+holoBoneScale(nsv),absent,
+holoBonemerge(nn),absent,
+holoCanCreate(),argument match,holoCanCreate()
+holoClearPoses(n),absent,
+holoClip(nnvve),absent,
+holoClip(nnvvn),absent,
+holoClip(nvve),absent,
+holoClip(nvvn),absent,
+holoClipEnabled(nn),absent,
+holoClipEnabled(nnn),absent,
+holoClipsAvailable(),absent,
+holoColor(nv),argument match,"holoColor(float, Vector3)"
+holoColor(nvn),argument match,"holoColor(float, Vector3, float)"
+holoColor(nxv4),argument match,"holoColor(float, Vector4)"
+holoCreate(n),argument match,holoCreate(float)
+holoCreate(nv),argument match,"holoCreate(float, Vector3)"
+holoCreate(nvv),argument match,"holoCreate(float, Vector3, Vector3)"
+holoCreate(nvva),argument match,"holoCreate(float, Vector3, Vector3, Angles)"
+holoCreate(nvvav),argument match,"holoCreate(float, Vector3, Vector3, Angles, Vector3)"
+holoCreate(nvvavs),argument match,"holoCreate(float, Vector3, Vector3, Angles, Vector3, string)"
+holoCreate(nvvaxv4),argument match,"holoCreate(float, Vector3, Vector3, Angles, Vector4)"
+holoCreate(nvvaxv4s),argument match,"holoCreate(float, Vector3, Vector3, Angles, Vector4, string)"
+holoDelete(n),argument match,holoDelete(float)
+holoDeleteAll(),argument match,holoDeleteAll()
+holoDisableShading(nn),absent,
+holoEntity(n),argument match,holoEntity(float)
+holoGetAnimFrame(n),absent,
+holoGetAnimGroundSpeed(nn),absent,
+holoGetAnimGroundSpeed(ns),absent,
+holoGetAnims(n),absent,
+holoGetPose(ns),absent,
+holoGetPoseRange(ns),absent,
+holoGetPoses(n),absent,
+holoIndex(e),absent,
+holoInvertModel(nn),absent,
+holoLocalAng(na),argument match,"holoLocalAng(float, Angles)"
+holoLocalPos(nv),argument match,"holoLocalPos(float, Vector3)"
+holoMaterial(ns),absent,
+holoModel(ns),argument match,"holoModel(float, string)"
+holoModel(nsn),name only,
+holoModelAny(),absent,
+holoModelList(),argument match,holoModelList()
+holoParent(ne),argument match,"holoParent(float, Entity)"
+holoParent(nn),argument match,"holoParent(float, float)"
+holoParentAttachment(nes),absent,
+holoParentAttachment(nns),absent,
+holoParentBone(nen),absent,
+holoParentBone(nnn),absent,
+holoPlayerColor(nv),absent,
+holoPos(n),argument match,holoPos(float)
+holoPos(nv),argument match,"holoPos(float, Vector3)"
+holoRemainingSpawns(),argument match,holoRemainingSpawns()
+holoRenderFX(nn),absent,
+holoReset(nsvvs),name only,
+holoScale(n),argument match,holoScale(float)
+holoScale(nv),argument match,"holoScale(float, Vector3)"
+holoScaleUnits(n),argument match,holoScaleUnits(float)
+holoScaleUnits(nv),argument match,"holoScaleUnits(float, Vector3)"
+holoSetAnimFrame(nn),absent,
+holoSetAnimSpeed(nn),absent,
+holoSetPose(nsn),absent,
+holoShadow(nn),absent,
+holoSkin(nn),absent,
+holoUnparent(n),argument match,holoUnparent(float)
+holoVisible(nen),name only,
+holoVisible(nrn),name only,
+hostip(),absent,
+hostname(),argument match,hostname()
+hsl2rgb(nnn),argument match,"hsl2rgb(float, float, float)"
+hsl2rgb(v),argument match,hsl2rgb(Vector3)
+hsv2rgb(nnn),argument match,"hsv2rgb(float, float, float)"
+hsv2rgb(v),argument match,hsv2rgb(Vector3)
+httpCanRequest(),absent,
+httpClk(),absent,
+httpData(),absent,
+httpRequest(s),absent,
+httpRequestUrl(),absent,
+httpSuccess(),absent,
+httpUrlDecode(s),absent,
+httpUrlEncode(s),absent,
+i(),argument match,i()
+i(n),argument match,i(float)
+i(q:),argument match,i(Quaternion)
+id(e:),argument match,id(Entity)
+id(r:),name only,
+id(t:),name only,
+identity(),argument match,identity()
+identity2(),absent,
+identity4(),absent,
+ignite(e:),absent,
+ignite(e:n),absent,
+ignite(e:nn),absent,
+imag(c),argument match,imag(Complex)
+inGodMode(e:),absent,
+inNoclip(e:),argument match,inNoclip(Entity)
+inVehicle(e:),argument match,inVehicle(Entity)
+index(b:),name only,
+index(s:n),argument match,"index(string, float)"
+inertia(b:),name only,
+inertia(e:),argument match,inertia(Entity)
+inf(),absent,
+inputClk(),argument match,inputClk()
+inputClkName(),argument match,inputClkName()
+inputType(xwl:s),argument match,"inputType(Wirelink, string)"
+inputs(xwl:),argument match,inputs(Wirelink)
+inrange(aaa),argument match,"inrange(Angles, Angles, Angles)"
+inrange(nnn),argument match,"inrange(float, float, float)"
+inrange(vvv),argument match,"inrange(Vector3, Vector3, Vector3)"
+inrange(xv2xv2xv2),argument match,"inrange(Vector2, Vector2, Vector2)"
+inrange(xv4xv4xv4),argument match,"inrange(Vector4, Vector4, Vector4)"
+int(n),argument match,int(float)
+intersect(t:t),argument match,"intersect(Table, Table)"
+interval(n),argument match,interval(float)
+inv(q),argument match,inv(Quaternion)
+inverseA(xm4),name only,
+invert(r),name only,
+invert(t),argument match,invert(Table)
+ioInputEntity(s),argument match,ioInputEntity(string)
+ioOutputEntities(s),argument match,ioOutputEntities(string)
+isAdmin(e:),absent,
+isAlive(e:),argument match,isAlive(Entity)
+isAsleep(e:),argument match,isAsleep(Entity)
+isBot(e:),absent,
+isConstrained(e:),argument match,isConstrained(Entity)
+isConstrainedTo(e:),name only,
+isConstrainedTo(e:n),name only,
+isConstrainedTo(e:s),name only,
+isConstrainedTo(e:sn),name only,
+isCrouch(e:),argument match,isCrouch(Entity)
+isDedicated(),argument match,isDedicated()
+isEditable(e:),absent,
+isEffectActive(e:n),absent,
+isFlashlightOn(e:),absent,
+isFrozen(b:),name only,
+isFrozen(e:),argument match,isFrozen(Entity)
+isGravityEnabled(e:),argument match,isGravityEnabled(Entity)
+isHiSpeed(xwl:),argument match,isHiSpeed(Wirelink)
+isInWorld(v:),absent,
+isLan(),absent,
+isNPC(e:),argument match,isNPC(Entity)
+isNextBot(e:),absent,
+isOnFire(e:),absent,
+isOnGround(e:),argument match,isOnGround(Entity)
+isPenetrating(e:),absent,
+isPlayer(e:),argument match,isPlayer(Entity)
+isPlayerHolding(e:),absent,
+isRagdoll(e:),argument match,isRagdoll(Entity)
+isSinglePlayer(),argument match,isSinglePlayer()
+isSolid(e:),absent,
+isSpeaking(e:),absent,
+isSteamFriend(e:e),absent,
+isStrict(),argument match,isStrict()
+isSuperAdmin(e:),absent,
+isType(xdm:n),absent,
+isTyping(e:),absent,
+isUnderWater(e:),argument match,isUnderWater(Entity)
+isValid(e:),argument match,isValid(Entity)
+isValidPhysics(e:),argument match,isValidPhysics(Entity)
+isVehicle(e:),argument match,isVehicle(Entity)
+isVisible(xeo:),absent,
+isWeapon(e:),argument match,isWeapon(Entity)
+isWeldedTo(e:),absent,
+isWeldedTo(e:n),absent,
+isWorld(e:),argument match,isWorld(Entity)
+isinf(n),argument match,isinf(float)
+isnan(n),argument match,isnan(float)
+j(q:),argument match,j(Quaternion)
+jsonDecode(s),argument match,jsonDecode(string)
+jsonDecodeTable(s),argument match,jsonDecodeTable(string)
+jsonDecodeTableExternal(s),absent,
+jsonEncode(r),argument match,jsonEncode(Array)
+jsonEncode(rn),name only,
+jsonEncode(t),argument match,jsonEncode(Table)
+jsonEncode(tn),name only,
+jsonEncodeExternal(t),absent,
+jsonEncodeExternal(tn),absent,
+jsonError(),argument match,jsonError()
+k(q:),argument match,k(Quaternion)
+keyAttack1(e:),argument match,keyAttack1(Entity)
+keyAttack2(e:),argument match,keyAttack2(Entity)
+keyBack(e:),argument match,keyBack(Entity)
+keyClk(),argument match,keyClk()
+keyClk(e),name only,
+keyClkPressed(),argument match,keyClkPressed()
+keyDuck(e:),argument match,keyDuck(Entity)
+keyForward(e:),argument match,keyForward(Entity)
+keyJump(e:),argument match,keyJump(Entity)
+keyLeft(e:),argument match,keyLeft(Entity)
+keyLeftTurn(e:),absent,
+keyPressed(e:s),argument match,"keyPressed(Entity, string)"
+keyReload(e:),argument match,keyReload(Entity)
+keyRight(e:),argument match,keyRight(Entity)
+keyRightTurn(e:),absent,
+keySprint(e:),argument match,keySprint(Entity)
+keyUse(e:),argument match,keyUse(Entity)
+keyWalk(e:),argument match,keyWalk(Entity)
+keyZoom(e:),absent,
+keys(t:),argument match,keys(Table)
+keyvalues(e:),absent,
+killPod(e:),absent,
+last(),argument match,last()
+lastConnectedPlayer(),argument match,lastConnectedPlayer()
+lastDeathAttacker(),argument match,lastDeathAttacker()
+lastDeathAttacker(e),name only,
+lastDeathInflictor(),argument match,lastDeathInflictor()
+lastDeathInflictor(e),name only,
+lastDeathTime(),argument match,lastDeathTime()
+lastDeathTime(e),name only,
+lastDeathVictim(),argument match,lastDeathVictim()
+lastDisconnectedPlayer(),argument match,lastDisconnectedPlayer()
+lastSaid(),absent,
+lastSaid(e:),absent,
+lastSaidTeam(),absent,
+lastSaidTeam(e:),absent,
+lastSaidWhen(),absent,
+lastSaidWhen(e:),absent,
+lastSpawnTime(),argument match,lastSpawnTime()
+lastSpawnTime(e),name only,
+lastSpawnedPlayer(),argument match,lastSpawnedPlayer()
+lastSpoke(),absent,
+left(s:n),argument match,"left(string, float)"
+length(s:),argument match,length(string)
+length(v:),argument match,length(Vector3)
+length(xv2:),argument match,length(Vector2)
+length(xv4:),argument match,length(Vector4)
+length2(v:),argument match,length2(Vector3)
+length2(xv2:),argument match,length2(Vector2)
+length2(xv4:),argument match,length2(Vector4)
+lerp(nnn),argument match,"lerp(float, float, float)"
+lerp(vvn),argument match,"lerp(Vector3, Vector3, float)"
+ln(n),argument match,ln(float)
+lockPod(e:n),absent,
+log(c),argument match,log(Complex)
+log(cc),name only,
+log(nc),name only,
+log(nn),argument match,"log(float, float)"
+log(q),argument match,log(Quaternion)
+log10(c),argument match,log10(Complex)
+log10(n),argument match,log10(float)
+log2(c),argument match,log2(Complex)
+log2(n),argument match,log2(float)
+lookupAttachment(e:s),absent,
+lower(s:),argument match,lower(string)
+mRotation(vn),absent,
+map(),argument match,map()
+mapCreationID(e:),absent,
+mass(b:),name only,
+mass(e:),argument match,mass(Entity)
+massCenter(b:),name only,
+massCenter(e:),argument match,massCenter(Entity)
+massCenterL(b:),name only,
+massCenterL(e:),argument match,massCenterL(Entity)
+matType(xrd:),absent,
+match(s:s),absent,
+match(s:sn),absent,
+matchFirst(s:s),absent,
+matchFirst(s:sn),absent,
+matrix(),argument match,matrix()
+matrix(a),argument match,matrix(Angles)
+matrix(e),argument match,matrix(Entity)
+matrix(nnnnnnnnn),argument match,"matrix(float, float, float, float, float, float, float, float, float)"
+matrix(q),argument match,matrix(Quaternion)
+matrix(vvv),argument match,"matrix(Vector3, Vector3, Vector3)"
+matrix(xm2),name only,
+matrix(xm4),name only,
+matrix2(),absent,
+matrix2(m),absent,
+matrix2(nnnn),absent,
+matrix2(xm4),absent,
+matrix2(xv2xv2),absent,
+matrix4(),absent,
+matrix4(a),absent,
+matrix4(av),absent,
+matrix4(e),absent,
+matrix4(m),absent,
+matrix4(nnnnnnnnnnnnnnnn),absent,
+matrix4(xm2),absent,
+matrix4(xm2xm2xm2xm2),absent,
+matrix4(xv4xv4xv4xv4),absent,
+max(nn),argument match,"max(float, float)"
+max(nnn),argument match,"max(float, float, float)"
+max(nnnn),argument match,"max(float, float, float, float)"
+max(r:),argument match,max(Array)
+max(t:),argument match,max(Table)
+max(vv),argument match,"max(Vector3, Vector3)"
+max(xv2xv2),argument match,"max(Vector2, Vector2)"
+max(xv4xv4),argument match,"max(Vector4, Vector4)"
+maxFrictionMass(),absent,
+maxHealth(e:),argument match,maxHealth(Entity)
+maxIndex(r:),argument match,maxIndex(Array)
+maxIndex(t:),argument match,maxIndex(Table)
+maxOfType(s),absent,
+maxPlayers(),argument match,maxPlayers()
+maxVec(vv),argument match,"maxVec(Vector3, Vector3)"
+maxVec(xv2xv2),argument match,"maxVec(Vector2, Vector2)"
+maxVec(xv4xv4),argument match,"maxVec(Vector4, Vector4)"
+maxquota(),argument match,maxquota()
+merge(r:r),argument match,"merge(Array, Array)"
+merge(t:t),argument match,"merge(Table, Table)"
+min(nn),argument match,"min(float, float)"
+min(nnn),argument match,"min(float, float, float)"
+min(nnnn),argument match,"min(float, float, float, float)"
+min(r:),argument match,min(Array)
+min(t:),argument match,min(Table)
+min(vv),argument match,"min(Vector3, Vector3)"
+min(xv2xv2),argument match,"min(Vector2, Vector2)"
+min(xv4xv4),argument match,"min(Vector4, Vector4)"
+minFrictionMass(),absent,
+minIndex(r:),argument match,minIndex(Array)
+minIndex(t:),argument match,minIndex(Table)
+minVec(vv),argument match,"minVec(Vector3, Vector3)"
+minVec(xv2xv2),argument match,"minVec(Vector2, Vector2)"
+minVec(xv4xv4),argument match,"minVec(Vector4, Vector4)"
+minquota(),argument match,minquota()
+mix(aan),argument match,"mix(Angles, Angles, float)"
+mix(vvn),argument match,"mix(Vector3, Vector3, float)"
+mix(xv2xv2n),argument match,"mix(Vector2, Vector2, float)"
+mix(xv4xv4n),argument match,"mix(Vector4, Vector4, float)"
+mod(aa),argument match,"mod(Angles, Angles)"
+mod(an),argument match,"mod(Angles, float)"
+mod(nn),argument match,"mod(float, float)"
+mod(vn),argument match,"mod(Vector3, float)"
+mod(vv),argument match,"mod(Vector3, Vector3)"
+mod(xv2n),argument match,"mod(Vector2, float)"
+mod(xv2xv2),argument match,"mod(Vector2, Vector2)"
+mod(xv4n),argument match,"mod(Vector4, float)"
+mod(xv4xv4),argument match,"mod(Vector4, Vector4)"
+model(e:),argument match,model(Entity)
+modify(xeo:t),absent,
+modifyChat(s),absent,
+name(e:),argument match,name(Entity)
+ncount(t:),argument match,ncount(Table)
+nearestPoint(e:v),argument match,"nearestPoint(Entity, Vector3)"
+nlerp(qqn),argument match,"nlerp(Quaternion, Quaternion, float)"
+nobone(),absent,
+noentity(),argument match,noentity()
+noranger(),argument match,noranger()
+normalized(q:),argument match,normalized(Quaternion)
+normalized(v:),argument match,normalized(Vector3)
+normalized(xv2:),argument match,normalized(Vector2)
+normalized(xv4:),argument match,normalized(Vector4)
+nowirelink(),argument match,nowirelink()
+npcAttack(e:),absent,
+npcDisp(e:e),absent,
+npcFace(e:v),argument match,"npcFace(Entity, Vector3)"
+npcGetTarget(e:),absent,
+npcGiveWeapon(e:),absent,
+npcGiveWeapon(e:s),absent,
+npcGoRun(e:v),argument match,"npcGoRun(Entity, Vector3)"
+npcGoWalk(e:v),argument match,"npcGoWalk(Entity, Vector3)"
+npcRelationship(e:esn),absent,
+npcRelationship(e:ssn),absent,
+npcRelationshipByOwner(e:esn),absent,
+npcSetTarget(e:e),absent,
+npcShoot(e:),absent,
+npcStop(e:),argument match,npcStop(Entity)
+numPlayers(),argument match,numPlayers()
+opcounter(),argument match,opcounter()
+ops(),argument match,ops()
+outerProduct(v:v),argument match,"outerProduct(Vector3, Vector3)"
+outerProduct(xv2:xv2),name only,
+outerProduct(xv4:xv4),name only,
+outputType(xwl:s),argument match,"outputType(Wirelink, string)"
+outputs(xwl:),argument match,outputs(Wirelink)
+owner(),argument match,owner()
+owner(e:),argument match,owner(Entity)
+parent(e:),argument match,parent(Entity)
+parent(xeo:),name only,
+parentBone(e:),absent,
+parentIndex(xeo:),absent,
+parentTo(xeo:n),absent,
+parentTo(xeo:xeo),absent,
+parentToCursor(xeo:),absent,
+passenger(e:),absent,
+perf(),argument match,perf()
+perf(n),argument match,perf(float)
+pi(),argument match,pi()
+ping(e:),argument match,ping(Entity)
+pitch(a:),argument match,pitch(Angles)
+play(xef:s),absent,
+player(n),argument match,player(float)
+playerCanPrint(),absent,
+playerConnectClk(),argument match,playerConnectClk()
+playerDamage(),absent,
+playerDisconnectClk(),argument match,playerDisconnectClk()
+players(),argument match,players()
+playersAdmins(),absent,
+playersSuperAdmins(),absent,
+podSetName(e:s),absent,
+podStripWeapons(e:),absent,
+pointContents(v),absent,
+pointContentsArray(v),absent,
+pointHasContent(vs),absent,
+pop(r:),argument match,pop(Array)
+pop(t:),argument match,pop(Table)
+pos(b:),name only,
+pos(e:),argument match,pos(Entity)
+pos(xm4:),name only,
+pos(xrd:),argument match,pos(Ranger)
+position(xrd:),argument match,position(Ranger)
+positionLeftSolid(xrd:),absent,
+positive(v),argument match,positive(Vector3)
+positive(xv2),argument match,positive(Vector2)
+positive(xv4),argument match,positive(Vector4)
+primaryAmmoType(e:),absent,
+print(...),name only,
+print(ns),name only,
+printCaption(sn),absent,
+printCaption(snn),absent,
+printColor(...),absent,
+printColor(r),absent,
+printColorC(...),absent,
+printColorC(r),absent,
+printColorDriver(e:...),absent,
+printColorDriver(e:r),absent,
+printDriver(e:ns),absent,
+printDriver(e:s),absent,
+printTable(r),absent,
+printTable(t),absent,
+qMod(q),absent,
+qRotation(v),argument match,qRotation(Vector3)
+qRotation(vn),argument match,"qRotation(Vector3, float)"
+qi(),argument match,qi()
+qi(n),argument match,qi(float)
+qj(),argument match,qj()
+qj(n),argument match,qj(float)
+qk(),argument match,qk()
+qk(n),argument match,qk(float)
+quat(),argument match,quat()
+quat(a),argument match,quat(Angles)
+quat(c),argument match,quat(Complex)
+quat(e),argument match,quat(Entity)
+quat(n),argument match,quat(float)
+quat(nnnn),argument match,"quat(float, float, float, float)"
+quat(v),argument match,quat(Vector3)
+quat(vv),argument match,"quat(Vector3, Vector3)"
+radius(e:),argument match,radius(Entity)
+randint(n),argument match,randint(float)
+randint(nn),argument match,"randint(float, float)"
+random(),argument match,random()
+random(n),argument match,random(float)
+random(nn),argument match,"random(float, float)"
+randvec(),argument match,randvec()
+randvec(nn),argument match,"randvec(float, float)"
+randvec(vv),argument match,"randvec(Vector3, Vector3)"
+randvec2(),argument match,randvec2()
+randvec2(nn),argument match,"randvec2(float, float)"
+randvec2(xv2xv2),argument match,"randvec2(Vector2, Vector2)"
+randvec4(),argument match,randvec4()
+randvec4(nn),argument match,"randvec4(float, float)"
+randvec4(xv4xv4),argument match,"randvec4(Vector4, Vector4)"
+ranger(en),name only,
+ranger(n),argument match,ranger(float)
+ranger(nnn),name only,
+rangerAngle(nnn),argument match,"rangerAngle(float, float, float)"
+rangerAngleHull(nnnv),argument match,"rangerAngleHull(float, float, float, Vector3)"
+rangerAngleHull(nnnvv),name only,
+rangerDefaultZero(n),absent,
+rangerFilter(e),argument match,rangerFilter(Entity)
+rangerFilter(r),name only,
+rangerFlags(),absent,
+rangerFlags(s),absent,
+rangerHitEntities(n),argument match,rangerHitEntities(float)
+rangerHitWater(n),absent,
+rangerHull(nnnv),name only,
+rangerHull(nnnvv),name only,
+rangerHull(nv),argument match,"rangerHull(float, Vector3)"
+rangerHull(nvv),name only,
+rangerIgnoreWorld(n),argument match,rangerIgnoreWorld(float)
+rangerOffset(nvv),argument match,"rangerOffset(float, Vector3, Vector3)"
+rangerOffset(vv),argument match,"rangerOffset(Vector3, Vector3)"
+rangerOffsetHull(evv),name only,
+rangerOffsetHull(nvvv),argument match,"rangerOffsetHull(float, Vector3, Vector3, Vector3)"
+rangerOffsetHull(nvvvv),name only,
+rangerOffsetHull(vvv),argument match,"rangerOffsetHull(Vector3, Vector3, Vector3)"
+rangerOffsetHull(vvvv),name only,
+rangerPersist(n),argument match,rangerPersist(float)
+rangerReset(),argument match,rangerReset()
+readArray(xwl:nn),argument match,"readArray(Wirelink, float, float)"
+readCell(xwl:n),argument match,"readCell(Wirelink, float)"
+readString(xwl:n),argument match,"readString(Wirelink, float)"
+real(c),argument match,real(Complex)
+real(q:),argument match,real(Quaternion)
+realtime(),argument match,realtime()
+remap(nnnnn),argument match,"remap(float, float, float, float, float)"
+remoteSetCode(e:s),absent,
+remoteSetCode(e:st),absent,
+remoteUpload(e:s),absent,
+remove(r:n),argument match,"remove(Array, float)"
+remove(t:n),argument match,"remove(Table, float)"
+remove(t:s),argument match,"remove(Table, string)"
+remove(xeo:),name only,
+removeAllAmmo(e:),absent,
+removeAmmo(e:ns),absent,
+removeTrails(e:),absent,
+removing(),argument match,removing()
+repeat(s:n),argument match,"repeat(string, float)"
+replace(s:ss),argument match,"replace(string, string, string)"
+replaceRE(s:ss),absent,
+reset(),argument match,reset()
+reverse(s:),argument match,reverse(string)
+rgb2digi(nnnn),name only,
+rgb2digi(vn),name only,
+rgb2hsl(nnn),argument match,"rgb2hsl(float, float, float)"
+rgb2hsl(v),argument match,rgb2hsl(Vector3)
+rgb2hsv(nnn),argument match,"rgb2hsv(float, float, float)"
+rgb2hsv(v),argument match,rgb2hsv(Vector3)
+right(a:),argument match,right(Angles)
+right(b:),name only,
+right(e:),argument match,right(Entity)
+right(q:),argument match,right(Quaternion)
+right(s:n),argument match,"right(string, float)"
+roll(a:),argument match,roll(Angles)
+root(nn),argument match,"root(float, float)"
+rotate(v:a),argument match,"rotate(Vector3, Angles)"
+rotate(v:nnn),argument match,"rotate(Vector3, float, float, float)"
+rotate(xv2:n),argument match,"rotate(Vector2, float)"
+rotateAroundAxis(a:vn),argument match,"rotateAroundAxis(Angles, Vector3, float)"
+rotateAroundAxis(v:vn),argument match,"rotateAroundAxis(Vector3, Vector3, float)"
+rotateAroundAxis(xeo:xv2xv2n),name only,
+rotationAngle(q),argument match,rotationAngle(Quaternion)
+rotationAxis(q),argument match,rotationAxis(Quaternion)
+rotationVector(q),argument match,rotationVector(Quaternion)
+round(a),argument match,round(Angles)
+round(an),argument match,"round(Angles, float)"
+round(n),argument match,round(float)
+round(nn),argument match,"round(float, float)"
+round(v),argument match,round(Vector3)
+round(vn),argument match,"round(Vector3, float)"
+round(xv2),argument match,round(Vector2)
+round(xv2n),argument match,"round(Vector2, float)"
+round(xv4),argument match,round(Vector4)
+round(xv4n),argument match,"round(Vector4, float)"
+row(m:n),argument match,"row(Matrix, float)"
+row(xm2:n),name only,
+row(xm4:n),name only,
+row(xm:n),name only,
+rowMatrix(vvv),absent,
+rowMatrix2(xv2xv2),absent,
+rowMatrix4(xv4xv4xv4xv4),absent,
+runOnChat(n),absent,
+runOnDeath(n),absent,
+runOnFile(n),argument match,runOnFile(float)
+runOnFileList(n),absent,
+runOnHTTP(n),absent,
+runOnKeys(en),absent,
+runOnKeys(enr),absent,
+runOnKeys(rn),absent,
+runOnKeys(rnr),absent,
+runOnLast(n),absent,
+runOnList(n),absent,
+runOnPlayerConnect(n),absent,
+runOnPlayerDisconnect(n),absent,
+runOnSignal(snn),absent,
+runOnSpawn(n),absent,
+runOnTick(n),argument match,runOnTick(float)
+runOnUse(n),absent,
+sec(c),argument match,sec(Complex)
+sec(n),argument match,sec(float)
+sech(c),argument match,sech(Complex)
+sech(n),argument match,sech(float)
+sechr(n),argument match,sechr(float)
+secondaryAmmoType(e:),absent,
+secr(n),argument match,secr(float)
+selectWeapon(e:s),absent,
+selfDestruct(),absent,
+selfDestructAll(),absent,
+sendRemoteEvent(e:t),argument match,"sendRemoteEvent(Entity, Table)"
+setAlign(xeo:n),absent,
+setAlign(xeo:nn),absent,
+setAlpha(e:n),argument match,"setAlpha(Entity, float)"
+setAlpha(xeo:n),name only,
+setAmmo(e:ns),absent,
+setAngle(xeo:n),absent,
+setAngles(xef:a),name only,
+setAttachment(xef:n),absent,
+setBloodColor(e:n),absent,
+setBodygroup(e:nn),absent,
+setClip1(e:n),absent,
+setClip2(e:n),absent,
+setClipboardText(s),absent,
+setCollisionGroup(e:n),absent,
+setColor(e:nnn),argument match,"setColor(Entity, float, float, float)"
+setColor(e:nnnn),argument match,"setColor(Entity, float, float, float, float)"
+setColor(e:v),argument match,"setColor(Entity, Vector3)"
+setColor(e:vn),argument match,"setColor(Entity, Vector3, float)"
+setColor(e:xv4),argument match,"setColor(Entity, Vector4)"
+setColor(nnn),argument match,"setColor(float, float, float)"
+setColor(xef:n),name only,
+setColor(xeo:nnnn),name only,
+setColor(xeo:v),name only,
+setColor(xeo:xv4),name only,
+setColumn(m:nnnn),argument match,"setColumn(Matrix, float, float, float, float)"
+setColumn(m:nv),argument match,"setColumn(Matrix, float, Vector3)"
+setColumn(xm2:nnn),name only,
+setColumn(xm2:nxv2),name only,
+setColumn(xm4:nnnnn),name only,
+setColumn(xm4:nxv4),name only,
+setDamageType(xef:n),absent,
+setDiagonal(m:nnn),argument match,"setDiagonal(Matrix, float, float, float)"
+setDiagonal(m:v),argument match,"setDiagonal(Matrix, Vector3)"
+setDiagonal(xm4:nnnn),name only,
+setDiagonal(xm4:xv4),name only,
+setEditProperty(e:ss),absent,
+setElement(m:nnn),argument match,"setElement(Matrix, float, float, float)"
+setElement(xm2:nnn),name only,
+setElement(xm4:nnn),name only,
+setEntIndex(xef:n),absent,
+setEntity(xef:e),name only,
+setFidelity(xeo:n),absent,
+setFiltering(xeo:n),absent,
+setFlags(xef:n),absent,
+setFont(xeo:s),absent,
+setFont(xeo:sn),absent,
+setHitBox(xef:n),absent,
+setMagnitude(xef:n),absent,
+setMass(b:n),name only,
+setMass(e:n),argument match,"setMass(Entity, float)"
+setMass(n),argument match,setMass(float)
+setMaterial(e:s),absent,
+setMaterial(xeo:s),absent,
+setMaterialFromScreen(xeo:e),absent,
+setMaterialIndex(xef:n),absent,
+setName(e:s),name only,
+setName(s),argument match,setName(string)
+setNormal(xef:v),absent,
+setOrder(xeo:n),absent,
+setOrderAbove(xeo:xeo),absent,
+setOrderBelow(xeo:xeo),absent,
+setOrigin(xef:v),absent,
+setOverlayText(s),argument match,setOverlayText(string)
+setPitch(a:n),argument match,"setPitch(Angles, float)"
+setPos(xeo:nn),name only,
+setPos(xeo:nnn),name only,
+setPos(xeo:nnnn),name only,
+setPos(xeo:v),name only,
+setPos(xeo:xv2),name only,
+setRadius(xef:n),absent,
+setRadius(xeo:n),absent,
+setRenderFX(e:n),absent,
+setRenderMode(e:n),absent,
+setRoll(a:n),argument match,"setRoll(Angles, float)"
+setRow(m:nnnn),argument match,"setRow(Matrix, float, float, float, float)"
+setRow(m:nv),argument match,"setRow(Matrix, float, Vector3)"
+setRow(xm2:nnn),name only,
+setRow(xm2:nxv2),name only,
+setRow(xm4:nnnnn),name only,
+setRow(xm4:nxv4),name only,
+setScale(xef:n),absent,
+setSize(xeo:n),absent,
+setSize(xeo:nn),absent,
+setSize(xeo:xv2),absent,
+setSkin(e:n),absent,
+setStart(xef:v),absent,
+setSurfaceProp(xef:n),absent,
+setText(xeo:s),absent,
+setText(xeo:ssn),absent,
+setTrails(e:nnns),absent,
+setTrails(e:nnnsvn),absent,
+setTrails(e:nnnsvnnn),absent,
+setTrails(e:nnnsxv4),absent,
+setW(xv4:n),argument match,"setW(Vector4, float)"
+setX(v:n),argument match,"setX(Vector3, float)"
+setX(xv2:n),argument match,"setX(Vector2, float)"
+setX(xv4:n),argument match,"setX(Vector4, float)"
+setXyz(xwl:v),absent,
+setY(v:n),argument match,"setY(Vector3, float)"
+setY(xv2:n),argument match,"setY(Vector2, float)"
+setY(xv4:n),argument match,"setY(Vector4, float)"
+setYaw(a:n),argument match,"setYaw(Angles, float)"
+setZ(v:n),argument match,"setZ(Vector3, float)"
+setZ(xv4:n),argument match,"setZ(Vector4, float)"
+shift(r:),argument match,shift(Array)
+shift(t:),argument match,shift(Table)
+shift(xv2),name only,
+shiftL(a),argument match,shiftL(Angles)
+shiftL(v),argument match,shiftL(Vector3)
+shiftL(xv4),argument match,shiftL(Vector4)
+shiftR(a),argument match,shiftR(Angles)
+shiftR(v),argument match,shiftR(Vector3)
+shiftR(xv4),argument match,shiftR(Vector4)
+shootPos(e:),argument match,shootPos(Entity)
+sign(n),argument match,sign(float)
+signalClearOnRemove(),absent,
+signalClk(),argument match,signalClk()
+signalClk(s),argument match,signalClk(string)
+signalClk(sn),name only,
+signalClk(ss),name only,
+signalClk(ssn),name only,
+signalGetGroup(),argument match,signalGetGroup()
+signalGroup(),argument match,signalGroup()
+signalName(),argument match,signalName()
+signalSend(sn),argument match,"signalSend(string, float)"
+signalSendDirect(se),argument match,"signalSendDirect(string, Entity)"
+signalSendToPlayer(se),absent,
+signalSender(),argument match,signalSender()
+signalSenderId(),absent,
+signalSetGroup(s),argument match,signalSetGroup(string)
+signalSetOnRemove(sn),absent,
+sin(c),argument match,sin(Complex)
+sin(n),argument match,sin(float)
+sinh(c),argument match,sinh(Complex)
+sinh(n),argument match,sinh(float)
+sinhr(n),argument match,sinhr(float)
+sinr(n),argument match,sinr(float)
+slerp(qqn),argument match,"slerp(Quaternion, Quaternion, float)"
+softQuota(),argument match,softQuota()
+soundDSP(n),absent,
+soundDSP(nn),absent,
+soundDSP(s),absent,
+soundDSP(sn),absent,
+soundDuration(s),absent,
+soundLevel(n),absent,
+soundLevel(nn),absent,
+soundLevel(s),absent,
+soundLevel(sn),absent,
+soundPitch(n),name only,
+soundPitch(nn),argument match,"soundPitch(float, float)"
+soundPitch(nnn),name only,
+soundPitch(s),name only,
+soundPitch(sn),name only,
+soundPitch(snn),name only,
+soundPlay(e:nns),name only,
+soundPlay(e:nnsn),name only,
+soundPlay(e:sns),name only,
+soundPlay(e:snsn),name only,
+soundPlay(nns),argument match,"soundPlay(float, float, string)"
+soundPlay(nnsn),name only,
+soundPlay(sns),name only,
+soundPlay(snsn),name only,
+soundPlaying(n),argument match,soundPlaying(float)
+soundPlaying(s),name only,
+soundPurge(),argument match,soundPurge()
+soundStop(n),argument match,soundStop(float)
+soundStop(nn),name only,
+soundStop(s),name only,
+soundStop(sn),name only,
+soundVolume(n),name only,
+soundVolume(nn),argument match,"soundVolume(float, float)"
+soundVolume(nnn),name only,
+soundVolume(s),name only,
+soundVolume(sn),name only,
+soundVolume(snn),name only,
+spawnClk(),argument match,spawnClk()
+speedLimit(),absent,
+sqrt(c),argument match,sqrt(Complex)
+sqrt(n),argument match,sqrt(float)
+startSolid(xrd:),argument match,startSolid(Ranger)
+steamFriends(e:),absent,
+steamID(e:),argument match,steamID(Entity)
+steamID64(e:),argument match,steamID64(Entity)
+steamIDFrom64(s),absent,
+steamIDTo64(s),absent,
+stopAllTimers(),argument match,stopAllTimers()
+stoptimer(s),argument match,stoptimer(string)
+stress(e:),absent,
+stripWeapon(e:s),absent,
+stripWeapons(e:),absent,
+sub(s:n),argument match,"sub(string, float)"
+sub(s:nn),argument match,"sub(string, float, float)"
+sum(r:),argument match,sum(Array)
+sunDirection(),absent,
+surfaceArea(e:),argument match,surfaceArea(Entity)
+swapColumns(m:nn),argument match,"swapColumns(Matrix, float, float)"
+swapColumns(xm2:),name only,
+swapColumns(xm4:nn),name only,
+swapElements(m:nnnn),absent,
+swapElements(xm2:nnnn),absent,
+swapElements(xm4:nnnn),absent,
+swapRows(m:nn),argument match,"swapRows(Matrix, float, float)"
+swapRows(xm2:),name only,
+swapRows(xm4:nn),name only,
+systime(),argument match,systime()
+takeDamage(e:n),absent,
+takeDamage(e:ne),absent,
+takeDamage(e:nee),absent,
+tan(c),argument match,tan(Complex)
+tan(n),argument match,tan(float)
+tanh(c),argument match,tanh(Complex)
+tanh(n),argument match,tanh(float)
+tanhr(n),argument match,tanhr(float)
+tanr(n),argument match,tanr(float)
+team(e:),absent,
+teamColor(n),absent,
+teamDeaths(n),absent,
+teamDeaths(n:),absent,
+teamFrags(n),absent,
+teamFrags(n:),absent,
+teamMemberCount(n),absent,
+teamMembers(n),absent,
+teamName(n),absent,
+teamName(n:),absent,
+teamPlayers(n),absent,
+teamPlayers(n:),absent,
+teamScore(n),absent,
+teamScore(n:),absent,
+teams(),absent,
+tickClk(),argument match,tickClk()
+tickInterval(),argument match,tickInterval()
+tickRealInterval(),argument match,tickRealInterval()
+time(),argument match,time()
+time(s),name only,
+time(t),name only,
+timeConnected(e:),absent,
+timeQuota(),absent,
+timer(nf),name only,
+timer(nnf),name only,
+timer(sn),argument match,"timer(string, float)"
+timer(snf),name only,
+timer(snnf),name only,
+timerAdjust(snn),argument match,"timerAdjust(string, float, float)"
+timerExists(s),argument match,timerExists(string)
+timerGetCallback(s),absent,
+timerGetDelay(s),argument match,timerGetDelay(string)
+timerGetReps(s),argument match,timerGetReps(string)
+timerPause(s),argument match,timerPause(string)
+timerRemove(s),argument match,timerRemove(string)
+timerRepsLeft(s),argument match,timerRepsLeft(string)
+timerRestart(s),argument match,timerRestart(string)
+timerResume(s),argument match,timerResume(string)
+timerSetCallback(sf),absent,
+timerSetDelay(sn),argument match,"timerSetDelay(string, float)"
+timerSetReps(sn),argument match,"timerSetReps(string, float)"
+timerStop(s),argument match,timerStop(string)
+timerTimeLeft(s),argument match,timerTimeLeft(string)
+timerToggle(s),argument match,timerToggle(string)
+toAngle(m:),name only,
+toAngle(q:),argument match,toAngle(Quaternion)
+toAngle(v:),argument match,toAngle(Vector3)
+toAngle(v:v),argument match,"toAngle(Vector3, Vector3)"
+toAngle(xv2:),argument match,toAngle(Vector2)
+toArray(t:),argument match,toArray(Table)
+toByte(s),argument match,toByte(string)
+toByte(sn),argument match,"toByte(string, float)"
+toChar(n),argument match,toChar(float)
+toDeg(a),argument match,toDeg(Angles)
+toDeg(n),argument match,toDeg(float)
+toDeg(v),argument match,toDeg(Vector3)
+toDeg(xv2),argument match,toDeg(Vector2)
+toDeg(xv4),argument match,toDeg(Vector4)
+toLocal(b:v),name only,
+toLocal(e:a),argument match,"toLocal(Entity, Angles)"
+toLocal(e:v),argument match,"toLocal(Entity, Vector3)"
+toLocal(vava),name only,
+toLocalAng(vava),absent,
+toLocalAxis(e:v),argument match,"toLocalAxis(Entity, Vector3)"
+toLocalPosAng(vava),absent,
+toModelBone(b:),absent,
+toNumber(s:),argument match,toNumber(string)
+toNumber(s:n),argument match,"toNumber(string, float)"
+toRad(a),argument match,toRad(Angles)
+toRad(n),argument match,toRad(float)
+toRad(v),argument match,toRad(Vector3)
+toRad(xv2),argument match,toRad(Vector2)
+toRad(xv4),argument match,toRad(Vector4)
+toString(a),argument match,toString(Angles)
+toString(a:),argument match,toString(Angles)
+toString(b),name only,
+toString(c),argument match,toString(Complex)
+toString(c:),argument match,toString(Complex)
+toString(e),argument match,toString(Entity)
+toString(e:),argument match,toString(Entity)
+toString(n),argument match,toString(float)
+toString(n:),argument match,toString(float)
+toString(n:n),argument match,"toString(float, float)"
+toString(nn),argument match,"toString(float, float)"
+toString(q),argument match,toString(Quaternion)
+toString(q:),argument match,toString(Quaternion)
+toString(r),argument match,toString(Array)
+toString(r:),argument match,toString(Array)
+toString(t),argument match,toString(Table)
+toString(t:),argument match,toString(Table)
+toString(v),argument match,toString(Vector3)
+toString(v:),argument match,toString(Vector3)
+toString(xeo),name only,
+toString(xeo:),name only,
+toString(xv2),argument match,toString(Vector2)
+toString(xv2:),argument match,toString(Vector2)
+toString(xv4),argument match,toString(Vector4)
+toString(xv4:),argument match,toString(Vector4)
+toTable(t:),argument match,toTable(Table)
+toTable(xgt:),name only,
+toTable(xrd:),name only,
+toUnicodeByte(s),argument match,toUnicodeByte(string)
+toUnicodeByte(s:nn),name only,
+toUnicodeChar(...),name only,
+toUnicodeChar(n),argument match,toUnicodeChar(float)
+toUnicodeChar(r),name only,
+toUnit(sn),argument match,"toUnit(string, float)"
+toWorld(b:v),name only,
+toWorld(e:a),argument match,"toWorld(Entity, Angles)"
+toWorld(e:v),argument match,"toWorld(Entity, Vector3)"
+toWorld(vava),name only,
+toWorldAng(vava),absent,
+toWorldAxis(e:v),argument match,"toWorldAxis(Entity, Vector3)"
+toWorldPosAng(vava),absent,
+tool(e:),absent,
+totalCpuUsage(),absent,
+totalCpuUsage(e:),absent,
+trace(m),argument match,trace(Matrix)
+trace(xm2),name only,
+trace(xm4),name only,
+trackerParent(xeo:),absent,
+trackerParent(xeo:e),absent,
+trailsCount(),absent,
+trailsLeft(),absent,
+trailsMax(),absent,
+transpose(m),argument match,transpose(Matrix)
+transpose(xm2),name only,
+transpose(xm4),name only,
+trim(s:),argument match,trim(string)
+trimLeft(s:),argument match,trimLeft(string)
+trimRight(s:),argument match,trimRight(string)
+trusts(e:e),absent,
+type(e:),argument match,type(Entity)
+typeids(t:),argument match,typeids(Table)
+typeidsArray(t:),argument match,typeidsArray(Table)
+typeidsTable(t:),absent,
+unicodeLength(s:),argument match,unicodeLength(string)
+unicodeLength(s:nn),name only,
+unparent(xeo:),absent,
+unset(r:n),argument match,"unset(Array, float)"
+unset(t:n),argument match,"unset(Table, float)"
+unset(t:s),argument match,"unset(Table, string)"
+up(a:),argument match,up(Angles)
+up(b:),name only,
+up(e:),argument match,up(Entity)
+up(q:),argument match,up(Quaternion)
+upper(s:),argument match,upper(string)
+useClk(),argument match,useClk()
+userID(e:),absent,
+values(t:),argument match,values(Table)
+vec(),argument match,vec()
+vec(a),argument match,vec(Angles)
+vec(n),argument match,vec(float)
+vec(nnn),argument match,"vec(float, float, float)"
+vec(q),argument match,vec(Quaternion)
+vec(xv2),name only,
+vec(xv2n),argument match,"vec(Vector2, float)"
+vec(xv4),argument match,vec(Vector4)
+vec2(),argument match,vec2()
+vec2(n),argument match,vec2(float)
+vec2(nn),argument match,"vec2(float, float)"
+vec2(v),argument match,vec2(Vector3)
+vec2(xv4),argument match,vec2(Vector4)
+vec4(),argument match,vec4()
+vec4(n),name only,
+vec4(nnnn),argument match,"vec4(float, float, float, float)"
+vec4(v),name only,
+vec4(vn),argument match,"vec4(Vector3, float)"
+vec4(xv2),name only,
+vec4(xv2nn),name only,
+vec4(xv2xv2),name only,
+vehicle(e:),argument match,vehicle(Entity)
+vel(b:),name only,
+vel(e:),argument match,vel(Entity)
+velAtPoint(e:v),argument match,"velAtPoint(Entity, Vector3)"
+velGroundSpeed(e:),argument match,velGroundSpeed(Entity)
+velL(b:),name only,
+velL(e:),argument match,velL(Entity)
+volume(e:),argument match,volume(Entity)
+vonDecode(s),absent,
+vonDecodeTable(s),absent,
+vonEncode(r),absent,
+vonEncode(t),absent,
+vonError(),absent,
+w(xv4:),argument match,w(Vector4)
+weapon(e:),argument match,weapon(Entity)
+weapon(e:s),argument match,"weapon(Entity, string)"
+weapons(e:),argument match,weapons(Entity)
+wirelink(),argument match,wirelink()
+world(),absent,
+wrap(nn),argument match,"wrap(float, float)"
+writeArray(xwl:nr),argument match,"writeArray(Wirelink, float, Array)"
+writeCell(xwl:nn),argument match,"writeCell(Wirelink, float, float)"
+writeString(xwl:ns),argument match,"writeString(Wirelink, float, string)"
+writeString(xwl:snn),name only,
+writeString(xwl:snnn),name only,
+writeString(xwl:snnnn),name only,
+writeString(xwl:snnnnn),name only,
+writeString(xwl:snnnv),name only,
+writeString(xwl:snnnvn),name only,
+writeString(xwl:snnv),name only,
+writeString(xwl:snnvn),name only,
+writeString(xwl:snnvnn),name only,
+writeString(xwl:snnvv),name only,
+writeString(xwl:snnvvn),name only,
+writeTable(xwl:nt),absent,
+writeUnicodeString(xwl:snn),name only,
+writeUnicodeString(xwl:snnn),name only,
+writeUnicodeString(xwl:snnnn),name only,
+writeUnicodeString(xwl:snnnnn),name only,
+writeUnicodeString(xwl:snnnv),name only,
+writeUnicodeString(xwl:snnnvn),name only,
+writeUnicodeString(xwl:snnv),name only,
+writeUnicodeString(xwl:snnvn),name only,
+writeUnicodeString(xwl:snnvnn),name only,
+writeUnicodeString(xwl:snnvv),name only,
+writeUnicodeString(xwl:snnvvn),name only,
+x(m:),name only,
+x(v:),argument match,x(Vector3)
+x(xm4:),name only,
+x(xv2:),argument match,x(Vector2)
+x(xv4:),argument match,x(Vector4)
+xyz(xwl:),absent,
+y(m:),name only,
+y(v:),argument match,y(Vector3)
+y(xm4:),name only,
+y(xv2:),argument match,y(Vector2)
+y(xv4:),argument match,y(Vector4)
+yaw(a:),argument match,yaw(Angles)
+z(m:),name only,
+z(v:),argument match,z(Vector3)
+z(xm4:),name only,
+z(xv4:),argument match,z(Vector4)

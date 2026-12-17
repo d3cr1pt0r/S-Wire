@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/memory/cd_disk.prefab",
+  "Title": "Wire Optical Disk",
+  "Description": "Stores 16 tracks with 64 angular sectors each. Aim an Optical Head at the face to read or write a sector.",
+  "Category": "Wire/Memory",
+  "__references": [],
+  "__version": 0
+}

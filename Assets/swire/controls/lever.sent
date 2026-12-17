@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/lever.prefab",
+  "Title": "Wire Lever",
+  "Description": "Hold Use and move across the face. Min, Max and SetValue control the range and position.",
+  "Category": "Wire/Controls",
+  "__references": [],
+  "__version": 0
+}

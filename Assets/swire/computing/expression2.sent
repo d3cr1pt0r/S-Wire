@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/computing/expression2.prefab",
+  "Title": "Wire Expression 2",
+  "Description": "Right-click with the Expression 2 tool to edit a C# subset program.",
+  "Category": "Wire/Computing",
+  "__references": [],
+  "__version": 0
+}

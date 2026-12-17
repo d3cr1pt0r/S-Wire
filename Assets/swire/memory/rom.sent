@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/memory/rom.prefab",
+  "Title": "Wire ROM",
+  "Description": "Enter space or comma separated numbers in Values. Read from address zero. Size gives the cell count.",
+  "Category": "Wire/Memory",
+  "__references": [],
+  "__version": 0
+}

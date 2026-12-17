@@ -1,0 +1,667 @@
+{
+  "RootObject": {
+    "__guid": "e090ff05-50dd-5911-bdad-3920f51263d4",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Counting Board",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWClock",
+        "__guid": "b3009f05-df3f-5c5d-860e-4c0d358ed2fe",
+        "__enabled": true,
+        "Flags": 0,
+        "Display": {
+          "_type": "component",
+          "component_id": "e0a2c3e8-1aeb-5a5b-951f-f2efaa3b1016",
+          "go": "0f8a5f62-3b6a-56e3-91f1-d9e606af3c50",
+          "component_type": "TextRenderer"
+        }
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "652c4b83-5254-5308-bade-f9c4db72c6b7",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "28,40,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "c468ada0-24c3-5f97-9f30-39d1c5c09660",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "f3338b35-2bc1-5fa5-96ec-56b4422cae50",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Case",
+        "Position": "-7.0,10.0,1.3",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.28,0.4,0.052",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "e93faa6c-c035-5f38-aa1f-8921751cc9b0",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.036,0.047,0.07,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "c52b4ba1-6171-5d3f-a355-c839c05f10f9",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Stripe",
+        "Position": "-12.75,10.0,2.7",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.013,0.3,0.0048",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "508bcf70-6497-59ba-85ce-24e14652c66c",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.25,0.92,0.69,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "bb10474e-ec04-5baf-9f93-1f7dda22db36",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Glass",
+        "Position": "-6.4,10.0,2.7",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.208,0.37,0.0048",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "3fe4456f-63c9-5627-874c-ed382ec068c4",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.009,0.014,0.022,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "0f8a5f62-3b6a-56e3-91f1-d9e606af3c50",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Display",
+        "Position": "-6.4,10.0,2.92",
+        "Rotation": "0,0.70710678,0,0.70710678",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.TextRenderer",
+            "__guid": "e0a2c3e8-1aeb-5a5b-951f-f2efaa3b1016",
+            "__enabled": true,
+            "Flags": 0,
+            "__version": 2,
+            "Scale": 0.035,
+            "HorizontalAlignment": "Center",
+            "VerticalAlignment": "Center",
+            "TextScope": {
+              "Text": "Clock",
+              "FontName": "Poppins",
+              "FontSize": 56,
+              "FontWeight": 700,
+              "TextColor": "0.25,0.92,0.69,1",
+              "LineHeight": 1
+            }
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "49e65c6e-70aa-5282-8e23-2c391715c2c4",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Wire Counter",
+        "Position": "-7,-10,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SWCounter",
+            "__guid": "7530e285-756f-59e9-9960-80adec26d4b2",
+            "__enabled": true,
+            "Flags": 0,
+            "Display": {
+              "_type": "component",
+              "component_id": "f939fc32-e4ed-5b42-9704-fd59f0f5d3d0",
+              "go": "628f58c7-4ae1-5571-9c0b-de395b93aeb3",
+              "component_type": "TextRenderer"
+            }
+          },
+          {
+            "__type": "SWCable",
+            "__guid": "c01a3675-2dbd-5a53-8ffa-c2eee90b0478",
+            "__enabled": true,
+            "Flags": 0,
+            "Source": {
+              "_type": "component",
+              "component_id": "b3009f05-df3f-5c5d-860e-4c0d358ed2fe",
+              "go": "e090ff05-50dd-5911-bdad-3920f51263d4",
+              "component_type": "SWClock"
+            },
+            "Target": {
+              "_type": "component",
+              "component_id": "7530e285-756f-59e9-9960-80adec26d4b2",
+              "go": "49e65c6e-70aa-5282-8e23-2c391715c2c4",
+              "component_type": "SWCounter"
+            },
+            "Output": "Out",
+            "InputName": "Increment",
+            "From": "-7,1,3",
+            "To": "0,9,3"
+          }
+        ],
+        "Children": [
+          {
+            "__guid": "41e5794a-8475-50fc-80bb-593dd0aa8b8f",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Case",
+            "Position": "0,0,1.3",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.28,0.4,0.052",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "91502697-a4e1-5bfd-b6a6-eeb8093d8d73",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "0.036,0.047,0.07,1"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "fb60cd6d-6c87-5e62-9f31-2e40f1b08edd",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Stripe",
+            "Position": "-5.75,0,2.7",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.013,0.3,0.0048",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "33d0e911-104d-5c3a-9c1b-07f08dd24de7",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "0.67,0.48,1,1"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "31a374c3-d4b0-524e-a402-ccc24cadfbbb",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Glass",
+            "Position": "0.6,0,2.7",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.208,0.37,0.0048",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "b881739a-570a-5bab-b2fe-ada6032fae1e",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "0.009,0.014,0.022,1"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "628f58c7-4ae1-5571-9c0b-de395b93aeb3",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Display",
+            "Position": "0.6,0,2.92",
+            "Rotation": "0,0.70710678,0,0.70710678",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.TextRenderer",
+                "__guid": "f939fc32-e4ed-5b42-9704-fd59f0f5d3d0",
+                "__enabled": true,
+                "Flags": 0,
+                "__version": 2,
+                "Scale": 0.035,
+                "HorizontalAlignment": "Center",
+                "VerticalAlignment": "Center",
+                "TextScope": {
+                  "Text": "Counter",
+                  "FontName": "Poppins",
+                  "FontSize": 56,
+                  "FontWeight": 700,
+                  "TextColor": "0.67,0.48,1,1",
+                  "LineHeight": 1
+                }
+              }
+            ],
+            "Children": []
+          }
+        ]
+      },
+      {
+        "__guid": "7d3f7315-9d30-5fb9-9e14-6b6c3bcbc73f",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Wire Indicator",
+        "Position": "7,10,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SWIndicator",
+            "__guid": "8d07104a-3605-54aa-a066-86aa6439eb0d",
+            "__enabled": true,
+            "Flags": 0,
+            "Lens": {
+              "_type": "component",
+              "component_id": "c69dcaf3-d0a8-5d48-9f5e-dc10f88609d4",
+              "go": "3e6b7be6-9224-546d-a3fa-1d52fccfccf5",
+              "component_type": "ModelRenderer"
+            }
+          },
+          {
+            "__type": "SWCable",
+            "__guid": "3781f6fb-0115-5a7f-a43e-0665ffc6201a",
+            "__enabled": true,
+            "Flags": 0,
+            "Source": {
+              "_type": "component",
+              "component_id": "b3009f05-df3f-5c5d-860e-4c0d358ed2fe",
+              "go": "e090ff05-50dd-5911-bdad-3920f51263d4",
+              "component_type": "SWClock"
+            },
+            "Target": {
+              "_type": "component",
+              "component_id": "8d07104a-3605-54aa-a066-86aa6439eb0d",
+              "go": "7d3f7315-9d30-5fb9-9e14-6b6c3bcbc73f",
+              "component_type": "SWIndicator"
+            },
+            "Output": "Out",
+            "InputName": "A",
+            "From": "-1,10,3",
+            "To": "-6,0,3"
+          }
+        ],
+        "Children": [
+          {
+            "__guid": "85fb8cdf-b9e4-50ef-bc7f-7d02c6d2a25a",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Case",
+            "Position": "0,0,1.3",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.28,0.4,0.052",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "70d7da1e-4cc7-560c-a320-4be6100331f6",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "0.036,0.047,0.07,1"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "f8eca49e-c982-56f8-bc30-1da370484438",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Stripe",
+            "Position": "-5.75,0,2.7",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.013,0.3,0.0048",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "9d429c87-2dfa-5d88-8781-21b257d8ebfa",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "1,0.34,0.44,1"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "3e6b7be6-9224-546d-a3fa-1d52fccfccf5",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Lens",
+            "Position": "0.6,0,2.7",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.208,0.37,0.006",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "c69dcaf3-d0a8-5d48-9f5e-dc10f88609d4",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white_emissive.vmat",
+                "Tint": "0.1,0.16,0.18,1"
+              }
+            ],
+            "Children": []
+          }
+        ]
+      },
+      {
+        "__guid": "fc7a1dea-495f-5375-bda2-5a472bd457b7",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Wire Screen",
+        "Position": "7,-10,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "SWScreen",
+            "__guid": "7f0ca70b-707b-5a95-b112-36af9415c2a0",
+            "__enabled": true,
+            "Flags": 0,
+            "Caption": "Total",
+            "Display": {
+              "_type": "component",
+              "component_id": "9e13a0d1-ca93-5b33-b90d-54e734d56322",
+              "go": "a28ec727-5fd0-51cc-b4e3-99a273d6e5a0",
+              "component_type": "TextRenderer"
+            }
+          },
+          {
+            "__type": "SWCable",
+            "__guid": "0a187fd8-a94c-5be7-a1d5-d07759989cd7",
+            "__enabled": true,
+            "Flags": 0,
+            "Source": {
+              "_type": "component",
+              "component_id": "7530e285-756f-59e9-9960-80adec26d4b2",
+              "go": "49e65c6e-70aa-5282-8e23-2c391715c2c4",
+              "component_type": "SWCounter"
+            },
+            "Target": {
+              "_type": "component",
+              "component_id": "7f0ca70b-707b-5a95-b112-36af9415c2a0",
+              "go": "fc7a1dea-495f-5375-bda2-5a472bd457b7",
+              "component_type": "SWScreen"
+            },
+            "Output": "Out",
+            "InputName": "A",
+            "From": "6,0,3",
+            "To": "-6,0,3"
+          }
+        ],
+        "Children": [
+          {
+            "__guid": "fdac8c3a-b75d-5cc6-a8a7-10b63ba456a2",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Case",
+            "Position": "0,0,1.3",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.28,0.4,0.052",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "d43e7a0b-9931-5446-bf71-fc9ddb22360d",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "0.036,0.047,0.07,1"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "3cdec1d9-b3d6-5edb-9e75-3b758af61332",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Stripe",
+            "Position": "-5.75,0,2.7",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.013,0.3,0.0048",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "42e1fbf1-63d3-5ebe-8b21-5bc6203ece68",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "1,0.34,0.44,1"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "bf448cc3-9590-5db1-94f8-52e226e0847e",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Glass",
+            "Position": "0.6,0,2.7",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.208,0.37,0.0048",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "c1d25135-daff-5736-8467-fde4e2b8c7d0",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "0.009,0.014,0.022,1"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "a28ec727-5fd0-51cc-b4e3-99a273d6e5a0",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Display",
+            "Position": "0.6,0,2.92",
+            "Rotation": "0,0.70710678,0,0.70710678",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.TextRenderer",
+                "__guid": "9e13a0d1-ca93-5b33-b90d-54e734d56322",
+                "__enabled": true,
+                "Flags": 0,
+                "__version": 2,
+                "Scale": 0.035,
+                "HorizontalAlignment": "Center",
+                "VerticalAlignment": "Center",
+                "TextScope": {
+                  "Text": "Screen",
+                  "FontName": "Poppins",
+                  "FontSize": 56,
+                  "FontWeight": 700,
+                  "TextColor": "1,0.34,0.44,1",
+                  "LineHeight": 1
+                }
+              }
+            ],
+            "Children": []
+          }
+        ]
+      }
+    ],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

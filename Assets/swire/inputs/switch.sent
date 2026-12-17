@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/inputs/switch.prefab",
+  "Title": "Wire Switch",
+  "Description": "Choose On and the two levels in the tool settings, or wire Set and Toggle.",
+  "Category": "Wire/Inputs",
+  "__references": [],
+  "__version": 0
+}

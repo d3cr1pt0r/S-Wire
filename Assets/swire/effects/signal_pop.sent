@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/signal_pop.prefab",
+  "Title": "Wire Signal Pop",
+  "Description": "Pulse Trigger for a cosmetic pop at the marked position. Has no effect on props or players.",
+  "Category": "Wire/Effects",
+  "__references": [],
+  "__version": 0
+}

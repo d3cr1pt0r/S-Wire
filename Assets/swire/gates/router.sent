@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/gates/router.prefab",
+  "Title": "Wire Router",
+  "Description": "Route Data to outputs A through H using Path 1 through 8.",
+  "Category": "Wire/Gates",
+  "__references": [],
+  "__version": 0
+}

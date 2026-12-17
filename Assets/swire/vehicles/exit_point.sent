@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/vehicles/exit_point.prefab",
+  "Title": "Wire Exit Point",
+  "Description": "Mark the seat and place this chip at its exit. Disable to restore the previous exit points.",
+  "Category": "Wire/Vehicles",
+  "__references": [],
+  "__version": 0
+}

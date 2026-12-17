@@ -1,0 +1,376 @@
+public class SWColor
+{
+	public static Color Make( float r, float g, float b, float a )
+	{
+		return new Color( SWMath.Limit( r / 255f, 0f, 1f ), SWMath.Limit( g / 255f, 0f, 1f ),
+			SWMath.Limit( b / 255f, 0f, 1f ), SWMath.Limit( a / 255f, 0f, 1f ) );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Balloon Deployer" )]
+public sealed class SWBalloon : SWNumber
+{
+	public override string DeviceName => "Balloon Deployer";
+	public float Length { get; set; } = 72f;
+	public float Force { get; set; } = 1f;
+	public float BalloonType { get; set; }
+	public SWOutput Deployed { get; set; } = new SWOutput();
+
+	[Property, Hide] public GameObject Balloon { get; set; }
+	bool _request;
+	float _wait;
+	public override GameObject Marked => Balloon;
+	public void Deploy() { _request = true; }
+	public void Retract()
+	{
+		_request = false;
+		if ( Balloon.IsValid() ) Balloon.Destroy();
+		Balloon = null;
+	}
+	public override float Evaluate( float dt )
+	{
+		_wait -= dt;
+		if ( _request && _wait <= 0f && !Balloon.IsValid() )
+		{
+			_wait = 0.6f;
+			string type = "basic";
+			if ( (int)BalloonType == 1 ) type = "heart";
+			if ( (int)BalloonType == 2 ) type = "star";
+			float length = SWMath.Limit( Length, 20f, 1024f );
+			Balloon = Sandbox.GameObject.Clone( "entities/balloon/" + type + ".prefab" );
+			if ( !Balloon.IsValid() ) { _request = false; return 0f; }
+			Balloon.WorldPosition = WorldPosition + WorldRotation.Up * length;
+			var entity = Balloon.GetComponent<BalloonEntity>();
+			entity.LiftReferenceMass *= SWMath.Limit( Force, 0.01f, 10f );
+			var tether = Balloon.AddComponent<SpringJoint>();
+			tether.Body = GameObject;
+			tether.MinLength = 0f;
+			tether.MaxLength = length;
+			tether.Frequency = 0f;
+			var line = Balloon.AddComponent<LineRenderer>();
+			line.Points = new List<GameObject>();
+			line.Points.Add( Balloon );
+			line.Points.Add( GameObject );
+			line.Width = 0.3f;
+			line.Color = Color.White;
+			SpawnOwned( Balloon );
+		}
+		_request = false;
+		float deployed = Balloon.IsValid() ? 1f : 0f;
+		Send( Deployed, deployed );
+		return deployed;
+	}
+	protected override void ReleaseOutputs()
+	{
+		Retract();
+		Send( Deployed, 0f );
+		base.ReleaseOutputs();
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Length" ) ) Length = p.Value;
+		if ( p.Number( "Force" ) ) Force = p.Value;
+		if ( p.Number( "BalloonType" ) ) BalloonType = p.Value;
+		if ( p.Pulse( "Deploy" ) ) Deploy();
+		if ( p.Pulse( "Retract" ) ) Retract();
+		p.Output( "Deployed", Deployed );
+		p.Reference( "BalloonEntity", SWLink.Entity );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Prop Spawner" )]
+public sealed class SWSpawner : SWNumber
+{
+	public override string DeviceName => "Prop Spawner";
+	[Property, ClientEditable] public int Limit { get; set; } = 4;
+	[Property, ClientEditable] public float Cooldown { get; set; } = 1f;
+	[Property, ClientEditable] public float Distance { get; set; } = 64f;
+	public SWDevice Template { get; set; }
+
+	List<GameObject> _copies = new List<GameObject>();
+	float _wait;
+	bool _spawn;
+	public override GameObject Marked => _copies.Count > 0 ? _copies[_copies.Count - 1] : null;
+	public void Spawn() { _spawn = true; }
+	public void Undo()
+	{
+		if ( _copies.Count == 0 ) return;
+		if ( Marked.IsValid() ) Marked.Destroy();
+		_copies.RemoveAt( _copies.Count - 1 );
+	}
+	public override float Evaluate( float dt )
+	{
+		for ( int i = _copies.Count - 1; i >= 0; i-- ) if ( !_copies[i].IsValid() ) _copies.RemoveAt( i );
+		_wait -= dt;
+		if ( !_spawn ) return _copies.Count;
+		_spawn = false;
+		if ( _wait > 0f || _copies.Count >= Math.Clamp( Limit, 1, 16 ) ) return _copies.Count;
+		var body = ControlledBody( Template );
+		var source = body.IsValid() ? body.GetComponent<Prop>() : null;
+		if ( !source.IsValid() || source.Model == null ) return _copies.Count;
+		var obj = new GameObject( false, "Wire copy" );
+		obj.WorldTransform = new Transform( WorldPosition + WorldRotation.Up * SWMath.Limit( Distance, 8f, 512f ), body.WorldRotation );
+		var prop = obj.AddComponent<Prop>();
+		prop.Model = source.Model;
+		prop.Tint = source.Tint;
+		if ( source.Model.Physics == null || source.Model.Physics.Parts.Count == 0 )
+		{
+			var box = obj.AddComponent<BoxCollider>();
+			box.Center = source.Model.Bounds.Center;
+			box.Scale = source.Model.Bounds.Size;
+			obj.AddComponent<Rigidbody>();
+		}
+		SpawnOwned( obj );
+		_copies.Add( obj );
+		_wait = SWMath.Limit( Cooldown, 0.25f, 60f );
+		return _copies.Count;
+	}
+	protected override void ReleaseOutputs()
+	{
+		while ( _copies.Count > 0 ) Undo();
+		base.ReleaseOutputs();
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Pulse( "Spawn" ) ) Spawn();
+		if ( p.Pulse( "Undo" ) ) Undo();
+		if ( p.Link( "Template", SWLink.Entity ) ) Template = p.Source as SWDevice;
+		p.Reference( "LastSpawned", SWLink.Entity );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Colorer" )]
+public sealed class SWColorer : SWNumber
+{
+	public override string DeviceName => "Colorer";
+	public float Fire { get; set; }
+	public float Red { get; set; } = 255f;
+	public float Green { get; set; } = 255f;
+	public float Blue { get; set; } = 255f;
+	public float Alpha { get; set; } = 255f;
+	public float Length { get; set; } = 128f;
+	public SWVectorSource RGB { get; set; }
+	public SWOutput R { get; set; } = new SWOutput();
+	public SWOutput G { get; set; } = new SWOutput();
+	public SWOutput B { get; set; } = new SWOutput();
+	public SWOutput A { get; set; } = new SWOutput();
+
+	float _next;
+	float _found;
+	public override float Evaluate( float dt )
+	{
+		_next -= dt;
+		if ( _next > 0f ) return _found;
+		_next = 0.08f;
+		var item = TraceUp( Length ).GameObject;
+		var model = item.IsValid() ? item.GetComponentInChildren<ModelRenderer>() : null;
+		if ( model.IsValid() && Fire > 0f && CanChange( model.GameObject ) )
+		{
+			var v = RGB.IsValid() ? SWVectorSource.Read( RGB ) : new Vector3( Red, Green, Blue );
+			var color = SWColor.Make( v.x, v.y, v.z, Alpha );
+			if ( model.Tint != color )
+			{
+				model.Tint = color;
+				var prop = model.GetComponentInParent<Prop>();
+				if ( prop.IsValid() ) prop.Tint = color;
+				model.GameObject.Network.Refresh();
+			}
+		}
+		var c = model.IsValid() ? model.Tint : Color.Transparent;
+		Send( R, c.r * 255f ); Send( G, c.g * 255f ); Send( B, c.b * 255f ); Send( A, c.a * 255f );
+		_found = model.IsValid() ? 1f : 0f;
+		return _found;
+	}
+
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		Send( R, 0f );
+		Send( G, 0f );
+		Send( B, 0f );
+		Send( A, 0f );
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Fire" ) ) Fire = p.Value;
+		if ( p.Number( "R" ) ) Red = p.Value;
+		if ( p.Number( "G" ) ) Green = p.Value;
+		if ( p.Number( "B" ) ) Blue = p.Value;
+		if ( p.Number( "A" ) ) Alpha = p.Value;
+		if ( p.Number( "Length" ) ) Length = p.Value;
+		if ( p.Link( "RGB", SWLink.Vector ) ) RGB = p.Source as SWVectorSource;
+		p.Output( "R", R );
+		p.Output( "G", G );
+		p.Output( "B", B );
+		p.Output( "A", A );
+	}
+}
+
+public enum SWSurface { Steel, Tiles, White, Glow, Restore }
+[Icon( "memory" ), Title( "Wire Materializer" )]
+public sealed class SWMaterial : SWNumber
+{
+	public override string DeviceName => "Materializer";
+	[Property, ClientEditable] public SWSurface Surface { get; set; }
+	public float Length { get; set; } = 128f;
+	public SWTextSource Requested { get; set; }
+
+	bool _paint;
+	public void Paint() { _paint = true; }
+	public override float Evaluate( float dt )
+	{
+		if ( !_paint ) return 0f;
+		_paint = false;
+		var obj = TraceUp( Length ).GameObject;
+		if ( !CanChange( obj ) ) return 0f;
+		var model = obj.GetComponentInChildren<ModelRenderer>();
+		if ( !model.IsValid() ) return 0f;
+		var choice = Requested.IsValid() ? Requested.Text.ToLower() : Surface.ToString().ToLower();
+		if ( choice == "restore" ) model.MaterialOverride = null;
+		else if ( choice == "white" ) model.MaterialOverride = Material.Load( "materials/dev/primary_white.vmat" );
+		else if ( choice == "glow" ) model.MaterialOverride = Material.Load( "materials/dev/primary_white_emissive.vmat" );
+		else if ( choice == "steel" ) model.MaterialOverride = Material.Load( "materials/construction/steel/steel.vmat" );
+		else if ( choice == "tiles" ) model.MaterialOverride = Material.Load( "materials/construction/tiles/generic_tiles.vmat" );
+		else return 0f;
+		obj.Network.Refresh();
+		return 1f;
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Length" ) ) Length = p.Value;
+		if ( p.Pulse( "Paint" ) ) Paint();
+		if ( p.Link( "Material", SWLink.Text ) ) Requested = p.Source as SWTextSource;
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Painter" )]
+public sealed class SWPainter : SWNumber
+{
+	public override string DeviceName => "Painter";
+	[Property, ClientEditable] public Color Ink { get; set; } = Color.White;
+	[Property, ClientEditable] public float Size { get; set; } = 4f;
+	public float Length { get; set; } = 128f;
+	public SWTextSource Decal { get; set; }
+
+	List<GameObject> _marks = new List<GameObject>();
+	bool _paint;
+	public void Paint() { _paint = true; }
+	public void Clear()
+	{
+		foreach ( var item in _marks ) if ( item.IsValid() ) item.Destroy();
+		_marks.Clear();
+	}
+	public override float Evaluate( float dt )
+	{
+		if ( !_paint ) return _marks.Count;
+		_paint = false;
+		var hit = TraceUp( Length );
+		if ( !hit.GameObject.IsValid() || (!ToolMode.IsWorldObject( hit.GameObject ) && !CanChange( hit.GameObject )) ) return _marks.Count;
+		if ( _marks.Count >= 32 )
+		{
+			if ( _marks[0].IsValid() ) _marks[0].Destroy();
+			_marks.RemoveAt( 0 );
+		}
+		var obj = new GameObject( true, "Wire stamp" );
+		obj.WorldPosition = hit.EndPosition + hit.Normal * 0.08f;
+		obj.WorldRotation = Rotation.LookAt( hit.Normal );
+		obj.WorldScale = new Vector3( 0.002f, 1f, 1f ) * (SWMath.Limit( Size, 0.5f, 32f ) / 50f);
+		if ( !ToolMode.IsWorldObject( hit.GameObject ) ) obj.SetParent( hit.GameObject, true );
+		var renderer = obj.AddComponent<ModelRenderer>();
+		renderer.Model = Model.Load( "models/dev/box.vmdl" );
+		renderer.MaterialOverride = Material.Load( "materials/dev/primary_white.vmat" );
+		renderer.Tint = Ink;
+		if ( Decal.IsValid() )
+		{
+			var label = obj.AddComponent<TextRenderer>();
+			label.Text = SWText.Clip( Decal.Text, 10 );
+			label.Scale = 0.08f;
+		}
+		SpawnOwned( obj );
+		_marks.Add( obj );
+		return _marks.Count;
+	}
+	protected override void ReleaseOutputs() { Clear(); base.ReleaseOutputs(); }
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Length" ) ) Length = p.Value;
+		if ( p.Pulse( "Paint" ) ) Paint();
+		if ( p.Pulse( "Clear" ) ) Clear();
+		if ( p.Link( "Decal", SWLink.Text ) ) Decal = p.Source as SWTextSource;
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Trail" )]
+public sealed class SWTrail : SWNumber
+{
+	public override string DeviceName => "Trail";
+	public float Set { get; set; }
+	public float Length { get; set; } = 1f;
+	public float StartSize { get; set; } = 4f;
+	public float EndSize { get; set; }
+	public float R { get; set; } = 64f;
+	public float G { get; set; } = 200f;
+	public float B { get; set; } = 255f;
+	public float A { get; set; } = 255f;
+
+	[Sync( SyncFlags.FromHost )] public Color Ink { get; set; }
+	[Sync( SyncFlags.FromHost )] public Vector3 Shape { get; set; }
+	TrailRenderer _trail;
+	Vector3 _previous;
+	Color _last;
+	public override float Evaluate( float dt )
+	{
+		Shape = Set > 0f ? new Vector3( SWMath.Limit( StartSize, 0f, 64f ), SWMath.Limit( EndSize, 0f, 64f ), SWMath.Limit( Length, 0.02f, 10f ) ) : Vector3.Zero;
+		Ink = SWColor.Make( R, G, B, A );
+		return Set > 0f ? 1f : 0f;
+	}
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		if ( Shape == _previous && Ink == _last ) return;
+		_previous = Shape; _last = Ink;
+		if ( !_trail.IsValid() && Shape.z > 0f )
+		{
+			var obj = new GameObject( true, "Wire trail" );
+			obj.NetworkMode = NetworkMode.Never;
+			obj.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
+			obj.SetParent( GameObject, false );
+			_trail = obj.AddComponent<TrailRenderer>();
+		}
+		if ( !_trail.IsValid() ) return;
+		_trail.Emitting = Shape.z > 0f;
+		if ( !_trail.Emitting ) return;
+		_trail.LifeTime = Shape.z;
+		_trail.Width = new Curve( new Curve.Frame( 0f, Shape.x ), new Curve.Frame( 1f, Shape.y ) );
+		_trail.Color = new Gradient( new Gradient.ColorFrame( 0f, Ink ), new Gradient.ColorFrame( 1f, Ink.WithAlpha( 0f ) ) );
+	}
+	protected override void OnDisabled()
+	{
+		if ( _trail.IsValid() ) _trail.GameObject.Destroy();
+		_previous = Vector3.Zero;
+		base.OnDisabled();
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Set" ) ) Set = p.Value;
+		if ( p.Number( "Length" ) ) Length = p.Value;
+		if ( p.Number( "StartSize" ) ) StartSize = p.Value;
+		if ( p.Number( "EndSize" ) ) EndSize = p.Value;
+		if ( p.Number( "R" ) ) R = p.Value;
+		if ( p.Number( "G" ) ) G = p.Value;
+		if ( p.Number( "B" ) ) B = p.Value;
+		if ( p.Number( "A" ) ) A = p.Value;
+	}
+}

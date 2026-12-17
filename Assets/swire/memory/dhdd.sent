@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/memory/dhdd.prefab",
+  "Title": "Wire Dupe Drive",
+  "Description": "Capture an Array into saved device storage. Enable AllowWrite and pulse Store to snapshot the data.",
+  "Category": "Wire/Memory",
+  "__references": [],
+  "__version": 0
+}

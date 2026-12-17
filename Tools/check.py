@@ -1,0 +1,162 @@
+"""Check source assets and optionally run a disposable script in the open editor."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "Assets"
+WIRE = ASSETS / "swire"
+TESTS = ROOT / "Tests"
+
+def check_files(game):
+    subprocess.run([sys.executable, ROOT / "Tools/build_devices.py", "--check"], check=True)
+    if not (WIRE / "porthud.scss").is_file():
+        raise FileNotFoundError("Missing Wiring Tool stylesheet")
+    if not (WIRE / "e2/editor.scss").is_file():
+        raise FileNotFoundError("Missing Expression 2 stylesheet")
+    ids = set()
+    for path in WIRE.rglob("*"):
+        if path.suffix not in {".prefab", ".sent", ".csx"}:
+            continue
+        guid = uuid.UUID(json.loads(Path(str(path) + ".meta").read_text())["guid"])
+        if guid in ids:
+            raise ValueError(f"Duplicate metadata GUID at {path}")
+        ids.add(guid)
+    classes = set()
+    tools = {}
+    for path in WIRE.rglob("*.csx"):
+        source = path.read_text()
+        for cls in re.findall(r"public (?:sealed )?class (SW\w+)", source):
+            if cls in classes:
+                raise ValueError(f"Duplicate script class {cls}")
+            classes.add(cls)
+        if re.search(r"\[(?:Pip|SignalInput|SignalOutput)\b", source):
+            raise ValueError(f"Unexpected Sandbox wiring attribute in {path}")
+        for title, group, cls, prefab in re.findall(
+            r'\[Title\( "(Wire [^"]+)" \), Group\( "Wire / (\w+)" \).*?\]\s+'
+            r'public (?:sealed )?class (SWPlace\w+) : (?:SWPlacement|ToolMode)\s*\{\s*'
+            r'(?:\[Property[^\n]*\n\s*)*public (?:virtual|override) string AssetPath => "([^"]+)"', source
+        ):
+            if prefab in tools:
+                raise ValueError(f"Duplicate placement tool for {prefab}")
+            tools[prefab] = ("Wire/" + group, title, cls)
+    guide = (ROOT / "README.md").read_text(encoding="utf-8")
+    documented = set()
+    device_section = guide.split("## Devices", 1)[1].split("### ", 1)[0]
+    for category, names in re.findall(r"^\| (\w+) \| (.+?) \|$", device_section, re.MULTILINE):
+        if category == "Category":
+            continue
+        documented.update(("Wire/" + category, "Wire " + name) for name in names.split(", "))
+    catalog = set()
+    object_ids = set()
+    paths = []
+    for path in sorted(WIRE.rglob("*.sent")):
+        entry = json.loads(path.read_text())
+        catalog.add((entry["Category"], entry["Title"]))
+        prefab = entry["Prefab"]
+        if tools.get(prefab, ())[:2] != (entry["Category"], entry["Title"]):
+            raise ValueError(f"Missing or mismatched placement tool for {prefab}")
+        paths.append(prefab)
+        if not prefab.startswith("swire/"):
+            if game and not (game / "addons/sandbox/Assets" / prefab).is_file():
+                raise FileNotFoundError(prefab)
+            continue
+        source = (ASSETS / prefab).read_text()
+        guids = re.findall(r'"__guid": "([^"]+)"', source)
+        if len(guids) != len(set(guids)) or object_ids.intersection(guids):
+            raise ValueError(f"Duplicate id in {prefab}")
+        object_ids.update(guids)
+        for ref in re.findall(r'"(?:go|component_id)": "([^"]+)"', source):
+            if ref not in guids:
+                raise ValueError(f"Dangling link {ref} in {prefab}")
+        for kind in re.findall(r'"__type": "(SW\w+)"', source):
+            if kind not in classes:
+                raise ValueError(f"Missing component {kind} in {prefab}")
+    if catalog != documented or len(catalog) != len(paths):
+        raise ValueError(f"Device list mismatch or duplicate entry {catalog ^ documented}")
+    owned = {p.relative_to(ASSETS).as_posix() for p in WIRE.rglob("*.prefab")}
+    native = {p for p in paths if p.startswith("entities/")}
+    if set(paths) != owned | native:
+        raise ValueError("Missing or orphaned prefab")
+    if set(paths) != set(tools):
+        raise ValueError("Placement tool catalog differs from the prefab catalog")
+    if f"The {len(paths)} spawn entries include {len(owned)} addon prefabs" not in guide:
+        raise ValueError("Update the spawn entry and prefab totals in README.md")
+    coverage = (ROOT / "Docs/Coverage.md").read_text(encoding="utf-8")
+    tools_section, gates_section = coverage.split("## Gate families")
+    for section, total in ((tools_section, 106), (gates_section, 18)):
+        names = re.findall(r"^\| `(\w+)` \|", section, re.MULTILINE)
+        if len(names) != total or len(names) != len(set(names)):
+            raise ValueError("Coverage inventory differs from the pinned upstream revision")
+    if f"The {len(paths)} placement modes" not in coverage:
+        raise ValueError("Update the placement mode count in Docs/Coverage.md")
+    print(f"Verified {len(paths)} spawn entries and placement tools, {len(ids)} asset IDs and {len(object_ids)} object IDs", flush=True)
+    return {p: tools[p][2] for p in paths}
+
+def run_editor(game, paths):
+    log = game / "logs/sbox-dev.log"
+    marker = "SWireTest" + uuid.uuid4().hex[:12]
+    body = "\n".join(f.read_text() for f in sorted(TESTS.glob("*.csx")))
+    body = body.replace("// PREFABS", "\n".join(f'paths.Add( "{p}", "{mode}" );' for p, mode in paths.items()))
+    examples = re.findall(r"```text\n(.+?)\n```", (ROOT / "README.md").read_text(encoding="utf-8"), re.S)
+    numeric, graphics = examples
+    body = body.replace("GUIDE_SUM", json.dumps(numeric)).replace("GUIDE_DRAW", json.dumps(graphics))
+    body += """
+if ( !Game.IsPlaying )
+{
+    var t = new SWChecks();
+    CheckLogic( t );
+    CheckProgram( t );
+    CheckExpression2( t );
+    CheckLinks( t );
+    CheckGuide( t );
+    CheckTransfer( t );
+    CheckBeacons( t );
+    CheckCountingBoard( t );
+    CheckTools( t );
+    CheckStorage( t );
+    CheckMechanics( t );
+    CheckControls( t );
+    CheckWorld( t );
+    CheckVehicles( t );
+    SWTestCatalog( t );
+    Log.Info( "MARKER count " + t.Count + " failures " + t.Failures );
+}
+else Log.Warning( "MARKER skipped while playing" );
+""".replace("MARKER", marker)
+    script = ASSETS / (marker.lower() + ".csx")
+    start = log.stat().st_size
+    try:
+        with script.open("x") as f:
+            f.write(body)
+        for _ in range(120):
+            time.sleep(0.25)
+            with log.open("rb") as f:
+                f.seek(start)
+                report = f.read().decode(errors="replace")
+            if marker in report or re.search(r"\[Generic\] : .*is unavailable on |\.csx: .*\.csx\(", report):
+                break
+        for line in report.splitlines():
+            if "SWire" in line or "S&Wire" in line or "Exception" in line or "csx:" in line:
+                print(line)
+        if not re.search(marker + r" count \d+ failures 0\b", report) or re.search(
+            r"Exception when calling|System\.\w+Exception:|\.csx: .*\.csx\(|Couldn't apply tool settings", report
+        ):
+            print(report[-2000:], file=sys.stderr)
+            raise SystemExit("Editor checks failed or timed out. Check Play is stopped and this addon is open.")
+    finally:
+        script.unlink(missing_ok=True)
+        Path(str(script) + ".meta").unlink(missing_ok=True)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--editor", type=Path, help="sbox installation with this project open and Play stopped")
+    args = parser.parse_args()
+    paths = check_files(args.editor)
+    if args.editor:
+        run_editor(args.editor, paths)

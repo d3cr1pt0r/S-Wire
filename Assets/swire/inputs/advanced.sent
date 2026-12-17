@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/inputs/advanced.prefab",
+  "Title": "Wire Advanced Input",
+  "Description": "Adjust a bounded value over time with two keys or Direction. Pulse Reset to restore Start Value.",
+  "Category": "Wire/Inputs",
+  "__references": [],
+  "__version": 0
+}

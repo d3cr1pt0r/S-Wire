@@ -1,0 +1,146 @@
+# Expression 2 for S&Wire
+
+**Wire Expression 2** runs player programs on the host using a custom C# subset. Use the [API reference](Expression2-API.md) to check a call or the [Wiremod comparison](Expression2-Wiremod.csv) to look up an upstream help entry. The existing [Numeric Expression](../README.md#numeric-expression) tool is still available for older S&Wire circuits.
+
+## Build a circuit
+
+1. Open Sandbox’s Tools tab and select **Wire / Computing → Wire Expression 2**. Right-click away from a chip to open the editor.
+2. Select **Adder** in Examples and click **Validate**. Close the editor and left-click a surface to place it. The top of the chip shows its status.
+3. Place two Wire Value devices and one Wire Screen. Set the values to 2 and 3. Use **Wiring Tool** to select input `A` on the chip and then `Out` on the first Value. Connect `B` to the second Value. Select `A` on the screen and connect it to `Out` on the chip. Expect 5.
+4. Right-click the chip with the Expression 2 tool. Replace `+` with `*` and click **Upload**. The screen should show 6. The inspector shows the host revision, operation count, fields and console.
+5. Change `A` to `Missing` inside the method. Click **Validate** and click the diagnostic to jump to the error. The last uploaded program keeps running.
+
+```csharp
+[Input] float A;
+[Input] float B;
+[Output] float Out;
+
+void OnTick()
+{
+    Out = A + B;
+}
+```
+
+### Tool controls
+
+| Action | Result |
+| --- | --- |
+| Right-click your chip | Open its program in a linked tab or resume edits to that revision |
+| Right-click elsewhere | Open your last session |
+| Left-click a surface | Place the active tab |
+| Left-click your chip | Upload the active tab to that chip |
+| Hold Run and left-click | Place another chip even when aiming at a chip |
+| Reload | Restart the targeted chip or rotate placement by 45° |
+| Pause / Run | Toggle the host program while keeping its last output |
+| Restart | Clear locals, timers and working memory, restart with the same connections |
+
+The host validates uploaded source again, checks caller, ownership, range and revision, then replaces the running program. Reopening the chip fetches a new revision if a linked tab is stale. Compatible wires with matching names survive a change. Removing a port or changing it to an incompatible type disconnects its cables. Uploading the same program also resets state.
+
+### Editor
+
+- **Save** or **Ctrl+S** writes the current text to the local library. Use a name such as `Vehicles/Cruise`. Rename, duplicate and delete are available in the left pane. Confirm a destructive action by clicking it again. Deleting a file keeps the open draft.
+- Up to 12 tabs and 128 named files are supported. After an idle period the editor saves recovery copies, including unsaved edits. Closing also saves the session. Restored tabs are local drafts. Reconnect to a chip explicitly before using **Upload**.
+- **Ctrl+F** opens literal search and replace. **Ctrl+Space** lists completions. Accept the first match with **Tab** or click a candidate. The Reference pane filters by API name or category. Its signatures include the receiver as the first argument.
+- **Ctrl+Enter** uploads to the linked chip. **Esc** dismisses completion, closes search, or closes the editor. The close button and tool switching also close the panel. Undo and redo apply to the current editing session. Switching tabs resets the native undo history.
+- **A−**, **A+** and **Theme** control the code area. Hide Library or Reference to gain editing space. A dot marks a changed document. Save and Upload have separate effects.
+- Local JSON files are `swire-programs-v1.json` and `swire-recovery-v1.json` in the game's data filesystem. Player programs have no API to access either file.
+
+## Language
+
+Write fields and methods directly at file scope. Use `//` or `/* ... */` comments, semicolons and braces. Variable and method names are case sensitive. API calls ignore case. There is no class wrapper, CLR member lookup, namespace import, reflection, general allocation, tasks, dynamic evaluation or Lua execution. Existing Garry’s Mod E2 source needs rewriting.
+
+| Declaration | Behavior |
+| --- | --- |
+| `[Input]` | A named wire input. Numeric edges trigger `OnInput`. Reference contents are sampled on the host. |
+| `[Output]` | A named output published after a successful host step |
+| `[Local]`, `[Persist]` or a plain field | Chip state until replacement, restart or disable |
+| A method-local variable | Local to a call. Use an explicit type or `var` with an initializer. |
+
+Fields accept literal initializers. Use `OnStart` for computed values. Inputs cannot be reassigned. `Restart`, `Pause`, `Fault` and `Wirelink` are reserved built-in sockets. A positive Pause level takes precedence over the toolbar. A rising Restart input restarts the program. Fault is high after a runtime failure and the chip clears its outputs.
+
+The numeric type is a single-precision float. `int`, `double` and `bool` are numeric spellings. Nonzero is true, integer casts truncate and `/` uses numeric division. Numbers pass through the addon's finite-value handling. Large integers such as Unix timestamps can lose precision. Keep Steam IDs as strings. Bare trig functions use degrees and the `Math` and `MathF` trig functions use radians.
+
+Other types are `string`, `Vector2`, `Vector3`, `Vector4`, `Angles`, `Complex`, `Quaternion`, `Matrix` (3×3), `Entity`, `Ranger`, `Wirelink`, `Array` and `Table`. `Graphics` is an input for the Graphics Screen. `Memory` is an alias for Wirelink. `Vector` and `Rotation` name Vector3 and Quaternion. Angle and Vector2 sockets use the existing vector transport. Arrays on legacy array devices carry numeric cells. An E2-to-E2 wire can carry a typed array or table snapshot.
+
+- Statements include `if`/`else`, `while`, `for`, `break`, `continue`, `return`, assignments, arithmetic compound assignments and statement-level `++` and `--`. Use an ordinary method for reusable logic. Functions support forward calls and bounded recursion.
+- Expressions include arithmetic, bit operations, comparisons, short-circuit logic, ternaries, calls, indexing, numeric casts and registered members. `a.Length`, `a.Length()` and `Length(a)` use the same registry. Vector setters such as `SetX` return a value.
+- Array and string brackets are zero-based. Table brackets use a string key or the decimal representation of an integer. Bracket reads of collections return numbers. Use `GetString`, `GetVector`, `GetEntity` and similar typed functions for other values. Collections are flat. Array growth is contiguous. EGP IDs, `FindResult`, matrix rows and the legacy string `Sub` use one-based indices.
+- `Wirelink` brackets access numeric memory. Chips expose cells 0 through 255. Linked legacy devices use their own address conventions. `ReadCell` and `WriteCell` also work. Wiring and world mutations require host permission.
+
+## Events
+
+Declare at least one event. An event returns `void` and may omit its whole parameter list by using empty parentheses. Only the host dispatches events. All events during one fixed step share an operation budget.
+
+| Event | When it runs |
+| --- | --- |
+| `OnStart()` | First running step |
+| `OnInput(string name)` | A field changed since the preceding running step. Use `Rising`, `Falling`, `Changed` or `Delta`. |
+| `OnInterval()` | After the requested `Interval(milliseconds)` delay |
+| `OnTimer(string name)` | Named timer expires. Two arguments create a one-shot timer. With three, zero repetitions means repeat. |
+| `OnUse(Entity player)` | A nearby player uses the chip and the host confirms the eye trace |
+| `OnTouch(Entity other)` | A collider enters a thin trigger around the chip. Up to eight enter events per step. No collision impulse data. |
+| `OnKey(string action)` | A supported creator input action becomes pressed |
+| `OnDamage(float amount)` | Health on the supporting Prop decreases between samples |
+| `OnPlayerConnect(Entity player)`, `OnPlayerDisconnect(Entity player)` | Connections enter or leave a half-second sample. A removed player object may already be invalid. |
+| `OnSpawn(Entity player)`, `OnDeath(Entity player)` | A global Sandbox spawn or death callback was queued. Use the last-death getters inside the handler. |
+| `OnPlayerDamage(Entity player, float amount)` | The player took damage |
+| `OnJump(Entity player)`, `OnLand(Entity player, float distance)` | A player jumped or landed |
+| `OnSignal(string name, float value)` | A queued numeric signal arrives |
+| `OnDataSignal(string name)` | A queued typed message arrives. Read the payload with `dsGetVector()` or another matching getter. |
+| `OnRemote(Entity sender)` | A remote table arrives. Read it with `dsGetTable()`. |
+| `OnFile(string name, float status)`, `OnFileList(string prefix, float status)` | A chip storage request completes |
+| `OnTick()` | End of each running fixed step unless disabled with `RunOnTick(0)` |
+| `OnStop()` | A healthy running program is replaced, restarted or disabled. Cleanup also runs after faults. |
+
+### Counter
+
+```csharp
+[Input] float Button;
+[Input] float Reset;
+[Output] float Count;
+
+void OnInput(string name)
+{
+    if (name == "Button" && Rising(name)) Count++;
+    if (Rising("Reset")) Count = 0;
+}
+```
+
+### Range display
+
+Connect `Display` to the Graphics Screen's `EGP` output. The trace runs along the chip's up axis. The retained circle moves according to distance.
+
+```csharp
+[Input] Graphics Display;
+[Output] float Range;
+
+void OnTick()
+{
+    Ranger hit = Ranger(1024);
+    Range = hit.Distance();
+    Display.egpCircle(1, vec2(256, 256), vec2(230, 230));
+    Display.egpColor(1, vec(10, 45, 38));
+    Display.egpCircle(2, vec2(256, 256 - Range * 0.2f), vec2(10, 10));
+    Display.egpColor(2, vec(70, 255, 140));
+}
+```
+
+## Execution and world access
+
+- The parser generates typed stack instructions. Limits are 16,384 source characters, 4,096 tokens, 3,072 instructions, 48 declared ports, 96 fields, 64 methods, 12 parameters per method, 24 levels of nesting, 24 nested calls and 2,048 operations per host step. A charged API call may consume multiple operations. Quota exhaustion stops execution and reports a line number. An operation budget does not guarantee a frame time.
+- Each string holds up to 1,024 characters. Each array or table holds up to 128 flat entries. Timers are limited to 32. JSON handles flat arrays and objects with strings and numbers. Boolean input maps to numbers. Check `JsonError()`. Nested containers and nulls are unsupported.
+- `FileWrite`, `FileAppend`, `FileLoad` and `FileList` schedule operations in a private store attached to the chip. These are virtual names with up to 16 entries of 1,024 characters each. Check `FileCanWrite` or `FileCanLoad` before queuing. Status 1 means success, −1 means missing and −2 means full. Use `FileRead()` in `OnFile`. The store survives program replacement. Deleting the chip removes its store.
+- Signals, shared variables and remote events are scoped to chips with the same owner. Up to 16 queued messages per chip, 16 data groups and 256 shared variables are supported. Data groups use `dsJoinGroup("team")` then `dsSend("position", "team", Entity().Pos())`. Messages are delivered from a queue. Shared variables live in memory while the group of chips is running.
+- Find queries examine up to 512 rigid bodies and NPCs plus players, return up to 64 objects, have a 0.1 second cooldown and use an 8,192 unit radius limit. Player keys are restricted to creator actions. The finder uses Sandbox names and model paths. Class and player metadata differ from Garry’s Mod.
+- Scripts can apply forces and torque, move, freeze, tint and control gravity on eligible same-owner objects within range. `NpcGoWalk`, `NpcGoRun`, `NpcFace` and `NpcStop` send movement and look requests to eligible NPCs. Actual navigation depends on the NPC schedule and map. Scripts can spawn up to 8 props, 32 holograms, 12 joints and use four sound slots. Spawn models are limited to cube and sphere. The sound allowlist is in [effects.csx](../Assets/swire/e2/effects.csx). Effects and owned spawned objects are cleaned up on replacement, disable or fault.
+- Graphics uses a 512-unit coordinate system on a 256-pixel canvas with 32 retained slots. It supports lines, boxes, rounded boxes, circles, outlines, text, color, size, alpha and order. Box and ellipse rotation uses polygons. Text is centered with a fixed font and a 96-character limit. The screen submits changed frames at most ten times per second.
+
+## Compatibility and verification
+
+The tool follows the [Wiremod tool](https://github.com/wiremod/wire/blob/master/lua/wire/stools/expression2.lua) and [editor workflow](https://github.com/wiremod/wire/blob/master/lua/wire/client/text_editor/wire_expression2_editor.lua). The UI uses native s&box panels. The [comparison table](Expression2-Wiremod.csv) records actual name and argument differences against a snapshot of literal help keys. A matching row cannot establish equivalent behavior or full extension coverage.
+
+Missing features include upstream language support, includes and the Lua extension system, collaborative editing, debugger breakpoints, general HTTP and OS file access, server console commands, full chat interception, unrestricted weapon and NPC control, most damage and ragdoll operations, arbitrary models, full sound and particle control, EGP materials, polygons and parenting, and many legacy overloads. Server policies, engine identifiers and units can differ. The editor supports local files and host-owned uploads. It has no remote code execution API for other players' chips.
+
+Run `python3 Tools/check.py` for asset checks. With this project open and Play stopped, run `python3 Tools/check.py --editor "/path/to/sbox"` for detached runtime tests. The suite dispatches every registered signature with neutral arguments and checks specific behaviors separately. When a new prefab is mounted but missing from the open editor's resource list, the placement tool clones its source in a temporary scene and logs this path. Packaged games use the registered prefab.
+
+In live Play, check that the pointer reaches the panel, typing W and Q edits code, text selects and scrolls, and Escape or switching tools restores movement and the menu. Reopen after restarting the game to check draft recovery. In a two-player session verify ownership rejection, revision conflicts, input isolation, cable updates and cleanup. Check spawning from the Tools and Entities tabs in a freshly loaded package.

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/colorer.prefab",
+  "Title": "Wire Colorer",
+  "Description": "Read RGBA from the surface in front. Raise Fire to tint it with four channels or a vector.",
+  "Category": "Wire/Effects",
+  "__references": [],
+  "__version": 0
+}

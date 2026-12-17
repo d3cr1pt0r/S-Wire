@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/output.prefab",
+  "Title": "Wire Numpad Output",
+  "Description": "Send A to one key on the creator’s matching Wire Numpads. No operating system input is sent.",
+  "Category": "Wire/Controls",
+  "__references": [],
+  "__version": 0
+}

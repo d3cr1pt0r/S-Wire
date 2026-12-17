@@ -1,0 +1,364 @@
+// Use coordinates are computed from the player's eye ray and the oriented chip face.
+public class SWInteractive : SWTextSource, Component.IPressable
+{
+	public bool Held { get; private set; }
+	public bool Looking => _look > 0f;
+	public float CursorX { get; private set; }
+	public float CursorY { get; private set; }
+	public string KeyFace => "1    2    3\n4    5    6\n7    8    9\n*    0    #";
+	Player _user;
+	float _look;
+	float _timeout;
+	float _next;
+	public string KeyAt( float x, float y ) => "123456789*0#".Substring( Math.Clamp( (int)(y * 4f), 0, 3 ) * 3 + Math.Clamp( (int)(x * 3f), 0, 2 ), 1 );
+	public virtual void Touch( float x, float y, bool down ) {}
+	public void Contact( Vector3 point, bool down )
+	{
+		var local = WorldTransform.PointToLocal( point );
+		CursorX = SWMath.Limit( 0.5f - local.y / 18.5f, 0f, 1f );
+		CursorY = SWMath.Limit( 0.5f - (local.x - 0.6f) / 10.4f, 0f, 1f );
+		Touch( CursorX, CursorY, down );
+		Held = down;
+		_timeout = 0.35f;
+	}
+
+	[Rpc.Host]
+	public void UseRequest( Player player, int action )
+	{
+		if ( !player.IsValid() || player.Network.Owner != Rpc.Caller || player.Scene != Scene || !Active ) return;
+		if ( Held && _user.IsValid() && _user != player ) return;
+		if ( action == 0 )
+		{
+			if ( Held ) Touch( CursorX, CursorY, false );
+			Held = false; _user = null;
+			return;
+		}
+		var eye = player.EyeTransform;
+		if ( (WorldPosition - eye.Position).Length > 192f ) return;
+		var trace = Scene.Trace.FromTo( eye.Position, eye.Position + eye.Forward * 192f ).IgnoreGameObjectHierarchy( player.GameObject ).Run();
+		if ( trace.GameObject != GameObject ) return;
+		_look = 0.2f;
+		if ( action == 2 )
+		{
+			if ( Held ) return;
+			var point = WorldTransform.PointToLocal( trace.EndPosition );
+			CursorX = SWMath.Limit( 0.5f - point.y / 18.5f, 0f, 1f );
+			CursorY = SWMath.Limit( 0.5f - (point.x - 0.6f) / 10.4f, 0f, 1f );
+			return;
+		}
+		_user = player;
+		Contact( trace.EndPosition, true );
+	}
+
+	public virtual bool Press( Component.IPressable.Event e ) { UseRequest( e.Source.GetComponentInParent<Player>(), 1 ); return true; }
+	public bool Pressing( Component.IPressable.Event e )
+	{
+		if ( Time.Now >= _next ) { _next = Time.Now + 0.05f; UseRequest( e.Source.GetComponentInParent<Player>(), 1 ); }
+		return true;
+	}
+	public void Look( Component.IPressable.Event e )
+	{
+		if ( this is SWTablet && Time.Now >= _next ) { _next = Time.Now + 0.05f; UseRequest( e.Source.GetComponentInParent<Player>(), 2 ); }
+	}
+	public void Release( Component.IPressable.Event e ) { UseRequest( e.Source.GetComponentInParent<Player>(), 0 ); }
+	public bool CanPress( Component.IPressable.Event e ) => Active;
+	protected override void Step( float dt )
+	{
+		_look -= dt;
+		_timeout -= dt;
+		if ( Held && _timeout <= 0f ) { Touch( CursorX, CursorY, false ); Held = false; _user = null; }
+		base.Step( dt );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Dynamic Button" )]
+public sealed class SWDynamicButton : SWInteractive
+{
+	public override string DeviceName => "Dynamic Button";
+	[Property, ClientEditable] public bool Toggle { get; set; }
+	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
+	[Property, ClientEditable] public float OffValue { get; set; }
+
+	bool _active;
+	public void SetState( float n ) { _active = n > 0f; }
+	public void Flip() { _active = !_active; }
+	public override void Touch( float x, float y, bool down )
+	{
+		if ( !Toggle ) _active = down;
+		else if ( down && !Held ) Flip();
+	}
+	public override float Evaluate( float dt ) => _active ? OnValue : OffValue;
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Set" ) ) SetState( p.Value );
+		if ( p.Pulse( "Toggle" ) ) Flip();
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Lever" )]
+public sealed class SWLever : SWInteractive
+{
+	public override string DeviceName => "Lever";
+	[Property, ClientEditable] public float Minimum { get; set; }
+	[Property, ClientEditable] public float Maximum { get; set; } = 1f;
+	public SWOutput Position { get; set; } = new SWOutput();
+
+	float _value;
+	public void From( float n ) { Minimum = n; }
+	public void To( float n ) { Maximum = n; }
+	public void SetValue( float n ) { _value = n; }
+	public override void Touch( float x, float y, bool down ) { if ( down ) _value = Minimum + (Maximum - Minimum) * x; }
+	public override float Evaluate( float dt )
+	{
+		_value = SWMath.Limit( _value, MathF.Min( Minimum, Maximum ), MathF.Max( Minimum, Maximum ) );
+		Send( Position, _value );
+		return _value;
+	}
+
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		Send( Position, 0f );
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Min" ) ) From( p.Value );
+		if ( p.Number( "Max" ) ) To( p.Value );
+		if ( p.Number( "SetValue" ) ) SetValue( p.Value );
+		p.Output( "Value", Position );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Graphics Tablet" )]
+public sealed class SWTablet : SWInteractive
+{
+	public override string DeviceName => "Graphics Tablet";
+	public SWOutput X { get; set; } = new SWOutput();
+	public SWOutput Y { get; set; } = new SWOutput();
+	public SWOutput Use { get; set; } = new SWOutput();
+	public SWOutput OnScreen { get; set; } = new SWOutput();
+
+	public override float Evaluate( float dt )
+	{
+		Send( X, CursorX ); Send( Y, CursorY );
+		Send( Use, Held ? 1f : 0f ); Send( OnScreen, Looking ? 1f : 0f );
+		return Held ? 1f : 0f;
+	}
+
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		Send( X, 0f );
+		Send( Y, 0f );
+		Send( Use, 0f );
+		Send( OnScreen, 0f );
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		p.Output( "X", X );
+		p.Output( "Y", Y );
+		p.Output( "Use", Use );
+		p.Output( "OnScreen", OnScreen );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Interactive Panel" )]
+public sealed class SWInteractiveProp : SWInteractive
+{
+	public override string DeviceName => "Interactive Panel";
+	public SWOutput Switch1 { get; set; } = new SWOutput();
+	public SWOutput Switch2 { get; set; } = new SWOutput();
+	public SWOutput Knob { get; set; } = new SWOutput();
+
+	bool _a;
+	bool _b;
+	float _level;
+	public override void Touch( float x, float y, bool down )
+	{
+		if ( !down ) return;
+		if ( y > 0.5f ) _level = x;
+		else if ( !Held )
+		{
+			if ( x < 0.5f ) _a = !_a;
+			else _b = !_b;
+		}
+	}
+	public override float Evaluate( float dt )
+	{
+		Send( Switch1, _a ? 1f : 0f ); Send( Switch2, _b ? 1f : 0f ); Send( Knob, _level );
+		return _level;
+	}
+	protected override void OnUpdate() { Show( "SW1     SW2\n< " + SWMath.Format( Reading * 100f ) + " >" ); }
+
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		Send( Switch1, 0f );
+		Send( Switch2, 0f );
+		Send( Knob, 0f );
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		p.Output( "Switch1", Switch1 );
+		p.Output( "Switch2", Switch2 );
+		p.Output( "Knob", Knob );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Keypad" )]
+public sealed class SWKeypad : SWInteractive
+{
+	public override string DeviceName => "Keypad";
+	[Property, ClientEditable] public string Combination { get; set; } = "1234";
+	public SWOutput Valid { get; set; } = new SWOutput();
+	public SWOutput Invalid { get; set; } = new SWOutput();
+
+	string _digits = "";
+	int _result;
+	public void Clear() { _digits = ""; }
+	public override void Touch( float x, float y, bool down )
+	{
+		if ( !down || Held ) return;
+		string key = KeyAt( x, y );
+		if ( key == "#" ) { _result = _digits == Combination ? 1 : -1; Clear(); }
+		else if ( key == "*" ) Clear();
+		else if ( _digits.Length < 16 ) _digits += key;
+	}
+	public override float Evaluate( float dt )
+	{
+		int n = _result; _result = 0;
+		if ( n > 0 ) Valid.Emit( this );
+		if ( n < 0 ) Invalid.Emit( this );
+		return n;
+	}
+	protected override void OnUpdate() { Show( KeyFace ); }
+
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		Send( Valid, 0f );
+		Send( Invalid, 0f );
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Pulse( "Clear" ) ) Clear();
+		p.Output( "Valid", Valid );
+		p.Output( "Invalid", Invalid );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Numpad" )]
+public sealed class SWNumpad : SWInteractive
+{
+	public override string DeviceName => "Numpad";
+	[Property, ClientEditable] public int Channel { get; set; }
+
+	float[] _inputs = new float[10];
+	float[] _signal = new float[10];
+	SWOutput[] _outputs = new SWOutput[10];
+	int _key = -1;
+	public void Push( int key ) { if ( key >= 0 && key < 10 ) _signal[key] = 0.08f; }
+	public override void Touch( float x, float y, bool down )
+	{
+		int key;
+		_key = down && int.TryParse( KeyAt( x, y ), out key ) ? key : -1;
+	}
+	public override float Evaluate( float dt )
+	{
+		for ( int i = 0; i < 10; i++ )
+		{
+			_signal[i] -= dt;
+			Send( _outputs[i], i == _key || _signal[i] > 0f ? 1f : _inputs[i] );
+		}
+		return _key;
+	}
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		for ( int i = 0; i < 10; i++ ) Send( _outputs[i], 0f );
+	}
+	protected override void OnUpdate() { Show( KeyFace ); }
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		for ( int i = 0; i < 10; i++ )
+		{
+			var name = "Key" + i;
+			if ( p.Number( name ) ) _inputs[i] = p.Value;
+			if ( _outputs[i] == null ) _outputs[i] = new SWOutput();
+			p.Output( name, _outputs[i] );
+		}
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Numpad Output" )]
+public sealed class SWKeyOutput : SWNumber
+{
+	public override string DeviceName => "Numpad Output";
+	[Property, ClientEditable] public int Channel { get; set; }
+	[Property, ClientEditable] public int Key { get; set; }
+	public float A { get; set; }
+
+	float _poll;
+	public override float Evaluate( float dt )
+	{
+		if ( A <= 0f ) { _poll = 0f; return 0f; }
+		_poll -= dt;
+		if ( _poll <= 0f )
+		{
+			_poll = 0.04f;
+			foreach ( var pad in Scene.GetAllComponents<SWNumpad>() )
+				if ( pad.Channel == Channel && SharesOwner( pad.GameObject ) ) pad.Push( Key );
+		}
+		return 1f;
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "A" ) ) A = p.Value;
+	}
+}
+
+[Icon( "memory" ), Title( "Wire User" )]
+public sealed class SWUser : SWNumber
+{
+	public override string DeviceName => "User";
+	[Property, ClientEditable] public float Range { get; set; } = 128f;
+
+	bool _fire;
+	float _wait;
+	public void Fire() { _fire = true; }
+	public override float Evaluate( float dt )
+	{
+		_wait -= dt;
+		if ( !_fire ) return 0f;
+		_fire = false;
+		if ( _wait > 0f ) return 0f;
+		_wait = 0.1f;
+		var tr = TraceUp( Range );
+		if ( !tr.GameObject.IsValid() ) return 0f;
+		var target = tr.GameObject.GetComponentInParent<SWInteractive>();
+		if ( !target.IsValid() || !target.Active || target.Held || !target.AcceptsWriteFrom( this ) ) return 0f;
+		// Let the usual contact timeout release it after downstream chips sample the press.
+		target.Contact( tr.EndPosition, true );
+		return 1f;
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Pulse( "Fire" ) ) Fire();
+	}
+}

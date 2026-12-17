@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/data/relay.prefab",
+  "Title": "Wire Relay",
+  "Description": "Route one pair to A and B. Switch selects 1 through 4 or 0 for off.",
+  "Category": "Wire/Data",
+  "__references": [],
+  "__version": 0
+}

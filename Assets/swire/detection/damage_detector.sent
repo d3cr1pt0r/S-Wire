@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/detection/damage_detector.prefab",
+  "Title": "Wire Damage Detector",
+  "Description": "Reports health lost by a mounted or linked prop, with a pulse for each sample.",
+  "Category": "Wire/Detection",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,80 @@
+
+void CheckVehicles( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var seat = new GameObject().AddComponent<BaseChair>();
+			var point = new GameObject().AddComponent<SWExit>();
+			var before = seat.ExitPoints;
+			point.Support = seat.GameObject;
+			point.WorldPosition = Vector3.Up * 120f;
+			t.Near( point.Evaluate( 0.02f ), 1f, "attach seat exit" );
+			t.Near( seat.ExitPoints[0].WorldPosition.z, 124f, "seat exit coordinates" );
+			point.Enable = 0f;
+			point.Evaluate( 0.02f );
+			t.Check( seat.ExitPoints == before, "restore seat exits" );
+			var a = GameObject.Clone( "entities/camera/camera_entity.prefab" ).GetComponent<CameraFeed>();
+			var b = GameObject.Clone( "entities/camera/camera_entity.prefab" ).GetComponent<CameraFeed>();
+			var monitor = GameObject.Clone( "entities/sents/tv/tv.prefab" ).GetComponent<TVEntity>();
+			var selector = new GameObject().AddComponent<SWVideoSwitch>();
+			selector.Support = monitor.GameObject;
+			SWCable.Connect( a, "Video", selector, "A" );
+			SWCable.Connect( b, "Video", selector, "B" );
+			selector.Evaluate( 0.02f );
+			t.Check( monitor.Display == a, "first feed" );
+			selector.Select = 1f;
+			selector.Evaluate( 0.02f );
+			t.Check( monitor.Display == b, "second feed" );
+			var cam = new GameObject().AddComponent<SWCameraControl>();
+			SWCable.Connect( a, "Video", cam, "Camera" );
+			cam.Activated = 1f;
+			cam.PosX = 512f;
+			cam.FOV = 56f;
+			cam.Calculate( 0.02f );
+			t.Near( a.ViewTransform.Position.x, 512f, "align camera lens" );
+			t.Near( a.GetComponent<CameraEntity>().Fov, 56f, "set camera angle" );
+			selector.Enabled = false;
+			t.Check( monitor.Display == null, "detach video switch" );
+			var driver = GameObject.Clone( "prefabs/engine/player.prefab" ).GetComponent<Player>();
+			driver.GameObject.NetworkSpawn( true, Connection.Local );
+			var pod = new GameObject().AddComponent<SWPod>();
+			pod.Support = seat.GameObject;
+			seat.Sit( driver.Controller );
+			t.Check( pod.Evaluate( 0.02f ) == 1f && pod.Driver == driver.Controller, "seat occupied" );
+			var eyes = new GameObject().AddComponent<SWEyePod>();
+			eyes.Support = seat.GameObject;
+			eyes.Evaluate( 0.02f );
+			driver.Controller.EyeAngles = new Angles( 0f, 25f, 0f );
+			eyes.Evaluate( 0.02f );
+			t.Near( eyes.X.Value, 25f, "eye pod yaw change" );
+			seat.Eject( driver.Controller );
+			t.Near( pod.Evaluate( 0.02f ), 0f, "seat vacated" );
+		}
+	}
+	finally { scene.Destroy(); }
+	scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var controller = new GameObject().AddComponent<SWVehicle>();
+			SWCable.Connect( controller, "Vehicle", controller, "Vehicle" );
+			t.Check( controller.Marked == null, "cyclic entity resolves to nothing" );
+			SWCable.Unlink( controller, "Vehicle" );
+			var floor = new GameObject().AddComponent<BoxCollider>();
+			floor.Scale = new Vector3( 3000f, 400f, 8f );
+			floor.WorldPosition = Vector3.Right * 600f - Vector3.Up * 4f;
+			var car = GameObject.Clone( "vehicles/buggy/buggy.prefab" );
+			car.WorldPosition = Vector3.Right * 600f + Vector3.Up * 32f;
+			controller.Support = car;
+			controller.Engine = 1f;
+			controller.Throttle = 1f;
+			for ( int i = 0; i < 50; i++ ) scene.GameTick( 0.02 );
+			t.Check( car.WorldPosition.x > 5f && car.GetComponent<Rigidbody>().Velocity.x > 0f, "empty buggy drives forward" );
+		}
+	}
+	finally { scene.Destroy(); }
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/dynamic_button.prefab",
+  "Title": "Wire Dynamic Button",
+  "Description": "Use to press, hold or toggle. Set drives the state. Configure both numeric levels.",
+  "Category": "Wire/Controls",
+  "__references": [],
+  "__version": 0
+}

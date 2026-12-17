@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/memory/counter.prefab",
+  "Title": "Wire Counter",
+  "Description": "Count rising edges up or down. Reset clears the count.",
+  "Category": "Wire/Memory",
+  "__references": [],
+  "__version": 0
+}

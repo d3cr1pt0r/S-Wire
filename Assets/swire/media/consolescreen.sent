@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/media/consolescreen.prefab",
+  "Title": "Wire Console Screen",
+  "Description": "Address a 30 by 18 text display. Pulse Clk to store Char and CharParam at CharX and CharY.",
+  "Category": "Wire/Media",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/sensors/ranger.prefab",
+  "Title": "Wire Ranger",
+  "Description": "Trace up from the glass or along Direction. Read distance, hit, normal and position.",
+  "Category": "Wire/Sensors",
+  "__references": [],
+  "__version": 0
+}

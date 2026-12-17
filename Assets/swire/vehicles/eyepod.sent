@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/vehicles/eyepod.prefab",
+  "Title": "Wire Eye Pod",
+  "Description": "Read driver yaw and pitch changes. Choose absolute angles or per-step movement.",
+  "Category": "Wire/Vehicles",
+  "__references": [],
+  "__version": 0
+}

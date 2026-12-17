@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/outputs/lcd.prefab",
+  "Title": "Wire Character LCD",
+  "Description": "Two lines of 16 characters. Write ASCII codes with CharAddress, Character and Clk.",
+  "Category": "Wire/Outputs",
+  "__references": [],
+  "__version": 0
+}

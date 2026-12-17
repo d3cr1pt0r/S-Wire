@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/gates/measure.prefab",
+  "Title": "Wire Vector Measure",
+  "Description": "Compare vectors or compute length, distance, dot product or angle.",
+  "Category": "Wire/Gates",
+  "__references": [],
+  "__version": 0
+}

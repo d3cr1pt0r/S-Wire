@@ -1,0 +1,298 @@
+[Icon( "save" ), Title( "Wire Write Port" )]
+public sealed class SWWritePort : SWNumber
+{
+	public SWMemory Memory { get; set; }
+	public float Address { get; set; }
+	public float Data { get; set; }
+	bool _held;
+	bool _success;
+	public override string DeviceName => "Write";
+
+	bool Write()
+	{
+		if ( Memory == null || !Memory.Active ) return false;
+		if ( !Memory.AcceptsWriteFrom( this ) ) return false;
+		return Memory.WriteCell( Address, Data );
+	}
+
+	public void Clk( float value )
+	{
+		_held = value > 0f;
+		if ( _held ) _success = Write();
+	}
+
+	public override float Evaluate( float dt )
+	{
+		bool ok = _held ? Write() : _success;
+		_success = false;
+		return ok ? 1f : 0f;
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Link( "Memory", SWLink.Memory ) ) Memory = p.Source as SWMemory;
+		if ( p.Number( "Address" ) ) Address = p.Value;
+		if ( p.Number( "Data" ) ) Data = p.Value;
+		if ( p.Number( "Clk" ) ) Clk( p.Value );
+	}
+}
+
+[Icon( "swap_horiz" ), Title( "Wire Data Port" )]
+public class SWDataPort : SWMemoryEndpoint
+{
+	public float In0 { get; set; }
+	public float In1 { get; set; }
+	public float In2 { get; set; }
+	public float In3 { get; set; }
+	public float In4 { get; set; }
+	public float In5 { get; set; }
+	public float In6 { get; set; }
+	public float In7 { get; set; }
+	public SWOutput Port0 { get; set; } = new SWOutput();
+	public SWOutput Port1 { get; set; } = new SWOutput();
+	public SWOutput Port2 { get; set; } = new SWOutput();
+	public SWOutput Port3 { get; set; } = new SWOutput();
+	public SWOutput Port4 { get; set; } = new SWOutput();
+	public SWOutput Port5 { get; set; } = new SWOutput();
+	public SWOutput Port6 { get; set; } = new SWOutput();
+	public SWOutput Port7 { get; set; } = new SWOutput();
+	float[] _outgoing = new float[8];
+	public override string DeviceName => "Data";
+	public override float Read( float address )
+	{
+		switch ( (int)MathF.Floor( address ) )
+		{
+			case 0: return In0;
+			case 1: return In1;
+			case 2: return In2;
+			case 3: return In3;
+			case 4: return In4;
+			case 5: return In5;
+			case 6: return In6;
+			case 7: return In7;
+		}
+		return 0f;
+	}
+
+	public override bool WriteCell( float address, float value )
+	{
+		if ( address < 0f || address >= 8f || !float.IsFinite( address ) ) return false;
+		_outgoing[(int)address] = SWMath.Clean( value );
+		return true;
+	}
+
+	protected override void Step( float dt )
+	{
+		base.Step( dt );
+		Send( Port0, _outgoing[0] );
+		Send( Port1, _outgoing[1] );
+		Send( Port2, _outgoing[2] );
+		Send( Port3, _outgoing[3] );
+		Send( Port4, _outgoing[4] );
+		Send( Port5, _outgoing[5] );
+		Send( Port6, _outgoing[6] );
+		Send( Port7, _outgoing[7] );
+	}
+
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		Send( Port0, 0f );
+		Send( Port1, 0f );
+		Send( Port2, 0f );
+		Send( Port3, 0f );
+		Send( Port4, 0f );
+		Send( Port5, 0f );
+		Send( Port6, 0f );
+		Send( Port7, 0f );
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		p.Reference( "Memory" );
+		if ( p.Number( "In0" ) ) In0 = p.Value;
+		if ( p.Number( "In1" ) ) In1 = p.Value;
+		if ( p.Number( "In2" ) ) In2 = p.Value;
+		if ( p.Number( "In3" ) ) In3 = p.Value;
+		if ( p.Number( "In4" ) ) In4 = p.Value;
+		if ( p.Number( "In5" ) ) In5 = p.Value;
+		if ( p.Number( "In6" ) ) In6 = p.Value;
+		if ( p.Number( "In7" ) ) In7 = p.Value;
+		p.Output( "Port0", Port0 );
+		p.Output( "Port1", Port1 );
+		p.Output( "Port2", Port2 );
+		p.Output( "Port3", Port3 );
+		p.Output( "Port4", Port4 );
+		p.Output( "Port5", Port5 );
+		p.Output( "Port6", Port6 );
+		p.Output( "Port7", Port7 );
+	}
+}
+
+[Icon( "alt_route" ), Title( "Wire Relay" )]
+public sealed class SWRelay : SWDevice
+{
+	public float Switch { get; set; }
+	public float A1 { get; set; }
+	public float B1 { get; set; }
+	public float A2 { get; set; }
+	public float B2 { get; set; }
+	public float A3 { get; set; }
+	public float B3 { get; set; }
+	public float A4 { get; set; }
+	public float B4 { get; set; }
+	public SWOutput A { get; set; } = new SWOutput();
+	public SWOutput B { get; set; } = new SWOutput();
+	public override string DeviceName => "Relay";
+	protected override void Step( float dt )
+	{
+		switch ( (int)MathF.Abs( Switch ) )
+		{
+			case 1: Send( A, A1 ); Send( B, B1 ); break;
+			case 2: Send( A, A2 ); Send( B, B2 ); break;
+			case 3: Send( A, A3 ); Send( B, B3 ); break;
+			case 4: Send( A, A4 ); Send( B, B4 ); break;
+			default: ReleaseOutputs(); break;
+		}
+	}
+	protected override void ReleaseOutputs() { Send( A, 0f ); Send( B, 0f ); }
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Switch" ) ) Switch = p.Value;
+		if ( p.Number( "A1" ) ) A1 = p.Value;
+		if ( p.Number( "B1" ) ) B1 = p.Value;
+		if ( p.Number( "A2" ) ) A2 = p.Value;
+		if ( p.Number( "B2" ) ) B2 = p.Value;
+		if ( p.Number( "A3" ) ) A3 = p.Value;
+		if ( p.Number( "B3" ) ) B3 = p.Value;
+		if ( p.Number( "A4" ) ) A4 = p.Value;
+		if ( p.Number( "B4" ) ) B4 = p.Value;
+		p.Output( "A", A );
+		p.Output( "B", B );
+	}
+}
+
+[Icon( "functions" ), Title( "Wire Quadratic" )]
+public sealed class SWQuadratic : SWDevice
+{
+	public float A { get; set; }
+	public float B { get; set; }
+	public float C { get; set; }
+	public SWOutput Pos { get; set; } = new SWOutput();
+	public SWOutput Neg { get; set; } = new SWOutput();
+	public SWOutput Valid { get; set; } = new SWOutput();
+	public override string DeviceName => "Quadratic";
+	protected override void Step( float dt )
+	{
+		float d = B * B - 4f * A * C;
+		if ( d < 0f || A == 0f ) { ReleaseOutputs(); return; }
+		float root = MathF.Sqrt( d );
+		Send( Pos, (-B + root) / (2f * A) );
+		Send( Neg, (-B - root) / (2f * A) );
+		Send( Valid, 1f );
+	}
+	protected override void ReleaseOutputs() { Send( Pos, 0f ); Send( Neg, 0f ); Send( Valid, 0f ); }
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "A" ) ) A = p.Value;
+		if ( p.Number( "B" ) ) B = p.Value;
+		if ( p.Number( "C" ) ) C = p.Value;
+		p.Output( "Pos", Pos );
+		p.Output( "Neg", Neg );
+		p.Output( "Valid", Valid );
+	}
+}
+
+[Icon( "straighten" ), Title( "Wire Unit Converter" )]
+public sealed class SWUnits : SWNumber
+{
+	[Property, ClientEditable] public string From { get; set; } = "in";
+	[Property, ClientEditable] public string To { get; set; } = "m";
+	public SWTextSource FromUnit { get; set; }
+	public SWTextSource ToUnit { get; set; }
+	public float Value { get; set; }
+	public override string DeviceName => "Convert";
+	string _from;
+	string _to;
+	float _factor;
+
+	float LengthFactor( string u )
+	{
+		switch ( u )
+		{
+			case "u": return 1f / 0.75f;
+			case "in": return 1f;
+			case "ft": return 1f / 12f;
+			case "yd": return 1f / 36f;
+			case "mi": return 1f / 63360f;
+			case "nmi": return 0.0254f / 1852f;
+			case "mm": return 25.4f;
+			case "cm": return 2.54f;
+			case "dm": return 0.254f;
+			case "m": return 0.0254f;
+			case "km": return 0.0000254f;
+		}
+		return 0f;
+	}
+
+	float MassFactor( string u )
+	{
+		switch ( u )
+		{
+			case "g": return 1000f;
+			case "kg": return 1f;
+			case "t": return 0.001f;
+			case "oz": return 1f / 0.028349523125f;
+			case "lb": return 1f / 0.45359237f;
+		}
+		return 0f;
+	}
+
+	float SpeedFactor( string u )
+	{
+		if ( u == "mph" ) return 3600f / 63360f;
+		if ( u == "knots" ) return 3600f * 0.0254f / 1852f;
+		if ( u == "mach" ) return 0.0254f / 295f;
+		if ( u == null || u.Length < 3 ) return 0f;
+		float scale = LengthFactor( u.Substring( 0, u.Length - 2 ) );
+		if ( u.EndsWith( "/s" ) ) return scale;
+		if ( u.EndsWith( "/m" ) ) return scale * 60f;
+		if ( u.EndsWith( "/h" ) ) return scale * 3600f;
+		return 0f;
+	}
+
+	public float Factor( string from, string to )
+	{
+		if ( LengthFactor( from ) > 0f ) return LengthFactor( to ) / LengthFactor( from );
+		if ( MassFactor( from ) > 0f ) return MassFactor( to ) / MassFactor( from );
+		if ( SpeedFactor( from ) > 0f ) return SpeedFactor( to ) / SpeedFactor( from );
+		return 0f;
+	}
+
+	public override float Evaluate( float dt )
+	{
+		string from = FromUnit != null && FromUnit.Active ? FromUnit.Text : From;
+		string to = ToUnit != null && ToUnit.Active ? ToUnit.Text : To;
+		if ( from != _from || to != _to )
+		{
+			_from = from;
+			_to = to;
+			_factor = Factor( from, to );
+		}
+		return Value * _factor;
+	}
+
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Link( "FromUnit", SWLink.Text ) ) FromUnit = p.Source as SWTextSource;
+		if ( p.Link( "ToUnit", SWLink.Text ) ) ToUnit = p.Source as SWTextSource;
+		if ( p.Number( "Value" ) ) Value = p.Value;
+	}
+}

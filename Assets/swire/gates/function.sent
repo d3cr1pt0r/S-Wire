@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/gates/function.prefab",
+  "Title": "Wire Function",
+  "Description": "Choose a single-input math or trigonometric operation.",
+  "Category": "Wire/Gates",
+  "__references": [],
+  "__version": 0
+}

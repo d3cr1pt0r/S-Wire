@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/gates/not.prefab",
+  "Title": "Wire NOT",
+  "Description": "Outputs one when A is zero or negative.",
+  "Category": "Wire/Gates",
+  "__references": [],
+  "__version": 0
+}

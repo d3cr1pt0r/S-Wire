@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/trail.prefab",
+  "Title": "Wire Trail",
+  "Description": "Set enables a fading trail. Length is in seconds. Width and RGBA are adjustable.",
+  "Category": "Wire/Effects",
+  "__references": [],
+  "__version": 0
+}

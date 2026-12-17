@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/keyboard.prefab",
+  "Title": "Wire Keyboard",
+  "Description": "Use to type into a dedicated field. String updates live. Key gives the last character code. Enter submits.",
+  "Category": "Wire/Controls",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/sensors/probe.prefab",
+  "Title": "Wire Entity Probe",
+  "Description": "Inspect the object under a Ranger. Read mass, frozen state and a vector property.",
+  "Category": "Wire/Sensors",
+  "__references": [],
+  "__version": 0
+}

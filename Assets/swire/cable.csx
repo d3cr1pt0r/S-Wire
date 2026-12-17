@@ -1,0 +1,167 @@
+// Visuals are reconstructed locally from the saved endpoints and bend anchors.
+public sealed class SWLine
+{
+	LineRenderer _line;
+	public void Draw( Vector3 start, Vector3 end, List<GameObject> anchors, List<Vector3> offsets, Color tint, float width )
+	{
+		if ( !_line.IsValid() )
+		{
+			var obj = new GameObject( true, "Wire cable" );
+			obj.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
+			obj.NetworkMode = NetworkMode.Never;
+			_line = obj.AddComponent<LineRenderer>();
+			_line.UseVectorPoints = true;
+			_line.VectorPoints = new List<Vector3>();
+			_line.Face = SceneLineObject.FaceMode.Cylinder;
+			_line.CylinderSegments = 6;
+			_line.Width = width;
+			_line.Color = tint;
+			_line.Opaque = true;
+			_line.Lighting = false;
+			_line.CastShadows = false;
+		}
+		var points = _line.VectorPoints;
+		points.Clear();
+		points.Add( start );
+		for ( int i = 0; i < anchors.Count && i < offsets.Count; i++ )
+		{
+			var a = anchors[i];
+			if ( a.IsValid() ) points.Add( a.WorldTransform.PointToWorld( offsets[i] ) );
+		}
+		points.Add( end );
+	}
+
+	public void Clear()
+	{
+		if ( _line.IsValid() ) _line.GameObject.Destroy();
+		_line = null;
+	}
+}
+
+[Title( "Wire Cable" ), Icon( "cable" )]
+public sealed class SWCable : Component
+{
+	[Property, Hide] public Component Source { get; set; }
+	[Property, Hide] public Component Target { get; set; }
+	[Property, Hide] public string Output { get; set; }
+	[Property, Hide] public string InputName { get; set; }
+	[Property, Hide] public Vector3 From { get; set; }
+	[Property, Hide] public Vector3 To { get; set; }
+	[Property, Hide] public Color Tint { get; set; } = new Color( 0.1f, 0.65f, 1f );
+	[Property, Hide] public float Width { get; set; } = 0.45f;
+	[Property, Hide] public List<GameObject> Anchors { get; set; } = new List<GameObject>();
+	[Property, Hide] public List<Vector3> Offsets { get; set; } = new List<Vector3>();
+
+	SWPin _input;
+	SWPorts _delivery = new SWPorts();
+	SWOutput _output;
+	bool _down;
+	SWLine _line = new SWLine();
+
+	public static SWCable At( Component target, string input )
+	{
+		if ( !target.IsValid() ) return null;
+		foreach ( var cable in target.GameObject.GetComponents<SWCable>() )
+			if ( cable.Enabled && cable.Target == target && cable.InputName == input ) return cable;
+		return null;
+	}
+
+	public static bool Unlink( Component target, string input )
+	{
+		var old = At( target, input );
+		if ( old == null ) return false;
+		old.Enabled = false;
+		old.Destroy();
+		return true;
+	}
+
+	public static SWCable Connect( Component source, string output, Component target, string input )
+	{
+		if ( !Networking.IsHost || !source.IsValid() || !target.IsValid() || source.Scene != target.Scene ) return null;
+		var pin = SWPorts.Find( target, input, false );
+		if ( pin == null || !pin.Compatible( SWPorts.Find( source, output, true ), source ) ) return null;
+		Unlink( target, input );
+		var cable = target.GameObject.AddComponent<SWCable>( false );
+		cable.Source = source;
+		cable.Target = target;
+		cable.Output = output;
+		cable.InputName = input;
+		cable.Enabled = true;
+		return cable;
+	}
+
+	void Bind()
+	{
+		if ( _input != null || !Source.IsValid() || !Target.IsValid() || Target.GameObject != GameObject ) return;
+		var pin = SWPorts.Find( Target, InputName, false );
+		var output = SWPorts.Find( Source, Output, true );
+		if ( pin == null || !pin.Compatible( output, Source ) ) return;
+		_input = pin;
+		if ( output.Reference ) _delivery.Deliver( Target, pin, 0f, false, output.Provider ?? Source );
+		else if ( output.Port != null )
+		{
+			_output = output.Port;
+			_output.Connections.Add( this );
+			Deliver( _output.Value );
+		}
+	}
+
+	protected override void OnEnabled()
+	{
+		if ( Networking.IsHost ) Bind();
+	}
+
+	public void Deliver( float value )
+	{
+		if ( _input == null || !Target.IsValid() || !Target.Active ) return;
+		bool down = value > 0.5f;
+		_delivery.Deliver( Target, _input, value, down && !_down, null );
+		_down = down;
+	}
+
+	protected override void OnFixedUpdate()
+	{
+		if ( !Networking.IsHost ) return;
+		if ( !Source.IsValid() || !Target.IsValid() )
+		{
+			Enabled = false;
+			Destroy();
+			return;
+		}
+		if ( _input == null ) Bind();
+		var button = Source as ButtonEntity;
+		if ( button != null ) Deliver( button.Active && button.IsPressed ? 1f : 0f );
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( !Source.IsValid() || !Target.IsValid() ) { _line.Clear(); return; }
+		_line.Draw( Target.WorldTransform.PointToWorld( To ), Source.WorldTransform.PointToWorld( From ), Anchors, Offsets, Tint, Width );
+	}
+
+	public void Rebind()
+	{
+		if ( !Networking.IsHost || !Active ) return;
+		Detach();
+		Bind();
+		if ( _input == null ) { Enabled = false; Destroy(); }
+	}
+
+	protected override void OnDisabled()
+	{
+		_line.Clear();
+		Detach();
+	}
+
+	void Detach()
+	{
+		if ( _output != null ) _output.Connections.Remove( this );
+		if ( _input != null && Target.IsValid() )
+		{
+			_delivery.Deliver( Target, _input, 0f, false, null );
+		}
+		_output = null;
+		_input = null;
+		_down = false;
+	}
+}

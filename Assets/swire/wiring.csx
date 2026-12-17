@@ -1,0 +1,359 @@
+// Like wire_adv, select the receiving input before picking the sending device.
+// Selection and the loose end are local. Only the host changes the actual cables.
+public sealed class SWSocket
+{
+	public Component Device;
+	public SWPin Pin;
+	public Vector3 Point;
+	public string DeviceLabel()
+	{
+		var chip = Device as SWDevice;
+		return chip == null ? Device.GameObject.Name : chip.SignalDisplayName;
+	}
+	public string Label() => DeviceLabel() + " / " + Pin.Name;
+}
+
+public enum SWStage { Input, Source, Output }
+
+[Title( "Wiring Tool" ), Group( "Wire" ), Icon( "cable" )]
+public sealed class SWWiringTool : ToolMode
+{
+	[Property, Title( "Cable color" )] public Color Tint { get; set; } = new Color( 0.1f, 0.65f, 1f );
+	[Property, Range( 0.1f, 3f ), Title( "Cable width" )] public float Width { get; set; } = 0.45f;
+	public SWStage Stage { get; private set; }
+	public int SelectedCount => _selected.Count;
+	public int BendCount => _anchors.Count;
+	public string SelectedPort => Current == null ? "" : Current.Pin.Name;
+	List<SWSocket> _selected = new List<SWSocket>();
+	List<SWSocket> _inputs = new List<SWSocket>();
+	List<SWSocket> _outputs = new List<SWSocket>();
+	List<GameObject> _anchors = new List<GameObject>();
+	List<Vector3> _offsets = new List<Vector3>();
+	SWLine _preview = new SWLine();
+	SWPortHud _hud = new SWPortHud();
+	GameObject _focus;
+	SWDevice _dynamic;
+	string _schema;
+	int _index;
+	int _outputIndex;
+	SWSocket Current => Stage == SWStage.Output ? Output : Receiver;
+	SWSocket Receiver => _inputs.Count == 0 ? null : _inputs[_index];
+	SWSocket Output => _outputs.Count == 0 ? null : _outputs[_outputIndex];
+	string _info = "Aim at the receiving chip";
+	string _screen = "Wire";
+
+	public override string Description => _info;
+	protected override string ToolgunScreenText => _screen;
+	public override string PrimaryAction => Stage == SWStage.Input ? "Select input" : (Stage == SWStage.Source ? "Choose source" : "Connect output");
+	public override string SecondaryAction => Stage == SWStage.Source ? "Add bend" : "Next port or scroll";
+	public override string ReloadAction => Stage == SWStage.Input && _selected.Count == 0 ? "Unlink" : "Cancel";
+	public override string MenuAction => Stage == SWStage.Source && BendCount > 0 ? "Undo bend" : null;
+
+	void AddPins( Component device )
+	{
+		if ( !device.IsValid() || !device.Active ) return;
+		var ports = SWPorts.For( device );
+		if ( ports == null ) return;
+		foreach ( var pin in ports.Inputs )
+		{
+			var socket = new SWSocket();
+			socket.Device = device;
+			socket.Pin = pin;
+			_inputs.Add( socket );
+		}
+		foreach ( var pin in ports.Outputs )
+		{
+			var socket = new SWSocket();
+			socket.Device = device;
+			socket.Pin = pin;
+			_outputs.Add( socket );
+		}
+	}
+
+	string CurrentSchema() => _dynamic.IsValid() && _dynamic is SW2Chip chip ? chip.Schema : "";
+
+	public void Focus( GameObject obj )
+	{
+		if ( Stage == SWStage.Output ) return;
+		if ( obj == _focus && obj.IsValid() && (!_dynamic.IsValid() || CurrentSchema() == _schema) ) return;
+		_dynamic = obj.IsValid() ? obj.GetComponentInParent<SW2Chip>() : null;
+		_schema = CurrentSchema();
+		_focus = obj;
+		_index = 0;
+		_outputIndex = 0;
+		_inputs.Clear();
+		_outputs.Clear();
+		if ( !obj.IsValid() ) return;
+		var chip = obj.GetComponentInParent<SWDevice>();
+		if ( chip != null )
+		{
+			foreach ( var device in chip.GameObject.GetComponentsInChildren<SWDevice>() ) AddPins( device );
+		}
+		else
+		{
+			foreach ( var component in obj.GetComponents<Component>() ) AddPins( component );
+		}
+	}
+
+	public void Cycle( int direction )
+	{
+		if ( Stage == SWStage.Input && _inputs.Count > 0 ) _index = (_index + _inputs.Count + direction) % _inputs.Count;
+		if ( Stage == SWStage.Output && _outputs.Count > 0 ) _outputIndex = (_outputIndex + _outputs.Count + direction) % _outputs.Count;
+	}
+
+	void Select( SWSocket socket, Vector3 hit )
+	{
+		if ( socket == null || _selected.Count >= 16 ) return;
+		foreach ( var other in _selected )
+			if ( other.Device == socket.Device && other.Pin.Name == socket.Pin.Name ) return;
+		var pick = new SWSocket();
+		pick.Device = socket.Device;
+		pick.Pin = socket.Pin;
+		pick.Point = socket.Device.WorldTransform.PointToLocal( hit );
+		_selected.Add( pick );
+	}
+
+	public void PickInput( Vector3 hit, bool multiple, bool all )
+	{
+		if ( Stage != SWStage.Input ) return;
+		if ( all ) { foreach ( var item in _inputs ) Select( item, hit ); }
+		else Select( Receiver, hit );
+		if ( multiple ) Cycle( 1 );
+		else FinishInputs();
+	}
+
+	public void FinishInputs()
+	{
+		if ( Stage == SWStage.Input && _selected.Count > 0 ) Stage = SWStage.Source;
+	}
+
+	public void Bend( GameObject obj, Vector3 point )
+	{
+		if ( Stage != SWStage.Source || !obj.IsValid() || _anchors.Count >= 8 ) return;
+		_anchors.Add( obj );
+		_offsets.Add( obj.WorldTransform.PointToLocal( point ) );
+	}
+
+	public void UndoBend()
+	{
+		if ( _anchors.Count == 0 ) return;
+		_anchors.RemoveAt( _anchors.Count - 1 );
+		_offsets.RemoveAt( _offsets.Count - 1 );
+	}
+
+	int Preferred( SWSocket receiver, bool strict )
+	{
+		int first = -1;
+		int matches = 0;
+		for ( int i = 0; i < _outputs.Count; i++ )
+		{
+			var output = _outputs[i];
+			if ( !receiver.Pin.Compatible( output.Pin, output.Device ) ) continue;
+			if ( output.Pin.Name == receiver.Pin.Name ) return i;
+			if ( first == -1 ) first = i;
+			matches++;
+		}
+		return strict && matches != 1 ? -1 : first;
+	}
+
+	int PreferredOutput()
+	{
+		foreach ( var item in _selected )
+		{
+			int match = Preferred( item, false );
+			if ( match >= 0 ) return match;
+		}
+		return -1;
+	}
+
+	public bool PickSource( Vector3 hit )
+	{
+		if ( Stage != SWStage.Source ) return false;
+		int match = PreferredOutput();
+		if ( match < 0 ) return false;
+		_outputIndex = match;
+		foreach ( var item in _outputs ) item.Point = item.Device.WorldTransform.PointToLocal( hit );
+		Stage = SWStage.Output;
+		return true;
+	}
+
+	public void Cancel()
+	{
+		Stage = SWStage.Input;
+		_selected.Clear();
+		_anchors.Clear();
+		_offsets.Clear();
+		_preview.Clear();
+		_hud.Hide();
+		_screen = "Wire";
+		_info = "Aim at the receiving chip";
+	}
+
+	protected override void OnDisabled()
+	{
+		Cancel();
+		_hud.Clear();
+		Focus( null );
+		base.OnDisabled();
+	}
+
+	bool Allowed( Component endpoint, Vector3 local )
+	{
+		if ( !endpoint.IsValid() || !endpoint.Active || endpoint.Scene != Scene || !CanTarget( endpoint.GameObject ) ) return false;
+		if ( endpoint.GetComponentInParent<Player>() != null ) return false;
+		var world = endpoint.WorldTransform.PointToWorld( local );
+		return (world - Player.EyeTransform.Position).Length <= 4096f;
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void ConnectRequest( Component source, string output, Vector3 from, Component target, string input, Vector3 to,
+		GameObject[] anchors, Vector3[] offsets, float width, Color tint )
+	{
+		if ( !Networking.IsHost || !Active || !Player.IsValid() ) return;
+		if ( !Allowed( source, from ) || !Allowed( target, to ) ) return;
+		if ( anchors == null || offsets == null || anchors.Length != offsets.Length || anchors.Length > 8 ) return;
+		if ( !(width >= 0.1f && width <= 3f) ) return;
+		for ( int i = 0; i < anchors.Length; i++ )
+		{
+			var obj = anchors[i];
+			if ( !obj.IsValid() || obj.Scene != Scene || !CanTarget( obj ) || obj.GetComponentInParent<Player>() != null ) return;
+			if ( !((obj.WorldTransform.PointToWorld( offsets[i] ) - Player.EyeTransform.Position).Length <= 4096f) ) return;
+		}
+		if ( !FireToolAction( ToolInput.Primary, true ) ) return;
+		var cable = SWCable.Connect( source, output, target, input );
+		if ( cable == null ) return;
+		cable.From = from;
+		cable.To = to;
+		cable.Width = width;
+		cable.Tint = tint;
+		for ( int i = 0; i < anchors.Length; i++ )
+		{
+			cable.Anchors.Add( anchors[i] );
+			cable.Offsets.Add( offsets[i] );
+		}
+		target.GameObject.Network.Refresh();
+		FirePostToolAction( ToolInput.Primary );
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void UnlinkRequest( Component target, string input )
+	{
+		if ( !Networking.IsHost || !Active || !Player.IsValid() || !Allowed( target, Vector3.Zero ) ) return;
+		if ( !FireToolAction( ToolInput.Reload, true ) || !SWCable.Unlink( target, input ) ) return;
+		target.GameObject.Network.Refresh();
+		FirePostToolAction( ToolInput.Reload );
+	}
+
+	public void Complete( bool automatic )
+	{
+		if ( Stage != SWStage.Output || Output == null ) return;
+		int count = 0;
+		foreach ( var item in _selected )
+		{
+			int index = automatic ? Preferred( item, true ) : _outputIndex;
+			if ( index < 0 ) continue;
+			var output = _outputs[index];
+			if ( !item.Pin.Compatible( output.Pin, output.Device ) ) continue;
+			ConnectRequest( output.Device, output.Pin.Name, output.Point, item.Device, item.Pin.Name, item.Point,
+				_anchors.ToArray(), _offsets.ToArray(), Width, Tint );
+			count++;
+		}
+		if ( count > 0 ) Cancel();
+	}
+
+	void Readout()
+	{
+		if ( Stage == SWStage.Input )
+		{
+			IsValidState = Receiver != null;
+			_screen = IsValidState ? "IN " + Receiver.Pin.Name : "Wire";
+			_info = _outputs.Count > 0 ? "Output only. Select an input first" : "Aim at the receiving chip";
+			if ( !IsValidState ) return;
+			var cable = SWCable.At( Receiver.Device, Receiver.Pin.Name );
+			_info = "IN " + (_index + 1) + "/" + _inputs.Count + "  " + Receiver.Label();
+			if ( cable != null && cable.Source.IsValid() ) _info += "  ←  " + cable.Source.GameObject.Name + " / " + cable.Output;
+			if ( SelectedCount > 0 ) _info += "  ·  " + SelectedCount + " selected";
+			return;
+		}
+
+		if ( Stage == SWStage.Source )
+		{
+			IsValidState = PreferredOutput() >= 0;
+			_screen = _selected[0].Pin.Name + " <- ?";
+			_info = "To " + _selected[0].Label() + (SelectedCount > 1 ? "  +" + (SelectedCount - 1) : "");
+			if ( _outputs.Count > 0 && !IsValidState ) _info += "  ·  Incompatible";
+			else if ( _outputs.Count > 0 ) _info += "  ←  " + _outputs[0].Device.GameObject.Name;
+			return;
+		}
+
+		IsValidState = false;
+		foreach ( var pick in _selected ) if ( pick.Pin.Compatible( Output.Pin, Output.Device ) ) IsValidState = true;
+		_screen = "OUT " + Output.Pin.Name;
+		_info = "OUT " + (_outputIndex + 1) + "/" + _outputs.Count + "  " + Output.Label();
+		if ( !IsValidState ) _info += "  ·  Incompatible";
+	}
+
+	void ShowPorts()
+	{
+		int output = Stage == SWStage.Output ? _outputIndex : PreferredOutput();
+		_hud.Update( Scene.Camera, Stage, _inputs, _index, _outputs, output, _selected );
+	}
+
+	public override void OnControl()
+	{
+		foreach ( var item in _selected )
+		{
+			if ( !item.Device.IsValid() || !item.Device.Active ) { Cancel(); return; }
+		}
+		if ( Stage == SWStage.Output && (!_focus.IsValid() || !Output.Device.IsValid() || !Output.Device.Active) ) { Cancel(); return; }
+		var hit = TraceSelect();
+		bool valid = hit.IsValid() && !hit.IsPlayer;
+		Focus( valid ? hit.GameObject : null );
+		bool shift = Input.Down( "run" );
+		bool alt = Input.Down( "walk" );
+		if ( !shift ) FinishInputs();
+		if ( Input.Pressed( "reload" ) )
+		{
+			if ( Stage == SWStage.Input && SelectedCount == 0 && Receiver != null )
+			{
+				if ( alt ) { foreach ( var item in _inputs ) UnlinkRequest( item.Device, item.Pin.Name ); }
+				else UnlinkRequest( Receiver.Device, Receiver.Pin.Name );
+			}
+			Cancel();
+			Readout();
+			ShowPorts();
+			return;
+		}
+		float wheel = Input.MouseWheel.y;
+		if ( wheel != 0f && (Stage == SWStage.Output || (Stage == SWStage.Input && Receiver != null)) )
+		{
+			Cycle( wheel < 0f ? 1 : -1 );
+			Sandbox.Inventory.ConsumeMouseWheel();
+		}
+		var end = Player.EyeTransform.Position + Player.EyeTransform.Forward * 128f;
+		if ( valid ) end = hit.WorldPosition() + hit.WorldTransform().Forward * (Width * 0.5f + 0.05f);
+		if ( Input.Pressed( "attack2" ) )
+		{
+			if ( Stage == SWStage.Source && valid ) Bend( hit.GameObject, end );
+			else Cycle( 1 );
+		}
+		if ( Input.Pressed( "ToolMenu" ) && Stage == SWStage.Source ) UndoBend();
+		Readout();
+		if ( Input.Pressed( "attack1" ) && (IsValidState || (alt && Stage == SWStage.Output)) )
+		{
+			if ( Stage == SWStage.Input ) PickInput( end, shift, alt );
+			else if ( Stage == SWStage.Source )
+			{
+				if ( PickSource( end ) && (_outputs.Count == 1 || alt) ) Complete( alt );
+			}
+			else Complete( alt );
+			if ( valid ) ShootEffects( hit );
+			Readout();
+		}
+		ShowPorts();
+		if ( SelectedCount == 0 ) return;
+		if ( Stage == SWStage.Output ) end = Output.Device.WorldTransform.PointToWorld( Output.Point );
+		var first = _selected[0];
+		_preview.Draw( first.Device.WorldTransform.PointToWorld( first.Point ), end, _anchors, _offsets, Tint, Width );
+	}
+}

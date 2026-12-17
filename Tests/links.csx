@@ -1,0 +1,160 @@
+void CheckLinks( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var obj = new GameObject();
+			var gps = obj.AddComponent<SWGps>();
+			var ranger = obj.AddComponent<SWRanger>();
+			var vec = obj.AddComponent<SWVectorGate>();
+			SWCable.Connect( gps, "Position", vec, "A" );
+			obj.WorldPosition = new Vector3( 0, 0, 10 );
+			gps.Store();
+
+			var writer = obj.AddComponent<SWWritePort>();
+			var reader = obj.AddComponent<SWReadPort>();
+			var memory = obj.AddComponent<SWRam>();
+			SWCable.Connect( memory, "Memory", writer, "Memory" );
+			SWCable.Connect( memory, "Memory", reader, "Memory" );
+			writer.Address = 8f;
+			writer.Data = 22f;
+			reader.Address = 8f;
+			writer.Clk( 1f );
+			writer.Clk( 0f );
+
+			var tx = new GameObject().AddComponent<SWRadio>();
+			var rx = obj.AddComponent<SWRadio>();
+			tx.Transmit = true;
+			tx.InA = 42f;
+			var display = obj.AddComponent<SWScreen>();
+			SWCable.Connect( rx, "A", display, "A" );
+			var temporary = new GameObject().AddComponent<SWValue>();
+			temporary.Value = 23f;
+			SWCable.Connect( temporary, "Out", display, "B" );
+
+			var digital = GameObject.Clone( "swire/outputs/digital.prefab" ).GetComponent<SWDigital>();
+			var lcd = GameObject.Clone( "swire/outputs/lcd.prefab" ).GetComponent<SWLcd>();
+			digital.WorldPosition = new Vector3( 100, 0, 10 );
+			lcd.WorldPosition = new Vector3( 200, 0, 10 );
+			var text = obj.AddComponent<SWText>();
+			var message = obj.AddComponent<SWTextScreen>();
+			text.Literal = "Test";
+			SWCable.Connect( text, "String", message, "Source" );
+			var data = obj.AddComponent<SWDataPort>();
+			data.In3 = 9f;
+			var weight = GameObject.Clone( "swire/physics/weight.prefab" ).GetComponent<SWWeight>();
+			weight.WorldPosition = new Vector3( 300, 0, 10 );
+			weight.Mass = 17f;
+			var thruster = GameObject.Clone( "swire/physics/vthruster.prefab" ).GetComponent<SWVectorThruster>();
+			thruster.WorldPosition = new Vector3( 400, 0, 10 );
+			thruster.X = 1f;
+			thruster.Mul = 0.1f;
+			var freezer = GameObject.Clone( "swire/physics/freezer.prefab" ).GetComponent<SWFreezer>();
+			freezer.WorldPosition = new Vector3( 500, 0, 10 );
+			var decoder = GameObject.Clone( "swire/gates/decoder.prefab" ).GetComponent<SWDecoder>();
+			decoder.WorldPosition = new Vector3( 600, 0, 10 );
+			decoder.Digit = 8f;
+			var inverter = obj.AddComponent<SWFunction>();
+			inverter.Operation = SWUnaryOp.Not;
+			SWCable.Connect( inverter, "Out", inverter, "A" );
+
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Near( gps.Sample.z, 10f, "GPS position" );
+			t.Near( vec.Sample.z, 10f, "GPS to vector" );
+			t.Near( ranger.Sample.z, 1034f, "ranger miss" );
+			t.Near( reader.Reading, 22f, "write port to read port" );
+			t.Near( display.A, 42f, "radio received" );
+			t.Near( display.B, 23f, "second driver" );
+			t.Check( message.Content == "Test", "text link" );
+			t.Near( data.Read( 3f ), 9f, "addressed input" );
+			t.Near( weight.Body.Mass, 17f, "mass assignment" );
+			t.Check( thruster.Body.Velocity.x > 0f, "thrust" );
+			t.Check( decoder.Frame[237] == 'P' && decoder.Mask() == 127, "display eight" );
+			decoder.Clear = 1f;
+			t.Check( inverter.A == 0f || inverter.A == 1f, "feedback remained finite" );
+			freezer.Freeze( 1f );
+			t.Check( !freezer.Body.MotionEnabled, "freeze" );
+			freezer.Enabled = false;
+			t.Check( freezer.Body.MotionEnabled, "disabling releases own freeze" );
+			var bus = obj.AddComponent<SWAddressBus>();
+			var bank = obj.AddComponent<SWRam>();
+			SWCable.Connect( memory, "Memory", bus, "Memory1" );
+			SWCable.Connect( bank, "Memory", bus, "Memory2" );
+			bus.Start2 = 8;
+			bus.Offset2 = 11;
+			bus.Size2 = 2;
+			t.Near( bus.Read( 8f ), 22f, "first matching bank wins" );
+			SWCable.Connect( bus, "Memory", writer, "Memory" );
+			writer.Data = 73f;
+			writer.Clk( 1f ); writer.Clk( 0f );
+			t.Near( memory.Read( 8f ), 73f, "overlap first bank" );
+			t.Near( bank.Read( 11f ), 73f, "overlap second bank with offset" );
+			bus.WriteCell( 10f, 4f );
+			t.Near( bank.Read( 13f ), 0f, "end exclusive" );
+			t.Check( !bus.WriteCell( 9999f, 1f ), "unmapped write" );
+			t.Near( bus.Read( 9999f ), 0f, "unmapped read" );
+
+			tx.GameObject.Destroy();
+			temporary.GameObject.Destroy();
+			SWCable.Unlink( reader, "Memory" );
+			SWCable.Unlink( vec, "A" );
+			text.Enabled = false;
+			digital.PixelX = 3f; digital.PixelY = 4f; digital.PixelG = 255f;
+			digital.Clk( 1f ); digital.Clk( 0f );
+			lcd.CharAddress = 16f; lcd.Character = 65f;
+			lcd.Clk( 1f ); lcd.Clk( 0f );
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Near( display.A, 0f, "lost transmitter releases receiver" );
+			t.Check( SWCable.At( display, "B" ) == null && display.B == 0f, "deleted source removes wire and clears input" );
+			t.Near( reader.Reading, 0f, "disconnect memory" );
+			t.Near( vec.Sample.z, 0f, "disconnect vector" );
+			t.Check( message.Content == message.Message, "text fallback" );
+			t.Check( decoder.Frame[237] != 'P' && decoder.Mask() == 0, "blank digit" );
+			t.Check( digital.FramePixel( 131 ) == 16777215 && digital.FramePixel( 132 ) == 0, "addressed pixel" );
+			t.Check( lcd.Lines[17] == 'A', "LCD second row" );
+			digital.Clear();
+			lcd.Clear();
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Check( digital.FramePixel( 131 ) == 0, "clear pixels" );
+			t.Check( lcd.Lines[17] == ' ', "clear characters" );
+			digital.RGB = true;
+			digital.PixelR = 255f; digital.PixelG = 0f; digital.PixelB = 255f;
+			digital.Clk( 1f ); digital.Clk( 0f );
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Check( digital.FramePixel( 131 ) == 16711935, "magenta RGB pixel" );
+			SWCable.Connect( digital, "Memory", writer, "Memory" );
+			SWCable.Connect( digital, "Memory", reader, "Memory" );
+			reader.Address = 14f;
+			writer.Address = 14f;
+			writer.Data = 1193046f;
+			writer.Clk( 1f ); writer.Clk( 0f );
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Check( digital.FramePixel( 14 ) == 1193046 && reader.Reading == 1193046f, "24-bit memory write through ports" );
+			digital.WriteCell( 1048573f, 64f );
+			digital.WriteCell( 1048572f, 32f );
+			digital.WriteCell( 1048569f, 1f );
+			digital.WriteCell( 6141f, 255f );
+			digital.WriteCell( 6142f, 128f );
+			digital.WriteCell( 6143f, 1f );
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Check( digital.FramePixel( 2047 ) == 16744449 && !digital.WriteCell( 6144f, 12f ), "resized RGB planes" );
+			digital.WriteCell( 1048571f, 63f );
+			t.Check( digital.Read( 6141f ) == 0f && digital.Read( 6142f ) == 0f && digital.Read( 6143f ) == 0f, "clear all channels" );
+			digital.WriteCell( 1048569f, 0f );
+			digital.WriteCell( 1048574f, 900000f );
+			digital.Evaluate( 0.2f );
+			t.Check( digital.FramePixel( 10 ) == 16515072, "legacy decimal red" );
+			decoder.Manual = true;
+			decoder.Clear = 0f;
+			var segment = new GameObject().AddComponent<SWValue>();
+			SWCable.Connect( segment, "Out", decoder, "G" );
+			segment.Out.Emit( segment, 1f );
+			t.Near( decoder.Mask(), 64f, "manual middle segment" );
+			SWCable.Unlink( decoder, "G" );
+			t.Near( decoder.Mask(), 0f, "disconnect middle segment" );
+		}
+	}
+	finally { scene.Destroy(); }
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "entities/button/basic.prefab",
+  "Title": "Wire Button",
+  "Description": "Use the button to send Pressed to a receiving chip.",
+  "Category": "Wire/Inputs",
+  "__references": [],
+  "__version": 0
+}

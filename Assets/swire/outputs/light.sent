@@ -1,0 +1,8 @@
+{
+  "Prefab": "entities/sents/lights/bulblight.prefab",
+  "Title": "Wire Light",
+  "Description": "Wire On to a switch, or pulse TurnOn and TurnOff independently.",
+  "Category": "Wire/Outputs",
+  "__references": [],
+  "__version": 0
+}

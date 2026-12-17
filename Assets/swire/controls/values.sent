@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/values.prefab",
+  "Title": "Wire Value Bank",
+  "Description": "Eight numeric constants and a text value on one chip.",
+  "Category": "Wire/Controls",
+  "__references": [],
+  "__version": 0
+}

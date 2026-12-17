@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/gates/units.prefab",
+  "Title": "Wire Unit Converter",
+  "Description": "Convert between length, speed or mass units. Set From and To or use text links.",
+  "Category": "Wire/Gates",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/outputs/indicator.prefab",
+  "Title": "Wire Indicator",
+  "Description": "Interpolate between two colors using A.",
+  "Category": "Wire/Outputs",
+  "__references": [],
+  "__version": 0
+}

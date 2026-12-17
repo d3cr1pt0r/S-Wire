@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/data/text.prefab",
+  "Title": "Wire Text Gate",
+  "Description": "Set literal text or process linked strings. Out carries length, comparison or conversion results.",
+  "Category": "Wire/Data",
+  "__references": [],
+  "__version": 0
+}
