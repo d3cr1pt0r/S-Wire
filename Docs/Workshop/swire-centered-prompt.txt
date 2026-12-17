@@ -1,0 +1,5 @@
+Reference image: swire-satin.png
+
+Precision reframing edit of this exact image. Only center the existing chip in the square canvas. Treat the entire original as a locked photograph and shift it 7 pixels to the right and 27 pixels down on a 1254x1254 canvas. Extend the plain cobalt-blue background naturally along the top and left edges, preserving the existing soft blue gradient, with an identical surface finish, seamless edge to edge. Crop the same small amount of blue from the bottom and right. The outermost metal legs should have equal clearance above and below, and equal clearance to the left and right. Keep all other pixels as close to the source as possible. Preserve the exact slight counterclockwise tilt, scale, shape, logo, “S&Wire” lettering, sixteen metal contacts, camera angle, lighting, colors and shadow. No redesign, no straightening, no new elements or borders.
+
+The final PNG uses the generated background extension and the original chip at offset (+7,+27) with a feathered join in the empty blue margin.
