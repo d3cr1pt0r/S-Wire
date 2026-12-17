@@ -20,12 +20,7 @@
         "__guid": "5cc9906c-a24b-52ba-98ec-10cecf99357f",
         "__enabled": true,
         "Flags": 0,
-        "Display": {
-          "_type": "component",
-          "component_id": "726cdd4e-8475-57ae-85a1-d2a63c879ac9",
-          "go": "8c9b83fb-c85f-5465-acb7-260050fff8b0",
-          "component_type": "TextRenderer"
-        }
+        "DefaultHousing": 43
       },
       {
         "__type": "Sandbox.BoxCollider",
@@ -45,129 +40,7 @@
         "MassOverride": 4
       }
     ],
-    "Children": [
-      {
-        "__guid": "fb446ee0-1080-53e3-8fd1-d532f312aa7b",
-        "__version": 2,
-        "Flags": 0,
-        "Name": "Case",
-        "Position": "0,0,1.3",
-        "Rotation": "0,0,0,1",
-        "Scale": "0.28,0.4,0.052",
-        "Tags": "",
-        "Enabled": true,
-        "NetworkMode": 2,
-        "NetworkFlags": 0,
-        "NetworkOrphaned": 0,
-        "NetworkTransmit": true,
-        "OwnerTransfer": 1,
-        "Components": [
-          {
-            "__type": "Sandbox.ModelRenderer",
-            "__guid": "a081452f-3877-5562-af85-dd18a4de8543",
-            "__enabled": true,
-            "Flags": 0,
-            "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.036,0.047,0.07,1"
-          }
-        ],
-        "Children": []
-      },
-      {
-        "__guid": "9d81a61a-ef34-5569-af7d-45a532bb1fc1",
-        "__version": 2,
-        "Flags": 0,
-        "Name": "Stripe",
-        "Position": "-5.75,0,2.7",
-        "Rotation": "0,0,0,1",
-        "Scale": "0.013,0.3,0.0048",
-        "Tags": "",
-        "Enabled": true,
-        "NetworkMode": 2,
-        "NetworkFlags": 0,
-        "NetworkOrphaned": 0,
-        "NetworkTransmit": true,
-        "OwnerTransfer": 1,
-        "Components": [
-          {
-            "__type": "Sandbox.ModelRenderer",
-            "__guid": "4b25bd69-70ab-5b8d-a89b-4c6c15d9b359",
-            "__enabled": true,
-            "Flags": 0,
-            "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.12,0.78,1,1"
-          }
-        ],
-        "Children": []
-      },
-      {
-        "__guid": "c7cc5fef-3a01-52e6-837f-5ae2005d0c2a",
-        "__version": 2,
-        "Flags": 0,
-        "Name": "Glass",
-        "Position": "0.6,0,2.7",
-        "Rotation": "0,0,0,1",
-        "Scale": "0.208,0.37,0.0048",
-        "Tags": "",
-        "Enabled": true,
-        "NetworkMode": 2,
-        "NetworkFlags": 0,
-        "NetworkOrphaned": 0,
-        "NetworkTransmit": true,
-        "OwnerTransfer": 1,
-        "Components": [
-          {
-            "__type": "Sandbox.ModelRenderer",
-            "__guid": "f3a634af-6f91-5dd1-aa5c-cb93c79361b5",
-            "__enabled": true,
-            "Flags": 0,
-            "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.009,0.014,0.022,1"
-          }
-        ],
-        "Children": []
-      },
-      {
-        "__guid": "8c9b83fb-c85f-5465-acb7-260050fff8b0",
-        "__version": 2,
-        "Flags": 0,
-        "Name": "Display",
-        "Position": "0.6,0,2.92",
-        "Rotation": "0,0.70710678,0,0.70710678",
-        "Scale": "1,1,1",
-        "Tags": "",
-        "Enabled": true,
-        "NetworkMode": 2,
-        "NetworkFlags": 0,
-        "NetworkOrphaned": 0,
-        "NetworkTransmit": true,
-        "OwnerTransfer": 1,
-        "Components": [
-          {
-            "__type": "Sandbox.TextRenderer",
-            "__guid": "726cdd4e-8475-57ae-85a1-d2a63c879ac9",
-            "__enabled": true,
-            "Flags": 0,
-            "__version": 2,
-            "Scale": 0.035,
-            "HorizontalAlignment": "Center",
-            "VerticalAlignment": "Center",
-            "TextScope": {
-              "Text": "Vector Measure",
-              "FontName": "Poppins",
-              "FontSize": 56,
-              "FontWeight": 700,
-              "TextColor": "0.12,0.78,1,1",
-              "LineHeight": 1
-            }
-          }
-        ],
-        "Children": []
-      }
-    ],
+    "Children": [],
     "__variables": []
   },
   "ResourceVersion": 2,

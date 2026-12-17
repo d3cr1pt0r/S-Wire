@@ -7,6 +7,7 @@ public sealed class SWPlaceGps : SWPlacement
 	public override string Description => "World position and up to 256 waypoints. Pulse Store, Next or Remove Position.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWGps>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGps>();
@@ -19,6 +20,7 @@ public sealed class SWPlaceGyro : SWPlacement
 	public override string Description => "Pitch, yaw and roll in degrees on X, Y and Z. Signed or unsigned.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Signed { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWGyroscope>();
@@ -32,6 +34,7 @@ public sealed class SWPlaceSpeed : SWPlacement
 	public override string Description => "Read velocity in world or local space, angular velocity and speed in mph and km/h.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool LocalAxes { get; set; }
 	[Property] public bool Angular { get; set; }
@@ -46,6 +49,7 @@ public sealed class SWPlaceLocator : SWPlacement
 	public override string Description => "Output a beacon position and VX, VY and VZ velocity components.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWLocator>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWaypoint>() != null ? null : obj.GetComponent<SWLocator>();
@@ -58,6 +62,7 @@ public sealed class SWPlaceWaypoint : SWPlacement
 	public override string Description => "Link the following waypoint to Next. A Beacon Sensor advances within Radius.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Radius { get; set; } = 32f;
 	public override string Settings() => WriteConfiguration<SWWaypoint>();
@@ -71,6 +76,7 @@ public sealed class SWPlaceTrigger : SWPlacement
 	public override string Description => "Count physics objects in a world-aligned box and pulse Entered or Exited on crossings.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWTriggerFilter Filter { get; set; }
 	[Property] public bool SameOwner { get; set; }
@@ -87,6 +93,7 @@ public sealed class SWPlaceBeacon : SWPlacement
 	public override string Description => "Use a GPS position as Target to measure displacement, distance, bearing and elevation.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool LocalAxes { get; set; }
 	public override string Settings() => WriteConfiguration<SWBeacon>();
@@ -100,6 +107,7 @@ public sealed class SWPlaceRanger : SWPlacement
 	public override string Description => "Trace up from the glass or along Direction. Read distance, hit, normal and position.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Distance { get; set; } = 1024f;
 	[Property] public bool ZeroOnMiss { get; set; }
@@ -114,6 +122,7 @@ public sealed class SWPlaceProbe : SWPlacement
 	public override string Description => "Inspect the object under a Ranger. Read mass, frozen state and a vector property.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWProbe Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWEntityProbe>();
@@ -127,6 +136,7 @@ public sealed class SWPlaceWater : SWPlacement
 	public override string Description => "Detect whether the device is inside water.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWWater>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWater>();

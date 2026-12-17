@@ -1,0 +1,6 @@
+Layer0
+{
+ shader "standard.vfx"
+ TextureColor "wiremodels/bull_various_resistor_wiremod.png"
+
+}

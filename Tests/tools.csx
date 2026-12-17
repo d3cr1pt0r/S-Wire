@@ -73,7 +73,7 @@ void CheckTools( SWChecks t )
 			t.Check( tool.BendCount == 0, "undo bend" );
 			tool.Bend( screen.GameObject, screen.WorldPosition + Vector3.Up * 10f );
 			var value = GameObject.Clone( "swire/inputs/value.prefab" ).GetComponent<SWValue>();
-			value.WorldPosition = screen.WorldPosition - aim.Forward * 40f;
+			value.WorldPosition = aim.Position + aim.Forward * 60f - value.GetComponent<BoxCollider>().Center;
 			tool.OnControl();
 			t.Check( SWPortVisible( hud, "A", "picked" ) && SWPortVisible( hud, "Out", "current" ), "preview both ends" );
 			SWPress( tool, "attack1" );
@@ -95,7 +95,7 @@ void CheckTools( SWChecks t )
 
 			SWPress( tool, "attack1" );
 			var gps = GameObject.Clone( "swire/sensors/gps.prefab" ).GetComponent<SWGps>();
-			gps.WorldPosition = screen.WorldPosition - aim.Forward * 40f;
+			gps.WorldPosition = aim.Position + aim.Forward * 60f - gps.GetComponent<BoxCollider>().Center;
 			SWPress( tool, "attack1" );
 			t.Check( tool.Stage == SWStage.Output && tool.SelectedPort == "X", "multiple output selector" );
 			SWPress( tool, "attack2" );
@@ -141,8 +141,43 @@ void CheckTools( SWChecks t )
 			SWPress( placer, "attack1" );
 			t.Check( placed.Operation == SWBinaryOp.Divide && scene.GetAllComponents<SWGate>().Count() == 2, "update in place" );
 
+			var keep = SWCable.Connect(value,"Out",placed,"A");
+			placer.Housing = 25;
+			Input.SetAction("run",true);
+			try { SWPress(placer,"reload"); }
+			finally { Input.SetAction("run",false); }
+			t.Check(!placer.AbsorbMouseInput && placed.BodyId==25 && placed.Operation==SWBinaryOp.Divide && SWCable.At(placed,"A")==keep,"shift reload applies only selected model");
+			t.Check(!scene.GetAllComponents<ScreenPanel>().Any(x=>x.GameObject.Name=="Wire models"),"no model overlay");
+			gun.SetToolMode("SWWiringTool");
+			Input.SetAction("run",true);
+			try { SWPress(tool,"Flashlight"); }
+			finally { Input.SetAction("run",false); }
+			var debug = gun.GetMode<SWDebugger>();
+			t.Check(gun.GetCurrentMode()==debug,"wiring shortcut switches to debugger");
+			debug.OnControl();
+			var overlay = scene.GetAllComponents<ScreenPanel>().FirstOrDefault(x=>x.GameObject.Name=="Wire debugger");
+			t.Check(SWHasStyle(overlay,"swire/debugger"),"debugger stylesheet");
+			t.Check(SWDebugger.Ports(placed,false,true).Contains("A = 49"),"debugger reads connected value");
+			SWPress(debug,"attack1");
+			var watcher = overlay.GetComponent<SWDebugHud>();
+			t.Check(watcher.Watching && watcher.Focus == placed,"pin traced gate");
+			t.Check(overlay.GetPanel().Descendants.OfType<Sandbox.UI.Label>().Any(x=>x.Text.Contains("A = 49")),"live input in HUD");
+			SWPress(debug,"attack2");
+			t.Check(!watcher.Watching,"unpin traced gate");
+			SWPress(debug,"attack1");
+			Input.SetAction("run",true);
+			try { SWPress(debug,"Flashlight"); }
+			finally { Input.SetAction("run",false); }
+			t.Check(gun.GetCurrentMode()==tool && watcher.Watching,"pinned HUD survives return to wiring");
+			scene.GameTick(0.02);
+			t.Check(watcher.IsValid() && watcher.Watching && watcher.Focus == null,"inactive tool keeps watch list only");
+			gun.SetToolMode("SWDebugger");
+			SWPress(debug,"reload");
+			t.Check(!watcher.Watching,"reload clears watches");
+			gun.SetToolMode("SWPlaceGate");
+
 			var button = GameObject.Clone( "swire/controls/dynamic_button.prefab" ).GetComponent<SWDynamicButton>();
-			button.WorldPosition = aim.Position + aim.Forward * 35f - Vector3.Up * 1.5f;
+			button.WorldPosition = aim.Position + aim.Forward * 35f - button.GetComponent<BoxCollider>().Center;
 			var press = new Component.IPressable.Event( player, null );
 			var interactive = button as Component.IPressable;
 			t.Check( interactive.Press( press ) && button.Held, "use button through player eye ray" );

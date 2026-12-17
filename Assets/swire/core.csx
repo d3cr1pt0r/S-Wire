@@ -6,6 +6,50 @@ public class SWDevice : Component
 	[Property, Hide] public GameObject Support { get; set; }
 	[Property, ClientEditable, Title( "Label" )] public string Caption { get; set; } = "";
 
+	// Only the catalog ID travels across the network. The visual children are local.
+	[Sync( SyncFlags.FromHost ), Property, ClientEditable, Hide] public int Housing { get; set; }
+	[Property, Hide] public int DefaultHousing { get; set; }
+	public int BodyId => DefaultHousing == 0 ? 0 : SWModel.Resolve( Housing == 0 ? DefaultHousing : Housing, DefaultHousing >= 100, DefaultHousing >= 250 );
+	SWModel _body;
+	int _lastHousing;
+	bool _ready;
+	// Old saves have the generic case and a text face. Leave purpose-built
+	// displays, interactive surfaces and the shared counting board intact.
+	void UpgradeCase()
+	{
+		var box = GetComponent<BoxCollider>();
+		if ( !box.IsValid() || box.Scale.x != 14 || !Display.IsValid() && !(this is SWDecoder) ) return;
+		if ( this is SWScreen || this is SWLcd || this is SWTextScreen || this is SWTyping || this is SWInteractive && !(this is SWButtonBase) ) return;
+		DefaultHousing = this is SWDynamicButton ? 250 : this is SWButton ? 136 : this is SW2Chip ? 54 :
+			this is SWExpression ? 49 : this is SWGate ? 43 : this is SWValue ? 70 : this is SWRelay ? 71 : 42;
+		foreach ( var child in GameObject.Children )
+			if ( child.Name == "Case" || child.Name == "Stripe" || child.Name == "Glass" ) child.Enabled = false;
+		if ( Display.IsValid() && DefaultHousing < 100 )
+		{
+			Display.Enabled = false;
+			Display = null;
+		}
+	}
+	public void RefreshBody()
+	{
+		if ( _ready && _lastHousing == Housing ) return;
+		if ( !_ready && DefaultHousing == 0 ) UpgradeCase();
+		_ready = true;
+		_lastHousing = Housing;
+		int id = BodyId;
+		if ( id == 0 || !GetComponent<BoxCollider>().IsValid() ) return;
+		if ( _body != null ) _body.Destroy();
+		_body = new SWModel();
+		_body.Create( GameObject, id );
+		var size = SWModel.Size(id);
+		var box = GetComponent<BoxCollider>();
+		box.Scale = size;
+		box.Center = Vector3.Up * (size.z*0.5f);
+		OnHousingChanged( box );
+		AnimateBody( _body, 1f );
+	}
+	protected virtual void OnHousingChanged( BoxCollider box ) {}
+	protected virtual void AnimateBody( SWModel model, float dt ) {}
 	SWPorts _pins;
 	public virtual SWPorts Pins()
 	{
@@ -76,13 +120,24 @@ public class SWDevice : Component
 	}
 	public string SignalDisplayName => SWText.Clip( string.IsNullOrWhiteSpace( Caption ) ? DeviceName : Caption, 40 );
 
+	// World tools can query the renderer immediately after cloning, before the first tick.
+	protected override void OnEnabled()
+	{
+		if ( GetComponent<BoxCollider>().IsValid() ) RefreshBody();
+	}
+
 	protected override void OnFixedUpdate()
 	{
+		if ( !_ready || Housing != _lastHousing ) RefreshBody();
 		if ( Networking.IsHost ) Step( Time.Delta );
+		if ( _body != null && DefaultHousing >= 100 ) AnimateBody( _body, Time.Delta );
 	}
 
 	protected override void OnDisabled()
 	{
+		if ( _body != null ) _body.Destroy();
+		_body = null;
+		_ready = false;
 		if ( Networking.IsHost ) ReleaseOutputs();
 	}
 
@@ -147,6 +202,7 @@ public class SWNumber : SWDevice
 	float _refreshIn;
 	protected override void OnUpdate()
 	{
+		if ( !Display.IsValid() ) return;
 		_refreshIn -= Time.Delta;
 		if ( _refreshIn > 0f ) return;
 		_refreshIn = 0.1f;

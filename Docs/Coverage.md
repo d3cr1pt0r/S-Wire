@@ -2,9 +2,11 @@
 
 This inventory uses [Wiremod revision db3e56d88d30](https://github.com/wiremod/wire/tree/db3e56d88d309770795235613fe36923f8bfc349). It tracks the filenames in the [tool directory](https://github.com/wiremod/wire/tree/db3e56d88d309770795235613fe36923f8bfc349/lua/wire/stools) and the [gate directory](https://github.com/wiremod/wire/tree/db3e56d88d309770795235613fe36923f8bfc349/lua/wire/gates). Each row identifies a tool or family. These mappings describe functionality and do not certify compatibility.
 
-Of 106 upstream tools, **89** have partial S&Wire implementations, **8** use Sandbox entities, **4** programmable tools are deferred and **5** have cosmetic effects only. A partial mapping describes the behavior available here. It does not imply matching ports, models or all original settings. The effect devices do no damage.
+Of 106 upstream tools, **90** have partial S&Wire implementations, **7** use Sandbox entities, **4** programmable tools are deferred and **5** have cosmetic effects only. A partial mapping describes the behavior available here. It does not imply matching ports, models or all original settings. The effect devices do no damage.
 
-The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 131 placement modes share the [controls in the guide](../README.md#tool-controls). The menu uses Sandbox’s Tools tab. The default bindings use middle-click to undo a bend. Cable material selection, the debugger shortcut and adding arbitrary wirelink sockets through the Wiring Tool are missing. Expression 2 exposes a dedicated Wirelink output.
+The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 131 placement modes share the [controls in the guide](../README.md#tool-controls). The menu uses Sandbox’s Tools tab. The default bindings use middle-click to undo a bend. Cable material selection and adding arbitrary wirelink sockets through the Wiring Tool are missing. Expression 2 exposes a dedicated Wirelink output.
+
+The [Debugging Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_debugger.lua) supports the Shift + F shortcut, aim inspection, pin, unpin, clear and vertical watches. S&Wire samples accessible devices within 4096 units, limits the watch list to eight and shortens long values. Complex references may show a linked object name. The [upstream model catalog](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/wire/client/cl_modelplug.lua) and the supplied archive provide 48 shared chip and gate choices, 18 E2 models and five additional chip models. See the [conversion notes](../ThirdParty/Wiremod-models.md). Dedicated screens and input surfaces keep their functional faces.
 
 S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language, Lua extension runtime or full EGP implementation. The scope also excludes separate upstream repositories such as AdvDupe2 and Wire Extras.
 
@@ -18,7 +20,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `adv_input` | Partial | Advanced Input ramps from the start value between limits using two bindings or Direction. Supports toggle and reset. |
 | `balloondeployer` | Partial | Balloon Deployer launches and retracts one tethered balloon. Length, Force and BalloonType control the tether, lift and style. |
 | `buoyancy` | Partial | Buoyancy applies a percentage of the force needed to counter gravity while a mounted or marked body is in water. |
-| `button` | Parent | Wire Button points to the Sandbox prefab and uses its native controls. |
+| `button` | Partial | 120 imported choices with moving controls, hold and toggle, binary Pressed and configurable Out. Existing Sandbox buttons still provide Pressed. |
 | `cam` | Partial | Camera Controller moves a Sandbox Camera and sets lens angles and FOV. The camera feeds a monitor and does not take over a player's view. |
 | `cd_disk` | Partial | Optical Disk stores 16 tracks of 64 angular sectors each. |
 | `cd_ray` | Partial | Optical Head reads or writes the sector under its ray. Moving or rotating the disk changes the address. |
@@ -38,7 +40,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `dhdd` | Partial | Dupe Drive stores a numeric array snapshot on the device. AllowWrite protects writes and clears. Cross-session paste still needs validation. |
 | `digitalscreen` | Partial | Digital Screen has five memory color modes, point-filtered 24-bit RGB rendering, fill, row and column clearing. Tool and memory resolution range from 1 × 1 to 512 × 512 with a 32 × 16 default. The tool supports automatic or fixed aspect ratios and 0.25× to 10× physical scale. Port values use Sandbox floats. |
 | `dual_input` | Partial | Dual Input maps two analog or toggle bindings to independent positive, negative and idle values. |
-| `dynamic_button` | Partial | Dynamic Button has hold, toggle and wire-driven states with adjustable on and off values. |
+| `dynamic_button` | Partial | Six imported choices with moving controls, hold, toggle, Set and configurable on and off values and colors. Original material overrides are unavailable. |
 | `egp` | Partial | Graphics Screen supports 32 retained shapes with ten EGP commands. No text, textures, HUD, parenting or object API. |
 | `emarker` | Partial | Entity Marker publishes the mounted prop or a Ranger hit and the corresponding world position. |
 | `exit_point` | Partial | Exit Point sets a seat exit at a chip or vector position. Disabling restores the previous exits. |

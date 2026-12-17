@@ -7,6 +7,7 @@ public sealed class SWPlaceValue : SWPlacement
 	public override string Description => "Set Value in the Wire Value tool. Click a placed chip with that tool to change its output.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 70;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Value { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWValue>();
@@ -20,6 +21,7 @@ public sealed class SWPlaceSwitch : SWPlacement
 	public override string Description => "Choose On and the two levels in the tool settings, or wire Set and Toggle.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool On { get; set; }
 	[Property] public float OnValue { get; set; } = 1f;
@@ -35,6 +37,7 @@ public sealed class SWPlaceInput : SWPlacement
 	public override string Description => "Bind positive and negative keys for the creator or driver. Supports analog input and toggling.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public ClientInput Positive { get; set; }
 	[Property] public ClientInput Negative { get; set; }
@@ -51,6 +54,7 @@ public sealed class SWPlaceAdvanced : SWPlacement
 	public override string Description => "Adjust a bounded value over time with two keys or Direction. Pulse Reset to restore Start Value.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public ClientInput Positive { get; set; }
 	[Property] public ClientInput Negative { get; set; }
@@ -67,8 +71,145 @@ public sealed class SWPlaceAdvanced : SWPlacement
 [Title( "Wire Button" ), Group( "Wire / Inputs" ), Icon( "memory" )]
 public sealed class SWPlaceButton : SWPlacement
 {
-	public override string AssetPath => "entities/button/basic.prefab";
-	public override string Description => "Use the button to send Pressed to a receiving chip.";
+	public override string AssetPath => "swire/inputs/button.prefab";
+	public override string Description => "Hold or toggle. Pressed is binary, Out uses your configured values. Pick a model in Tools. Shift + R applies it to an existing button.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 136;
+	[Property, Hide]
+	public SWButtonModel ButtonModel
+	{
+		get => (SWButtonModel)ModelId;
+		set => Housing = (int)value;
+	}
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool Toggle { get; set; }
+	[Property] public float OnValue { get; set; } = 1f;
+	[Property] public float OffValue { get; set; }
+	public override string Settings() => WriteConfiguration<SWButton>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWButton>();
+}
+
+public enum SWButtonModel
+{
+	Normal0 = 100,
+	Normal1 = 101,
+	Normal2 = 102,
+	Normal3 = 103,
+	Normal4 = 104,
+	Normal5 = 105,
+	Normal6 = 106,
+	Normal7 = 107,
+	Normal8 = 108,
+	Normal9 = 109,
+	NormalActivate = 110,
+	NormalAim = 111,
+	NormalAir = 112,
+	NormalAlert = 113,
+	NormalArm = 114,
+	NormalCake = 115,
+	NormalCharge = 116,
+	NormalClear = 117,
+	NormalClock = 118,
+	NormalCompile = 119,
+	NormalCoolant = 120,
+	NormalDeactivate = 121,
+	NormalDivide = 122,
+	NormalDown = 123,
+	NormalEasy = 124,
+	NormalEnergy = 125,
+	NormalEnter = 126,
+	NormalEquals = 127,
+	NormalFire = 128,
+	NormalGo = 129,
+	NormalLeft = 130,
+	NormalMinus = 131,
+	NormalMuffin = 132,
+	NormalMultiply = 133,
+	NormalOverride = 134,
+	NormalPlus = 135,
+	NormalPower = 136,
+	NormalBlue = 137,
+	NormalGreen = 138,
+	NormalRed = 139,
+	NormalReset = 140,
+	NormalRight = 141,
+	NormalSet = 142,
+	NormalStart = 143,
+	NormalStop = 144,
+	NormalTest = 145,
+	NormalToggle = 146,
+	NormalUp = 147,
+	Small0 = 150,
+	Small1 = 151,
+	Small2 = 152,
+	Small3 = 153,
+	Small4 = 154,
+	Small5 = 155,
+	Small6 = 156,
+	Small7 = 157,
+	Small8 = 158,
+	Small9 = 159,
+	SmallActivate = 160,
+	SmallAim = 161,
+	SmallAir = 162,
+	SmallAlert = 163,
+	SmallArm = 164,
+	SmallCake = 165,
+	SmallCharge = 166,
+	SmallClear = 167,
+	SmallClock = 168,
+	SmallCompile = 169,
+	SmallCoolant = 170,
+	SmallDeactivate = 171,
+	SmallDivide = 172,
+	SmallDown = 173,
+	SmallEasy = 174,
+	SmallEnergy = 175,
+	SmallEnter = 176,
+	SmallEquals = 177,
+	SmallFire = 178,
+	SmallGo = 179,
+	SmallLeft = 180,
+	SmallMinus = 181,
+	SmallMuffin = 182,
+	SmallMultiply = 183,
+	SmallOverride = 184,
+	SmallPlus = 185,
+	SmallPower = 186,
+	SmallBlue = 187,
+	SmallGreen = 188,
+	SmallRed = 189,
+	SmallReset = 190,
+	SmallRight = 191,
+	SmallSet = 192,
+	SmallStart = 193,
+	SmallStop = 194,
+	SmallTest = 195,
+	SmallToggle = 196,
+	SmallUp = 197,
+	ClassicArm = 200,
+	ClassicClear = 201,
+	ClassicEnter = 202,
+	ClassicFire = 203,
+	ClassicMinus = 204,
+	ClassicMuffin = 205,
+	ClassicPlus = 206,
+	ClassicReset = 207,
+	ClassicSet = 208,
+	ClassicStart = 209,
+	ClassicStop = 210,
+	ClassicSmall0 = 220,
+	ClassicSmall1 = 221,
+	ClassicSmall2 = 222,
+	ClassicSmall3 = 223,
+	ClassicSmall4 = 224,
+	ClassicSmall5 = 225,
+	ClassicSmall6 = 226,
+	ClassicSmall7 = 227,
+	ClassicSmall8 = 228,
+	ClassicSmall9 = 229,
+	SwitchToggle = 230,
+	SwitchRocker = 231,
+	SwitchKey = 232,
 }

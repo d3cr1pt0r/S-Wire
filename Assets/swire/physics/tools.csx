@@ -7,6 +7,7 @@ public sealed class SWPlaceVthruster : SWPlacement
 	public override string Description => "Set direction by vector or XYZ inputs. Mul sets signed force. Link Entity to push a marked prop.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool LocalAxes { get; set; } = true;
 	[Property] public float Force { get; set; } = 8000f;
@@ -21,6 +22,7 @@ public sealed class SWPlaceWeight : SWPlacement
 	public override string Description => "Adjust mass in kilograms on this module or a linked Entity. Zero uses the configured default.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float DefaultMass { get; set; } = 4f;
 	public override string Settings() => WriteConfiguration<SWWeight>();
@@ -34,6 +36,7 @@ public sealed class SWPlaceFreezer : SWPlacement
 	public override string Description => "Freeze this module or a linked Entity on positive input. Release to unfreeze.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWFreezer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFreezer>();

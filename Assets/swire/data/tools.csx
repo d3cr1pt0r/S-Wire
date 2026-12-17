@@ -7,6 +7,7 @@ public sealed class SWPlaceVector : SWPlacement
 	public override string Description => "Assemble X, Y and Z and an editable offset into a single vector.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public Vector3 Offset { get; set; }
 	public override string Settings() => WriteConfiguration<SWVector>();
@@ -20,6 +21,7 @@ public sealed class SWPlaceRadio : SWPlacement
 	public override string Description => "Match channel numbers on a transmitter and receivers belonging to the same player.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public bool Transmit { get; set; }
@@ -34,6 +36,7 @@ public sealed class SWPlaceText : SWPlacement
 	public override string Description => "Set literal text or process linked strings. Out carries length, comparison or conversion results.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWTextOp Operation { get; set; }
 	[Property] public string Literal { get; set; } = "Wire";
@@ -48,6 +51,7 @@ public sealed class SWPlaceStore : SWPlacement
 	public override string Description => "Retain eight values for a Data Transferer to read or write. Also accepts memory links.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDataStore>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDataStore>();
@@ -60,6 +64,7 @@ public sealed class SWPlaceTransfer : SWPlacement
 	public override string Description => "Aim up from the glass at another transferer, a satellite dish or a data store. Send enables store writes.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Distance { get; set; } = 1024f;
 	[Property] public bool DefaultZero { get; set; } = true;
@@ -75,6 +80,7 @@ public sealed class SWPlaceDish : SWPlacement
 	public override string Description => "Link the Receiver socket to a Data Transferer. Aim a second transferer at this dish.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDish>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDish>();
@@ -87,6 +93,7 @@ public sealed class SWPlaceMeter : SWPlacement
 	public override string Description => "Pass Input to Out. Measure signal changes and addressed transactions per second.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Interval { get; set; } = 0.25f;
 	[Property, Range( 0, 1 )] public float Smooth { get; set; } = 1f;
@@ -101,6 +108,7 @@ public sealed class SWPlaceDataPort : SWPlacement
 	public override string Description => "Read In0 through In7 or write to Port0 through Port7 using addressed ports.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDataPort>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTransfer>() != null ? null : obj.GetComponent<SWDataPort>();
@@ -113,6 +121,7 @@ public sealed class SWPlaceRelay : SWPlacement
 	public override string Description => "Route one pair to A and B. Switch selects 1 through 4 or 0 for off.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 71;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWRelay>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRelay>();

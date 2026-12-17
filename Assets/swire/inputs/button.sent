@@ -1,7 +1,7 @@
 {
-  "Prefab": "entities/button/basic.prefab",
+  "Prefab": "swire/inputs/button.prefab",
   "Title": "Wire Button",
-  "Description": "Use the button to send Pressed to a receiving chip.",
+  "Description": "Hold or toggle. Pressed is binary, Out uses your configured values. Pick a model in Tools. Shift + R applies it to an existing button.",
   "Category": "Wire/Inputs",
   "__references": [],
   "__version": 0

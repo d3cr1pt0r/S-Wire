@@ -7,6 +7,7 @@ public sealed class SWPlacePod : SWPlacement
 	public override string Description => "Mount on a chair or link a marked vehicle. Read occupancy, driver, heading, movement and speed.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWPod>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPod>();
@@ -19,6 +20,7 @@ public sealed class SWPlaceEyepod : SWPlacement
 	public override string Description => "Read driver yaw and pitch changes. Choose absolute angles or per-step movement.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Absolute { get; set; }
 	[Property] public float Scale { get; set; } = 1f;
@@ -33,6 +35,7 @@ public sealed class SWPlaceExitPoint : SWPlacement
 	public override string Description => "Mark the seat and place this chip at its exit. Disable to restore the previous exit points.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWExit>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExit>();
@@ -45,6 +48,7 @@ public sealed class SWPlaceVehicle : SWPlacement
 	public override string Description => "Mount on an empty buggy or wire its marker. Raise Engine to enable throttle, steering and handbrake.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWVehicle>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVehicle>();
@@ -57,6 +61,7 @@ public sealed class SWPlaceCam : SWPlacement
 	public override string Description => "Link Camera to a Wire Camera Video output. While Activated, set lens position, rotation and field of view. HitPos follows the view ray.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWCameraControl>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCameraControl>();

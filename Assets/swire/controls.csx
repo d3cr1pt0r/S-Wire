@@ -71,23 +71,42 @@ public class SWInteractive : SWTextSource, Component.IPressable
 	}
 }
 
-[Icon( "memory" ), Title( "Wire Dynamic Button" )]
-public sealed class SWDynamicButton : SWInteractive
+public class SWButtonBase : SWInteractive
 {
-	public override string DeviceName => "Dynamic Button";
+	public override string DeviceName => "Button";
 	[Property, ClientEditable] public bool Toggle { get; set; }
 	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
 	[Property, ClientEditable] public float OffValue { get; set; }
 
-	bool _active;
-	public void SetState( float n ) { _active = n > 0f; }
-	public void Flip() { _active = !_active; }
+	[Sync( SyncFlags.FromHost )] public bool Pushed { get; private set; }
+	protected virtual Color CapColor => Pushed ? new Color(0.68f,0.95f,0.68f) : Color.White;
+	protected override void AnimateBody( SWModel model, float dt ) => model.Animate( Display, Pushed, CapColor, dt );
+	protected override void OnEnabled()
+	{
+		base.OnEnabled();
+		RefreshLabel();
+	}
+	protected override void OnUpdate() => RefreshLabel();
+	void RefreshLabel()
+	{
+		if ( !Display.IsValid() ) return;
+		bool visible = !string.IsNullOrWhiteSpace( Caption );
+		if ( visible ) Show( SignalDisplayName, 0.045f );
+		if ( Display.Enabled != visible ) Display.Enabled = visible;
+	}
+	protected override void ReleaseOutputs()
+	{
+		Pushed = false;
+		base.ReleaseOutputs();
+	}
+	public void SetState( float n ) { Pushed = n > 0f; }
+	public void Flip() { Pushed = !Pushed; }
 	public override void Touch( float x, float y, bool down )
 	{
-		if ( !Toggle ) _active = down;
+		if ( !Toggle ) Pushed = down;
 		else if ( down && !Held ) Flip();
 	}
-	public override float Evaluate( float dt ) => _active ? OnValue : OffValue;
+	public override float Evaluate( float dt ) => Pushed ? OnValue : OffValue;
 
 	protected override void DefinePorts( SWPorts p )
 	{
@@ -95,6 +114,36 @@ public sealed class SWDynamicButton : SWInteractive
 		if ( p.Number( "Set" ) ) SetState( p.Value );
 		if ( p.Pulse( "Toggle" ) ) Flip();
 	}
+}
+
+[Icon( "memory" ), Title( "Wire Button" )]
+public sealed class SWButton : SWButtonBase
+{
+	public SWOutput Pressed { get; set; } = new SWOutput();
+	protected override void Step( float dt )
+	{
+		base.Step( dt );
+		Send( Pressed, Pushed ? 1f : 0f );
+	}
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		Send( Pressed, 0 );
+	}
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		p.Output( "Pressed", Pressed );
+	}
+}
+
+[Icon( "memory" ), Title( "Wire Dynamic Button" )]
+public sealed class SWDynamicButton : SWButtonBase
+{
+	public override string DeviceName => "Dynamic Button";
+	protected override Color CapColor => Pushed ? OnColor : OffColor;
+	[Property, ClientEditable] public Color OnColor { get; set; } = new Color( 0.04f, 0.9f, 0.32f );
+	[Property, ClientEditable] public Color OffColor { get; set; } = new Color( 0.86f, 0.08f, 0.05f );
 }
 
 [Icon( "memory" ), Title( "Wire Lever" )]

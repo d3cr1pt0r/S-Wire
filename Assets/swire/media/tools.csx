@@ -19,6 +19,7 @@ public sealed class SWPlaceGpulibSwitcher : SWPlacement
 	public override string Description => "Link a marked Camera Monitor to Target. Select switches its video between cameras A and B.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWVideoSwitch>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVideoSwitch>();
@@ -31,6 +32,7 @@ public sealed class SWPlaceHudindicator : SWPlacement
 	public override string Description => "Displays A and a percentage bar on the creator’s HUD. Choose a slot, range and label. HideHUD hides the readout.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Slot { get; set; }
 	[Property] public float Low { get; set; }
@@ -46,6 +48,7 @@ public sealed class SWPlaceLasReceiver : SWPlacement
 	public override string Description => "Choose the Wire Pointer tool and hold primary to send a world position to your matching channel.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	public override string Settings() => WriteConfiguration<SWLaserReceiver>();

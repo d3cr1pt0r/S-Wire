@@ -7,12 +7,31 @@ public sealed class SWPlaceDynamicButton : SWPlacement
 	public override string Description => "Use to press, hold or toggle. Set drives the state. Configure both numeric levels.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 250;
+	[Property, Hide]
+	public SWDynamicButtonModel ButtonModel
+	{
+		get => (SWDynamicButtonModel)ModelId;
+		set => Housing = (int)value;
+	}
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Toggle { get; set; }
 	[Property] public float OnValue { get; set; } = 1f;
 	[Property] public float OffValue { get; set; }
+	[Property] public Color OnColor { get; set; } = new Color( 0.04f, 0.9f, 0.32f );
+	[Property] public Color OffColor { get; set; } = new Color( 0.86f, 0.08f, 0.05f );
 	public override string Settings() => WriteConfiguration<SWDynamicButton>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDynamicButton>();
+}
+
+public enum SWDynamicButtonModel
+{
+	DynamicTall = 250,
+	DynamicFlat = 251,
+	DynamicMedium = 252,
+	DynamicTallSmall = 254,
+	DynamicFlatSmall = 255,
+	DynamicMediumSmall = 256,
 }
 
 [Title( "Wire Lever" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -86,6 +105,7 @@ public sealed class SWPlaceOutput : SWPlacement
 	public override string Description => "Send A to one key on the creator’s matching Wire Numpads. No operating system input is sent.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public int Key { get; set; }
@@ -100,6 +120,7 @@ public sealed class SWPlaceUser : SWPlacement
 	public override string Description => "Pulse Fire to press an interactive Wire device in front of this chip.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Range { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWUser>();
@@ -141,6 +162,7 @@ public sealed class SWPlaceTextreceiver : SWPlacement
 	public override string Description => "Receive submitted Wire messages on the same channel, optionally filtered by prefix.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public string Prefix { get; set; } = "";
@@ -155,6 +177,7 @@ public sealed class SWPlaceDualInput : SWPlacement
 	public override string Description => "Choose independent values for positive, negative and idle states. Bind keys for the creator or driver.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public ClientInput Positive { get; set; }
 	[Property] public ClientInput Negative { get; set; }
@@ -174,6 +197,7 @@ public sealed class SWPlaceValues : SWPlacement
 	public override string Description => "Eight numeric constants and a text value on one chip.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float ValueA { get; set; } = 1f;
 	[Property] public float ValueB { get; set; } = 2f;

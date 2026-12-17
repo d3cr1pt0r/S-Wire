@@ -1,0 +1,8 @@
+Layer0
+{
+ shader "standard.vfx"
+ TextureColor "wiremodels/beer_wiremod_gate_prongs.png"
+ F_ALPHA_TEST 1
+ TextureTranslucency "wiremodels/beer_wiremod_gate_prongs.png"
+ F_RENDER_BACKFACES 1
+}

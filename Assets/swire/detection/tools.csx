@@ -7,6 +7,7 @@ public sealed class SWPlaceEmarker : SWPlacement
 	public override string Description => "Place on a prop to publish its entity and world position. A Ranger can supply the marked object instead.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWMarker>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMarker>();
@@ -19,6 +20,7 @@ public sealed class SWPlaceMarkerList : SWPlacement
 	public override string Description => "Store entities from a marker, select by one-based Index, remove one or clear the list.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWMarkerList>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMarkerList>();
@@ -31,6 +33,7 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 	public override string Description => "Scan a cone, sphere or box for nearby physics props. Hold locks the current target. Next cycles matches.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWFindShape Shape { get; set; }
 	[Property] public float Radius { get; set; } = 512f;
@@ -49,6 +52,7 @@ public sealed class SWPlaceDamageDetector : SWPlacement
 	public override string Description => "Reports health lost by a mounted or linked prop, with a pulse for each sample.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDamage>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDamage>();
@@ -61,6 +65,7 @@ public sealed class SWPlaceFriendslist : SWPlacement
 	public override string Description => "Count connected friends of the host or matching names from a comma-separated list. Index selects a player.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public string Names { get; set; } = "";
 	[Property] public bool IncludeFriends { get; set; } = true;
@@ -75,6 +80,7 @@ public sealed class SWPlaceServerinfo : SWPlacement
 	public override string Description => "Reports connected players, capacity and session uptime. The host name is shown on the chip.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWServer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWServer>();

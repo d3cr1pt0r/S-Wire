@@ -7,6 +7,7 @@ public sealed class SWPlaceLatch : SWPlacement
 	public override string Description => "Choose edge, transparent, SR, RS or toggle operation.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWLatchMode Mode { get; set; }
 	[Property] public float OnValue { get; set; } = 1f;
@@ -22,6 +23,7 @@ public sealed class SWPlaceCounter : SWPlacement
 	public override string Description => "Count rising edges up or down. Reset clears the count.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Amount { get; set; } = 1f;
 	[Property] public bool UseData { get; set; }
@@ -36,6 +38,7 @@ public sealed class SWPlaceRam : SWPlacement
 	public override string Description => "Write Data at AddrWrite while Clk is positive. Read AddrRead. Cell numbering starts at zero.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range( 1, 131072 )] public int Capacity { get; set; } = 1024;
 	public override string Settings() => WriteConfiguration<SWRam>();
@@ -49,6 +52,7 @@ public sealed class SWPlaceReadPort : SWPlacement
 	public override string Description => "Connect a Memory socket and supply an Address.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Clocked { get; set; }
 	public override string Settings() => WriteConfiguration<SWReadPort>();
@@ -62,6 +66,7 @@ public sealed class SWPlaceRom : SWPlacement
 	public override string Description => "Enter space or comma separated numbers in Values. Read from address zero. Size gives the cell count.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, TextArea] public string Values { get; set; } = "0 1 2 3 4 5 6 7";
 	public override string Settings() => WriteConfiguration<SWRom>();
@@ -75,6 +80,7 @@ public sealed class SWPlaceBus : SWPlacement
 	public override string Description => "Map four memory devices by start address, size and local offset. Rate counts external accesses per second.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Start1 { get; set; }
 	[Property] public int Size1 { get; set; } = 1024;
@@ -99,6 +105,7 @@ public sealed class SWPlaceWritePort : SWPlacement
 	public override string Description => "Supply Address and Data and pulse Clk to write into a linked memory. Out confirms success.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWWritePort>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWritePort>();
@@ -111,6 +118,7 @@ public sealed class SWPlaceArray : SWPlacement
 	public override string Description => "Create, read, write and search a one-based numeric array. Count and Found report the length and first matching index.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Capacity { get; set; } = 64;
 	public override string Settings() => WriteConfiguration<SWArray>();
@@ -124,6 +132,7 @@ public sealed class SWPlaceDhdd : SWPlacement
 	public override string Description => "Capture an Array into saved device storage. Enable AllowWrite and pulse Store to snapshot the data.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Capacity { get; set; } = 64;
 	public override string Settings() => WriteConfiguration<SWDupeDrive>();
@@ -137,6 +146,7 @@ public sealed class SWPlaceHdd : SWPlacement
 	public override string Description => "Address a host data file scoped to the creator and drive ID. Drive capacity is measured in cells.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int DriveID { get; set; }
 	[Property] public int Capacity { get; set; } = 1024;
@@ -151,6 +161,7 @@ public sealed class SWPlaceExtbus : SWPlacement
 	public override string Description => "Configure eight inclusive address ranges through registers 0 to 15. User data starts at register 32 by default.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWExtendedBus>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExtendedBus>();
@@ -163,6 +174,7 @@ public sealed class SWPlaceCdDisk : SWPlacement
 	public override string Description => "Stores 16 tracks with 64 angular sectors each. Aim an Optical Head at the face to read or write a sector.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDisk>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDisk>();
@@ -175,6 +187,7 @@ public sealed class SWPlaceCdRay : SWPlacement
 	public override string Description => "Read or write the disk sector under the ray. Moving or rotating the disk changes the address.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDiskHead>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDiskHead>();

@@ -117,6 +117,7 @@ DEVICES = [
     ("teleporter", "SWTeleporter", "Teleporter", "Mechanics", "Pulse Jump to relocate the mounted prop to XYZ or a linked Position. Angle optionally rotates it."),
     # end mechanics
     # controls
+    ("button", "SWButton", "Button", "Inputs", "Hold or toggle. Pressed is binary, Out uses your configured values. Pick a model in Tools. Shift + R applies it to an existing button."),
     ("dynamic_button", "SWDynamicButton", "Dynamic Button", "Controls", "Use to press, hold or toggle. Set drives the state. Configure both numeric levels."),
     ("lever", "SWLever", "Lever", "Controls", "Hold Use and move across the face. Min, Max and SetValue control the range and position."),
     ("graphics_tablet", "SWTablet", "Graphics Tablet", "Controls", "Aim at the face for normalized X and Y coordinates. Hold Use to draw."),
@@ -167,7 +168,6 @@ DEVICES = [
 ]
 # These are references to installed parent content. Sandbox owns their behavior.
 NATIVE = {
-    "button": ("Inputs", "Button", "button/basic"),
     "light": ("Outputs", "Light", "sents/lights/bulblight"),
     "lamp": ("Outputs", "Lamp", "sents/lights/spotlight"),
     "thruster": ("Physics", "Thruster", "thruster/basic"),
@@ -179,7 +179,6 @@ NATIVE = {
 
 HELP = {key: description for key, _, _, _, description, *_ in DEVICES}
 HELP.update({
-    "button": "Use the button to send Pressed to a receiving chip.",
     "light": "Wire On to a switch, or pulse TurnOn and TurnOff independently.",
     "lamp": "Wire On to a switch, or pulse Toggle to change the light state.",
     "thruster": "Connect Activate and Reverse to control the Sandbox thruster.",
@@ -214,9 +213,9 @@ def obj(key, name, pos="0,0,0", scale="1,1,1"):
                 NetworkMode=2, NetworkFlags=0, NetworkOrphaned=0, NetworkTransmit=True,
                 OwnerTransfer=1, Components=[], Children=[])
 
-def add(go, kind, **settings):
+def add(go, kind, *, enabled=True, **settings):
     ident = uid(go["__guid"] + "/" + kind)
-    go["Components"].append(dict(__type=kind, __guid=ident, __enabled=True, Flags=0, **settings))
+    go["Components"].append(dict(__type=kind, __guid=ident, __enabled=enabled, Flags=0, **settings))
     return dict(_type="component", component_id=ident, go=go["__guid"], component_type=kind.split(".")[-1])
 
 def box(go, name, pos, dimensions, tint, material="materials/dev/primary_white.vmat"):
@@ -231,13 +230,28 @@ def module_depth(kind):
         return 3.6 + 18.5 / 2  # 32 × 16 square pixels plus the bezel
     return 22 if kind == "SWGraphics" else 14
 
+def housing(key, category):
+    if key in {"screen", "text_screen", "lcd", "indicator", "pixel", "digital", "graphics", "scope",
+               "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "numpad",
+               "textentry", "keyboard", "dial", "demo"} or key.startswith("demo/"):
+        return 0
+    return {"button": 136, "dynamic_button": 250, "expression2": 54, "expression": 49,
+            "value": 70, "relay": 71}.get(
+        key, {"Memory": 38, "Computing": 5, "Gates": 43, "Time": 3, "Inputs": 4}.get(category, 42))
+
 def module(key, kind, name, category, settings=None):
     go = obj(key, "Wire " + name)
     color = PALETTE[category]
     depth = module_depth(kind)
-    case = box(go, "Case", "0,0,1.3", (depth,20,2.6), "0.036,0.047,0.07,1")
-    stripe = box(go, "Stripe", f"{1.25-depth/2:g},0,2.7", (0.65,15,0.24), color)
+    model = housing(key, category)
     config = dict(settings or {})
+    if model:
+        config["DefaultHousing"] = model
+        if model < 100 and kind != "SWDecoder":
+            return go, add(go, kind, **config)
+    else:
+        case = box(go, "Case", "0,0,1.3", (depth,20,2.6), "0.036,0.047,0.07,1")
+        stripe = box(go, "Stripe", f"{1.25-depth/2:g},0,2.7", (0.65,15,0.24), color)
     emissive = "materials/dev/primary_white_emissive.vmat"
     if kind == "SWConsole":
         config["Lens"] = box(go, "Lens", "0.6,0,2.7", (18.5,10.4,0.3), "1,1,1,1", emissive)
@@ -248,13 +262,15 @@ def module(key, kind, name, category, settings=None):
             emissive = "swire/outputs/digital_screen.vmat"
         config["Lens"] = box(go, "Lens", "0.6,0,2.7", (depth-3.6,18.5,0.3), "0.1,0.16,0.18,1", emissive)
     else:
-        box(go, "Glass", "0.6,0,2.7", (10.4,18.5,0.24), "0.009,0.014,0.022,1")
+        if not model:
+            box(go, "Glass", "0.6,0,2.7", (10.4,18.5,0.24), "0.009,0.014,0.022,1")
         text = obj(key + "/label", "Display", "0.6,0,2.92")
         text["Rotation"] = "0,0.70710678,0,0.70710678"
         go["Children"].append(text)
-        config["Display"] = add(text, "Sandbox.TextRenderer", __version=2, Scale=0.028 if kind == "SWLcd" else 0.035,
+        button = kind in ("SWButton", "SWDynamicButton")
+        config["Display"] = add(text, "Sandbox.TextRenderer", enabled=not button, __version=2, Scale=0.028 if kind == "SWLcd" else 0.035,
                                 HorizontalAlignment="Center", VerticalAlignment="Center",
-                                TextScope=dict(Text=name, FontName="Inconsolata" if kind == "SWLcd" else "Poppins", FontSize=56,
+                                TextScope=dict(Text="" if button else name, FontName="Inconsolata" if kind == "SWLcd" else "Poppins", FontSize=56,
                                                FontWeight=700, TextColor=color, LineHeight=1))
     ref = add(go, kind, **config)
     return go, ref
@@ -337,6 +353,21 @@ def build_tools():
         base, local = imports[kind]
         return settings(base) + local
 
+    # Keep existing button presets compatible with the inline grid. Use the same
+    # stable IDs as the thumbnail picker so presets and right-click copy agree.
+    labels = {name: text.split(separator) for name, text, separator in re.findall(
+        r"""static readonly string\[\] (\w+) = "([^"]+)"\.Split\('(.)'\);""", (OUT / "models.csx").read_text())}
+    def button_options(variable):
+        groups = [(250, "Dynamic", labels["dynamicCaps"])] if variable else [
+            (100, "Normal", labels["caps"]), (150, "Small", labels["caps"]),
+            (200, "Classic", labels["classic"]), (220, "ClassicSmall", labels["caps"][:10]),
+            (230, "Switch", labels["switches"])]
+        for start, prefix, names in groups:
+            for index, name in enumerate(names):
+                if not name:
+                    continue
+                yield f"\t{prefix}{name.replace(' ', '')} = {start + index},"
+
     groups = {}
     def mode(key, category, name, prefab, kind=None, preset=None):
         cls = "SWPlace" + "".join(part.title() for part in key.split("_"))
@@ -353,6 +384,12 @@ def build_tools():
                       f'\tpublic override float Depth => {depth};',
                       f'\tpublic override float Span => {span};'])
         if kind:
+            if housing(key, category):
+                lines.append(f'\tpublic override int DefaultHousing => {housing(key, category)};')
+            if kind in {"SWButton", "SWDynamicButton"}:
+                enum = kind + "Model"
+                lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',
+                              '\t{', f'\t\tget => ({enum})ModelId;', '\t\tset => Housing = (int)value;', '\t}'])
             for attrs, tp, field, default in settings(kind):
                 if tp == "SoundEvent":
                     continue  # Keep the built-in prefab sample until edited on the entity.
@@ -366,6 +403,8 @@ def build_tools():
             lines.extend([f'\tpublic override string Settings() => WriteConfiguration<{kind}>();',
                           f'\tpublic override SWDevice Match( GameObject obj ) => {guard}obj.GetComponent<{kind}>();'])
         lines.append('}')
+        if kind in {"SWButton", "SWDynamicButton"}:
+            lines.extend(["", f"public enum {kind}Model", "{", *button_options(kind == "SWDynamicButton"), "}"])
 
     for key, kind, name, category, help_text, *preset in DEVICES:
         if key == "expression2":  # Custom editor and upload controls in e2/tool.csx

@@ -1,7 +1,7 @@
 // All placement modes share the same controls. The base mode places the sample board.
 // Device-specific settings and prefab paths live in the generated tool catalog.
 [Title( "Wire Counting Board" ), Group( "Wire / Examples" ), Icon( "memory" )]
-public class SWPlacement : ToolMode
+public class SWPlacement : ToolMode, ICustomSettingsSheet
 {
 	[Property, Title( "Attach to surface" )] public bool Attach { get; set; } = true;
 	public virtual string AssetPath => "swire/examples/demo.prefab";
@@ -11,18 +11,62 @@ public class SWPlacement : ToolMode
 	{
 		if ( device.IsValid() ) CopyConfiguration( device );
 	}
+	public virtual int DefaultHousing => 0;
 	public virtual float Depth => 28f;
 	public virtual float Span => 40f;
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
 	public override string PrimaryAction => _updating ? "Update settings" : "Place";
 	public override string SecondaryAction => _canCopy ? "Copy settings" : null;
-	public override string ReloadAction => "Rotate 45°  ·  " + _angle + "°";
+	public override string ReloadAction => "Rotate 45°  ·  " + _angle + "°" + ModelHint;
 	public override bool UseSnapGrid => true;
 	int _angle;
 	bool _updating;
 	bool _canCopy;
 	SWLine _ghost = new SWLine();
-	protected void ClearPreview() { _ghost.Clear(); }
+	[Property, Hide] public int Housing { get; set; }
+	public int ModelId => DefaultHousing == 0 ? 0 : SWModel.Resolve(Housing == 0 ? DefaultHousing : Housing, DefaultHousing >= 100, DefaultHousing >= 250);
+	protected string ModelHint => DefaultHousing == 0 ? "" : "   ·   Shift + R apply model";
+	SWModel _preview;
+	int _previewId;
+	public void BuildSettingsSheet( Sandbox.UI.Panel body )
+	{
+		if ( DefaultHousing != 0 )
+		{
+			var picker = body.AddChild<SWModelPicker>();
+			picker.Bind(this);
+		}
+		// Pass serialized properties to avoid recursively rebuilding this custom sheet.
+		var sheet = body.AddChild<UISheet>();
+		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
+		sheet.Rebuild();
+	}
+	protected void ClearPreview()
+	{
+		_ghost.Clear();
+		if ( _preview != null ) _preview.Destroy();
+		_preview = null;
+	}
+	protected bool ApplySelectedModel()
+	{
+		if ( DefaultHousing == 0 || !Input.Down("run") || !Input.Pressed("reload") ) return false;
+		var hit = TraceSelect();
+		var device = hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) : null;
+		if ( !device.IsValid() ) return false;
+		ClearPreview();
+		ChangeModel(device,ModelId);
+		return true;
+	}
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void ChangeModel( SWDevice device, int id )
+	{
+		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() || device.Scene != Scene ) return;
+		if ( DefaultHousing == 0 || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
+		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != SWModel.Resolve(id,DefaultHousing >= 100,DefaultHousing >= 250) ) return;
+		if ( !FireToolAction(ToolInput.Primary,true) ) return;
+		device.Housing = id;
+		device.RefreshBody();
+		FirePostToolAction(ToolInput.Primary);
+	}
 	List<GameObject> _corners = new List<GameObject>();
 	List<Vector3> _positions = new List<Vector3>();
 
@@ -43,6 +87,22 @@ public class SWPlacement : ToolMode
 
 	public void Preview( GameObject hit, Transform tx )
 	{
+		if ( ModelId != 0 )
+		{
+			if ( _preview == null || _previewId != ModelId )
+			{
+				ClearPreview();
+				_preview = new SWModel();
+				_previewId = ModelId;
+				_preview.Create(null,_previewId);
+			}
+			if ( this is SWPlaceButton button )
+				_preview.PreviewButton(button.Caption,Color.White);
+			else if ( this is SWPlaceDynamicButton variable )
+				_preview.PreviewButton(variable.Caption,variable.OffColor);
+			_preview.Root.WorldTransform = tx;
+			return;
+		}
 		_corners.Clear();
 		_positions.Clear();
 		float x = Depth * 0.5f;
@@ -59,19 +119,20 @@ public class SWPlacement : ToolMode
 
 	public override void OnControl()
 	{
+		if ( ApplySelectedModel() ) return;
 		if ( Input.Pressed( "reload" ) ) _angle = (_angle + 45) % 360;
 		var hit = TraceSelect();
 		IsValidState = hit.IsValid() && !hit.IsPlayer;
 		_updating = false;
 		_canCopy = false;
-		if ( !IsValidState ) { _ghost.Clear(); return; }
+		if ( !IsValidState ) { ClearPreview(); return; }
 		var obj = hit.GameObject;
 		var existing = Match( obj );
 		_canCopy = existing != null;
 		bool force = Input.Down( "run" );
 		_updating = existing != null && !force;
 		var aim = hit.WorldTransform();
-		if ( _updating ) _ghost.Clear();
+		if ( _updating ) ClearPreview();
 		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, _angle ) );
 
 		if ( Input.Pressed( "attack2" ) && existing != null )
@@ -86,7 +147,7 @@ public class SWPlacement : ToolMode
 
 	protected override void OnDisabled()
 	{
-		_ghost.Clear();
+		ClearPreview();
 		_corners.Clear();
 		_positions.Clear();
 		base.OnDisabled();
@@ -100,6 +161,7 @@ public class SWPlacement : ToolMode
 		if ( existing != null )
 		{
 			ApplyConfiguration( existing, settings );
+			existing.RefreshBody();
 			return existing.GameObject;
 		}
 
@@ -112,6 +174,7 @@ public class SWPlacement : ToolMode
 		{
 			if ( !IsWorldObject( support ) ) device.Support = support;
 			ApplyConfiguration( device, settings );
+			device.RefreshBody();
 		}
 		if ( attach )
 		{

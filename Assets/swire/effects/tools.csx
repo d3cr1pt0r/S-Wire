@@ -7,6 +7,7 @@ public sealed class SWPlaceColorer : SWPlacement
 	public override string Description => "Read RGBA from the surface in front. Raise Fire to tint it with four channels or a vector.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWColorer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWColorer>();
@@ -19,6 +20,7 @@ public sealed class SWPlaceMaterializer : SWPlacement
 	public override string Description => "Pulse Paint to change the hit prop material. Choose Steel, Tiles, White, Glow or Restore.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWSurface Surface { get; set; }
 	public override string Settings() => WriteConfiguration<SWMaterial>();
@@ -32,6 +34,7 @@ public sealed class SWPlacePainter : SWPlacement
 	public override string Description => "Pulse Paint to stamp a colored mark on a surface. Clear removes the marks made by this chip.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public Color Ink { get; set; } = Color.White;
 	[Property] public float Size { get; set; } = 4f;
@@ -46,6 +49,7 @@ public sealed class SWPlaceTrail : SWPlacement
 	public override string Description => "Set enables a fading trail. Length is in seconds. Width and RGBA are adjustable.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTrail>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTrail>();
@@ -58,6 +62,7 @@ public sealed class SWPlaceHologrid : SWPlacement
 	public override string Description => "Transform Holo Emitter coordinates relative to the grid, a marked prop, or world coordinates.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWHoloGrid>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHoloGrid>();
@@ -70,6 +75,7 @@ public sealed class SWPlaceHoloemitter : SWPlacement
 	public override string Description => "Use local XYZ or a world Pos. Connect Grid to change the reference frame.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWHolo>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHolo>();
@@ -82,6 +88,7 @@ public sealed class SWPlaceFxEmitter : SWPlacement
 	public override string Description => "Turn On and choose an effect. Delay controls repetition. A Direction vector orients it.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWEffects>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEffects>();
@@ -94,6 +101,7 @@ public sealed class SWPlaceSignalPop : SWPlacement
 	public override string Description => "Pulse Trigger for a cosmetic pop at the marked position. Has no effect on props or players.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWSignalPop>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSignalPop>();
@@ -106,6 +114,7 @@ public sealed class SWPlaceTimedPop : SWPlacement
 	public override string Description => "Cosmetic countdown with Start, Delay and Cancel. Out pulses when the effect plays.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTimedPop>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTimedPop>();
@@ -118,6 +127,7 @@ public sealed class SWPlaceSpark : SWPlacement
 	public override string Description => "Play a local spark animation while Lit is high.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWSpark>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSpark>();

@@ -2,13 +2,13 @@
 
 S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) for the s&box **Sandbox** game. Open [s_wire.sbproj](s_wire.sbproj) in the s&box editor. The existing project already targets `facepunch.sandbox` and starts in `scenes/testing_scene.scene`.
 
-The 131 spawn entries include 123 addon prefabs, including two examples, and eight references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+The 131 spawn entries include 124 addon prefabs, including two examples, and seven references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
 The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. The existing Numeric Expression and Graphics Screen subsets still work. Combat effects are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
 ## First circuit
 
-Press **Play** in the s&box editor. Hold **Q** and open the **Tools** tab. Each Wire category contains placement tools. The **Wire** group contains the **Wiring Tool**. Release Q to aim in the world.
+Press **Play** in the s&box editor. Hold **Q** and open the **Tools** tab. Each Wire category contains placement tools. The **Wire** group contains the **Wiring Tool** and **Debugging Tool**. Release Q to aim in the world.
 
 1. Choose **Wire / Inputs → Wire Value**. Set **Value** to `2`, aim at a surface and left-click. Change **Value** to `3` in the same tool and place another chip beside it.
 2. Choose **Wire / Gates → Wire Math & Logic**, set **Operation** to **Add** and place a gate. Choose **Wire / Outputs → Wire Screen** and place a screen.
@@ -32,13 +32,15 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 
 | With a placement tool | Action |
 | --- | --- |
-| Left-click | Place a device at the outline. By default it attaches to the surface. Click a matching configurable chip to update it. |
+| Left-click | Place a device at the preview. By default it attaches to the surface. Click a matching configurable chip to update it. |
 | Right-click | Copy settings from a matching chip into the active tool. |
 | R | Rotate the next placement by 45 degrees. |
+| Shift + R | Apply the selected model to a matching device without changing its settings or wiring. |
 | Shift + left-click | Place another chip even when aiming at a matching chip. |
 
 | With the Wiring Tool | Action |
 | --- | --- |
+| Shift + F | Switch between the Wiring Tool and Debugging Tool. |
 | Wheel or right-click | Cycle the receiving inputs. After choosing a source with several outputs, cycle its outputs. The tool shows the current port. |
 | Left-click | Pick the input, then pick the source. When there are several outputs, left-click again to confirm the selected output. |
 | Right-click while routing | Add a bend on the aimed surface, up to eight per cable. The bend moves with that object. Middle-click removes the last bend. |
@@ -49,6 +51,22 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 Each input takes one source. Choosing a new compatible source replaces the previous connection. One output can feed many inputs. The Wiring Tool settings control cable color and width. Cables and their loose ends are drawn in the world. S&Wire supplies its own ports and signal delivery. Older Pips connections need to be rewired. Sandbox’s own tools and built-in devices retain their native features.
 
 ![Counting Board showing a clock, lit indicator, counter and total in the s&box editor](Docs/counting-board.png)
+
+### Models and inspection
+
+Open **Q → Tools → Wire / Inputs → Wire Button**. Select a thumbnail above the button settings. The tabs group normal, small and classic buttons and switches. Scroll inside the grid to see more. Hover for names. The M, N and S badges mark Mini, Nano and Small variants. **Wire / Controls → Wire Dynamic Button**, chips and gates use the same inline grid.
+
+Release Q to preview the selected model at its actual size. To change only the model on an existing device, aim at it with the matching placement tool and press **Shift + R**. This preserves wire connections, settings and running programs.
+
+![Editor render of S&Wire gates, processors, passive components and buttons](Docs/wire-models.png)
+
+The picker includes **120 buttons and switches**, **6 dynamic buttons** and **71 chips and gates**, including 18 Expression 2 variants. The thumbnails show the converted Wiremod models. Some models are small. The thumbnails are normalized for visibility and the placement preview shows the actual size. Use **Toggle** for a latching switch. Leave it off for a momentary button. Button sends binary `Pressed` and configurable `Out`. Dynamic Button also has on and off colors. Leave the label blank to show only the original artwork. A custom label draws over the face.
+
+Choose **Wire → Debugging Tool** or press **Shift + F** with the Wiring Tool. Aim at a chip to see its inputs on the left and outputs on the right. A dash means no wire supplies the input. Reference ports can show a linked object name. A short pulse can fall between HUD samples.
+
+- **Left-click** pins a live watch. Up to eight watches stay visible when you switch back to wiring.
+- **Right-click** removes the aimed device from the watch list. **R** clears all watches.
+- Turn off **Show ports while aiming** for pinned values only. Enable **Vertical watch list** for one port per line.
 
 ## Devices
 
@@ -74,7 +92,7 @@ Find each category under **Q → Tools → Wire / Category**. Tool names start w
 | Media | Console Screen, Display Switcher, HUD Indicator, Pointer Receiver |
 | Examples | Counting Board, Dial |
 
-Button, Camera, Camera Monitor, Light, Lamp, Thruster, Hoverball and Wheel use the installed Sandbox prefabs and their native controls. The original project template and test scene are unchanged.
+Camera, Camera Monitor, Light, Lamp, Thruster, Hoverball and Wheel use the installed Sandbox prefabs and their native controls. The original project template and test scene are unchanged.
 
 ### Wiring recipes
 
@@ -252,4 +270,4 @@ The images above are editor renders. Tests exercise port visibility, placement, 
 
 ## Credits
 
-S&Wire adapts concepts and behavior from [Wiremod by the Wiremod contributors](https://github.com/wiremod/wire/tree/db3e56d88d309770795235613fe36923f8bfc349). The [upstream Apache 2.0 license](ThirdParty/Wiremod-LICENSE.txt) is included. The [Gates tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/wire/stools/gates.lua) and [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) inform the controls. Sandbox supplies the toolgun and menu. S&Wire uses middle-click for undoing a bend because Sandbox binds F to the flashlight. The upstream Lua runtime and Garry’s Mod models are not bundled.
+S&Wire adapts concepts and behavior from [Wiremod by the Wiremod contributors](https://github.com/wiremod/wire/tree/db3e56d88d309770795235613fe36923f8bfc349). The [upstream Apache 2.0 license](ThirdParty/Wiremod-LICENSE.txt) is included. The [Gates tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/wire/stools/gates.lua) and [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) inform the controls. Sandbox supplies the toolgun and menu. S&Wire uses middle-click for undoing a bend because Sandbox binds F to the flashlight. The meshes and textures in `Assets/wiremodels` were converted from the supplied Wiremod archive. The [conversion notes](ThirdParty/Wiremod-models.md) describe the changes, credits and omitted assets. The upstream Lua runtime is excluded.

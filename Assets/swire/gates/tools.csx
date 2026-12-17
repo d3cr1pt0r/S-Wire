@@ -7,6 +7,7 @@ public sealed class SWPlaceGate : SWPlacement
 	public override string Description => "Choose a two-input calculation, comparison, logic or bitwise operation.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWBinaryOp Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWGate>();
@@ -20,6 +21,7 @@ public sealed class SWPlaceAnd : SWPlacement
 	public override string Description => "Outputs one while both A and B are positive.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWBinaryOp Operation { get; set; } = SWBinaryOp.And;
 	public override string Settings() => WriteConfiguration<SWGate>();
@@ -33,6 +35,7 @@ public sealed class SWPlaceNot : SWPlacement
 	public override string Description => "Outputs one when A is zero or negative.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWUnaryOp Operation { get; set; } = SWUnaryOp.Not;
 	public override string Settings() => WriteConfiguration<SWFunction>();
@@ -46,6 +49,7 @@ public sealed class SWPlaceFunction : SWPlacement
 	public override string Description => "Choose a single-input math or trigonometric operation.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWUnaryOp Operation { get; set; } = SWUnaryOp.Abs;
 	public override string Settings() => WriteConfiguration<SWFunction>();
@@ -59,6 +63,7 @@ public sealed class SWPlaceMulti : SWPlacement
 	public override string Description => "Set Inputs to use A through H. Select mode reads Choice from 1 to 8.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWFold Operation { get; set; }
 	[Property, Range( 2, 8 )] public int Inputs { get; set; } = 2;
@@ -73,6 +78,7 @@ public sealed class SWPlaceRange : SWPlacement
 	public override string Description => "Clamp a number or test inclusive or exclusive bounds.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWRangeOp Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWRange>();
@@ -86,6 +92,7 @@ public sealed class SWPlaceIf : SWPlacement
 	public override string Description => "Select IfTrue or IfFalse using Condition.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWIf>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWIf>();
@@ -98,6 +105,7 @@ public sealed class SWPlaceRouter : SWPlacement
 	public override string Description => "Route Data to outputs A through H using Path 1 through 8.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWRouter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRouter>();
@@ -110,6 +118,7 @@ public sealed class SWPlaceDecoder : SWPlacement
 	public override string Description => "Display the last digit, or turn on Manual to light segments A through G individually.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
 	[Property] public bool Manual { get; set; }
@@ -124,6 +133,7 @@ public sealed class SWPlaceVectorGate : SWPlacement
 	public override string Description => "Connect vector sockets for arithmetic, rotation, latching, calculus and direction operations.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWVectorOp Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWVectorGate>();
@@ -137,6 +147,7 @@ public sealed class SWPlaceMeasure : SWPlacement
 	public override string Description => "Compare vectors or compute length, distance, dot product or angle.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWMeasureOp Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWMeasure>();
@@ -150,6 +161,7 @@ public sealed class SWPlaceQuadratic : SWPlacement
 	public override string Description => "Find both real roots of A x squared plus B x plus C. Valid is zero for no solution.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWQuadratic>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWQuadratic>();
@@ -162,6 +174,7 @@ public sealed class SWPlaceUnits : SWPlacement
 	public override string Description => "Convert between length, speed or mass units. Set From and To or use text links.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public string From { get; set; } = "in";
 	[Property] public string To { get; set; } = "m";

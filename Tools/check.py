@@ -21,6 +21,27 @@ def check_ui(assets):
         if ".StyleSheet.AddInline(" not in source or selector not in source or ".StyleSheet.Load(" in source:
             raise ValueError(f"{path} must ship its UI styles inside the script")
 
+def check_model_sources():
+    folder = ASSETS / "wiremodels"
+    buttons = set(range(100, 148)) | set(range(150, 198)) | set(range(200, 211)) | set(range(220, 233))
+    devices = buttons | set(range(1, 72)) | {250, 251, 252, 254, 255, 256}
+    models = {folder / f"wire_{i}.vmdl" for i in devices} | {folder / f"cap_{i}.vmdl" for i in buttons}
+    if set(folder.glob("*.vmdl")) != models:
+        raise ValueError("Wiremod model files differ from picker IDs")
+    sources = set(models)
+    for model in models:
+        refs = re.findall(r'(?:filename|to) = "(wiremodels/[^"]+)"', model.read_text())
+        if len(refs) < 2:
+            raise ValueError(f"Missing mesh or material in {model}")
+        sources.update(ASSETS / ref for ref in refs)
+    for material in [p for p in sources if p.suffix == ".vmat"]:
+        image = re.search(r'TextureColor "(wiremodels/[^"]+)"', material.read_text())
+        if not image:
+            raise ValueError(f"No diffuse texture in {material}")
+        sources.add(ASSETS / image[1])
+    return sources
+
+
 def check_workshop(item):
     check_ui(item)
     # Compare source scripts only. Workshop compiles prefabs and spawn entries.
@@ -30,6 +51,11 @@ def check_workshop(item):
     mismatches = (expected ^ installed) | changed
     if mismatches:
         raise ValueError("Workshop script differences: " + ", ".join(map(str, sorted(mismatches))))
+    for path in check_model_sources():
+        if path.suffix in {".vmdl", ".vmat"}:
+            compiled = item / (str(path.relative_to(ASSETS)) + "_c")
+            if not compiled.is_file() or not compiled.stat().st_size:
+                raise ValueError(f"Missing Wiremod asset in Workshop item: {compiled}")
     for source in DIGITAL_ASSETS:
         compiled = item / (source + "_c")
         if not compiled.is_file() or not compiled.stat().st_size:
@@ -42,6 +68,7 @@ def check_files(game):
     ids = set()
     sources = [p for p in WIRE.rglob("*") if p.suffix in {".prefab", ".sent", ".csx"}]
     sources.extend(ASSETS / source for source in DIGITAL_ASSETS)
+    sources.extend(check_model_sources())
     for path in sources:
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -61,7 +88,7 @@ def check_files(game):
             raise ValueError(f"Unexpected Sandbox wiring attribute in {path}")
         for title, group, cls, prefab in re.findall(
             r'\[Title\( "(Wire [^"]+)" \), Group\( "Wire / (\w+)" \).*?\]\s+'
-            r'public (?:sealed )?class (SWPlace\w+) : (?:SWPlacement|ToolMode)\s*\{\s*'
+            r'public (?:sealed )?class (SWPlace\w+) : (?:SWPlacement|ToolMode)(?:, ICustomSettingsSheet)?\s*\{\s*'
             r'(?:\[Property[^\n]*\n\s*)*public (?:virtual|override) string AssetPath => "([^"]+)"', source
         ):
             if prefab in tools:
@@ -143,6 +170,7 @@ if ( !Game.IsPlaying )
     CheckBeacons( t );
     CheckCountingBoard( t );
     CheckTools( t );
+    CheckModels( t );
     CheckStorage( t );
     CheckMechanics( t );
     CheckControls( t );

@@ -228,6 +228,10 @@ void CheckExpression2Tool( SWChecks t )
 			if ( !chip.IsValid() ) return;
 			for ( int i=0; i<28; i++ ) scene.GameTick(0.02);
 			t.Near(chip.Machine.Fields[0].N,55,"E2 placed source");
+			var machine = chip.Machine;
+			tool.ChangeModel(chip,51);
+			t.Check(chip.BodyId == 51 && chip.Revision == 1 && chip.Machine == machine,"E2 case swap preserves running program");
+			t.Check(SWDebugger.Ports(chip,true,true).Contains("Out = 55"),"debugger reads E2 output");
 			chip.WorldPosition = player.EyeTransform.Position+player.EyeTransform.Forward*40;
 			SWPress(tool,"attack2");
 			t.Check(ui.Visible && ui.Active.Target == chip && ui.Active.Revision==1,"E2 owner edit request");

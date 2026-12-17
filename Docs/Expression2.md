@@ -5,7 +5,7 @@
 ## Build a circuit
 
 1. Open Sandbox’s Tools tab and select **Wire / Computing → Wire Expression 2**. Right-click away from a chip to open the editor.
-2. Select **Adder** in Examples and click **Validate**. Close the editor and left-click a surface to place it. The top of the chip shows its status.
+2. Select **Adder** in Examples and click **Validate**. Close the editor and left-click a surface to place it. Aim at it with **Wire → Debugging Tool** to see its status and live ports.
 3. Place two Wire Value devices and one Wire Screen. Set the values to 2 and 3. Use **Wiring Tool** to select input `A` on the chip and then `Out` on the first Value. Connect `B` to the second Value. Select `A` on the screen and connect it to `Out` on the chip. Expect 5.
 4. Right-click the chip with the Expression 2 tool. Replace `+` with `*` and click **Upload**. The screen should show 6. The inspector shows the host revision, operation count, fields and console.
 5. Change `A` to `Missing` inside the method. Click **Validate** and click the diagnostic to jump to the error. The last uploaded program keeps running.
@@ -31,6 +31,7 @@ void OnTick()
 | Left-click your chip | Upload the active tab to that chip |
 | Hold Run and left-click | Place another chip even when aiming at a chip |
 | Reload | Restart the targeted chip or rotate placement by 45° |
+| Shift + Reload | Apply the model selected in the tool settings to the aimed chip without uploading or restarting. |
 | Pause / Run | Toggle the host program while keeping its last output |
 | Restart | Clear locals, timers and working memory, restart with the same connections |
 

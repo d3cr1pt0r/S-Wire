@@ -1,0 +1,6 @@
+Layer0
+{
+ shader "standard.vfx"
+ TextureColor "wiremodels/cyborgmatt_capacitor.png"
+
+}

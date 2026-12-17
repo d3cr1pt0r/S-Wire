@@ -1,0 +1,6 @@
+Layer0
+{
+ shader "standard.vfx"
+ TextureColor "wiremodels/cheeze_buttons2_left.png"
+
+}

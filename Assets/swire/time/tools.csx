@@ -7,6 +7,7 @@ public sealed class SWPlaceTimer : SWPlacement
 	public override string Description => "Time Run, accumulate A, derive, smooth or measure change.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 3;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWTimeMode Mode { get; set; }
 	[Property] public float DefaultRate { get; set; } = 1f;
@@ -21,6 +22,7 @@ public sealed class SWPlaceClock : SWPlacement
 	public override string Description => "Adjust period, duty, waveform and levels. Turn off Free Running to use Run.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 3;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWWave Wave { get; set; }
 	[Property] public bool FreeRunning { get; set; } = true;
@@ -39,6 +41,7 @@ public sealed class SWPlaceDelay : SWPlacement
 	public override string Description => "A pulse on Clk triggers the delay then the hold. Set zero delay for a one-shot.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 3;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float DelaySeconds { get; set; } = 1f;
 	[Property] public float HoldSeconds { get; set; } = 0.5f;

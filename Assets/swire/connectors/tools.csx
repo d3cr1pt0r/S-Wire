@@ -7,6 +7,7 @@ public sealed class SWPlacePlug : SWPlacement
 	public override string Description => "Bring this plug within range of a Socket on the same channel for eight bidirectional lines.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 28f;
@@ -21,6 +22,7 @@ public sealed class SWPlaceSocket : SWPlacement
 	public override string Description => "Receives a nearby Plug. A through H travel both ways. Eject disconnects the pair.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 28f;
@@ -35,6 +37,7 @@ public sealed class SWPlaceTwowayRadio : SWPlacement
 	public override string Description => "Two matching radios exchange A through D in both directions. Use one pair per channel.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 28f;
@@ -49,6 +52,7 @@ public sealed class SWPlaceDataplug : SWPlacement
 	public override string Description => "Plug into a nearby Data Socket and address the memory connected at the other end.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 28f;
@@ -63,6 +67,7 @@ public sealed class SWPlaceDatasocket : SWPlacement
 	public override string Description => "Connect a local bank to Memory. The opposite Data Plug can read or write it.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 28f;

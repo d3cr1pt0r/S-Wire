@@ -133,10 +133,22 @@ public sealed class SWCable : Component
 		if ( button != null ) Deliver( button.Active && button.IsPressed ? 1f : 0f );
 	}
 
+	// Keep the end of a cable on its device after a smaller case is fitted.
+	Vector3 Endpoint( Component device, Vector3 local )
+	{
+		if ( device is SWDevice chip && chip.BodyId != 0 )
+		{
+			var size = chip.GetComponent<BoxCollider>().Scale;
+			local.x = Math.Clamp(local.x,-size.x*0.49f,size.x*0.49f);
+			local.y = Math.Clamp(local.y,-size.y*0.49f,size.y*0.49f);
+			local.z = Math.Clamp(local.z,0f,size.z);
+		}
+		return device.WorldTransform.PointToWorld(local);
+	}
 	protected override void OnUpdate()
 	{
 		if ( !Source.IsValid() || !Target.IsValid() ) { _line.Clear(); return; }
-		_line.Draw( Target.WorldTransform.PointToWorld( To ), Source.WorldTransform.PointToWorld( From ), Anchors, Offsets, Tint, Width );
+		_line.Draw( Endpoint( Target, To ), Endpoint( Source, From ), Anchors, Offsets, Tint, Width );
 	}
 
 	public void Rebind()

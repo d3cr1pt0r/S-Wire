@@ -107,6 +107,11 @@ public sealed class SW2Chip : SWDevice, Component.IPressable, IPlayerControllabl
 		_sensor = GameObject.AddComponent<BoxCollider>();
 		_sensor.Flags |= ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
 		_sensor.IsTrigger = true;
+		OnHousingChanged(box);
+	}
+	protected override void OnHousingChanged( BoxCollider box )
+	{
+		if ( !_sensor.IsValid() ) return;
 		_sensor.Center = box.Center;
 		_sensor.Scale = box.Scale + Vector3.One*0.25f;
 	}

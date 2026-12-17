@@ -4,6 +4,7 @@
 public sealed class SWPlaceExpression2 : SWPlacement
 {
 	public override string AssetPath => "swire/computing/expression2.prefab";
+	public override int DefaultHousing => 54;
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
@@ -35,7 +36,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 	public override string Description => _feedback > 0f ? _message : "Right-click to code. Left-click to place or upload the active tab.";
 	public override string PrimaryAction => _existing ? "Upload program" : "Place chip";
 	public override string SecondaryAction => _existing ? "Edit program" : "Open editor";
-	public override string ReloadAction => _existing ? "Restart chip" : "Rotate 45°";
+	public override string ReloadAction => (_existing ? "Restart chip" : "Rotate 45°") + ModelHint;
 	public override bool AbsorbMouseInput => Editor != null && Editor.Visible;
 	public SW2Editor Editor;
 	bool _existing;
@@ -54,7 +55,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 	}
 	public override void OnControl()
 	{
-		if ( AbsorbMouseInput || _closed > 0 ) return;
+		if ( AbsorbMouseInput || _closed > 0 || ApplySelectedModel() ) return;
 		var hit = TraceSelect();
 		IsValidState = hit.IsValid() && !hit.IsPlayer;
 		var obj = IsValidState ? hit.GameObject : null;

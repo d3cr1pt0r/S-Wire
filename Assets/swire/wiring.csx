@@ -301,6 +301,12 @@ public sealed class SWWiringTool : ToolMode
 
 	public override void OnControl()
 	{
+		if ( Input.Down("run") && Input.Pressed("Flashlight") )
+		{
+			Input.Clear("Flashlight");
+			GetComponent<Toolgun>().SetToolMode("SWDebugger");
+			return;
+		}
 		foreach ( var item in _selected )
 		{
 			if ( !item.Device.IsValid() || !item.Device.Active ) { Cancel(); return; }

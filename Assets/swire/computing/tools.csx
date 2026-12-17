@@ -7,6 +7,7 @@ public sealed class SWPlaceExpression : SWPlacement
 	public override string Description => "Edit Code to calculate Out and X, Y, Z from A through D. Supports a numeric subset of E2.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 49;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, TextArea] public string Code { get; set; } = "Out = A + B";
 	[Property] public bool Clocked { get; set; }

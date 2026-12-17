@@ -120,6 +120,7 @@ public sealed class SWPlaceSound : SWPlacement
 	public override string Description => "Pulse Play, Stop or Toggle. Set volume and relative pitch in percent.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range( 0, 1 )] public float Gain { get; set; } = 0.5f;
 	[Property] public bool Repeat { get; set; }

@@ -7,6 +7,7 @@ public sealed class SWPlaceLatchJoint : SWPlacement
 	public override string Description => "Hold Activate to weld to a marked or traced prop. Lower Activate to release.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWLatchJoint>();
@@ -20,6 +21,7 @@ public sealed class SWPlaceGrabber : SWPlacement
 	public override string Description => "Hold Grab to lock the first prop in front of this chip. Release to drop it.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWGrabber>();
@@ -33,6 +35,7 @@ public sealed class SWPlaceMotor : SWPlacement
 	public override string Description => "Link Target to an Entity Marker. Mul drives a hinge at the configured angular speed.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Reach { get; set; } = 128f;
 	[Property] public float Speed { get; set; } = 120f;
@@ -48,6 +51,7 @@ public sealed class SWPlaceClutch : SWPlacement
 	public override string Description => "Use Friction to resist relative rotation around the hinge axis.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWClutch>();
@@ -61,6 +65,7 @@ public sealed class SWPlaceHydraulic : SWPlacement
 	public override string Description => "Set the target length between the chip and a marked body. Constant and Damping tune spring response.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWHydraulic>();
@@ -74,6 +79,7 @@ public sealed class SWPlaceNailer : SWPlacement
 	public override string Description => "Pulse Weld, Axis or Ballsocket to attach an aimed prop. Pulse Release to remove the joint.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWFastener>();
@@ -87,6 +93,7 @@ public sealed class SWPlaceForcer : SWPlacement
 	public override string Description => "Apply force, offset force or axial velocity to the prop under the beam.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWForcer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWForcer>();
@@ -99,6 +106,7 @@ public sealed class SWPlaceBuoyancy : SWPlacement
 	public override string Description => "Mount on a prop or link an Entity. Percent controls how much gravity to counteract while in water.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWBuoyancy>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBuoyancy>();
@@ -111,6 +119,7 @@ public sealed class SWPlaceGimbal : SWPlacement
 	public override string Description => "Turn a mounted body toward a position or vector. Angle overrides direction and AngleOffset adjusts alignment.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float DegreesPerSecond { get; set; } = 120f;
 	public override string Settings() => WriteConfiguration<SWGimbal>();
@@ -124,6 +133,7 @@ public sealed class SWPlaceTeleporter : SWPlacement
 	public override string Description => "Pulse Jump to relocate the mounted prop to XYZ or a linked Position. Angle optionally rotates it.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTeleporter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTeleporter>();
@@ -136,6 +146,7 @@ public sealed class SWPlaceBalloondeployer : SWPlacement
 	public override string Description => "Pulse Deploy for a tethered balloon. Set Length, Force and BalloonType. Retract removes only that balloon.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWBalloon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBalloon>();
@@ -148,6 +159,7 @@ public sealed class SWPlaceSpawner : SWPlacement
 	public override string Description => "Sample a marked or mounted prop model. Pulse Spawn or Undo. The limit caps the number of live copies.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Limit { get; set; } = 4;
 	[Property] public float Cooldown { get; set; } = 1f;

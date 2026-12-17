@@ -135,6 +135,13 @@ public sealed class SWRouter : SWDevice
 [Icon( "looks_one" ), Title( "Wire Seven Segment" )]
 public sealed class SWDecoder : SWRaster
 {
+	protected override void OnHousingChanged( BoxCollider box )
+	{
+		if ( !Lens.IsValid() ) return;
+		var size = box.Scale;
+		Lens.GameObject.LocalPosition = Vector3.Up * size.z;
+		Lens.GameObject.LocalScale = new Vector3(size.x*0.8f,size.y*0.8f,0.12f)/50f;
+	}
 	[Property, ClientEditable] public bool Manual { get; set; }
 	int _segments;
 	public float Digit { get; set; }

@@ -1,0 +1,198 @@
+public sealed class SWModelTile : Sandbox.UI.Panel
+{
+	public void Choose()
+	{
+		var picker = Parent.Parent as SWModelPicker;
+		if ( picker != null ) picker.Pick(ModelId,Last);
+	}
+	public Texture Preview;
+	public override void OnDeleted()
+	{
+		if ( Preview != null ) Preview.Dispose();
+		Preview = null;
+		base.OnDeleted();
+	}
+	public int ModelId;
+	public int Last;
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e ) { Choose(); }
+}
+
+public sealed class SWModelPicker : Sandbox.UI.Panel
+{
+	Sandbox.UI.Panel _grid;
+	Sandbox.UI.Label _title;
+	SWPlacement _tool;
+	int _selected;
+	int _first;
+	int _last;
+	List<SWModelTile> _tabs = new List<SWModelTile>();
+	List<SWModelTile> _tiles = new List<SWModelTile>();
+
+	void Tab( Sandbox.UI.Panel bar, string name, int first, int last )
+	{
+		var b = bar.AddChild<SWModelTile>();
+		b.Classes = "tab";
+		b.ModelId = first;
+		b.Last = last;
+		b.AddChild<Sandbox.UI.Label>().Text = name;
+		_tabs.Add(b);
+	}
+
+	public void Bind( SWPlacement tool )
+	{
+		_tool = tool;
+		Classes = "swmodels";
+		StyleSheet.AddInline(Sheet,"swire/models");
+		_title = AddChild<Sandbox.UI.Label>();
+		_title.Classes = "current";
+		var bar = AddChild<Sandbox.UI.Panel>();
+		bar.Classes = "bar";
+		_grid = AddChild<Sandbox.UI.Panel>();
+		_grid.Classes = "grid";
+		int id = tool.ModelId;
+		if ( id < 100 )
+		{
+			Tab(bar,"Packages",1,24);
+			Tab(bar,"Boards",25,48);
+			Tab(bar,"E2",49,66);
+			Tab(bar,"Other",67,71);
+		}
+		else if ( id >= 250 ) Tab(bar,"Dynamic",250,256);
+		else
+		{
+			Tab(bar,"Normal",100,147);
+			Tab(bar,"Small",150,197);
+			Tab(bar,"Classic",200,229);
+			Tab(bar,"Switches",230,232);
+		}
+		SelectModel(id);
+	}
+
+	public void Pick( int id, int last )
+	{
+		if ( !_tool.IsValid() ) return;
+		if ( last > 0 ) { Page(id,last); return; }
+		_tool.Housing = id;
+		SelectModel(id);
+	}
+
+	void SelectModel( int id )
+	{
+		_selected = id;
+		string group = id >= 150 && id <= 197 ? "Small " : id >= 200 && id <= 229 ? "Classic " : "";
+		_title.Text = "Model   ·   "+group+SWModel.Name(id);
+		if ( id < _first || id > _last )
+		{
+			foreach ( var tab in _tabs )
+				if ( id >= tab.ModelId && id <= tab.Last ) { tab.Choose(); break; }
+		}
+		foreach ( var tile in _tiles ) tile.SetClass("selected",tile.ModelId == id);
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( !_tool.IsValid() ) return;
+		int id = _tool.ModelId;
+		if ( id != _selected ) SelectModel(id);
+	}
+	// Render once per page, then crop before UI scaling so each tile
+	// samples only its own model at every HUD scale.
+	void Page( int first, int last )
+	{
+		if ( _first == first ) return;
+		_first = first;
+		_last = last;
+		foreach ( var tab in _tabs ) tab.SetClass("selected",tab.ModelId == first);
+		_tiles.Clear();
+		_grid.DeleteChildren(true);
+		_grid.ScrollOffset = Vector2.Zero;
+		var ids = new List<int>();
+		for ( int i=first; i<=last; i++ )
+			if ( SWModel.Name(i) != "" ) ids.Add(i);
+		int rows = (ids.Count+7)/8;
+		var scene = new Scene();
+		try
+		{
+			using ( scene.Push() )
+			{
+				var camera = new GameObject().AddComponent<CameraComponent>();
+				camera.WorldPosition = Vector3.Up*50f;
+				camera.WorldRotation = Rotation.LookAt(Vector3.Down,Vector3.Forward);
+				camera.Orthographic = true;
+				camera.OrthographicHeight = rows*10f;
+				camera.ZNear = 0.1f;
+				camera.ZFar = 100f;
+				camera.BackgroundColor = new Color(0.018f,0.033f,0.057f);
+				camera.EnablePostProcessing = false;
+				var sun = new GameObject().AddComponent<DirectionalLight>();
+				sun.WorldRotation = Rotation.LookAt(new Vector3(1,-1,-2));
+				for ( int j=0; j<ids.Count; j++ )
+				{
+					var model = new SWModel();
+					model.Create(null,ids[j]);
+					var size = SWModel.Size(ids[j]);
+					float scale = 8.5f/MathF.Max(size.x,MathF.Max(size.y,size.z));
+					model.Root.LocalScale = Vector3.One*scale;
+					model.Root.LocalRotation = Rotation.FromPitch(-25);
+					model.Root.LocalPosition = new Vector3((rows-1)*5f-(j/8)*10f+size.z*scale*0.21f,35f-(j%8)*10f,0);
+				}
+				using ( var image = new Bitmap(768,rows*96) )
+				{
+					camera.RenderToBitmap(image,false);
+					for ( int i=0; i<ids.Count; i++ )
+					{
+						using ( var crop = image.Crop(new Rect(96*(i%8),96*(i/8),96,96)) )
+							Tile(ids[i],crop.ToTexture(false));
+					}
+				}
+			}
+		}
+		finally { scene.Destroy(); }
+	}
+	void Tile( int id, Texture preview )
+	{
+		var t = _grid.AddChild<SWModelTile>();
+		t.Classes = id == _selected ? "tile selected" : "tile";
+		t.ModelId = id;
+		t.Tooltip = SWModel.Name(id);
+		_tiles.Add(t);
+		t.Preview = preview;
+		var picture = t.AddChild<Sandbox.UI.Image>();
+		picture.Classes = "thumb";
+		picture.Texture = preview;
+		string name = SWModel.Name(id);
+		string size = name.StartsWith("Nano ") ? "N" : name.StartsWith("Mini ") ? "M" :
+			id >= 254 || id >= 220 && id <= 229 ? "S" : "";
+		if ( size != "" )
+		{
+			var badge = t.AddChild<Sandbox.UI.Label>();
+			badge.Classes = "size";
+			badge.Text = size;
+		}
+	}
+
+	public override void OnDeleted()
+	{
+		_tool = null;
+		base.OnDeleted();
+	}
+	const string Sheet = """
+	.swmodels {
+		flex-direction: column; flex-shrink: 0; gap: 6px; margin-bottom: 12px;
+		color: #eff7ff; font-weight: 600; font-size: 14px;
+		.current { color: #a7e9dd; }
+		.bar, .grid { flex-wrap: wrap; gap: 4px; flex-shrink: 0; }
+		.grid { max-height: 228px; overflow-y: scroll; }
+		.tile, .tab { cursor: pointer; background-color: #233346; border-radius: 5px; align-items: center; justify-content: center; flex-shrink: 0; }
+		.tab { font-size: 13px; padding: 5px 8px; flex-grow: 1; }
+		.tile { position: relative; width: 54px; height: 54px; }
+		.tab.selected { background-color: #226558; }
+		.tile.selected { border: 2px solid #6af3cf; }
+		.tile:hover, .tab:hover { background-color: #36746d; }
+		.thumb { width: 48px; height: 48px; }
+		.size { position: absolute; z-index: 2; left: 36px; top: 36px; width: 15px; height: 15px; color: #e2f5ff; background-color: #204461; border-radius: 3px; padding: 0 3px; font-size: 11px; }
+		.thumb, label { pointer-events: none; }
+	}
+	""";
+}

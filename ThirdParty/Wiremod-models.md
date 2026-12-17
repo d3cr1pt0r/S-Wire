@@ -1,0 +1,9 @@
+# Wiremod model conversion
+
+The models and artwork in `Assets/wiremodels` come from the supplied `wire-master.zip` archive of [Wiremod](https://github.com/wiremod/wire). Credit belongs to the original Wiremod contributors, including the Beer, Bull, Cheeze, CyborgMatt, Fasteroid, Jaanus and Kobilica asset collections. The archive's [Apache 2.0 license](Wiremod-LICENSE.txt) is included unchanged.
+
+S&Wire converts LOD 0 and the first skin from the MDL, VVD and DX90 VTX files, retaining the original vertices, normals, UVs and triangles. The converter changes coordinate conventions, centers the footprint and aligns the bottom to the mounting surface. Identical meshes share an OBJ file. ModelDoc files map each material slot to a converted VMT base texture. The PNGs contain the largest mip of the supplied VTFs. Source shader effects and alternate skins may differ.
+
+Button caps and switch parts are separated for scripted motion. Dynamic buttons move by changing their height. S&Wire builds box colliders from the model bounds and uses its own interaction code. Original physics hulls and animation sequences are excluded. The 17 external button references and the external MaxOfS2D dynamic button reference have no models in the archive and are omitted. Their previous picker IDs remain reserved.
+
+To rebuild, run `python3 Tools/import_wire_models.py /path/to/wire-master.zip` with Pillow installed. Reopen S&Wire in the editor to compile the generated sources. Run `python3 Tools/check.py` to validate the model references and metadata.
