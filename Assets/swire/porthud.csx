@@ -83,7 +83,7 @@ public sealed class SWPortHud
 			_screen.AutoScreenScale = true;
 			var root = _screen.GetPanel();
 			root.Style.Set( "pointer-events: none;" );
-			root.StyleSheet.Load( "/swire/porthud.scss" );
+			root.StyleSheet.AddInline( Sheet, "swire/porthud" );
 			_left = new SWPortColumn();
 			_right = new SWPortColumn();
 			_left.Create( root, "left" );
@@ -174,4 +174,80 @@ public sealed class SWPortHud
 			Outputs( outputs, outputIndex, selected, stage );
 		else _right.Hide();
 	}
+
+	// Workshop distributes the script but omits loose SCSS files.
+	const string Sheet = """
+	.swire-ports
+	{
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		flex-direction: column;
+		justify-content: center;
+		pointer-events: none;
+		font-family: Poppins;
+		color: #f1f6fc;
+		font-size: 20px;
+		font-weight: 600;
+
+		&.left { right: 50%; margin-right: 98px; }
+		&.right { left: 50%; margin-left: 98px; }
+		&.hidden, .hidden { display: none; }
+
+		.body { flex-direction: column; }
+		.card
+		{
+			flex-direction: column;
+			background-color: rgba(15, 21, 31, 0.94);
+			border: 1px solid rgba(201, 225, 251, 0.2);
+			border-radius: 10px;
+			padding: 10px;
+			min-width: 220px;
+			max-width: 410px;
+		}
+
+		.heading, .row
+		{
+			align-items: center;
+			justify-content: space-between;
+			gap: 18px;
+			padding: 0 10px;
+			height: 36px;
+		}
+
+		.heading
+		{
+			margin-bottom: 5px;
+			padding-bottom: 6px;
+			border-bottom: 1px solid rgba(201, 225, 251, 0.18);
+		}
+
+		.title { color: #70efd0; }
+		&.right .title { color: #81caff; }
+		.detail, .state, .hint
+		{
+			font-size: 16px;
+			font-weight: 500;
+			color: #b6c7d9;
+		}
+
+		.detail, .port, .state
+		{
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.title, .port { flex-shrink: 0; }
+		.hint { padding: 8px 10px 0 10px; }
+		.row { border-radius: 5px; }
+		.row.wired .state { color: #ffc184; }
+		.row.picked { background-color: #204e48; }
+		.row.blocked { color: #94a1b0; }
+		.row.current { background-color: #68e4c4; }
+		&.right .row.current { background-color: #81caff; }
+		.row.current.blocked { background-color: #ffc184; }
+		.row.current, .row.current .state { color: #0a1c26; }
+	}
+	""";
 }

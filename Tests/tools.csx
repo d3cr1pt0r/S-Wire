@@ -6,6 +6,15 @@ void SWPress( ToolMode tool, string action )
 	finally { Input.SetAction( action, false ); }
 }
 
+// A panel can contain all expected labels even when its stylesheet failed to load.
+bool SWHasStyle( ScreenPanel screen, string key )
+{
+	if ( !screen.IsValid() ) return false;
+	foreach ( var sheet in screen.GetPanel().AllStyleSheets )
+		if ( sheet.FileName == key && sheet.Nodes.Count > 0 ) return true;
+	return false;
+}
+
 bool SWPortVisible( ScreenPanel screen, string text, string rowState )
 {
 	if ( !screen.IsValid() ) return false;
@@ -49,6 +58,7 @@ void CheckTools( SWChecks t )
 			screen.WorldPosition = aim.Position + aim.Forward * 100f - Vector3.Up * 1.5f;
 			tool.OnControl();
 			var hud = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire port list" );
+			t.Check( SWHasStyle( hud, "swire/porthud" ), "wiring HUD stylesheet loaded" );
 			t.Check( SWPortVisible( hud, "Inputs", "" ) && SWPortVisible( hud, "A", "current" )
 				&& SWPortVisible( hud, "B", "" ) && SWPortVisible( hud, "Hold", "" ), "aim shows input list before clicking" );
 			SWPress( tool, "attack2" );

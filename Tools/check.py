@@ -13,12 +13,27 @@ ASSETS = ROOT / "Assets"
 WIRE = ASSETS / "swire"
 TESTS = ROOT / "Tests"
 
+def check_ui(assets):
+    for script, selector in (("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports")):
+        path = assets / "swire" / script
+        source = path.read_text()
+        if ".StyleSheet.AddInline(" not in source or selector not in source or ".StyleSheet.Load(" in source:
+            raise ValueError(f"{path} must ship its UI styles inside the script")
+
+def check_workshop(item):
+    check_ui(item)
+    # Compare source scripts only. Workshop compiles prefabs and spawn entries.
+    expected = {p.relative_to(ASSETS) for p in WIRE.rglob("*.csx")}
+    installed = {p.relative_to(item) for p in (item / "swire").rglob("*.csx")}
+    changed = {p for p in expected & installed if (item / p).read_text() != (ASSETS / p).read_text()}
+    mismatches = (expected ^ installed) | changed
+    if mismatches:
+        raise ValueError("Workshop script differences: " + ", ".join(map(str, sorted(mismatches))))
+    print(f"Verified {len(expected)} Workshop scripts including editor and HUD styles")
+
 def check_files(game):
     subprocess.run([sys.executable, ROOT / "Tools/build_devices.py", "--check"], check=True)
-    if not (WIRE / "porthud.scss").is_file():
-        raise FileNotFoundError("Missing Wiring Tool stylesheet")
-    if not (WIRE / "e2/editor.scss").is_file():
-        raise FileNotFoundError("Missing Expression 2 stylesheet")
+    check_ui(ASSETS)
     ids = set()
     for path in WIRE.rglob("*"):
         if path.suffix not in {".prefab", ".sent", ".csx"}:
@@ -156,7 +171,10 @@ else Log.Warning( "MARKER skipped while playing" );
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--editor", type=Path, help="sbox installation with this project open and Play stopped")
+    parser.add_argument("--workshop", type=Path, help="installed Workshop item folder to compare with the current source")
     args = parser.parse_args()
     paths = check_files(args.editor)
+    if args.workshop:
+        check_workshop(args.workshop)
     if args.editor:
         run_editor(args.editor, paths)

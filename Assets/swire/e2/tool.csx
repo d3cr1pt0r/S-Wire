@@ -66,7 +66,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 			if ( Editor == null ) Editor = new SW2Editor();
 			ClearPreview();
 			Editor.Open( this );
-			if ( chip.IsValid() ) Request( chip,"Edit",0,"" );
+			if ( Editor.Visible && chip.IsValid() ) Request( chip,"Edit",0,"" );
 			return;
 		}
 		if ( !IsValidState ) { ClearPreview(); return; }

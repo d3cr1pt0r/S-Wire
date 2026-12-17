@@ -146,7 +146,13 @@ void CheckExpression2Editor( SWChecks t, Scene scene, SW2Chip chip )
 	ui.Open(null);
 	t.Check(ui.Visible && ui.Code.Multiline && ui.Code.AcceptsFocus,"E2 editable panel");
 	var window = scene.GetAllComponents<ScreenPanel>().FirstOrDefault(x=>x.GameObject.Name=="Expression 2 editor");
+	t.Check(SWHasStyle(window,"swire/e2/editor"),"E2 editor stylesheet loaded");
 	var panel = window.GetPanel();
+	ui.Shortcut(ui.Code,"f",true);
+	var search = panel.Descendants.First(x=>x.HasClass("search"));
+	t.Check(!search.HasClass("hidden"),"E2 opens search");
+	ui.Shortcut(ui.Code,"escape",false);
+	t.Check(ui.Visible && search.HasClass("hidden"),"E2 Escape dismisses search first");
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="A+").Activate();
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="Theme").Activate();
 	t.Check(ui.Font==19 && ui.Light,"E2 font size and theme actions");
@@ -205,7 +211,16 @@ void CheckExpression2Tool( SWChecks t )
 			SWPress(tool,"attack2");
 			t.Check(ui.Visible && tool.AbsorbMouseInput,"E2 secondary opens editor");
 			ui.Code.Text = "[Output] float Out; void OnTick(){ Out=55; }";
-			ui.Close();
+			// Transient editors never focus an entry. Exercise the game-level Escape path.
+			bool previousEscape = Input.EscapePressed;
+			try
+			{
+				Input.EscapePressed = true;
+				ui.Tick(0.02f);
+				t.Check(!ui.Visible && !tool.AbsorbMouseInput && !Input.EscapePressed,
+					"E2 Escape without focus releases controls and consumes the key");
+			}
+			finally { Input.EscapePressed = previousEscape; }
 			for ( int i=0; i<16; i++ ) scene.GameTick(0.02);
 			SWPress(tool,"attack1");
 			var chip = scene.GetAllComponents<SW2Chip>().FirstOrDefault();

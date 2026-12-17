@@ -235,7 +235,12 @@ python3 Tools/build_devices.py
 
 # With S&Wire open in the editor and Play stopped, substitute the sbox install path
 python3 Tools/check.py --editor "/path/to/steamapps/common/sbox"
+
+# After Steam downloads the Workshop update, compare installed scripts with this checkout
+python3 Tools/check.py --workshop "/path/to/steamapps/workshop/content/590830/3857630523"
 ```
+
+The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. After an update, start Sandbox with only the subscribed copy active. Open the editor, click the toolbar to move focus away from the code field, press Escape and check that movement and the spawn menu work. Then aim the Wiring Tool at a Wire Screen to check the input list.
 
 The file check verifies generated assets, placement tools, metadata IDs, internal references, script class names and the guide's catalog. The optional editor check writes a temporary script under `Assets`, reads its result from `logs/sbox-dev.log` and removes the script. It uses isolated scenes. It selects every placement tool, clones every prefab, advances the simulation, tests connections and device behavior, and runs both example programs from this guide. A Sandbox player and toolgun exercise simulated input actions against real scene traces. Wait for content compilation to finish before running it. If the editor has stale prefab paths, reopen the project and run it again.
 

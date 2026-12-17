@@ -9,6 +9,12 @@ public sealed class SW2Action : Sandbox.UI.Label
 public sealed class SW2Entry : Sandbox.UI.TextEntry
 {
 	public SW2Editor Owner;
+	protected override void OnEscape( Sandbox.UI.PanelEvent e )
+	{
+		if ( Owner == null || !Owner.Visible ) { base.OnEscape(e); return; }
+		e.StopPropagation();
+		Owner.Escape();
+	}
 	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
 	{
 		if ( Owner != null && Owner.Shortcut( this,e.Button,e.HasCtrl ) )
@@ -86,13 +92,23 @@ public sealed class SW2Editor : SW2Documents
 		Restore();
 		_tool = tool;
 		_window = new GameObject(true,"Expression 2 editor");
+		try { Build(); }
+		catch ( Exception e )
+		{
+			Release();
+			Log.Warning("Could not open Expression 2 editor: "+e.Message);
+			if ( tool.IsValid() ) tool.Notify("Could not open the editor. Check the console.");
+		}
+	}
+	void Build()
+	{
 		_window.NetworkMode = NetworkMode.Never;
 		_window.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
 		var screen = _window.AddComponent<ScreenPanel>();
 		screen.ZIndex = 80;
 		screen.AutoScreenScale = true;
 		var host = screen.GetPanel();
-		host.StyleSheet.Load("/swire/e2/editor.scss");
+		host.StyleSheet.AddInline( Sheet, "swire/e2/editor" );
 		_root = Row(host,"sw2");
 		var bar = Row(_root,"bar");
 		Label(bar,"E2","logo");
@@ -161,11 +177,18 @@ public sealed class SW2Editor : SW2Documents
 	public void Close()
 	{
 		if ( !Visible ) return;
-		Sync();
-		Recover();
+		try
+		{
+			Sync();
+			Recover();
+		}
+		finally { Release(); }
+	}
+	void Release()
+	{
 		foreach ( var entry in new SW2Entry[] { Code,_find,_replace,_name,_query } )
 			if ( entry.IsValid() ) entry.Blur();
-		_window.Destroy();
+		if ( _window.IsValid() ) _window.Destroy();
 		_window = null;
 		if ( _tool.IsValid() ) _tool.Closed();
 		_tool = null;
@@ -326,6 +349,8 @@ public sealed class SW2Editor : SW2Documents
 	public void Tick( float dt )
 	{
 		if ( !Visible ) return;
+		// Toolbar and background clicks can leave no text entry focused.
+		if ( Input.EscapePressed ) { Escape(); return; }
 		Sync();
 		if ( _expiry > 0 && (_expiry -= dt) <= 0 ) _confirm = "";
 		if ( _validate > 0 && (_validate -= dt) <= 0 ) Validate();
@@ -503,16 +528,19 @@ public sealed class SW2Editor : SW2Documents
 		if ( label.GetSelectedText() == text ) Insert(result);
 		else { Code.Text = result; Code.CaretPosition = start; Sync(); }
 	}
+	public void Escape()
+	{
+		if ( !Visible ) return;
+		Input.EscapePressed = false;
+		if ( _completing ) Browse(0);
+		else if ( !_search.HasClass("hidden") ) { _search.AddClass("hidden"); Focus(Code); }
+		else Close();
+	}
 	public bool Shortcut( SW2Entry field, string button, bool ctrl )
 	{
 		if ( !Visible ) return false;
 		button = button.ToLower();
-		if ( button == "escape" )
-		{
-			if ( _completing ) Browse(0);
-			else if ( !_search.HasClass("hidden") ) { _search.AddClass("hidden"); Focus(Code); }
-			else Close();
-		}
+		if ( button == "escape" ) Escape();
 		else if ( ctrl && button == "s" ) FileAction("Save");
 		else if ( ctrl && button == "f" ) Search();
 		else if ( ctrl && button == "enter" ) Send("Upload");
@@ -532,4 +560,94 @@ public sealed class SW2Editor : SW2Documents
 		else return false;
 		return true;
 	}
+
+	// Workshop distributes the script but omits loose SCSS files.
+	const string Sheet = """
+	.sw2
+	{
+		position: absolute;
+		left: 3%; right: 3%; top: 4%; bottom: 4%;
+		flex-direction: column;
+		pointer-events: all;
+		font-family: Poppins;
+		font-size: 15px;
+		font-weight: 500;
+		background-color: #111b26;
+		color: #d7e5ef;
+		border: 1px solid #405363;
+		border-radius: 12px;
+		box-shadow: 0 16px 70px rgba(0,0,0,0.65);
+		overflow: hidden;
+
+		.column { flex-direction: column; }
+		.expand { flex-grow: 1; flex-basis: 0; min-height: 0; min-width: 0; }
+		.scroll { overflow: scroll; align-items: stretch; }
+		.hidden { display: none; }
+		.bar, .group { align-items: center; gap: 5px; flex-shrink: 0; }
+		.bar { background-color: #1b2b3b; padding: 10px 15px; gap: 9px; }
+		.logo { font-size: 19px; font-weight: 800; border-radius: 5px; background-color: #6de6c8; color: #0c202a; padding: 3px 8px; }
+		.heading { color: #a4bbd1; font-weight: 700; padding: 9px 5px; font-size: 14px; flex-shrink: 0; }
+		.bar .heading { font-size: 17px; color: #f0f5ff; }
+		.dim, .footer { color: #9fb6cc; font-size: 14px; }
+		.footer { color: #e7f0ff; min-height: 42px; }
+		.action
+		{
+			flex-shrink: 0;
+			pointer-events: all;
+			cursor: pointer;
+			border-radius: 4px;
+			background-color: #293d51;
+			padding: 6px 10px;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			&:hover { background-color: #405c77; color: white; }
+			&.primary { background-color: #68e4c4; color: #081b23; font-weight: 700; }
+			&.primary:hover { background-color: #a6f6de; }
+			&.close:hover { background-color: #8e3c4d; }
+			&.danger { color: #ffabba; }
+		}
+		.entry
+		{
+			pointer-events: all;
+			background-color: #0c1520;
+			padding: 7px;
+			border: 1px solid #2a435b;
+			border-radius: 5px;
+			color: #ffffff;
+			flex-shrink: 0;
+			&:focus { border-color: #58dfbd; }
+		}
+		.left, .right { width: 232px; padding: 12px; gap: 9px; flex-shrink: 0; }
+		.left .action { padding: 6px 8px; }
+		.right { width: 23%; min-width: 235px; max-width: 430px; }
+		.item { background-color: transparent; padding: 6px; color: #d3e2f1; }
+		.sample { color: #82ceff; }
+		.category { padding: 9px 6px 5px; color: #6be4c6; font-weight: 700; flex-shrink: 0; }
+		.signature, .readout { font-family: Inconsolata; font-size: 14px; white-space: normal; }
+		.inspect { border-top: 1px solid #354658; }
+		.watch { height: 30%; padding: 8px; background-color: #0b141f; border-radius: 5px; }
+		.readout { flex-shrink: 0; color: #99c5ef; white-space: pre-wrap; }
+		.tabs { overflow: scroll; height: 48px; align-items: center; flex-shrink: 0; gap: 4px; }
+		.tab { flex-shrink: 0; border-radius: 4px; background-color: #1e2d3b; }
+		.tab .action { background-color: transparent; }
+		.tab .tabname { max-width: 170px; }
+		.tab .cross { color: #a7bacc; }
+		.tab .action:hover { background-color: #32465c; color: white; }
+		.tab.selected { background-color: #203d44; border-bottom: 2px solid #6be4c6; color: #82ecd7; }
+		.controls, .search { padding: 7px; background-color: #172534; }
+		.search .entry { flex-grow: 1; flex-basis: 0; }
+		.controls .dim { padding-left: 8px; }
+		.area { background-color: #0b121c; overflow: hidden; }
+		.gutter { background-color: #0e1823; width: 70px; padding: 14px 12px 14px 4px; overflow: hidden; }
+		.digits, .code { font-family: Inconsolata; font-weight: 400; white-space: pre; }
+		.digits { width: 100%; color: #63839e; text-align: right; flex-shrink: 0; }
+		.code { pointer-events: all; padding: 14px; overflow: scroll; align-items: flex-start; color: #e3edf8; cursor: text; }
+		.code label { white-space: pre; flex-shrink: 0; }
+		&.light .area { background-color: #f2f6fa; }
+		&.light .code { color: #162733; }
+		.diagnostic { background-color: #16353a; color: #84ecd1; border-radius: 0; padding: 9px 14px; }
+		.diagnostic.bad { background-color: #462634; color: #ffb5b8; }
+	}
+	""";
 }
