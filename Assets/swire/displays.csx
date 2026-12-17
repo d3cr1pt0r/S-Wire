@@ -7,6 +7,31 @@ public sealed class SWDisplayTexture
 	Material _original;
 	Material _copy;
 
+	// Bitmap.DrawText is an engine extension unavailable to addon scripts.
+	// Rasterize a white mask on the CPU. Only numeric character references
+	// enter the SVG, so wire values can never supply markup or resource URLs.
+	public static Bitmap TextMask( string text, int width, int height, int fontSize )
+	{
+		string glyphs = "";
+		for ( int i = 0; i < text.Length; i++ )
+		{
+			int code = (int)text[i];
+			if ( char.IsSurrogatePair( text, i ) )
+			{
+				code = char.ConvertToUtf32( text, i );
+				i++;
+			}
+			else if ( code < 32 || (code >= 55296 && code <= 57343) || code >= 65534 ) code = 32;
+			glyphs += "&#" + code + ";";
+		}
+		int baseline = (height + fontSize * 2 / 3) / 2;
+		string svg = "<svg xmlns='http://www.w3.org/2000/svg' width='" + width + "' height='" + height + "'>"
+			+ "<text x='" + width / 2 + "' y='" + baseline + "' text-anchor='middle' xml:space='preserve'"
+			+ " font-family='Inconsolata' font-weight='700' font-size='" + fontSize + "' fill='white'>"
+			+ glyphs + "</text></svg>";
+		return Bitmap.CreateFromSvgString( svg, width, height, null, null, null );
+	}
+
 	public Bitmap Get( ModelRenderer lens, int width, int height )
 	{
 		Lens = lens;

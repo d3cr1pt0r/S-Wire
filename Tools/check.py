@@ -136,6 +136,7 @@ if ( !Game.IsPlaying )
     CheckProgram( t );
     CheckExpression2( t );
     CheckLinks( t );
+    CheckConsoleScreen( t );
     CheckDigitalScreen( t );
     CheckGuide( t );
     CheckTransfer( t );

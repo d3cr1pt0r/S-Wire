@@ -32,7 +32,6 @@ public sealed class SWPlaceExpression2 : SWPlacement
 	}
 	public override string Settings() => WriteConfiguration<SW2Chip>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SW2Chip>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SW2Chip>( device as SW2Chip ); }
 	public override string Description => _feedback > 0f ? _message : "Right-click to code. Left-click to place or upload the active tab.";
 	public override string PrimaryAction => _existing ? "Upload program" : "Place chip";
 	public override string SecondaryAction => _existing ? "Edit program" : "Open editor";

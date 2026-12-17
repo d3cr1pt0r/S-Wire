@@ -12,7 +12,6 @@ public sealed class SWPlacePlug : SWPlacement
 	[Property] public float JoinDistance { get; set; } = 28f;
 	public override string Settings() => WriteConfiguration<SWPlug>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPlug>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWPlug>( device as SWPlug ); }
 }
 
 [Title( "Wire Socket" ), Group( "Wire / Connectors" ), Icon( "memory" )]
@@ -27,7 +26,6 @@ public sealed class SWPlaceSocket : SWPlacement
 	[Property] public float JoinDistance { get; set; } = 28f;
 	public override string Settings() => WriteConfiguration<SWSocketDevice>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSocketDevice>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWSocketDevice>( device as SWSocketDevice ); }
 }
 
 [Title( "Wire Two-way Radio" ), Group( "Wire / Connectors" ), Icon( "memory" )]
@@ -42,7 +40,6 @@ public sealed class SWPlaceTwowayRadio : SWPlacement
 	[Property] public float JoinDistance { get; set; } = 28f;
 	public override string Settings() => WriteConfiguration<SWDuplex>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDuplex>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDuplex>( device as SWDuplex ); }
 }
 
 [Title( "Wire Data Plug" ), Group( "Wire / Connectors" ), Icon( "memory" )]
@@ -57,7 +54,6 @@ public sealed class SWPlaceDataplug : SWPlacement
 	[Property] public float JoinDistance { get; set; } = 28f;
 	public override string Settings() => WriteConfiguration<SWDataPlug>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDataPlug>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDataPlug>( device as SWDataPlug ); }
 }
 
 [Title( "Wire Data Socket" ), Group( "Wire / Connectors" ), Icon( "memory" )]
@@ -72,5 +68,4 @@ public sealed class SWPlaceDatasocket : SWPlacement
 	[Property] public float JoinDistance { get; set; } = 28f;
 	public override string Settings() => WriteConfiguration<SWDataSocket>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDataSocket>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDataSocket>( device as SWDataSocket ); }
 }

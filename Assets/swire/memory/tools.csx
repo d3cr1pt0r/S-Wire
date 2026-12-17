@@ -13,7 +13,6 @@ public sealed class SWPlaceLatch : SWPlacement
 	[Property] public float OffValue { get; set; }
 	public override string Settings() => WriteConfiguration<SWLatch>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLatch>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWLatch>( device as SWLatch ); }
 }
 
 [Title( "Wire Counter" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -28,7 +27,6 @@ public sealed class SWPlaceCounter : SWPlacement
 	[Property] public bool UseData { get; set; }
 	public override string Settings() => WriteConfiguration<SWCounter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCounter>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWCounter>( device as SWCounter ); }
 }
 
 [Title( "Wire RAM" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -42,7 +40,6 @@ public sealed class SWPlaceRam : SWPlacement
 	[Property, Range( 1, 131072 )] public int Capacity { get; set; } = 1024;
 	public override string Settings() => WriteConfiguration<SWRam>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRam>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWRam>( device as SWRam ); }
 }
 
 [Title( "Wire Read Port" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -56,7 +53,6 @@ public sealed class SWPlaceReadPort : SWPlacement
 	[Property] public bool Clocked { get; set; }
 	public override string Settings() => WriteConfiguration<SWReadPort>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWReadPort>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWReadPort>( device as SWReadPort ); }
 }
 
 [Title( "Wire ROM" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -70,7 +66,6 @@ public sealed class SWPlaceRom : SWPlacement
 	[Property, TextArea] public string Values { get; set; } = "0 1 2 3 4 5 6 7";
 	public override string Settings() => WriteConfiguration<SWRom>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRom>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWRom>( device as SWRom ); }
 }
 
 [Title( "Wire Address Bus" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -95,7 +90,6 @@ public sealed class SWPlaceBus : SWPlacement
 	[Property] public int Offset4 { get; set; }
 	public override string Settings() => WriteConfiguration<SWAddressBus>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWAddressBus>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWAddressBus>( device as SWAddressBus ); }
 }
 
 [Title( "Wire Write Port" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -108,7 +102,6 @@ public sealed class SWPlaceWritePort : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWWritePort>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWritePort>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWWritePort>( device as SWWritePort ); }
 }
 
 [Title( "Wire Array Gate" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -122,7 +115,6 @@ public sealed class SWPlaceArray : SWPlacement
 	[Property] public int Capacity { get; set; } = 64;
 	public override string Settings() => WriteConfiguration<SWArray>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDupeDrive>() != null ? null : obj.GetComponent<SWArray>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWArray>( device as SWArray ); }
 }
 
 [Title( "Wire Dupe Drive" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -136,7 +128,6 @@ public sealed class SWPlaceDhdd : SWPlacement
 	[Property] public int Capacity { get; set; } = 64;
 	public override string Settings() => WriteConfiguration<SWDupeDrive>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDupeDrive>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDupeDrive>( device as SWDupeDrive ); }
 }
 
 [Title( "Wire Flash Drive" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -151,7 +142,6 @@ public sealed class SWPlaceHdd : SWPlacement
 	[Property] public int Capacity { get; set; } = 1024;
 	public override string Settings() => WriteConfiguration<SWDrive>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDrive>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDrive>( device as SWDrive ); }
 }
 
 [Title( "Wire Extended Bus" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -164,7 +154,6 @@ public sealed class SWPlaceExtbus : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWExtendedBus>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExtendedBus>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWExtendedBus>( device as SWExtendedBus ); }
 }
 
 [Title( "Wire Optical Disk" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -177,7 +166,6 @@ public sealed class SWPlaceCdDisk : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDisk>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDisk>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDisk>( device as SWDisk ); }
 }
 
 [Title( "Wire Optical Head" ), Group( "Wire / Memory" ), Icon( "memory" )]
@@ -190,5 +178,4 @@ public sealed class SWPlaceCdRay : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDiskHead>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDiskHead>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDiskHead>( device as SWDiskHead ); }
 }

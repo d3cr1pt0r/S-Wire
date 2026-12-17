@@ -11,7 +11,6 @@ public sealed class SWPlaceLatchJoint : SWPlacement
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWLatchJoint>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLatchJoint>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWLatchJoint>( device as SWLatchJoint ); }
 }
 
 [Title( "Wire Grabber" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -25,7 +24,6 @@ public sealed class SWPlaceGrabber : SWPlacement
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWGrabber>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGrabber>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWGrabber>( device as SWGrabber ); }
 }
 
 [Title( "Wire Motor" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -41,7 +39,6 @@ public sealed class SWPlaceMotor : SWPlacement
 	[Property] public float Torque { get; set; } = 10000f;
 	public override string Settings() => WriteConfiguration<SWMotor>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMotor>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWMotor>( device as SWMotor ); }
 }
 
 [Title( "Wire Clutch" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -55,7 +52,6 @@ public sealed class SWPlaceClutch : SWPlacement
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWClutch>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWClutch>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWClutch>( device as SWClutch ); }
 }
 
 [Title( "Wire Hydraulic" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -69,7 +65,6 @@ public sealed class SWPlaceHydraulic : SWPlacement
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWHydraulic>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHydraulic>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWHydraulic>( device as SWHydraulic ); }
 }
 
 [Title( "Wire Fastener" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -83,7 +78,6 @@ public sealed class SWPlaceNailer : SWPlacement
 	[Property] public float Reach { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWFastener>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFastener>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWFastener>( device as SWFastener ); }
 }
 
 [Title( "Wire Forcer" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -96,7 +90,6 @@ public sealed class SWPlaceForcer : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWForcer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWForcer>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWForcer>( device as SWForcer ); }
 }
 
 [Title( "Wire Buoyancy" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -109,7 +102,6 @@ public sealed class SWPlaceBuoyancy : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWBuoyancy>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBuoyancy>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWBuoyancy>( device as SWBuoyancy ); }
 }
 
 [Title( "Wire Gimbal" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -123,7 +115,6 @@ public sealed class SWPlaceGimbal : SWPlacement
 	[Property] public float DegreesPerSecond { get; set; } = 120f;
 	public override string Settings() => WriteConfiguration<SWGimbal>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGimbal>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWGimbal>( device as SWGimbal ); }
 }
 
 [Title( "Wire Teleporter" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -136,7 +127,6 @@ public sealed class SWPlaceTeleporter : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTeleporter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTeleporter>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTeleporter>( device as SWTeleporter ); }
 }
 
 [Title( "Wire Balloon Deployer" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -149,7 +139,6 @@ public sealed class SWPlaceBalloondeployer : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWBalloon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBalloon>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWBalloon>( device as SWBalloon ); }
 }
 
 [Title( "Wire Prop Spawner" ), Group( "Wire / Mechanics" ), Icon( "memory" )]
@@ -165,5 +154,4 @@ public sealed class SWPlaceSpawner : SWPlacement
 	[Property] public float Distance { get; set; } = 64f;
 	public override string Settings() => WriteConfiguration<SWSpawner>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSpawner>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWSpawner>( device as SWSpawner ); }
 }

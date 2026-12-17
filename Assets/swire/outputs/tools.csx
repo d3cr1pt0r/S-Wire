@@ -12,7 +12,6 @@ public sealed class SWPlaceScreen : SWPlacement
 	[Property] public string SecondLabel { get; set; } = "B";
 	public override string Settings() => WriteConfiguration<SWScreen>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWScreen>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWScreen>( device as SWScreen ); }
 }
 
 [Title( "Wire Indicator" ), Group( "Wire / Outputs" ), Icon( "memory" )]
@@ -29,7 +28,6 @@ public sealed class SWPlaceIndicator : SWPlacement
 	[Property] public float OnValue { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWIndicator>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWIndicator>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWIndicator>( device as SWIndicator ); }
 }
 
 [Title( "Wire RGB Pixel" ), Group( "Wire / Outputs" ), Icon( "memory" )]
@@ -42,7 +40,6 @@ public sealed class SWPlacePixel : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWPixel>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPixel>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWPixel>( device as SWPixel ); }
 }
 
 [Title( "Wire Text Screen" ), Group( "Wire / Outputs" ), Icon( "memory" )]
@@ -56,7 +53,6 @@ public sealed class SWPlaceTextScreen : SWPlacement
 	[Property] public string Message { get; set; } = "S&Wire";
 	public override string Settings() => WriteConfiguration<SWTextScreen>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextScreen>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTextScreen>( device as SWTextScreen ); }
 }
 
 [Title( "Wire Digital Screen" ), Group( "Wire / Outputs" ), Icon( "memory" )]
@@ -75,7 +71,6 @@ public sealed class SWPlaceDigital : SWPlacement
 	[Property] public bool RGB { get; set; }
 	public override string Settings() => WriteConfiguration<SWDigital>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDigital>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDigital>( device as SWDigital ); }
 }
 
 [Title( "Wire Graphics Screen" ), Group( "Wire / Outputs" ), Icon( "memory" )]
@@ -88,7 +83,6 @@ public sealed class SWPlaceGraphics : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWGraphics>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphics>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWGraphics>( device as SWGraphics ); }
 }
 
 [Title( "Wire Oscilloscope" ), Group( "Wire / Outputs" ), Icon( "memory" )]
@@ -105,7 +99,6 @@ public sealed class SWPlaceScope : SWPlacement
 	[Property] public float SampleSeconds { get; set; } = 0.05f;
 	public override string Settings() => WriteConfiguration<SWScope>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWScope>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWScope>( device as SWScope ); }
 }
 
 [Title( "Wire Character LCD" ), Group( "Wire / Outputs" ), Icon( "memory" )]
@@ -118,7 +111,6 @@ public sealed class SWPlaceLcd : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWLcd>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLcd>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWLcd>( device as SWLcd ); }
 }
 
 [Title( "Wire Sound Emitter" ), Group( "Wire / Outputs" ), Icon( "memory" )]
@@ -133,7 +125,6 @@ public sealed class SWPlaceSound : SWPlacement
 	[Property] public bool Repeat { get; set; }
 	public override string Settings() => WriteConfiguration<SWSound>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSound>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWSound>( device as SWSound ); }
 }
 
 [Title( "Wire Light" ), Group( "Wire / Outputs" ), Icon( "memory" )]

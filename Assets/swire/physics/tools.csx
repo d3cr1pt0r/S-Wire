@@ -12,7 +12,6 @@ public sealed class SWPlaceVthruster : SWPlacement
 	[Property] public float Force { get; set; } = 8000f;
 	public override string Settings() => WriteConfiguration<SWVectorThruster>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVectorThruster>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWVectorThruster>( device as SWVectorThruster ); }
 }
 
 [Title( "Wire Weight" ), Group( "Wire / Physics" ), Icon( "memory" )]
@@ -26,7 +25,6 @@ public sealed class SWPlaceWeight : SWPlacement
 	[Property] public float DefaultMass { get; set; } = 4f;
 	public override string Settings() => WriteConfiguration<SWWeight>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWeight>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWWeight>( device as SWWeight ); }
 }
 
 [Title( "Wire Freezer" ), Group( "Wire / Physics" ), Icon( "memory" )]
@@ -39,7 +37,6 @@ public sealed class SWPlaceFreezer : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWFreezer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFreezer>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWFreezer>( device as SWFreezer ); }
 }
 
 [Title( "Wire Thruster" ), Group( "Wire / Physics" ), Icon( "memory" )]

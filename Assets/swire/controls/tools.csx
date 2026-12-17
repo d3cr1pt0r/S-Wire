@@ -13,7 +13,6 @@ public sealed class SWPlaceDynamicButton : SWPlacement
 	[Property] public float OffValue { get; set; }
 	public override string Settings() => WriteConfiguration<SWDynamicButton>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDynamicButton>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDynamicButton>( device as SWDynamicButton ); }
 }
 
 [Title( "Wire Lever" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -28,7 +27,6 @@ public sealed class SWPlaceLever : SWPlacement
 	[Property] public float Maximum { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWLever>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLever>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWLever>( device as SWLever ); }
 }
 
 [Title( "Wire Graphics Tablet" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -41,7 +39,6 @@ public sealed class SWPlaceGraphicsTablet : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTablet>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTablet>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTablet>( device as SWTablet ); }
 }
 
 [Title( "Wire Interactive Panel" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -54,7 +51,6 @@ public sealed class SWPlaceInteractiveprop : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWInteractiveProp>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWInteractiveProp>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWInteractiveProp>( device as SWInteractiveProp ); }
 }
 
 [Title( "Wire Keypad" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -68,7 +64,6 @@ public sealed class SWPlaceKeypad : SWPlacement
 	[Property] public string Combination { get; set; } = "1234";
 	public override string Settings() => WriteConfiguration<SWKeypad>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWKeypad>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWKeypad>( device as SWKeypad ); }
 }
 
 [Title( "Wire Numpad" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -82,7 +77,6 @@ public sealed class SWPlaceNumpad : SWPlacement
 	[Property] public int Channel { get; set; }
 	public override string Settings() => WriteConfiguration<SWNumpad>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWNumpad>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWNumpad>( device as SWNumpad ); }
 }
 
 [Title( "Wire Numpad Output" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -97,7 +91,6 @@ public sealed class SWPlaceOutput : SWPlacement
 	[Property] public int Key { get; set; }
 	public override string Settings() => WriteConfiguration<SWKeyOutput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWKeyOutput>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWKeyOutput>( device as SWKeyOutput ); }
 }
 
 [Title( "Wire User" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -111,7 +104,6 @@ public sealed class SWPlaceUser : SWPlacement
 	[Property] public float Range { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWUser>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWUser>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWUser>( device as SWUser ); }
 }
 
 [Title( "Wire Text Entry" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -126,7 +118,6 @@ public sealed class SWPlaceTextentry : SWPlacement
 	[Property] public float HoldSeconds { get; set; }
 	public override string Settings() => WriteConfiguration<SWTextEntry>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextEntry>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTextEntry>( device as SWTextEntry ); }
 }
 
 [Title( "Wire Keyboard" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -141,7 +132,6 @@ public sealed class SWPlaceKeyboard : SWPlacement
 	[Property] public float HoldSeconds { get; set; }
 	public override string Settings() => WriteConfiguration<SWKeyboard>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWKeyboard>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWKeyboard>( device as SWKeyboard ); }
 }
 
 [Title( "Wire Text Receiver" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -156,7 +146,6 @@ public sealed class SWPlaceTextreceiver : SWPlacement
 	[Property] public string Prefix { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTextReceiver>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextReceiver>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTextReceiver>( device as SWTextReceiver ); }
 }
 
 [Title( "Wire Dual Input" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -176,7 +165,6 @@ public sealed class SWPlaceDualInput : SWPlacement
 	[Property] public float OffValue { get; set; }
 	public override string Settings() => WriteConfiguration<SWDualInput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDualInput>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDualInput>( device as SWDualInput ); }
 }
 
 [Title( "Wire Value Bank" ), Group( "Wire / Controls" ), Icon( "memory" )]
@@ -198,5 +186,4 @@ public sealed class SWPlaceValues : SWPlacement
 	[Property] public string Message { get; set; } = "Wire";
 	public override string Settings() => WriteConfiguration<SWConstants>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWConstants>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWConstants>( device as SWConstants ); }
 }

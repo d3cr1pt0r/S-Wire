@@ -12,7 +12,6 @@ public sealed class SWPlaceTimer : SWPlacement
 	[Property] public float DefaultRate { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWTimer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTimer>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTimer>( device as SWTimer ); }
 }
 
 [Title( "Wire Clock" ), Group( "Wire / Time" ), Icon( "memory" )]
@@ -31,7 +30,6 @@ public sealed class SWPlaceClock : SWPlacement
 	[Property] public float Max { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWClock>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWClock>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWClock>( device as SWClock ); }
 }
 
 [Title( "Wire Delay" ), Group( "Wire / Time" ), Icon( "memory" )]
@@ -46,5 +44,4 @@ public sealed class SWPlaceDelay : SWPlacement
 	[Property] public float HoldSeconds { get; set; } = 0.5f;
 	public override string Settings() => WriteConfiguration<SWDelay>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDelay>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDelay>( device as SWDelay ); }
 }

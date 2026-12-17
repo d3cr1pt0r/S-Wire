@@ -10,7 +10,6 @@ public sealed class SWPlaceColorer : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWColorer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWColorer>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWColorer>( device as SWColorer ); }
 }
 
 [Title( "Wire Materializer" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -24,7 +23,6 @@ public sealed class SWPlaceMaterializer : SWPlacement
 	[Property] public SWSurface Surface { get; set; }
 	public override string Settings() => WriteConfiguration<SWMaterial>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMaterial>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWMaterial>( device as SWMaterial ); }
 }
 
 [Title( "Wire Painter" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -39,7 +37,6 @@ public sealed class SWPlacePainter : SWPlacement
 	[Property] public float Size { get; set; } = 4f;
 	public override string Settings() => WriteConfiguration<SWPainter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPainter>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWPainter>( device as SWPainter ); }
 }
 
 [Title( "Wire Trail" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -52,7 +49,6 @@ public sealed class SWPlaceTrail : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTrail>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTrail>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTrail>( device as SWTrail ); }
 }
 
 [Title( "Wire Holo Grid" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -65,7 +61,6 @@ public sealed class SWPlaceHologrid : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWHoloGrid>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHoloGrid>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWHoloGrid>( device as SWHoloGrid ); }
 }
 
 [Title( "Wire Holo Emitter" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -78,7 +73,6 @@ public sealed class SWPlaceHoloemitter : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWHolo>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHolo>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWHolo>( device as SWHolo ); }
 }
 
 [Title( "Wire FX Emitter" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -91,7 +85,6 @@ public sealed class SWPlaceFxEmitter : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWEffects>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEffects>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWEffects>( device as SWEffects ); }
 }
 
 [Title( "Wire Signal Pop" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -104,7 +97,6 @@ public sealed class SWPlaceSignalPop : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWSignalPop>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSignalPop>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWSignalPop>( device as SWSignalPop ); }
 }
 
 [Title( "Wire Timed Pop" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -117,7 +109,6 @@ public sealed class SWPlaceTimedPop : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTimedPop>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTimedPop>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTimedPop>( device as SWTimedPop ); }
 }
 
 [Title( "Wire Spark Light" ), Group( "Wire / Effects" ), Icon( "memory" )]
@@ -130,5 +121,4 @@ public sealed class SWPlaceSpark : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWSpark>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSpark>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWSpark>( device as SWSpark ); }
 }

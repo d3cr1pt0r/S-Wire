@@ -11,7 +11,6 @@ public sealed class SWPlaceValue : SWPlacement
 	[Property] public float Value { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWValue>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWValue>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWValue>( device as SWValue ); }
 }
 
 [Title( "Wire Switch" ), Group( "Wire / Inputs" ), Icon( "memory" )]
@@ -27,7 +26,6 @@ public sealed class SWPlaceSwitch : SWPlacement
 	[Property] public float OffValue { get; set; }
 	public override string Settings() => WriteConfiguration<SWSwitch>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSwitch>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWSwitch>( device as SWSwitch ); }
 }
 
 [Title( "Wire Key Input" ), Group( "Wire / Inputs" ), Icon( "memory" )]
@@ -44,7 +42,6 @@ public sealed class SWPlaceInput : SWPlacement
 	[Property] public bool ToggleMode { get; set; }
 	public override string Settings() => WriteConfiguration<SWInput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDualInput>() != null || obj.GetComponent<SWAdvancedInput>() != null ? null : obj.GetComponent<SWInput>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWInput>( device as SWInput ); }
 }
 
 [Title( "Wire Advanced Input" ), Group( "Wire / Inputs" ), Icon( "memory" )]
@@ -65,7 +62,6 @@ public sealed class SWPlaceAdvanced : SWPlacement
 	[Property] public float Speed { get; set; } = 10f;
 	public override string Settings() => WriteConfiguration<SWAdvancedInput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWAdvancedInput>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWAdvancedInput>( device as SWAdvancedInput ); }
 }
 
 [Title( "Wire Button" ), Group( "Wire / Inputs" ), Icon( "memory" )]

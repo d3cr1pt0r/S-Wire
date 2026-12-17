@@ -10,7 +10,6 @@ public sealed class SWPlacePod : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWPod>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPod>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWPod>( device as SWPod ); }
 }
 
 [Title( "Wire Eye Pod" ), Group( "Wire / Vehicles" ), Icon( "memory" )]
@@ -25,7 +24,6 @@ public sealed class SWPlaceEyepod : SWPlacement
 	[Property] public float Scale { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWEyePod>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEyePod>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWEyePod>( device as SWEyePod ); }
 }
 
 [Title( "Wire Exit Point" ), Group( "Wire / Vehicles" ), Icon( "memory" )]
@@ -38,7 +36,6 @@ public sealed class SWPlaceExitPoint : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWExit>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExit>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWExit>( device as SWExit ); }
 }
 
 [Title( "Wire Vehicle Controller" ), Group( "Wire / Vehicles" ), Icon( "memory" )]
@@ -51,7 +48,6 @@ public sealed class SWPlaceVehicle : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWVehicle>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVehicle>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWVehicle>( device as SWVehicle ); }
 }
 
 [Title( "Wire Camera Controller" ), Group( "Wire / Vehicles" ), Icon( "memory" )]
@@ -64,5 +60,4 @@ public sealed class SWPlaceCam : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWCameraControl>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCameraControl>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWCameraControl>( device as SWCameraControl ); }
 }

@@ -10,6 +10,8 @@ public sealed class SWGraphics : SWCanvas
 	// paint indices to slot numbers. Moving an object never changes its ID.
 	char[] _options = new char[160];
 	string[] _labels = new string[32];
+	Bitmap[] _labelImages = new Bitmap[32];
+	string[] _labelKeys = new string[32];
 	bool _extended;
 	float _next;
 	bool _dirty;
@@ -17,6 +19,20 @@ public sealed class SWGraphics : SWCanvas
 	protected override void OnStart()
 	{
 		if ( Networking.IsHost && !_dirty ) Clear();
+	}
+
+	void ReleaseLabel( int slot )
+	{
+		if ( _labelImages[slot] == null ) return;
+		_labelImages[slot].Dispose();
+		_labelImages[slot] = null;
+		_labelKeys[slot] = null;
+	}
+
+	protected override void OnDisabled()
+	{
+		for ( int i = 0; i < 32; i++ ) ReleaseLabel( i );
+		base.OnDisabled();
 	}
 
 	public void Clear()
@@ -204,6 +220,7 @@ public sealed class SWGraphics : SWCanvas
 			float angle = extended ? Frame[352+slot]-65 : 0;
 			float radius = extended ? (Frame[320+slot]-65)*0.5f : 4f;
 			int kind = (int)Frame[i] - 65;
+			if ( kind != 8 || !extended || labels[slot] == "" ) ReleaseLabel( slot );
 			if ( kind <= 0 ) continue;
 			var color = new Color( Intensity( i + 5 ), Intensity( i + 6 ), Intensity( i + 7 ),extended ? Intensity(288+slot) : 1f );
 			if ( kind == 1 || kind == 4 || kind == 6 ) bitmap.SetFill( color );
@@ -215,8 +232,21 @@ public sealed class SWGraphics : SWCanvas
 			if ( kind == 8 )
 			{
 				if ( !extended || labels[slot] == "" ) continue;
-				var scope = new TextRendering.Scope(labels[slot],color,size*0.5f,"Inconsolata",600);
-				bitmap.DrawText(scope,new Rect(x-256,y-size*0.5f,512,size),TextFlag.Center | TextFlag.SingleLine);
+				int width = Math.Min( 512, size * (labels[slot].Length + 1) );
+				string key = size + ":" + color.Hex + ":" + labels[slot];
+				if ( _labelKeys[slot] != key )
+				{
+					using ( var mask = SWDisplayTexture.TextMask( labels[slot], width, size, Math.Max( 1, size / 2 ) ) )
+					{
+						if ( mask == null ) continue;
+						mask.Tint( color );
+						ReleaseLabel( slot );
+						// On the model's top face, increasing U goes up and V goes right.
+						_labelImages[slot] = mask.Rotate( 90f );
+					}
+					_labelKeys[slot] = key;
+				}
+				bitmap.DrawBitmap( _labelImages[slot], new Rect( x-size*0.5f, y-width*0.5f, size, width ) );
 			}
 			else if ( angle != 0 && kind != 3 )
 			{
@@ -236,7 +266,7 @@ public sealed class SWGraphics : SWCanvas
 			else if ( kind == 6 || kind == 7 ) bitmap.DrawRoundRect(new Rect(x-MathF.Abs(w)*0.5f,y-MathF.Abs(h)*0.5f,MathF.Abs(w),MathF.Abs(h)),radius);
 			else if ( kind == 3 ) bitmap.DrawLine( new Vector2( x, y ), new Vector2( 256f - w, h ) );
 			else if ( kind >= 4 ) bitmap.DrawArc( new Rect( x - MathF.Abs( w ), y - MathF.Abs( h ), MathF.Abs( w ) * 2f, MathF.Abs( h ) * 2f ), 0f, 360f );
-			else bitmap.DrawRect( x - MathF.Abs( w ) * 0.5f, y - MathF.Abs( h ) * 0.5f, MathF.Abs( w ), MathF.Abs( h ) );
+			else bitmap.DrawRect( new Rect( x - MathF.Abs( w ) * 0.5f, y - MathF.Abs( h ) * 0.5f, MathF.Abs( w ), MathF.Abs( h ) ) );
 		}
 	}
 

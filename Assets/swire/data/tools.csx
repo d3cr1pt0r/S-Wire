@@ -11,7 +11,6 @@ public sealed class SWPlaceVector : SWPlacement
 	[Property] public Vector3 Offset { get; set; }
 	public override string Settings() => WriteConfiguration<SWVector>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVector>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWVector>( device as SWVector ); }
 }
 
 [Title( "Wire Radio" ), Group( "Wire / Data" ), Icon( "memory" )]
@@ -26,7 +25,6 @@ public sealed class SWPlaceRadio : SWPlacement
 	[Property] public bool Transmit { get; set; }
 	public override string Settings() => WriteConfiguration<SWRadio>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRadio>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWRadio>( device as SWRadio ); }
 }
 
 [Title( "Wire Text Gate" ), Group( "Wire / Data" ), Icon( "memory" )]
@@ -41,7 +39,6 @@ public sealed class SWPlaceText : SWPlacement
 	[Property] public string Literal { get; set; } = "Wire";
 	public override string Settings() => WriteConfiguration<SWText>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWText>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWText>( device as SWText ); }
 }
 
 [Title( "Wire Data Store" ), Group( "Wire / Data" ), Icon( "memory" )]
@@ -54,7 +51,6 @@ public sealed class SWPlaceStore : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDataStore>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDataStore>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDataStore>( device as SWDataStore ); }
 }
 
 [Title( "Wire Data Transferer" ), Group( "Wire / Data" ), Icon( "memory" )]
@@ -70,7 +66,6 @@ public sealed class SWPlaceTransfer : SWPlacement
 	[Property] public bool IgnoreZero { get; set; }
 	public override string Settings() => WriteConfiguration<SWTransfer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTransfer>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTransfer>( device as SWTransfer ); }
 }
 
 [Title( "Wire Satellite Dish" ), Group( "Wire / Data" ), Icon( "memory" )]
@@ -83,7 +78,6 @@ public sealed class SWPlaceDish : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDish>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDish>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDish>( device as SWDish ); }
 }
 
 [Title( "Wire Data Rate" ), Group( "Wire / Data" ), Icon( "memory" )]
@@ -98,7 +92,6 @@ public sealed class SWPlaceMeter : SWPlacement
 	[Property, Range( 0, 1 )] public float Smooth { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWDataRate>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDataRate>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDataRate>( device as SWDataRate ); }
 }
 
 [Title( "Wire Data Port" ), Group( "Wire / Data" ), Icon( "memory" )]
@@ -111,7 +104,6 @@ public sealed class SWPlaceDataPort : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDataPort>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTransfer>() != null ? null : obj.GetComponent<SWDataPort>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDataPort>( device as SWDataPort ); }
 }
 
 [Title( "Wire Relay" ), Group( "Wire / Data" ), Icon( "memory" )]
@@ -124,5 +116,4 @@ public sealed class SWPlaceRelay : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWRelay>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRelay>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWRelay>( device as SWRelay ); }
 }

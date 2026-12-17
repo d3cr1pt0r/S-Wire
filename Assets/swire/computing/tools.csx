@@ -12,5 +12,4 @@ public sealed class SWPlaceExpression : SWPlacement
 	[Property] public bool Clocked { get; set; }
 	public override string Settings() => WriteConfiguration<SWExpression>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExpression>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWExpression>( device as SWExpression ); }
 }

@@ -10,7 +10,6 @@ public sealed class SWPlaceGps : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWGps>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGps>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWGps>( device as SWGps ); }
 }
 
 [Title( "Wire Gyroscope" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -24,7 +23,6 @@ public sealed class SWPlaceGyro : SWPlacement
 	[Property] public bool Signed { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWGyroscope>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGyroscope>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWGyroscope>( device as SWGyroscope ); }
 }
 
 [Title( "Wire Speedometer" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -39,7 +37,6 @@ public sealed class SWPlaceSpeed : SWPlacement
 	[Property] public bool Angular { get; set; }
 	public override string Settings() => WriteConfiguration<SWSpeedometer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSpeedometer>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWSpeedometer>( device as SWSpeedometer ); }
 }
 
 [Title( "Wire Locator" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -52,7 +49,6 @@ public sealed class SWPlaceLocator : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWLocator>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWaypoint>() != null ? null : obj.GetComponent<SWLocator>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWLocator>( device as SWLocator ); }
 }
 
 [Title( "Wire Waypoint" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -66,7 +62,6 @@ public sealed class SWPlaceWaypoint : SWPlacement
 	[Property] public float Radius { get; set; } = 32f;
 	public override string Settings() => WriteConfiguration<SWWaypoint>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWaypoint>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWWaypoint>( device as SWWaypoint ); }
 }
 
 [Title( "Wire Trigger" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -83,7 +78,6 @@ public sealed class SWPlaceTrigger : SWPlacement
 	[Property] public Vector3 LocalOffset { get; set; } = new Vector3( 0, 0, 32 );
 	public override string Settings() => WriteConfiguration<SWTrigger>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTrigger>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWTrigger>( device as SWTrigger ); }
 }
 
 [Title( "Wire Beacon Sensor" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -97,7 +91,6 @@ public sealed class SWPlaceBeacon : SWPlacement
 	[Property] public bool LocalAxes { get; set; }
 	public override string Settings() => WriteConfiguration<SWBeacon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBeacon>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWBeacon>( device as SWBeacon ); }
 }
 
 [Title( "Wire Ranger" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -112,7 +105,6 @@ public sealed class SWPlaceRanger : SWPlacement
 	[Property] public bool ZeroOnMiss { get; set; }
 	public override string Settings() => WriteConfiguration<SWRanger>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRanger>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWRanger>( device as SWRanger ); }
 }
 
 [Title( "Wire Entity Probe" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -126,7 +118,6 @@ public sealed class SWPlaceProbe : SWPlacement
 	[Property] public SWProbe Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWEntityProbe>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEntityProbe>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWEntityProbe>( device as SWEntityProbe ); }
 }
 
 [Title( "Wire Water Sensor" ), Group( "Wire / Sensors" ), Icon( "memory" )]
@@ -139,7 +130,6 @@ public sealed class SWPlaceWater : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWWater>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWater>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWWater>( device as SWWater ); }
 }
 
 [Title( "Wire Camera" ), Group( "Wire / Sensors" ), Icon( "memory" )]

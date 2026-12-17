@@ -10,7 +10,6 @@ public sealed class SWPlaceConsolescreen : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWConsole>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWConsole>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWConsole>( device as SWConsole ); }
 }
 
 [Title( "Wire Display Switcher" ), Group( "Wire / Media" ), Icon( "memory" )]
@@ -23,7 +22,6 @@ public sealed class SWPlaceGpulibSwitcher : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWVideoSwitch>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVideoSwitch>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWVideoSwitch>( device as SWVideoSwitch ); }
 }
 
 [Title( "Wire HUD Indicator" ), Group( "Wire / Media" ), Icon( "memory" )]
@@ -39,7 +37,6 @@ public sealed class SWPlaceHudindicator : SWPlacement
 	[Property] public float High { get; set; } = 100f;
 	public override string Settings() => WriteConfiguration<SWHudIndicator>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHudIndicator>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWHudIndicator>( device as SWHudIndicator ); }
 }
 
 [Title( "Wire Pointer Receiver" ), Group( "Wire / Media" ), Icon( "memory" )]
@@ -53,5 +50,4 @@ public sealed class SWPlaceLasReceiver : SWPlacement
 	[Property] public int Channel { get; set; }
 	public override string Settings() => WriteConfiguration<SWLaserReceiver>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLaserReceiver>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWLaserReceiver>( device as SWLaserReceiver ); }
 }

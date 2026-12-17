@@ -10,7 +10,6 @@ public sealed class SWPlaceEmarker : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWMarker>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMarker>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWMarker>( device as SWMarker ); }
 }
 
 [Title( "Wire Advanced Marker" ), Group( "Wire / Detection" ), Icon( "memory" )]
@@ -23,7 +22,6 @@ public sealed class SWPlaceMarkerList : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWMarkerList>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMarkerList>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWMarkerList>( device as SWMarkerList ); }
 }
 
 [Title( "Wire Target Finder" ), Group( "Wire / Detection" ), Icon( "memory" )]
@@ -42,7 +40,6 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 	[Property] public string NameFilter { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWFinder>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFinder>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWFinder>( device as SWFinder ); }
 }
 
 [Title( "Wire Damage Detector" ), Group( "Wire / Detection" ), Icon( "memory" )]
@@ -55,7 +52,6 @@ public sealed class SWPlaceDamageDetector : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDamage>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDamage>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDamage>( device as SWDamage ); }
 }
 
 [Title( "Wire Friends List" ), Group( "Wire / Detection" ), Icon( "memory" )]
@@ -70,7 +66,6 @@ public sealed class SWPlaceFriendslist : SWPlacement
 	[Property] public bool IncludeFriends { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWFriends>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFriends>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWFriends>( device as SWFriends ); }
 }
 
 [Title( "Wire Server Info" ), Group( "Wire / Detection" ), Icon( "memory" )]
@@ -83,5 +78,4 @@ public sealed class SWPlaceServerinfo : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWServer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWServer>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWServer>( device as SWServer ); }
 }

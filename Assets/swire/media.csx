@@ -48,6 +48,13 @@ public sealed class SWConsole : SWMemoryEndpoint
 	int _oldCursor = -1;
 	float _oldHeight;
 	SWDisplayTexture _surface = new SWDisplayTexture();
+	Dictionary<char, Bitmap> _glyphs = new Dictionary<char, Bitmap>();
+
+	void ReleaseGlyphs()
+	{
+		foreach ( var glyph in _glyphs.Values ) glyph.Dispose();
+		_glyphs.Clear();
+	}
 
 	void Initialize()
 	{
@@ -175,17 +182,29 @@ public sealed class SWConsole : SWMemoryEndpoint
 			int x = i % 30 * 20;
 			int y = i / 30 * 19;
 			int bg = (int)Colors[2 * i + 1] - 65;
+			// The four-float DrawRect can cover adjacent, unchanged cells.
+			var cell = new Rect( x, y, 20, 19 );
 			bitmap.SetFill( Decode( bg ) );
-			bitmap.DrawRect( x, y, 20, 19 );
+			bitmap.DrawRect( cell );
 			if ( Page[pos] != ' ' )
 			{
-				var scope = new TextRendering.Scope( Page.Substring( pos, 1 ), Decode( (int)Colors[2 * i] - 65 ), 18f, "Inconsolata", 700 );
-				bitmap.DrawText( scope, new Rect( x, y, 20, 19 ), TextFlag.Center | TextFlag.SingleLine );
+				char ch = Page[pos];
+				if ( !_glyphs.ContainsKey( ch ) )
+				{
+					// Bound retained masks to one page of distinct characters.
+					if ( _glyphs.Count >= 540 ) ReleaseGlyphs();
+					var mask = SWDisplayTexture.TextMask( ch.ToString(), 20, 19, 16 );
+					if ( mask == null ) continue;
+					_glyphs[ch] = mask;
+				}
+				var glyph = _glyphs[ch];
+				glyph.Colorize( Decode( (int)Colors[2 * i] - 65 ) );
+				bitmap.DrawBitmap( glyph, cell );
 			}
 			if ( cursor == i )
 			{
 				bitmap.SetFill( Decode( 999 - bg ) );
-				bitmap.DrawRect( x, y + 19f * (1f - Cursor.z), 20, 19f * Cursor.z );
+				bitmap.DrawRect( new Rect( x, y + 19f * (1f - Cursor.z), 20, 19f * Cursor.z ) );
 			}
 		}
 		_surface.Upload();
@@ -196,6 +215,7 @@ public sealed class SWConsole : SWMemoryEndpoint
 	}
 	protected override void OnDisabled()
 	{
+		ReleaseGlyphs();
 		_surface.Release();
 		_shown = null;
 		_colors = null;

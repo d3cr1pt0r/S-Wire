@@ -364,8 +364,7 @@ def build_tools():
                           for derived, (base, _) in imports.items() if base == kind]
             guard = " || ".join(exclusions) + " ? null : " if exclusions else ""
             lines.extend([f'\tpublic override string Settings() => WriteConfiguration<{kind}>();',
-                          f'\tpublic override SWDevice Match( GameObject obj ) => {guard}obj.GetComponent<{kind}>();',
-                          f'\tpublic override void Copy( SWDevice device ) {{ CopyConfiguration<{kind}>( device as {kind} ); }}'])
+                          f'\tpublic override SWDevice Match( GameObject obj ) => {guard}obj.GetComponent<{kind}>();'])
         lines.append('}')
 
     for key, kind, name, category, help_text, *preset in DEVICES:

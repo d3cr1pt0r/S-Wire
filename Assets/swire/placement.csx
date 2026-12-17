@@ -7,7 +7,10 @@ public class SWPlacement : ToolMode
 	public virtual string AssetPath => "swire/examples/demo.prefab";
 	public virtual string Settings() => "";
 	public virtual SWDevice Match( GameObject obj ) => null;
-	public virtual void Copy( SWDevice device ) {}
+	public virtual void Copy( SWDevice device )
+	{
+		if ( device.IsValid() ) CopyConfiguration( device );
+	}
 	public virtual float Depth => 28f;
 	public virtual float Span => 40f;
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";

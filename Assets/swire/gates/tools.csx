@@ -11,7 +11,6 @@ public sealed class SWPlaceGate : SWPlacement
 	[Property] public SWBinaryOp Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWGate>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGate>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWGate>( device as SWGate ); }
 }
 
 [Title( "Wire AND" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -25,7 +24,6 @@ public sealed class SWPlaceAnd : SWPlacement
 	[Property] public SWBinaryOp Operation { get; set; } = SWBinaryOp.And;
 	public override string Settings() => WriteConfiguration<SWGate>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGate>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWGate>( device as SWGate ); }
 }
 
 [Title( "Wire NOT" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -39,7 +37,6 @@ public sealed class SWPlaceNot : SWPlacement
 	[Property] public SWUnaryOp Operation { get; set; } = SWUnaryOp.Not;
 	public override string Settings() => WriteConfiguration<SWFunction>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFunction>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWFunction>( device as SWFunction ); }
 }
 
 [Title( "Wire Function" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -53,7 +50,6 @@ public sealed class SWPlaceFunction : SWPlacement
 	[Property] public SWUnaryOp Operation { get; set; } = SWUnaryOp.Abs;
 	public override string Settings() => WriteConfiguration<SWFunction>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFunction>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWFunction>( device as SWFunction ); }
 }
 
 [Title( "Wire Multi Gate" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -68,7 +64,6 @@ public sealed class SWPlaceMulti : SWPlacement
 	[Property, Range( 2, 8 )] public int Inputs { get; set; } = 2;
 	public override string Settings() => WriteConfiguration<SWMulti>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMulti>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWMulti>( device as SWMulti ); }
 }
 
 [Title( "Wire Range" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -82,7 +77,6 @@ public sealed class SWPlaceRange : SWPlacement
 	[Property] public SWRangeOp Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWRange>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRange>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWRange>( device as SWRange ); }
 }
 
 [Title( "Wire If" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -95,7 +89,6 @@ public sealed class SWPlaceIf : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWIf>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWIf>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWIf>( device as SWIf ); }
 }
 
 [Title( "Wire Router" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -108,7 +101,6 @@ public sealed class SWPlaceRouter : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWRouter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRouter>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWRouter>( device as SWRouter ); }
 }
 
 [Title( "Wire Seven Segment" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -123,7 +115,6 @@ public sealed class SWPlaceDecoder : SWPlacement
 	[Property] public bool Manual { get; set; }
 	public override string Settings() => WriteConfiguration<SWDecoder>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDecoder>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWDecoder>( device as SWDecoder ); }
 }
 
 [Title( "Wire Vector Gate" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -137,7 +128,6 @@ public sealed class SWPlaceVectorGate : SWPlacement
 	[Property] public SWVectorOp Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWVectorGate>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVectorGate>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWVectorGate>( device as SWVectorGate ); }
 }
 
 [Title( "Wire Vector Measure" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -151,7 +141,6 @@ public sealed class SWPlaceMeasure : SWPlacement
 	[Property] public SWMeasureOp Operation { get; set; }
 	public override string Settings() => WriteConfiguration<SWMeasure>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMeasure>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWMeasure>( device as SWMeasure ); }
 }
 
 [Title( "Wire Quadratic" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -164,7 +153,6 @@ public sealed class SWPlaceQuadratic : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWQuadratic>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWQuadratic>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWQuadratic>( device as SWQuadratic ); }
 }
 
 [Title( "Wire Unit Converter" ), Group( "Wire / Gates" ), Icon( "memory" )]
@@ -179,5 +167,4 @@ public sealed class SWPlaceUnits : SWPlacement
 	[Property] public string To { get; set; } = "m";
 	public override string Settings() => WriteConfiguration<SWUnits>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWUnits>();
-	public override void Copy( SWDevice device ) { CopyConfiguration<SWUnits>( device as SWUnits ); }
 }
