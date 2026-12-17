@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
 WIRE = ASSETS / "swire"
 TESTS = ROOT / "Tests"
+DIGITAL_ASSETS = ("swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader")
 
 def check_ui(assets):
     for script, selector in (("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports")):
@@ -29,15 +30,21 @@ def check_workshop(item):
     mismatches = (expected ^ installed) | changed
     if mismatches:
         raise ValueError("Workshop script differences: " + ", ".join(map(str, sorted(mismatches))))
-    print(f"Verified {len(expected)} Workshop scripts including editor and HUD styles")
+    for source in DIGITAL_ASSETS:
+        compiled = item / (source + "_c")
+        if not compiled.is_file() or not compiled.stat().st_size:
+            raise ValueError(f"Missing Digital Screen asset in Workshop item: {compiled}")
+    print(f"Verified {len(expected)} Workshop scripts, embedded UI styles and Digital Screen assets")
 
 def check_files(game):
     subprocess.run([sys.executable, ROOT / "Tools/build_devices.py", "--check"], check=True)
     check_ui(ASSETS)
     ids = set()
-    for path in WIRE.rglob("*"):
-        if path.suffix not in {".prefab", ".sent", ".csx"}:
-            continue
+    sources = [p for p in WIRE.rglob("*") if p.suffix in {".prefab", ".sent", ".csx"}]
+    sources.extend(ASSETS / source for source in DIGITAL_ASSETS)
+    for path in sources:
+        if not path.is_file():
+            raise FileNotFoundError(path)
         guid = uuid.UUID(json.loads(Path(str(path) + ".meta").read_text())["guid"])
         if guid in ids:
             raise ValueError(f"Duplicate metadata GUID at {path}")
@@ -129,6 +136,7 @@ if ( !Game.IsPlaying )
     CheckProgram( t );
     CheckExpression2( t );
     CheckLinks( t );
+    CheckDigitalScreen( t );
     CheckGuide( t );
     CheckTransfer( t );
     CheckBeacons( t );

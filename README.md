@@ -84,7 +84,9 @@ Button, Camera, Camera Monitor, Light, Lamp, Thruster, Hoverball and Wheel use t
 - **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Position`. Select Screen’s `A`, then the sensor’s `Magnitude`. X, Y and Z are separate numeric outputs. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Its component output can feed Entity Probe.
 - **Wireless.** Set two radios belonging to one player to the same channel. Enable **Transmit** on one. Wire values into `InA` through `InD` on that unit and read `A` through `D` on the receiver. Use one transmitter per channel. A disconnected receiver searches twice per second.
 - **Text.** Set Text Gate to **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. The `Out` port carries a numeric result such as length. Text operations are capped at 256 characters and Text Screen shows up to 128.
-- On Character LCD, pulse `Clk` with `CharAddress` from 0 to 31 and `Character` from 32 to 126. On Digital Screen, set `PixelX` from 0 to 31, `PixelY` from 0 to 15 and `PixelG` from 0 to 255. Pulse `Clk` to plot, `Flood` to fill or `Clear` to erase. Turn on **RGB** to use `PixelR`, `PixelG` and `PixelB` with 256 levels per channel. Changing the color mode clears the frame.
+- On Character LCD, pulse `Clk` with `CharAddress` from 0 to 31 and `Character` from 32 to 126.
+- In **Wire / Outputs → Wire Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
+- Digital Screen coordinates start at the top left. Set `PixelX` from 0 to width minus one, `PixelY` from 0 to height minus one and `PixelG` from 0 to 255. Pulse `Clk` to plot, `Flood` to fill or `Clear` to erase. Turn on **RGB** to use `PixelR`, `PixelG` and `PixelB` with 256 levels per channel. The screen uses point filtering to keep neighboring pixels distinct.
 - To light a single bar on Seven Segment, turn on **Manual** and connect `G` to a Switch. The middle bar lights when the switch is on. The other six bars have separate inputs `A` through `F`.
 
 ![Oscilloscope rendering a sampled sine wave in the editor](Docs/oscilloscope.png)
@@ -137,7 +139,7 @@ Select Read Port’s or Write Port’s `Memory` input, then the display’s `Mem
 
 ![Editor render of a Console Screen with individually colored cells](Docs/console.png)
 
-**Digital Screen** defaults to 32 × 16. Write height and width at 1048572 and 1048573, up to 64 per axis. Set 1048569 to choose decimal RGB plus brightness (0), three consecutive channel cells (1), packed 24-bit RGB (2), three decimal groups of three digits (3), or tinted intensity (4). Large decimal values can lose precision on float wires. The address of a pixel is `width × y + x`, multiplied by three for mode 1. Registers 1048570 and 1048571 clear a row and a column. Write a fill value to 1048574, or zero to erase.
+**Digital Screen** uses 1048572 for height and 1048573 for width. Both registers accept 1 to 512 and update the tool settings copied from the device. Set 1048569 to choose decimal RGB plus brightness (0), three consecutive channel cells (1), packed 24-bit RGB (2), three decimal groups of three digits (3), or tinted intensity (4). Large decimal values can lose precision on float wires. The address of a pixel is `width × y + x`, multiplied by three for mode 1. Registers 1048570 and 1048571 clear a row and a column. Write a fill value to 1048574, or zero to erase. The host publishes the fill color and changed 16 × 16 tiles up to ten times per second.
 
 ### Memory links
 
@@ -236,11 +238,13 @@ python3 Tools/build_devices.py
 # With S&Wire open in the editor and Play stopped, substitute the sbox install path
 python3 Tools/check.py --editor "/path/to/steamapps/common/sbox"
 
-# After Steam downloads the Workshop update, compare installed scripts with this checkout
+# After Steam downloads the update, check the installed scripts and Digital Screen assets
 python3 Tools/check.py --workshop "/path/to/steamapps/workshop/content/590830/3857630523"
 ```
 
-The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. After an update, start Sandbox with only the subscribed copy active. Open the editor, click the toolbar to move focus away from the code field, press Escape and check that movement and the spawn menu work. Then aim the Wiring Tool at a Wire Screen to check the input list.
+The Digital Screen uses [its own shader](Assets/shaders/swire_digital.shader). Include `shaders/swire_digital.shader_c` and `swire/outputs/digital_screen.vmat_c` in the Workshop upload. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge.
+
+The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. Open the editor, click the toolbar to move focus away from the code field, press Escape and check that movement and the spawn menu work. Then aim the Wiring Tool at a Wire Screen to check the input list.
 
 The file check verifies generated assets, placement tools, metadata IDs, internal references, script class names and the guide's catalog. The optional editor check writes a temporary script under `Assets`, reads its result from `logs/sbox-dev.log` and removes the script. It uses isolated scenes. It selects every placement tool, clones every prefab, advances the simulation, tests connections and device behavior, and runs both example programs from this guide. A Sandbox player and toolgun exercise simulated input actions against real scene traces. Wait for content compilation to finish before running it. If the editor has stale prefab paths, reopen the project and run it again.
 

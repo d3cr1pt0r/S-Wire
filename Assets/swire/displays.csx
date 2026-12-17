@@ -124,13 +124,31 @@ public class SWRaster : SWCanvas
 	}
 }
 
+public enum SWDigitalAspect
+{
+	[Title( "Match resolution" )] MatchResolution,
+	[Title( "1:1 Square" )] Square,
+	[Title( "4:3 Standard" )] Standard,
+	[Title( "16:9 Wide" )] Wide,
+	[Title( "21:9 Ultrawide" )] Ultrawide,
+	[Title( "3:4 Portrait" )] Portrait,
+	[Title( "9:16 Tall" )] Tall
+}
+
 [Icon( "grid_on" ), Title( "Wire Digital Screen" )]
 public sealed class SWDigital : SWMemoryEndpoint
 {
 	[Property, Hide] public ModelRenderer Lens { get; set; }
+	[Property, Hide] public ModelRenderer Case { get; set; }
+	[Property, Hide] public ModelRenderer Stripe { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 1, 512 ), Title( "Pixel width" )] public int PixelWidth { get; set; } = 32;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 1, 512 ), Title( "Pixel height" )] public int PixelHeight { get; set; } = 16;
+	[Property, ClientEditable, Title( "Aspect ratio" )] public SWDigitalAspect Aspect { get; set; }
+	[Property, ClientEditable, Range( 0.25f, 10f ), Step( 0.25f ), Title( "Screen scale" )] public float ScreenScale { get; set; } = 1f;
 	[Property, ClientEditable] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
 	[Property, ClientEditable] public bool RGB { get; set; }
-	[Sync( SyncFlags.FromHost )] public string Frame { get; private set; } = "";
 	public float PixelX { get; set; }
 	public float PixelY { get; set; }
 	public float PixelR { get; set; }
@@ -138,20 +156,78 @@ public sealed class SWDigital : SWMemoryEndpoint
 	public float PixelB { get; set; }
 	public override string DeviceName => "Digital";
 
-	int _width = 32;
-	int _height = 16;
+	int _width;
+	int _height;
 	int _mode = -1;
 	bool _rgb;
-	bool _dirty = true;
 	float _clock = 1f;
 	float _next;
 	int[] _cells;
-	char[] _frame;
-	SWDisplayTexture _surface = new SWDisplayTexture();
-	string _shown;
+
+	// The host keeps raw memory for reads. Replicate the fill color and only
+	// the 16 x 16 tiles drawn on top, so a pixel edit never sends a full screen.
+	const int MaxSize = 512;
+	const int TileSize = 16;
+	const int TileStride = MaxSize / TileSize;
+	const int TileChars = TileSize * TileSize * 2;
+	[Sync( SyncFlags.FromHost )] public NetDictionary<int, string> Tiles { get; set; } = new NetDictionary<int, string>();
+	[Sync( SyncFlags.FromHost )] public int Background { get; private set; }
+	[Sync( SyncFlags.FromHost )] public bool Tinted { get; private set; }
+	Dictionary<int, char[]> _dirty = new Dictionary<int, char[]>();
+	int _fill;
+	bool _reset;
+	char[] _blank = new char[TileChars];
+
+	// Local X runs up the screen, local Y across it. Scale the face and its
+	// bezel in-plane so the contact surface and attachment stay in place.
+	public static Vector2 Footprint( int width, int height, SWDigitalAspect aspect, float scale )
+	{
+		float ratio = (float)Math.Clamp( width, 1, MaxSize ) / Math.Clamp( height, 1, MaxSize );
+		if ( aspect == SWDigitalAspect.Square ) ratio = 1f;
+		if ( aspect == SWDigitalAspect.Standard ) ratio = 4f / 3f;
+		if ( aspect == SWDigitalAspect.Wide ) ratio = 16f / 9f;
+		if ( aspect == SWDigitalAspect.Ultrawide ) ratio = 21f / 9f;
+		if ( aspect == SWDigitalAspect.Portrait ) ratio = 3f / 4f;
+		if ( aspect == SWDigitalAspect.Tall ) ratio = 9f / 16f;
+		return new Vector2( 3.6f + 18.5f / MathF.Max( ratio, 1f ), 1.5f + 18.5f * MathF.Min( ratio, 1f ) )
+			* Math.Clamp( SWMath.Clean( scale ), 0.25f, 10f );
+	}
+
+	int _caseWidth;
+	int _caseHeight;
+	SWDigitalAspect _caseAspect;
+	float _caseScale;
+	void ResizeCase()
+	{
+		if ( _caseWidth == PixelWidth && _caseHeight == PixelHeight && _caseAspect == Aspect && _caseScale == ScreenScale ) return;
+		if ( !Lens.IsValid() || !Case.IsValid() || !Stripe.IsValid() ) return;
+		_caseWidth = PixelWidth;
+		_caseHeight = PixelHeight;
+		_caseAspect = Aspect;
+		float scale = Math.Clamp( SWMath.Clean( ScreenScale ), 0.25f, 10f );
+		if ( Networking.IsHost && scale != ScreenScale ) ScreenScale = scale;
+		_caseScale = scale;
+		var size = Footprint( PixelWidth, PixelHeight, Aspect, scale );
+		// The prefab's box mesh is 50 units per side.
+		Case.GameObject.LocalScale = new Vector3( size.x, size.y, 2.6f ) / 50f;
+		Lens.GameObject.LocalScale = new Vector3( size.x - 3.6f * scale, size.y - 1.5f * scale, 0.3f ) / 50f;
+		Lens.GameObject.LocalPosition = new Vector3( 0.6f * scale, 0, 2.7f );
+		Stripe.GameObject.LocalPosition = new Vector3( 1.25f * scale - size.x * 0.5f, 0, 2.7f );
+		Stripe.GameObject.LocalScale = new Vector3( 0.65f * scale, size.y * 0.75f, 0.24f ) / 50f;
+		var box = GetComponent<BoxCollider>();
+		if ( box.IsValid() ) box.Scale = new Vector3( size.x, size.y, 2.9f );
+	}
 
 	void Configure()
 	{
+		if ( PixelWidth != _width || PixelHeight != _height )
+		{
+			if ( PixelWidth < 1 || PixelWidth > MaxSize ) PixelWidth = Math.Clamp( PixelWidth, 1, MaxSize );
+			if ( PixelHeight < 1 || PixelHeight > MaxSize ) PixelHeight = Math.Clamp( PixelHeight, 1, MaxSize );
+			if ( PixelWidth != _width || PixelHeight != _height ) _cells = null;
+			_width = PixelWidth;
+			_height = PixelHeight;
+		}
 		if ( _mode < 0 || RGB != _rgb )
 		{
 			_rgb = RGB;
@@ -159,19 +235,24 @@ public sealed class SWDigital : SWMemoryEndpoint
 			_cells = null;
 		}
 		if ( _cells != null ) return;
-		int count = _width * _height;
-		_cells = new int[_mode == 1 ? count * 3 : count];
-		// Two 12-bit code units per RGB pixel avoid surrogate characters.
-		_frame = new char[3 + count * 2];
-		_frame[0] = (char)(65 + _width);
-		_frame[1] = (char)(65 + _height);
-		_frame[2] = (char)(65 + _mode);
-		for ( int i = 3; i < _frame.Length; i++ ) _frame[i] = 'A';
-		_dirty = true;
+		_cells = new int[_width * _height * (_mode == 1 ? 3 : 1)];
+		ResetFrame( 0 );
+	}
+
+	void ResetFrame( int rgb )
+	{
+		_fill = rgb;
+		_reset = true;
+		_dirty.Clear();
+		// Each character holds 12 bits. Repeat the two-character pixel in
+		// native copies instead of looping over up to 262144 pixels in script.
+		_blank[0] = (char)(65 + (rgb >> 12));
+		_blank[1] = (char)(65 + (rgb & 4095));
+		for ( int i = 2; i < _blank.Length; i *= 2 ) Array.Copy( _blank, 0, _blank, i, i );
 	}
 
 	int Pack( int r, int g, int b ) => (Math.Clamp( r, 0, 255 ) << 16) | (Math.Clamp( g, 0, 255 ) << 8) | Math.Clamp( b, 0, 255 );
-	void Recolor( int pixel )
+	int ColorOf( int pixel )
 	{
 		int n = _cells[pixel];
 		int rgb = n;
@@ -183,9 +264,34 @@ public sealed class SWDigital : SWMemoryEndpoint
 		if ( _mode == 1 ) rgb = Pack( _cells[pixel * 3], _cells[pixel * 3 + 1], _cells[pixel * 3 + 2] );
 		if ( _mode == 3 ) rgb = Pack( n / 1000000 % 1000, n / 1000 % 1000, n % 1000 );
 		if ( _mode == 4 ) rgb = Pack( n, n, n );
-		_frame[3 + pixel * 2] = (char)(65 + ((rgb >> 12) & 4095));
-		_frame[4 + pixel * 2] = (char)(65 + (rgb & 4095));
-		_dirty = true;
+		return rgb & 16777215;
+	}
+
+	// 32 tile columns at the maximum width. Keep this stride fixed so
+	// offsets within cropped edge tiles don't depend on the resolution.
+	int TileKey( int x, int y ) => y / TileSize * TileStride + x / TileSize;
+	int TileOffset( int x, int y ) => ((y % TileSize) * TileSize + x % TileSize) * 2;
+	void Recolor( int pixel )
+	{
+		int x = pixel % _width;
+		int y = pixel / _width;
+		int key = TileKey( x, y );
+		int offset = TileOffset( x, y );
+		int rgb = ColorOf( pixel );
+		if ( !_dirty.ContainsKey( key ) )
+		{
+			if ( !_reset && Tiles.ContainsKey( key ) ) _dirty[key] = Tiles[key].ToCharArray();
+			else
+			{
+				if ( rgb == _fill ) return;
+				var tile = new char[_blank.Length];
+				Array.Copy( _blank, tile, tile.Length );
+				_dirty[key] = tile;
+			}
+		}
+		var pixels = _dirty[key];
+		pixels[offset] = (char)(65 + (rgb >> 12));
+		pixels[offset + 1] = (char)(65 + (rgb & 4095));
 	}
 
 	void Set( int pixel, int value )
@@ -229,11 +335,25 @@ public sealed class SWDigital : SWMemoryEndpoint
 		if ( a == 1048574 ) { Fill( n ); return true; }
 		if ( a == 1048570 ) { EraseRow( n ); return true; }
 		if ( a == 1048571 ) { EraseColumn( n ); return true; }
-		if ( a == 1048569 && n <= 4 ) { if ( n == _mode ) return true; _mode = n; }
-		else if ( a == 1048572 ) { n = Math.Clamp( n, 1, 64 ); if ( n == _height ) return true; _height = n; }
-		else if ( a == 1048573 ) { n = Math.Clamp( n, 1, 64 ); if ( n == _width ) return true; _width = n; }
+		if ( a == 1048569 && n <= 4 )
+		{
+			if ( n == _mode ) return true;
+			_mode = n;
+			_cells = null;
+		}
+		else if ( a == 1048572 )
+		{
+			n = Math.Clamp( n, 1, MaxSize );
+			if ( n == _height ) return true;
+			PixelHeight = n;
+		}
+		else if ( a == 1048573 )
+		{
+			n = Math.Clamp( n, 1, MaxSize );
+			if ( n == _width ) return true;
+			PixelWidth = n;
+		}
 		else return false;
-		_cells = null;
 		Configure();
 		return true;
 	}
@@ -246,7 +366,19 @@ public sealed class SWDigital : SWMemoryEndpoint
 		Set( (int)PixelY * _width + (int)PixelX, Pixel() );
 	}
 	public void Clk( float value ) { _clock = value; if ( value > 0f ) Draw(); }
-	void Fill( int value ) { for ( int i = 0; i < _width * _height; i++ ) Set( i, value ); }
+	void Fill( int value )
+	{
+		if ( _mode != 1 || value == 0 ) Array.Fill( _cells, value );
+		else
+		{
+			_cells[0] = (value >> 16) & 255;
+			_cells[1] = (value >> 8) & 255;
+			_cells[2] = value & 255;
+			for ( int i = 3; i < _cells.Length; i *= 2 )
+				Array.Copy( _cells, 0, _cells, i, Math.Min( i, _cells.Length - i ) );
+		}
+		ResetFrame( ColorOf( 0 ) );
+	}
 	public void Clear() { Configure(); Fill( 0 ); }
 	public void Flood() { Configure(); Fill( Pixel() ); }
 	void EraseRow( int y )
@@ -262,45 +394,103 @@ public sealed class SWDigital : SWMemoryEndpoint
 	public override float Evaluate( float dt )
 	{
 		Configure();
+		ResizeCase();
 		_next -= dt;
-		if ( _next <= 0f && _dirty )
+		if ( _next <= 0f && (_reset || _dirty.Count != 0) )
 		{
-			Frame = new string( _frame );
-			_dirty = false;
+			if ( _reset )
+			{
+				Tiles.Clear();
+				Background = _fill;
+				Tinted = _mode == 4;
+				_reset = false;
+			}
+			foreach ( var pair in _dirty ) Tiles[pair.Key] = new string( pair.Value );
+			_dirty.Clear();
 			_next = 0.1f;
 		}
 		return Read( AddrRead );
 	}
 
-	public int FramePixel( int i ) => (((int)Frame[3 + i * 2] - 65) << 12) | ((int)Frame[4 + i * 2] - 65);
+	int Decode( string tile, int offset ) => (((int)tile[offset] - 65) << 12) | ((int)tile[offset + 1] - 65);
+	public int FramePixel( int i )
+	{
+		int x = i % PixelWidth;
+		int y = i / PixelWidth;
+		int key = TileKey( x, y );
+		return Tiles.ContainsKey( key ) ? Decode( Tiles[key], TileOffset( x, y ) ) : Background;
+	}
+
+	SWDisplayTexture _surface = new SWDisplayTexture();
+	Dictionary<int, string> _shown = new Dictionary<int, string>();
+	int _shownWidth;
+	int _shownHeight;
+	int _shownBackground = -1;
+	bool _needsPaint = true;
+
+	protected override void OnStart()
+	{
+		Tiles.OnChanged += change => _needsPaint = true;
+	}
+
+	Color PixelColor( int rgb ) => new Color( (rgb >> 16) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f );
+	void PaintTile( Bitmap bitmap, int key, string tile )
+	{
+		if ( key < 0 || key >= TileStride * TileStride || tile == null || tile.Length != TileChars ) return;
+		string previous = _shown.ContainsKey( key ) ? _shown[key] : null;
+		if ( previous == tile ) return;
+		int left = (key % TileStride) * TileSize;
+		int top = (key / TileStride) * TileSize;
+		// The top face maps U bottom-to-top and V left-to-right.
+		for ( int y = top; y < top + TileSize && y < _shownHeight; y++ )
+		{
+			for ( int x = left; x < left + TileSize && x < _shownWidth; x++ )
+			{
+				int offset = TileOffset( x, y );
+				if ( previous != null && previous[offset] == tile[offset] && previous[offset + 1] == tile[offset + 1] ) continue;
+				int rgb = Decode( tile, offset );
+				if ( previous == null && rgb == Background ) continue;
+				bitmap.SetPixel( _shownHeight - 1 - y, x, PixelColor( rgb ) );
+			}
+		}
+		_shown[key] = tile;
+	}
+
 	protected override void OnUpdate()
 	{
-		if ( !Lens.IsValid() || Frame == null || Frame.Length < 5 ) return;
-		Lens.Tint = Frame[2] == 'E' ? Ink : Color.White;
-		if ( _shown == Frame ) return;
-		int w = (int)Frame[0] - 65;
-		int h = (int)Frame[1] - 65;
-		if ( w <= 0 || h <= 0 || Frame.Length != w * h * 2 + 3 ) return;
-		if ( _shown != null && (_shown[0] != Frame[0] || _shown[1] != Frame[1]) )
+		if ( !Lens.IsValid() || PixelWidth < 1 || PixelWidth > MaxSize || PixelHeight < 1 || PixelHeight > MaxSize ) return;
+		if ( !Networking.IsHost ) ResizeCase();
+		Lens.Tint = Tinted ? Ink : Color.White;
+		if ( _shownWidth != PixelWidth || _shownHeight != PixelHeight )
 		{
 			_surface.Release();
-			_shown = null;
+			_shownWidth = PixelWidth;
+			_shownHeight = PixelHeight;
+			_shownBackground = -1;
 		}
-		var bitmap = _surface.Get( Lens, h, w );
-		for ( int i = 0; i < w * h; i++ )
+		if ( !_needsPaint && _shownBackground == Background ) return;
+		_needsPaint = false;
+		var bitmap = _surface.Get( Lens, _shownHeight, _shownWidth );
+		// A clear can remove tiles without changing the background color.
+		bool clear = _shownBackground != Background;
+		foreach ( var key in _shown.Keys )
 		{
-			int offset = 3 + i * 2;
-			if ( _shown != null && Frame[offset] == _shown[offset] && Frame[offset + 1] == _shown[offset + 1] ) continue;
-			int n = FramePixel( i );
-			bitmap.SetPixel( h - 1 - i / w, i % w, new Color( (n >> 16) / 255f, ((n >> 8) & 255) / 255f, (n & 255) / 255f ) );
+			if ( !Tiles.ContainsKey( key ) ) { clear = true; break; }
 		}
+		if ( clear )
+		{
+			bitmap.Clear( PixelColor( Background ) );
+			_shownBackground = Background;
+			_shown.Clear();
+		}
+		foreach ( var pair in Tiles ) PaintTile( bitmap, pair.Key, pair.Value );
 		_surface.Upload();
-		_shown = Frame;
 	}
 	protected override void OnDisabled()
 	{
 		_surface.Release();
-		_shown = null;
+		_shown.Clear();
+		_shownBackground = -1;
 		base.OnDisabled();
 	}
 	protected override void DefinePorts( SWPorts p )

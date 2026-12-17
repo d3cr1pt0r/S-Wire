@@ -20,6 +20,18 @@
         "__guid": "6d3cb1f8-97f3-5c75-8105-0b2fef0df841",
         "__enabled": true,
         "Flags": 0,
+        "Case": {
+          "_type": "component",
+          "component_id": "95e928c7-6b23-5956-92a8-7cac6cd134c9",
+          "go": "fc69e468-33c8-5adc-bdf3-a19a48ecc5bf",
+          "component_type": "ModelRenderer"
+        },
+        "Stripe": {
+          "_type": "component",
+          "component_id": "f8f06554-238c-5ac5-b1f4-968b2bc6a015",
+          "go": "5322b2d7-277a-5afd-a90f-001050a38519",
+          "component_type": "ModelRenderer"
+        },
         "Lens": {
           "_type": "component",
           "component_id": "74706ec6-c562-5719-a27f-b1b99378e970",
@@ -33,7 +45,7 @@
         "__enabled": true,
         "Flags": 0,
         "Center": "0,0,1.45",
-        "Scale": "14,20,2.9"
+        "Scale": "12.85,20,2.9"
       },
       {
         "__type": "Sandbox.Rigidbody",
@@ -53,7 +65,7 @@
         "Name": "Case",
         "Position": "0,0,1.3",
         "Rotation": "0,0,0,1",
-        "Scale": "0.28,0.4,0.052",
+        "Scale": "0.257,0.4,0.052",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -79,7 +91,7 @@
         "__version": 2,
         "Flags": 0,
         "Name": "Stripe",
-        "Position": "-5.75,0,2.7",
+        "Position": "-5.175,0,2.7",
         "Rotation": "0,0,0,1",
         "Scale": "0.013,0.3,0.0048",
         "Tags": "",
@@ -109,7 +121,7 @@
         "Name": "Lens",
         "Position": "0.6,0,2.7",
         "Rotation": "0,0,0,1",
-        "Scale": "0.208,0.37,0.006",
+        "Scale": "0.185,0.37,0.006",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -124,7 +136,7 @@
             "__enabled": true,
             "Flags": 0,
             "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white_emissive.vmat",
+            "MaterialOverride": "swire/outputs/digital_screen.vmat",
             "Tint": "0.1,0.16,0.18,1"
           }
         ],

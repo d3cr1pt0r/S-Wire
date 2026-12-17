@@ -63,10 +63,14 @@ public sealed class SWPlaceTextScreen : SWPlacement
 public sealed class SWPlaceDigital : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/digital.prefab";
-	public override string Description => "Pulse Clk at PixelX and PixelY to plot PixelG, or turn on RGB to use all three color channels.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
+	public override string Description => "Set resolution, aspect ratio and screen scale. Pulse Clk at PixelX and PixelY to plot PixelG, or enable RGB for color.";
+	public override float Depth => SWDigital.Footprint( PixelWidth, PixelHeight, Aspect, ScreenScale ).x;
+	public override float Span => SWDigital.Footprint( PixelWidth, PixelHeight, Aspect, ScreenScale ).y;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Range( 1, 512 ), Title( "Pixel width" )] public int PixelWidth { get; set; } = 32;
+	[Property, Range( 1, 512 ), Title( "Pixel height" )] public int PixelHeight { get; set; } = 16;
+	[Property, Title( "Aspect ratio" )] public SWDigitalAspect Aspect { get; set; }
+	[Property, Range( 0.25f, 10f ), Step( 0.25f ), Title( "Screen scale" )] public float ScreenScale { get; set; } = 1f;
 	[Property] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
 	[Property] public bool RGB { get; set; }
 	public override string Settings() => WriteConfiguration<SWDigital>();

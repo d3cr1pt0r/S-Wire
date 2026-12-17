@@ -36,7 +36,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `datarate` | Partial | Data Rate passes a signal through and measures changes or memory accesses per second with smoothing. |
 | `detonator` | Effects only | Signal Pop can play a particle cue on a marked prop. |
 | `dhdd` | Partial | Dupe Drive stores a numeric array snapshot on the device. AllowWrite protects writes and clears. Cross-session paste still needs validation. |
-| `digitalscreen` | Partial | Digital Screen has five memory color modes, 24-bit RGB rendering, fill, row and column clearing. Size defaults to 32 × 16 with a 64 × 64 limit. Port values use Sandbox floats. |
+| `digitalscreen` | Partial | Digital Screen has five memory color modes, point-filtered 24-bit RGB rendering, fill, row and column clearing. Tool and memory resolution range from 1 × 1 to 512 × 512 with a 32 × 16 default. The tool supports automatic or fixed aspect ratios and 0.25× to 10× physical scale. Port values use Sandbox floats. |
 | `dual_input` | Partial | Dual Input maps two analog or toggle bindings to independent positive, negative and idle values. |
 | `dynamic_button` | Partial | Dynamic Button has hold, toggle and wire-driven states with adjustable on and off values. |
 | `egp` | Partial | Graphics Screen supports 32 retained shapes with ten EGP commands. No text, textures, HUD, parenting or object API. |
