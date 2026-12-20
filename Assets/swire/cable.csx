@@ -23,7 +23,7 @@ public sealed class SWLine
 		var points = _line.VectorPoints;
 		points.Clear();
 		points.Add( start );
-		for ( int i = 0; i < anchors.Count && i < offsets.Count; i++ )
+		for ( int i = 0; anchors != null && offsets != null && i < anchors.Count && i < offsets.Count; i++ )
 		{
 			var a = anchors[i];
 			if ( a.IsValid() ) points.Add( a.WorldTransform.PointToWorld( offsets[i] ) );

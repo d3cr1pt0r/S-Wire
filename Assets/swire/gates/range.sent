@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/gates/range.prefab",
-  "Title": "Wire Range",
-  "Description": "Clamp a number or test inclusive or exclusive bounds.",
-  "Category": "Wire/Gates",
-  "__references": [],
-  "__version": 0
-}

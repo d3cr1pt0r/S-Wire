@@ -20,11 +20,11 @@
         "__guid": "388f1229-ffc7-53c4-92e9-3dce10a9f882",
         "__enabled": true,
         "Flags": 0,
-        "Display": {
+        "Handle": {
           "_type": "component",
-          "component_id": "8b14c870-65ce-5477-a9da-78472794e6fd",
-          "go": "12c3ddaf-1506-5e60-95d2-a3ae7d943bb3",
-          "component_type": "TextRenderer"
+          "component_id": "9fbb7439-c506-5a42-a25b-4eeae000ead6",
+          "go": "af34d310-1de7-57ce-a462-a230a3ee8747",
+          "component_type": "Rigidbody"
         }
       },
       {
@@ -32,8 +32,8 @@
         "__guid": "756a22ff-081c-5a21-b3e2-91f275b3ffb5",
         "__enabled": true,
         "Flags": 0,
-        "Center": "0,0,1.45",
-        "Scale": "14,20,2.9"
+        "Center": "0,0,1.05",
+        "Scale": "8,18,2.1"
       },
       {
         "__type": "Sandbox.Rigidbody",
@@ -47,13 +47,13 @@
     ],
     "Children": [
       {
-        "__guid": "5e983c67-5d8b-51e0-8306-7b4a9954bfa3",
+        "__guid": "e11fa7eb-375a-5706-88fa-acaa0c5929c0",
         "__version": 2,
         "Flags": 0,
-        "Name": "Case",
-        "Position": "0,0,1.3",
+        "Name": "Mount",
+        "Position": "0,0,1",
         "Rotation": "0,0,0,1",
-        "Scale": "0.28,0.4,0.052",
+        "Scale": "0.16,0.36,0.04",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -64,24 +64,24 @@
         "Components": [
           {
             "__type": "Sandbox.ModelRenderer",
-            "__guid": "d6688ea9-138f-5216-b3ee-6b55b53bd1ef",
+            "__guid": "9ec82168-a279-526e-8797-d169a9d25e45",
             "__enabled": true,
             "Flags": 0,
             "Model": "models/dev/box.vmdl",
             "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.036,0.047,0.07,1"
+            "Tint": "0.045,0.06,0.085,1"
           }
         ],
         "Children": []
       },
       {
-        "__guid": "a8f9f447-f4eb-5d0e-a9c1-157c91e31c5a",
+        "__guid": "46884494-7585-5198-a97e-9aef2813288e",
         "__version": 2,
         "Flags": 0,
-        "Name": "Stripe",
-        "Position": "-5.75,0,2.7",
+        "Name": "Travel",
+        "Position": "0,0,2.05",
         "Rotation": "0,0,0,1",
-        "Scale": "0.013,0.3,0.0048",
+        "Scale": "0.06,0.32,0.003",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -92,24 +92,24 @@
         "Components": [
           {
             "__type": "Sandbox.ModelRenderer",
-            "__guid": "af7cfe1a-6932-5b52-9881-79af8bddfad7",
+            "__guid": "96fd7179-823c-556b-ba1b-7726860986a4",
             "__enabled": true,
             "Flags": 0,
             "Model": "models/dev/box.vmdl",
             "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "1,0.78,0.28,1"
+            "Tint": "0.009,0.014,0.02,1"
           }
         ],
         "Children": []
       },
       {
-        "__guid": "836a0659-71ef-5bef-b939-896c9d2ce8ff",
+        "__guid": "5197de43-6adf-599b-9cce-3672047a2387",
         "__version": 2,
         "Flags": 0,
-        "Name": "Glass",
-        "Position": "0.6,0,2.7",
+        "Name": "Mark-4",
+        "Position": "2.55,-7.2,2.04",
         "Rotation": "0,0,0,1",
-        "Scale": "0.208,0.37,0.0048",
+        "Scale": "0.02,0.0024,0.0024",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -120,23 +120,247 @@
         "Components": [
           {
             "__type": "Sandbox.ModelRenderer",
-            "__guid": "24e08e43-41e0-5501-9a1d-87c79c79a69f",
+            "__guid": "5f560fe7-f9ad-593f-9e38-7f6c125d1656",
             "__enabled": true,
             "Flags": 0,
             "Model": "models/dev/box.vmdl",
             "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.009,0.014,0.022,1"
+            "Tint": "0.4,0.9,0.8,1"
           }
         ],
         "Children": []
       },
       {
-        "__guid": "12c3ddaf-1506-5e60-95d2-a3ae7d943bb3",
+        "__guid": "d0188195-f593-57d8-bbc2-b5946ff1a764",
         "__version": 2,
         "Flags": 0,
-        "Name": "Display",
-        "Position": "0.6,0,2.92",
-        "Rotation": "0,0.70710678,0,0.70710678",
+        "Name": "Mark-3",
+        "Position": "2.55,-5.4,2.04",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.01,0.0024,0.0024",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "d038ab03-f208-5f09-ab87-1109aaf1ff50",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.4,0.9,0.8,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "f38e4cc8-dd4b-5397-8889-26d48d2fe697",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Mark-2",
+        "Position": "2.55,-3.6,2.04",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.02,0.0024,0.0024",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "4e0b9722-3b32-5e71-b470-1a217d134ca9",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.4,0.9,0.8,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "03181bf6-37fe-57e4-9780-4a1fd7c9c7c8",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Mark-1",
+        "Position": "2.55,-1.8,2.04",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.01,0.0024,0.0024",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "e2a65ad6-4713-5948-b2c7-159ed6f33882",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.4,0.9,0.8,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "1dce7394-c1e7-598a-8dd5-d06e6cea1f8b",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Mark0",
+        "Position": "2.55,0.0,2.04",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.02,0.0024,0.0024",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "b2fd7f53-6b48-5b4a-84af-dd328d744914",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.4,0.9,0.8,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "d2c5a9e1-df98-51c6-aee0-403b5503ce31",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Mark1",
+        "Position": "2.55,1.8,2.04",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.01,0.0024,0.0024",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "1e348327-5a0d-5157-a9fd-c08268450432",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.4,0.9,0.8,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "9fc1d6e8-cf91-53a9-9973-ca9297c149c4",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Mark2",
+        "Position": "2.55,3.6,2.04",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.02,0.0024,0.0024",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "e29a8e80-9a75-5c41-81fe-5519cf978420",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.4,0.9,0.8,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "38c243a7-3eef-5b34-b9be-6b082eb26834",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Mark3",
+        "Position": "2.55,5.4,2.04",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.01,0.0024,0.0024",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "86343f46-9c70-595a-8fcd-cc9c9968606e",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.4,0.9,0.8,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "7ccb4848-f3ec-5353-bf55-a53db75b631e",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Mark4",
+        "Position": "2.55,7.2,2.04",
+        "Rotation": "0,0,0,1",
+        "Scale": "0.02,0.0024,0.0024",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "38e48fae-e8d6-53e8-adae-9a9f252adb58",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/dev/box.vmdl",
+            "MaterialOverride": "materials/dev/primary_white.vmat",
+            "Tint": "0.4,0.9,0.8,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "af34d310-1de7-57ce-a462-a230a3ee8747",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Handle",
+        "Position": "0,0,3",
+        "Rotation": "0,0,0,1",
         "Scale": "1,1,1",
         "Tags": "",
         "Enabled": true,
@@ -147,25 +371,79 @@
         "OwnerTransfer": 1,
         "Components": [
           {
-            "__type": "Sandbox.TextRenderer",
-            "__guid": "8b14c870-65ce-5477-a9da-78472794e6fd",
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "f82ab940-ba77-5bba-b194-295c5ed6b3b3",
             "__enabled": true,
             "Flags": 0,
-            "__version": 2,
-            "Scale": 0.035,
-            "HorizontalAlignment": "Center",
-            "VerticalAlignment": "Center",
-            "TextScope": {
-              "Text": "Lever",
-              "FontName": "Poppins",
-              "FontSize": 56,
-              "FontWeight": 700,
-              "TextColor": "1,0.78,0.28,1",
-              "LineHeight": 1
-            }
+            "Center": "0,0,4.7",
+            "Scale": "2.8,2.4,9.4"
+          },
+          {
+            "__type": "Sandbox.Rigidbody",
+            "__guid": "9fbb7439-c506-5a42-a25b-4eeae000ead6",
+            "__enabled": true,
+            "Flags": 0,
+            "Gravity": false,
+            "MotionEnabled": true,
+            "MassOverride": 0.5
           }
         ],
-        "Children": []
+        "Children": [
+          {
+            "__guid": "c9ea5d72-4454-55e4-994d-06035343765d",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Valve",
+            "Position": "0,0,0",
+            "Rotation": "0,0.70710678,0,0.70710678",
+            "Scale": "1.8,1.8,1.8",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "71bda880-01d6-54f7-aa29-8491a344f4eb",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/sbox/industrial/modular_pipe_kit/m_pipe_valve_lever.vmdl"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "01a9a555-6f63-5642-99dd-d9ae91a67ee5",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Grip",
+            "Position": "0,0,8.2",
+            "Rotation": "0,0,0,1",
+            "Scale": "0.068,0.048,0.048",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "233c5e5d-7696-5533-9654-8e3e2b5c4da5",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/dev/box.vmdl",
+                "MaterialOverride": "materials/dev/primary_white.vmat",
+                "Tint": "0.95,0.28,0.035,1"
+              }
+            ],
+            "Children": []
+          }
+        ]
       }
     ],
     "__variables": []

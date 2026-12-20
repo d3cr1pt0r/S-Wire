@@ -2,7 +2,7 @@
   "Prefab": "swire/memory/hdd.prefab",
   "Title": "Wire Flash Drive",
   "Description": "Address a host data file scoped to the creator and drive ID. Drive capacity is measured in cells.",
-  "Category": "Wire/Memory",
+  "Category": "Wire/Advanced",
   "__references": [],
   "__version": 0
 }

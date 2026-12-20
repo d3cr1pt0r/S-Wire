@@ -2,7 +2,7 @@
   "Prefab": "swire/media/hudindicator.prefab",
   "Title": "Wire HUD Indicator",
   "Description": "Displays A and a percentage bar on the creator’s HUD. Choose a slot, range and label. HideHUD hides the readout.",
-  "Category": "Wire/Media",
+  "Category": "Wire/Visuals/Indicators",
   "__references": [],
   "__version": 0
 }

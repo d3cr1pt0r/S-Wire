@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/time/timer.prefab",
   "Title": "Wire Timer",
-  "Description": "Time Run, accumulate A, derive, smooth or measure change.",
-  "Category": "Wire/Time",
+  "Description": "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Other modes process A.",
+  "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0
 }

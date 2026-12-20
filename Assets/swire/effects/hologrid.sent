@@ -2,7 +2,7 @@
   "Prefab": "swire/effects/hologrid.prefab",
   "Title": "Wire Holo Grid",
   "Description": "Transform Holo Emitter coordinates relative to the grid, a marked prop, or world coordinates.",
-  "Category": "Wire/Effects",
+  "Category": "Wire/Visuals/Holographic",
   "__references": [],
   "__version": 0
 }

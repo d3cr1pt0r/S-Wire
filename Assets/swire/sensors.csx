@@ -186,6 +186,10 @@ public sealed class SWBeacon : SWVectorSource
 [Icon( "straighten" ), Title( "Wire Ranger" )]
 public sealed class SWRanger : SWVectorSource
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser;
+
 	[Property, ClientEditable] public float Distance { get; set; } = 1024f;
 	[Property, ClientEditable] public bool ZeroOnMiss { get; set; }
 	public SWVectorSource Direction { get; set; }
@@ -205,6 +209,7 @@ public sealed class SWRanger : SWVectorSource
 		if ( axis.Length < 0.001f ) axis = WorldRotation.Up;
 		var end = WorldPosition + axis.Normal * max;
 		var trace = Scene.Trace.FromTo( WorldPosition, end ).IgnoreGameObjectHierarchy( GameObject ).Run();
+		AimHit( trace.EndPosition );
 		HitObject = trace.Hit ? trace.GameObject : null;
 		Send( Hit, trace.Hit ? 1f : 0f );
 		Send( Dist, trace.Hit ? trace.Distance : (ZeroOnMiss ? 0f : max) );

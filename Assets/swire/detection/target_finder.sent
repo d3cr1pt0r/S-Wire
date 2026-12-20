@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/detection/target_finder.prefab",
   "Title": "Wire Target Finder",
-  "Description": "Scan a cone, sphere or box for nearby physics props. Hold locks the current target. Next cycles matches.",
-  "Category": "Wire/Detection",
+  "Description": "Choose a search volume. The laser marks the center of the cone. Hold locks the current prop. Pulse Next to cycle matches.",
+  "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0
 }

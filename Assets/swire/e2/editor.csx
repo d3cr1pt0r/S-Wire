@@ -255,7 +255,7 @@ public sealed class SW2Editor : SW2Documents
 			Button(_library,key+".cs",()=>OpenFile(key),"item");
 		}
 		Label(_library,"EXAMPLES","heading");
-		foreach ( var item in "Adder Cruise Counter Oscillator Radar Timer Beacon Balloon".Split(' ') )
+		foreach ( var item in SW2Documents.Examples )
 		{
 			string name = item;
 			Button(_library,name,()=>NewTab(name,Template(name)),"item sample");

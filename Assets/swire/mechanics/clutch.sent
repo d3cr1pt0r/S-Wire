@@ -2,7 +2,7 @@
   "Prefab": "swire/mechanics/clutch.prefab",
   "Title": "Wire Clutch",
   "Description": "Use Friction to resist relative rotation around the hinge axis.",
-  "Category": "Wire/Mechanics",
+  "Category": "Wire/Physics",
   "__references": [],
   "__version": 0
 }

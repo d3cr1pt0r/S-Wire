@@ -25,22 +25,20 @@ DEVICES = [
     ("switch", "SWSwitch", "Switch", "Inputs", "Choose On and the two levels in the tool settings, or wire Set and Toggle."),
     ("input", "SWInput", "Key Input", "Inputs", "Bind positive and negative keys for the creator or driver. Supports analog input and toggling."),
     ("advanced", "SWAdvancedInput", "Advanced Input", "Inputs", "Adjust a bounded value over time with two keys or Direction. Pulse Reset to restore Start Value."),
-    ("gate", "SWGate", "Math & Logic", "Gates", "Choose a two-input calculation, comparison, logic or bitwise operation."),
-    ("and", "SWGate", "AND", "Gates", "Outputs one while both A and B are positive.", {"Operation":"And"}),
-    ("not", "SWFunction", "NOT", "Gates", "Outputs one when A is zero or negative.", {"Operation":"Not"}),
-    ("function", "SWFunction", "Function", "Gates", "Choose a single-input math or trigonometric operation.", {"Operation":"Abs"}),
+    ("gate", "SWGate", "Gate", "Gates", "Choose an operation, then connect its named inputs. Read Out for the result."),
+    ("function", "SWFunction", "Function", "Gates", "Wire a number into A. Out carries the result of the selected function, including NOT.", {"Operation":"Abs"}),
     ("multi", "SWMulti", "Multi Gate", "Gates", "Set Inputs to use A through H. Select mode reads Choice from 1 to 8."),
-    ("range", "SWRange", "Range", "Gates", "Clamp a number or test inclusive or exclusive bounds."),
+    ("range", "SWRange", "Range", "Gates", "Connect Value, Min and Max. Clamp returns a limited value. Inclusive and Exclusive return 1 for a match."),
     ("if", "SWIf", "If", "Gates", "Select IfTrue or IfFalse using Condition."),
     ("router", "SWRouter", "Router", "Gates", "Route Data to outputs A through H using Path 1 through 8."),
     ("decoder", "SWDecoder", "Seven Segment", "Gates", "Display the last digit, or turn on Manual to light segments A through G individually."),
-    ("latch", "SWLatch", "Latch", "Memory", "Choose edge, transparent, SR, RS or toggle operation."),
+    ("latch", "SWLatch", "Latch", "Memory", "In Latch mode pulse Clk to store Data. Use S and R in SR or RS mode, or pulse Clk in Toggle mode."),
     ("counter", "SWCounter", "Counter", "Memory", "Count rising edges up or down. Reset clears the count."),
     ("ram", "SWRam", "RAM", "Memory", "Write Data at AddrWrite while Clk is positive. Read AddrRead. Cell numbering starts at zero."),
     ("read_port", "SWReadPort", "Read Port", "Memory", "Connect a Memory socket and supply an Address."),
     ("rom", "SWRom", "ROM", "Memory", "Enter space or comma separated numbers in Values. Read from address zero. Size gives the cell count."),
     ("bus", "SWAddressBus", "Address Bus", "Memory", "Map four memory devices by start address, size and local offset. Rate counts external accesses per second."),
-    ("timer", "SWTimer", "Timer", "Time", "Time Run, accumulate A, derive, smooth or measure change."),
+    ("timer", "SWTimer", "Timer", "Time", "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Other modes process A."),
     ("clock", "SWClock", "Clock", "Time", "Adjust period, duty, waveform and levels. Turn off Free Running to use Run."),
     ("delay", "SWDelay", "Delay", "Time", "A pulse on Clk triggers the delay then the hold. Set zero delay for a one-shot."),
     ("screen", "SWScreen", "Screen", "Outputs", "Display A and optionally B. Hold freezes the reading."),
@@ -56,29 +54,27 @@ DEVICES = [
     ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Link the following waypoint to Next. A Beacon Sensor advances within Radius."),
     ("trigger", "SWTrigger", "Trigger", "Sensors", "Count physics objects in a world-aligned box and pulse Entered or Exited on crossings."),
     ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Use a GPS position as Target to measure displacement, distance, bearing and elevation."),
-    ("ranger", "SWRanger", "Ranger", "Sensors", "Trace up from the glass or along Direction. Read distance, hit, normal and position."),
+    ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a Direction vector. Read Dist, Hit and Hit position. Turn off Show laser to hide the beam."),
     ("probe", "SWEntityProbe", "Entity Probe", "Sensors", "Inspect the object under a Ranger. Read mass, frozen state and a vector property."),
     ("water", "SWWater", "Water Sensor", "Sensors", "Detect whether the device is inside water."),
     ("vthruster", "SWVectorThruster", "Vector Thruster", "Physics", "Set direction by vector or XYZ inputs. Mul sets signed force. Link Entity to push a marked prop."),
     ("weight", "SWWeight", "Weight", "Physics", "Adjust mass in kilograms on this module or a linked Entity. Zero uses the configured default."),
     ("freezer", "SWFreezer", "Freezer", "Physics", "Freeze this module or a linked Entity on positive input. Release to unfreeze."),
-    ("radio", "SWRadio", "Radio", "Data", "Match channel numbers on a transmitter and receivers belonging to the same player."),
+    ("radio", "SWRadio", "Radio", "Data", "Enable Transmit on one radio and match channels on your receivers. Feed InA through InD and read A through D."),
     ("text", "SWText", "Text Gate", "Data", "Set literal text or process linked strings. Out carries length, comparison or conversion results."),
     ("text_screen", "SWTextScreen", "Text Screen", "Outputs", "Display a string from a Text Gate or an editable message."),
-    ("expression", "SWExpression", "Numeric Expression", "Computing", "Edit Code to calculate Out and X, Y, Z from A through D. Supports a numeric subset of E2."),
-    ("expression2", "SW2Chip", "Expression 2", "Computing", "Right-click with the Expression 2 tool to edit a C# subset program."),
+    ("expression2", "SW2Chip", "Expression 2", "Computing", "Right-click to open the editor. Choose an example or type a program, then place the chip or upload changes."),
     ("digital", "SWDigital", "Digital Screen", "Outputs", "Set resolution, aspect ratio and screen scale. Pulse Clk at PixelX and PixelY to plot PixelG, or enable RGB for color."),
-    ("graphics", "SWGraphics", "Graphics Screen", "Outputs", "Link the EGP socket to a Numeric Expression. Supports 32 retained shapes in 512 by 512 coordinates."),
+    ("graphics", "SWGraphics", "Graphics Screen", "Outputs", "Connect an Expression 2 Graphics input to this screen’s EGP output. Try the Dial example."),
     ("scope", "SWScope", "Oscilloscope", "Outputs", "Sweep Y across the display or disable Sweep to plot X and Y. Hold pauses sampling."),
     ("lcd", "SWLcd", "Character LCD", "Outputs", "Two lines of 16 characters. Write ASCII codes with CharAddress, Character and Clk."),
     ("write_port", "SWWritePort", "Write Port", "Memory", "Supply Address and Data and pulse Clk to write into a linked memory. Out confirms success."),
     ("store", "SWDataStore", "Data Store", "Data", "Retain eight values for a Data Transferer to read or write. Also accepts memory links."),
-    ("transfer", "SWTransfer", "Data Transferer", "Data", "Aim up from the glass at another transferer, a satellite dish or a data store. Send enables store writes."),
+    ("transfer", "SWTransfer", "Data Transferer", "Data", "Aim at another transferer, a satellite dish or a data store. Raise Send to write to the store."),
     ("dish", "SWDish", "Satellite Dish", "Data", "Link the Receiver socket to a Data Transferer. Aim a second transferer at this dish."),
     ("meter", "SWDataRate", "Data Rate", "Data", "Pass Input to Out. Measure signal changes and addressed transactions per second."),
     ("data_port", "SWDataPort", "Data Port", "Data", "Read In0 through In7 or write to Port0 through Port7 using addressed ports."),
     ("relay", "SWRelay", "Relay", "Data", "Route one pair to A and B. Switch selects 1 through 4 or 0 for off."),
-    ("quadratic", "SWQuadratic", "Quadratic", "Gates", "Find both real roots of A x squared plus B x plus C. Valid is zero for no solution."),
     ("units", "SWUnits", "Unit Converter", "Gates", "Convert between length, speed or mass units. Set From and To or use text links."),
     ("sound", "SWSound", "Sound Emitter", "Outputs", "Pulse Play, Stop or Toggle. Set volume and relative pitch in percent.", {"Sample":"sounds/flashlight/flashlight-on.sound"}),
     # storage
@@ -93,16 +89,16 @@ DEVICES = [
     ("plug", "SWPlug", "Plug", "Connectors", "Bring this plug within range of a Socket on the same channel for eight bidirectional lines."),
     ("socket", "SWSocketDevice", "Socket", "Connectors", "Receives a nearby Plug. A through H travel both ways. Eject disconnects the pair."),
     ("twoway_radio", "SWDuplex", "Two-way Radio", "Connectors", "Two matching radios exchange A through D in both directions. Use one pair per channel."),
-    ("dataplug", "SWDataPlug", "Data Plug", "Connectors", "Plug into a nearby Data Socket and address the memory connected at the other end."),
+    ("dataplug", "SWDataPlug", "Data Plug", "Connectors", "Move the loose plug to a matching Data Socket. Use Memory to access the remote bank. Pull away to release."),
     ("datasocket", "SWDataSocket", "Data Socket", "Connectors", "Connect a local bank to Memory. The opposite Data Plug can read or write it."),
     # end connectors
     # detection
     ("emarker", "SWMarker", "Entity Marker", "Detection", "Place on a prop to publish its entity and world position. A Ranger can supply the marked object instead."),
     ("marker_list", "SWMarkerList", "Advanced Marker", "Detection", "Store entities from a marker, select by one-based Index, remove one or clear the list."),
-    ("target_finder", "SWFinder", "Target Finder", "Detection", "Scan a cone, sphere or box for nearby physics props. Hold locks the current target. Next cycles matches."),
+    ("target_finder", "SWFinder", "Target Finder", "Detection", "Choose a search volume. The laser marks the center of the cone. Hold locks the current prop. Pulse Next to cycle matches."),
     ("damage_detector", "SWDamage", "Damage Detector", "Detection", "Reports health lost by a mounted or linked prop, with a pulse for each sample."),
     ("friendslist", "SWFriends", "Friends List", "Detection", "Count connected friends of the host or matching names from a comma-separated list. Index selects a player."),
-    ("serverinfo", "SWServer", "Server Info", "Detection", "Reports connected players, capacity and session uptime. The host name is shown on the chip."),
+    ("serverinfo", "SWServer", "Server Info", "Detection", "Read Players, MaxPlayers and Uptime. Connect ServerName to the Source input of a Text Screen."),
     # end detection
     # mechanics
     ("latch_joint", "SWLatchJoint", "Constraint Latch", "Mechanics", "Hold Activate to weld to a marked or traced prop. Lower Activate to release."),
@@ -111,16 +107,16 @@ DEVICES = [
     ("clutch", "SWClutch", "Clutch", "Mechanics", "Use Friction to resist relative rotation around the hinge axis."),
     ("hydraulic", "SWHydraulic", "Hydraulic", "Mechanics", "Set the target length between the chip and a marked body. Constant and Damping tune spring response."),
     ("nailer", "SWFastener", "Fastener", "Mechanics", "Pulse Weld, Axis or Ballsocket to attach an aimed prop. Pulse Release to remove the joint."),
-    ("forcer", "SWForcer", "Forcer", "Mechanics", "Apply force, offset force or axial velocity to the prop under the beam."),
+    ("forcer", "SWForcer", "Forcer", "Mechanics", "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for a speed along the beam."),
     ("buoyancy", "SWBuoyancy", "Buoyancy", "Mechanics", "Mount on a prop or link an Entity. Percent controls how much gravity to counteract while in water."),
     ("gimbal", "SWGimbal", "Gimbal", "Mechanics", "Turn a mounted body toward a position or vector. Angle overrides direction and AngleOffset adjusts alignment."),
     ("teleporter", "SWTeleporter", "Teleporter", "Mechanics", "Pulse Jump to relocate the mounted prop to XYZ or a linked Position. Angle optionally rotates it."),
     # end mechanics
     # controls
-    ("button", "SWButton", "Button", "Inputs", "Hold or toggle. Pressed is binary, Out uses your configured values. Pick a model in Tools. Shift + R applies it to an existing button."),
+    ("button", "SWButton", "Button", "Inputs", "Hold or toggle. Pressed is binary, Out uses your configured values. Pick a model under S&Wire. Shift + R applies it to an existing button."),
     ("dynamic_button", "SWDynamicButton", "Dynamic Button", "Controls", "Use to press, hold or toggle. Set drives the state. Configure both numeric levels."),
-    ("lever", "SWLever", "Lever", "Controls", "Hold Use and move across the face. Min, Max and SetValue control the range and position."),
-    ("graphics_tablet", "SWTablet", "Graphics Tablet", "Controls", "Aim at the face for normalized X and Y coordinates. Hold Use to draw."),
+    ("lever", "SWLever", "Lever", "Controls", "Drag the handle with Use or the physics gun. Set the angle and value limits. Connect Value or Angle to your device."),
+    ("graphics_tablet", "SWTablet", "Graphics Tablet", "Controls", "Set Width and Height in world units. Aim at the surface for normalized X and Y. Hold Use to draw."),
     ("interactiveprop", "SWInteractiveProp", "Interactive Panel", "Controls", "Use the top half to toggle two switches. Hold Use across the bottom half to adjust a slider."),
     ("keypad", "SWKeypad", "Keypad", "Controls", "Press digits on the face. The star clears the entry and the hash confirms. Valid and Invalid pulse separately."),
     ("numpad", "SWNumpad", "Numpad", "Controls", "Use digits on the pad or drive Key0 through Key9. Each key has a corresponding output. Channel matches Numpad Output."),
@@ -148,7 +144,7 @@ DEVICES = [
     ("trail", "SWTrail", "Trail", "Effects", "Set enables a fading trail. Length is in seconds. Width and RGBA are adjustable."),
     # end worldtools
     # media
-    ("consolescreen", "SWConsole", "Console Screen", "Media", "Address a 30 by 18 text display. Pulse Clk to store Char and CharParam at CharX and CharY."),
+    ("consolescreen", "SWConsole", "Console Screen", "Media", "Pulse Clk to store Char and CharParam at CharX and CharY. For Expression 2 connect a Wirelink input to Memory. Character and color pairs start at 2048."),
     ("gpulib_switcher", "SWVideoSwitch", "Display Switcher", "Media", "Link a marked Camera Monitor to Target. Select switches its video between cameras A and B."),
     ("hudindicator", "SWHudIndicator", "HUD Indicator", "Media", "Displays A and a percentage bar on the creator’s HUD. Choose a slot, range and label. HideHUD hides the readout."),
     ("las_receiver", "SWLaserReceiver", "Pointer Receiver", "Media", "Choose the Wire Pointer tool and hold primary to send a world position to your matching channel."),
@@ -163,7 +159,7 @@ DEVICES = [
     # end effects
     # constants
     ("dual_input", "SWDualInput", "Dual Input", "Controls", "Choose independent values for positive, negative and idle states. Bind keys for the creator or driver."),
-    ("values", "SWConstants", "Value Bank", "Controls", "Eight numeric constants and a text value on one chip."),
+    ("values", "SWConstants", "Value Bank", "Controls", "Set eight values and a message. Wire outputs A through H to numeric inputs and String to a Text Screen."),
     # end constants
 ]
 # These are references to installed parent content. Sandbox owns their behavior.
@@ -186,13 +182,42 @@ HELP.update({
     "wheel": "Wire Forward, Reverse and Brake to drive the wheel. TurnLeft and TurnRight steer it.",
     "camera": "Select Display on a Camera Monitor, then connect this camera's Video output.",
     "tv": "Connect Display to a Camera's Video output. Wire On to control power.",
-    "dial": "An expression chip draws an animated dial. Inspect Code to edit it.",
 })
 
 FOLDERS = {key: category.lower() for key, _, _, category, *_ in DEVICES}
 FOLDERS.update({key: category.lower() for key, (category, _, _) in NATIVE.items()})
 FOLDERS["demo"] = "examples"
-FOLDERS["dial"] = "examples"
+
+# Visible groups follow WireToolSetup.setCategory in wiremod/wire d2535e0ae777.
+# Keep the file layout independent so existing saved prefab paths stay valid.
+GROUPS = {
+    "Chips, Gates": "gate expression2 latch counter timer clock delay vector",
+    "Input, Output": "value values switch button dynamic_button friendslist interactiveprop keypad lever",
+    "Input, Output/Data Transfer": "plug socket radio twoway_radio relay",
+    "Input, Output/Keyboard Interaction": "advanced dual_input input keyboard numpad output textentry textreceiver",
+    "Input, Output/Mouse Interaction": "graphics_tablet",
+    "Advanced": "bus dataplug datasocket data_port meter extbus hdd ram rom read_port write_port",
+    "Memory": "cd_disk cd_ray dish store transfer dhdd",
+    "Detection": "emarker marker_list damage_detector gps gyro las_receiver ranger speed trigger water probe",
+    "Detection/Beacon": "locator beacon target_finder waypoint",
+    "Physics": "clutch balloondeployer gimbal spawner teleporter weight timed_pop signal_pop spark",
+    "Physics/Constraints": "freezer grabber hydraulic latch_joint nailer",
+    "Physics/Force": "buoyancy forcer hoverball motor thruster vthruster wheel",
+    "Vehicle Control": "cam exit_point eyepod pod vehicle",
+    "Visuals": "colorer fx_emitter gpulib_switcher materializer painter camera tv trail",
+    "Visuals/Screens": "lcd consolescreen digital graphics scope screen text_screen",
+    "Visuals/Indicators": "decoder hudindicator indicator pixel",
+    "Visuals/Lights": "light lamp",
+    "Visuals/Holographic": "holoemitter hologrid",
+    "Other": "user serverinfo demo",
+    "Other/Sound": "sound",
+}
+# These tools keep distinct typed ports and saved prefabs. Only Gate is listed.
+GATE_MODES = "gate function range multi if router vector_gate measure text array units".split()
+GROUP = {key: group for group, keys in GROUPS.items() for key in keys.split()}
+GROUP.update(dict.fromkeys(GATE_MODES, "Chips, Gates"))
+assert GROUP.keys() == FOLDERS.keys(), GROUP.keys() ^ FOLDERS.keys()
+
 
 def uid(key):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, "local.s_wire/" + key))
@@ -226,18 +251,80 @@ def box(go, name, pos, dimensions, tint, material="materials/dev/primary_white.v
                MaterialOverride=material, Tint=tint)
 
 def module_depth(kind):
+    if kind in ("SWKeypad", "SWNumpad"):
+        return 20
+    if kind == "SWLever":
+        return 8
     if kind == "SWDigital":
         return 3.6 + 18.5 / 2  # 32 × 16 square pixels plus the bezel
     return 22 if kind == "SWGraphics" else 14
 
 def housing(key, category):
-    if key in {"screen", "text_screen", "lcd", "indicator", "pixel", "digital", "graphics", "scope",
-               "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "numpad",
-               "textentry", "keyboard", "dial", "demo"} or key.startswith("demo/"):
+    if key.startswith("demo") or key in {"screen", "text_screen", "lcd", "digital", "graphics", "scope",
+            "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "numpad"}:
         return 0
-    return {"button": 136, "dynamic_button": 250, "expression2": 54, "expression": 49,
-            "value": 70, "relay": 71}.get(
-        key, {"Memory": 38, "Computing": 5, "Gates": 43, "Time": 3, "Inputs": 4}.get(category, 42))
+    # Prefer dedicated housings, retaining the original board families for arithmetic and storage.
+    defaults = {
+        136: "button", 250: "dynamic_button", 54: "expression2", 70: "value values", 71: "relay",
+        300: "ranger probe locator beacon trigger", 301: "grabber forcer latch_joint nailer",
+        302: "user cd_ray transfer colorer materializer painter holoemitter fx_emitter",
+        303: "speed", 304: "spark", 305: "input advanced dual_input switch textentry",
+        306: "output textreceiver", 307: "signal_pop timed_pop", 308: "gps waypoint",
+        309: "hydraulic motor clutch", 310: "target_finder", 311: "water buoyancy",
+        312: "keyboard", 314: "gyro gimbal", 316: "bus extbus router dish gpulib_switcher",
+        317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
+        326: "pixel", 328: "indicator", 332: "plug dataplug", 333: "socket datasocket",
+        334: "emarker marker_list damage_detector exit_point weight", 335: "spawner teleporter hologrid",
+        336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle cam",
+        3: "timer clock delay", 5: "vector text", 43: "gate function range multi if measure vector_gate units decoder",
+    }
+    for model, keys in defaults.items():
+        if key in keys.split():
+            return model
+    return 38 if category == "Memory" else 42
+
+
+def legend(go, name, text, pos, color="0.9,0.98,1,1"):
+    child = obj(go["__guid"] + "/" + name, name, pos)
+    child["Rotation"] = "0,0.70710678,0,0.70710678"
+    go["Children"].append(child)
+    return add(child, "Sandbox.TextRenderer", __version=2, Scale=0.052,
+               HorizontalAlignment="Center", VerticalAlignment="Center",
+               TextScope=dict(Text=text, FontName="Poppins", FontSize=56, FontWeight=700, TextColor=color))
+
+
+def key_surface(go, kind):
+    box(go, "Shell", "0,0,1.2", (20, 14, 2.4), "0.025,0.039,0.06,1")
+    box(go, "Rim", "0,0,2.4", (19.5, 13.5, 0.18), "0.055,0.083,0.116,1")
+    box(go, "LCD", "7.4,0,2.57", (3.4, 12, 0.25), "0.004,0.038,0.033,1")
+    display = legend(go, "Readout", "READY", "7.4,0,2.74", "0.24,1,0.74,1")
+    labels = "123456789*0#" if kind == "SWKeypad" else "123456789 0 "
+    for i, label in enumerate(labels):
+        if label == " ":
+            continue
+        key = obj(go["__guid"] + "/key" + label, "Key" + str(i), f"{3.25-i//3*3.5},{(1-i%3)*4},2.8")
+        go["Children"].append(key)
+        box(key, "Cap", "0,0,0", (3.08, 3.52, 0.6), "0.12,0.17,0.23,1")
+        legend(key, "Legend", label, "0,0,0.34")
+    return go, add(go, kind, Display=display)
+
+
+def lever(go):
+    box(go, "Mount", "0,0,1", (8, 18, 2), "0.045,0.06,0.085,1")
+    box(go, "Travel", "0,0,2.05", (3, 16, 0.15), "0.009,0.014,0.02,1")
+    for i in range(-4, 5):
+        box(go, "Mark" + str(i), f"2.55,{i*1.8},2.04", (1 if i%2 == 0 else 0.5, 0.12, 0.12), "0.4,0.9,0.8,1")
+    arm = obj("lever/arm", "Handle", "0,0,3")
+    go["Children"].append(arm)
+    rod = obj("lever/rod", "Valve", scale="1.8,1.8,1.8")
+    rod["Rotation"] = "0,0.70710678,0,0.70710678"
+    arm["Children"].append(rod)
+    add(rod, "Sandbox.ModelRenderer", Model="models/sbox/industrial/modular_pipe_kit/m_pipe_valve_lever.vmdl")
+    box(arm, "Grip", "0,0,8.2", (3.4, 2.4, 2.4), "0.95,0.28,0.035,1")
+    add(arm, "Sandbox.BoxCollider", Center="0,0,4.7", Scale="2.8,2.4,9.4")
+    handle = add(arm, "Sandbox.Rigidbody", Gravity=False, MotionEnabled=True, MassOverride=0.5)
+    return go, add(go, "SWLever", Handle=handle)
+
 
 def module(key, kind, name, category, settings=None):
     go = obj(key, "Wire " + name)
@@ -245,15 +332,23 @@ def module(key, kind, name, category, settings=None):
     depth = module_depth(kind)
     model = housing(key, category)
     config = dict(settings or {})
+    if kind in ("SWKeypad", "SWNumpad"):
+        return key_surface(go, kind)
+    if kind == "SWLever":
+        return lever(go)
     if model:
         config["DefaultHousing"] = model
-        if model < 100 and kind != "SWDecoder":
+        if kind not in ("SWButton", "SWDynamicButton", "SWDecoder"):
             return go, add(go, kind, **config)
     else:
         case = box(go, "Case", "0,0,1.3", (depth,20,2.6), "0.036,0.047,0.07,1")
         stripe = box(go, "Stripe", f"{1.25-depth/2:g},0,2.7", (0.65,15,0.24), color)
     emissive = "materials/dev/primary_white_emissive.vmat"
-    if kind == "SWConsole":
+    if kind == "SWTablet":
+        config.update(Case=case, Stripe=stripe)
+        config["Glass"] = box(go, "Surface", "0.6,0,2.7", (10.4,18.5,0.3), "0.023,0.04,0.06,1")
+    elif kind == "SWConsole":
+        config.update(Case=case, Stripe=stripe)
         config["Lens"] = box(go, "Lens", "0.6,0,2.7", (18.5,10.4,0.3), "1,1,1,1", emissive)
         go["Children"][-1]["Rotation"] = "0,0,-0.70710678,0.70710678"
     elif kind in ("SWIndicator", "SWPixel", "SWDigital", "SWScope", "SWDecoder", "SWGraphics"):
@@ -276,15 +371,18 @@ def module(key, kind, name, category, settings=None):
     return go, ref
 
 def save(key, root, width=20, depth=14):
-    add(root, "Sandbox.BoxCollider", Center="0,0,1.45", Scale=f"{depth},{width},2.9")
+    height = 3.1 if key in ("keypad", "numpad") else 2.1 if key == "lever" else 2.9
+    add(root, "Sandbox.BoxCollider", Center=f"0,0,{height/2:g}", Scale=f"{depth},{width},{height:g}")
     add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride=4)
     root["__variables"] = []
     write(key + ".prefab", dict(RootObject=root, ResourceVersion=2, ShowInMenu=False,
                                 DontBreakAsTemplate=False, __references=[], __version=2))
 
 def entry(key, name, category, help_text, path=None):
+    if key in GATE_MODES[1:]:
+        return
     write(key + ".sent", dict(Prefab=path or f"swire/{FOLDERS[key]}/{key}.prefab", Title="Wire " + name,
-                              Description=help_text, Category="Wire/" + category, __references=[], __version=0))
+                              Description=help_text, Category="Wire/" + GROUP[key], __references=[], __version=0))
 
 def demo():
     # Build from the sink backwards so the serialized links reference the right component ids.
@@ -307,37 +405,6 @@ def demo():
         root["Children"].append(child)
     save("demo", root, 40, 28)
     entry("demo", "Counting Board", "Examples", "A clock flashes an indicator and increments a counter. The screen mirrors its output.")
-
-def dial():
-    code = """@name Dial
-@inputs EGP:wirelink
-@persist T
-if (first()) {
-    EGP:egpClear()
-    EGP:egpCircle(1, vec2(256,256), vec2(232,232))
-    EGP:egpColor(1, vec(11,28,44))
-    EGP:egpCircleOutline(2, vec2(256,256), vec2(218,218))
-    EGP:egpColor(2, vec(44,190,195))
-    I = 0
-    while (I < 12) {
-        EGP:egpCircle(I+3, vec2(256+190*cos(I*30),256+190*sin(I*30)), vec2(7,7))
-        I++
-    }
-}
-T = (T + 60*tickInterval()) % 360
-X = 256 + 170*sin(T)
-Y = 256 - 170*cos(T)
-EGP:egpLine(15, vec2(256,256), vec2(X,Y))
-EGP:egpColor(15, vec(255,169,66))
-EGP:egpCircle(16, vec2(X,Y), vec2(14,14))
-EGP:egpColor(16, vec(255,169,66))
-EGP:egpCircle(17, vec2(256,256), vec2(12,12))
-Out = T"""
-    root, screen = module("dial", "SWGraphics", "Dial", "Examples")
-    chip = add(root, "SWExpression", Code=code)
-    add(root, "SWCable", Source=screen, Target=chip, Output="EGP", InputName="EGP", From="-10,8,2.8", To="-10,9,2.8")
-    save("dial", root, depth=22)
-    entry("dial", "Dial", "Examples", HELP["dial"])
 
 def build_tools():
     """Give each device a normal Sandbox tool sheet with the chip's own defaults."""
@@ -372,14 +439,20 @@ def build_tools():
     def mode(key, category, name, prefab, kind=None, preset=None):
         cls = "SWPlace" + "".join(part.title() for part in key.split("_"))
         lines = groups.setdefault(category, ["// Generated by Tools/build_devices.py. Edit chip settings in the device scripts."])
-        depth = f"{22 if key == 'dial' else module_depth(kind)}f"
-        span = "20f"
+        depth = f"{module_depth(kind)}f"
+        span = "14f" if kind in ("SWKeypad", "SWNumpad") else "18f" if kind == "SWLever" else "20f"
+        if kind == "SWTablet":
+            depth, span = "SWTablet.Size( Width, Height ).x", "SWTablet.Size( Width, Height ).y"
         if kind == "SWDigital":
             depth = "SWDigital.Footprint( PixelWidth, PixelHeight, Aspect, ScreenScale ).x"
             span = "SWDigital.Footprint( PixelWidth, PixelHeight, Aspect, ScreenScale ).y"
-        lines.extend(["", f'[Title( "Wire {name}" ), Group( "Wire / {category}" ), Icon( "memory" )]',
+        if kind == "SWConsole":
+            depth = "SWConsole.Footprint( Columns, Rows, FontSize ).x"
+            span = "SWConsole.Footprint( Columns, Rows, FontSize ).y"
+        lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "memory" )]',
                       f'public sealed class {cls} : SWPlacement', '{',
                       f'\tpublic override string AssetPath => "{prefab}";',
+                      f'\tpublic override string ToolId => "{cls}";',
                       f'\tpublic override string Description => {json.dumps(HELP[key], ensure_ascii=False)};',
                       f'\tpublic override float Depth => {depth};',
                       f'\tpublic override float Span => {span};'])
@@ -391,11 +464,19 @@ def build_tools():
                 lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',
                               '\t{', f'\t\tget => ({enum})ModelId;', '\t\tset => Housing = (int)value;', '\t}'])
             for attrs, tp, field, default in settings(kind):
+                if key in GATE_MODES and field == "Operation":
+                    attrs += ", Hide"
                 if tp == "SoundEvent":
                     continue  # Keep the built-in prefab sample until edited on the entity.
                 if preset and field in preset:
                     default = f" = {tp}.{preset[field]};"
                 lines.append(f'\t[Property{attrs}] public {tp} {field} {{ get; set; }}{default}')
+            if key in GATE_MODES:
+                lines.append('\tpublic override string Name => "Wire Gate";')
+                lines.append('\tpublic override bool IsGate => true;')
+                for _, tp, field, _ in settings(kind):
+                    if field == "Operation":
+                        lines.append(f'\tpublic override int GateIndex {{ get => (int)Operation; set => Operation = ({tp})value; }}')
             # A more specialized module (e.g. Advanced Input) has a tool of its own.
             exclusions = [f"obj.GetComponent<{derived}>() != null"
                           for derived, (base, _) in imports.items() if base == kind]
@@ -412,7 +493,6 @@ def build_tools():
         mode(key, category, name, f"swire/{FOLDERS[key]}/{key}.prefab", kind, *preset)
     for key, (category, name, prefab) in NATIVE.items():
         mode(key, category, name, f"entities/{prefab}.prefab")
-    mode("dial", "Examples", "Dial", "swire/examples/dial.prefab")
     for category, lines in groups.items():
         path = OUT / category.lower() / "tools.csx"
         content = "\n".join(lines) + "\n"
@@ -422,18 +502,81 @@ def build_tools():
             raise SystemExit(f"Out of date {path}")
         path.write_text(content)
 
+def build_catalog():
+    """Use one source for the spawn list, contextual help, and tab entries."""
+    names = {key: title for key, _, title, *_ in DEVICES}
+    names.update({k: title for k, (_, title, _) in NATIVE.items()})
+    names["demo"] = "Counting Board"
+    HELP["demo"] = "Watch the clock drive a counter and indicator. Read the total on the screen."
+
+    def tool(key):
+        return "SWPlacement" if key == "demo" else "SWPlace" + "".join(part.title() for part in key.split("_"))
+
+    lines = ["// Generated by Tools/build_devices.py", "public static class SWCatalog", "{",
+             "\tpublic static void Fill( SWTab tab )", "\t{"]
+    for group, keys in GROUPS.items():
+        for key in sorted(keys.split(), key=names.get):
+            lines.append(f'\t\ttab.Entry( "{group}", "{names[key]}", "{tool(key)}" );')
+    lines += ["\t}", "\tpublic static string HelpFor( GameObject obj )", "\t{",
+              '\t\tif ( !obj.IsValid() ) return "";',
+              '\t\tvar device = obj.GetComponentInParent<SWDevice>();',
+              '\t\tif ( device.IsValid() )',
+              '\t\t{',
+              f'\t\t\tif ( device is SWClock && obj.GetComponentInChildren<SWCounter>().IsValid() ) return "{HELP["demo"]}";',
+              '\t\t\treturn Help( device );',
+              '\t\t}']
+    for key, cls in zip(NATIVE, ("PointLightEntity", "SpotLightEntity", "ThrusterEntity", "HoverballEntity",
+                                 "WheelEntity", "CameraFeed", "TVEntity")):
+        lines.append(f'\t\tif ( obj.GetComponentInParent<{cls}>().IsValid() ) return "{HELP[key]}";')
+    lines += ['\t\treturn "";', "\t}", "\tpublic static string Help( SWDevice device )", "\t{"]
+    for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in ("SWDataPort", "SWArray", "SWInput")):
+        lines.append(f'\t\tif ( device is {cls} ) return {json.dumps(HELP[key], ensure_ascii=False)};')
+    lines += ['\t\treturn "";', "\t}", "\tpublic static void Gates( SWGatePicker menu )", "\t{"]
+    source = "\n".join((OUT / f"{n}.csx").read_text() for n in ("gates", "vectors", "text"))
+    for key, enum, category in [
+            ("gate", "SWBinaryOp", "Arithmetic"), ("function", "SWUnaryOp", "Functions"),
+            ("range", "SWRangeOp", "Comparison"), ("multi", "SWFold", "Multi-input"),
+            ("vector_gate", "SWVectorOp", "Vector"), ("measure", "SWMeasureOp", "Vector measures"),
+            ("text", "SWTextOp", "Text")]:
+        body = re.search(r"enum " + enum + r"\s*\{([^}]+)", source)[1]
+        for i, operation in enumerate(re.findall(r"\w+", body)):
+            family = category
+            if key == "gate":
+                if 12 <= i <= 17: family = "Logic"
+                if 18 <= i <= 23: family = "Comparison"
+                if 24 <= i <= 28: family = "Bitwise"
+                if 29 <= i <= 31: family = "Trigonometry"
+            if key == "function":
+                if operation == "Not": family = "Logic"
+                if operation == "BitNot": family = "Bitwise"
+                if 13 <= i <= 26: family = "Trigonometry"
+            title = re.sub("([a-z])([A-Z])", r"\1 \2", operation)
+            if family == "Logic":
+                title = title.upper()
+            lines.append(f'\t\tmenu.Item( "{family}", "{title}", "{tool(key)}", (int){enum}.{operation} );')
+    for key, family in (("if","Logic"), ("router","Logic"), ("array","Collections"), ("units","Arithmetic")):
+        lines.append(f'\t\tmenu.Item( "{family}", "{names[key]}", "{tool(key)}", 0 );')
+    lines.extend(["\t}", "}"])
+    path = OUT / "catalog.csx"
+    text = "\n".join(lines) + "\n"
+    if not path.exists() or path.read_text() != text:
+        if CHECK:
+            raise SystemExit(f"Out of date {path}")
+        path.write_text(text)
+
+
 def build():
     if not CHECK:
         OUT.mkdir(exist_ok=True, parents=True)
     for key, kind, name, category, help_text, *preset in DEVICES:
         go, _ = module(key, kind, name, category, *preset)
-        save(key, go, depth=module_depth(kind))
+        save(key, go, width=14 if kind in ("SWKeypad", "SWNumpad") else 18 if kind == "SWLever" else 20, depth=module_depth(kind))
         entry(key, name, category, help_text)
     for key, (category, name, prefab) in NATIVE.items():
         entry(key, name, category, HELP[key], f"entities/{prefab}.prefab")
     demo()
-    dial()
     build_tools()
+    build_catalog()
 
 if __name__ == "__main__":
     build()

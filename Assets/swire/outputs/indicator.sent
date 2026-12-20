@@ -2,7 +2,7 @@
   "Prefab": "swire/outputs/indicator.prefab",
   "Title": "Wire Indicator",
   "Description": "Interpolate between two colors using A.",
-  "Category": "Wire/Outputs",
+  "Category": "Wire/Visuals/Indicators",
   "__references": [],
   "__version": 0
 }

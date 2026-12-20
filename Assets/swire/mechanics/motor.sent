@@ -2,7 +2,7 @@
   "Prefab": "swire/mechanics/motor.prefab",
   "Title": "Wire Motor",
   "Description": "Link Target to an Entity Marker. Mul drives a hinge at the configured angular speed.",
-  "Category": "Wire/Mechanics",
+  "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0
 }

@@ -2,7 +2,7 @@
   "Prefab": "swire/sensors/speed.prefab",
   "Title": "Wire Speedometer",
   "Description": "Read velocity in world or local space, angular velocity and speed in mph and km/h.",
-  "Category": "Wire/Sensors",
+  "Category": "Wire/Detection",
   "__references": [],
   "__version": 0
 }

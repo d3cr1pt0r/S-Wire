@@ -20,6 +20,18 @@
         "__guid": "e0a7019f-8c65-5a85-a606-86e12a8b994c",
         "__enabled": true,
         "Flags": 0,
+        "Case": {
+          "_type": "component",
+          "component_id": "57123cca-27a8-5f07-aeae-8edbbb2a1e43",
+          "go": "6a718d44-6a60-5214-853a-078fcdd668bc",
+          "component_type": "ModelRenderer"
+        },
+        "Stripe": {
+          "_type": "component",
+          "component_id": "2105b879-8fa6-5c37-8403-573d5e8ec7fe",
+          "go": "4e144cb3-1412-5a79-9d2d-8ef3f270b66e",
+          "component_type": "ModelRenderer"
+        },
         "Lens": {
           "_type": "component",
           "component_id": "4c3b93e3-7937-5035-98e0-11403d4aff75",

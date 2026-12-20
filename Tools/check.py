@@ -7,6 +7,8 @@ import subprocess
 import sys
 import time
 import uuid
+from build_devices import GATE_MODES, FOLDERS
+from import_device_models import MODELS, resources
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
@@ -39,6 +41,14 @@ def check_model_sources():
         if not image:
             raise ValueError(f"No diffuse texture in {material}")
         sources.add(ASSETS / image[1])
+    # Equipment IDs are persisted on props. Keep the picker in import order.
+    source = (WIRE / "models.csx").read_text()
+    paths = re.search(r'string\[\] paths = "([^"]+)"', source)[1].split("|")
+    if [p for p in paths if p.startswith("models/wiremod/")] != ["models/wiremod/" + name for name in MODELS]:
+        raise ValueError("Imported device models differ from the equipment picker")
+    for name, data in resources(ASSETS):
+        if not data:
+            raise ValueError(f"Empty device resource {name}")
     return sources
 
 
@@ -56,6 +66,9 @@ def check_workshop(item):
             compiled = item / (str(path.relative_to(ASSETS)) + "_c")
             if not compiled.is_file() or not compiled.stat().st_size:
                 raise ValueError(f"Missing Wiremod asset in Workshop item: {compiled}")
+    for name, data in resources(ASSETS):
+        if (item / name).read_bytes() != data:
+            raise ValueError(f"Workshop device asset differs: {name}")
     for source in DIGITAL_ASSETS:
         compiled = item / (source + "_c")
         if not compiled.is_file() or not compiled.stat().st_size:
@@ -86,8 +99,12 @@ def check_files(game):
             classes.add(cls)
         if re.search(r"\[(?:Pip|SignalInput|SignalOutput)\b", source):
             raise ValueError(f"Unexpected Sandbox wiring attribute in {path}")
+        if re.search(r"public (?:sealed )?class SW\w+ : (?:SWPlacement|ToolMode)\b", source):
+            for attrs in re.findall(r"((?:^\[.*?\]\n)+)public (?:sealed )?class SW\w+ : (?:SWPlacement|ToolMode)\b", source, re.M):
+                if "[HiddenToolMode]" not in attrs:
+                    raise ValueError(f"Tool leaks into Tools tab in {path}")
         for title, group, cls, prefab in re.findall(
-            r'\[Title\( "(Wire [^"]+)" \), Group\( "Wire / (\w+)" \).*?\]\s+'
+            r'\[Title\( "(Wire [^"]+)" \), Group\( "Wire / ([^"]+)" \).*?\]\s+'
             r'public (?:sealed )?class (SWPlace\w+) : (?:SWPlacement|ToolMode)(?:, ICustomSettingsSheet)?\s*\{\s*'
             r'(?:\[Property[^\n]*\n\s*)*public (?:virtual|override) string AssetPath => "([^"]+)"', source
         ):
@@ -97,13 +114,15 @@ def check_files(game):
     guide = (ROOT / "README.md").read_text(encoding="utf-8")
     documented = set()
     device_section = guide.split("## Devices", 1)[1].split("### ", 1)[0]
-    for category, names in re.findall(r"^\| (\w+) \| (.+?) \|$", device_section, re.MULTILINE):
-        if category == "Category":
+    for category, names in re.findall(r"^\| ([^|]+?) \| (.+?) \|$", device_section, re.MULTILINE):
+        if category in ("Category", "---"):
             continue
         documented.update(("Wire/" + category, "Wire " + name) for name in names.split(", "))
     catalog = set()
     object_ids = set()
     paths = []
+    # Gate variants use their own port schemas and share one catalog entry.
+    variants = {f"swire/{FOLDERS[key]}/{key}.prefab" for key in GATE_MODES[1:]}
     for path in sorted(WIRE.rglob("*.sent")):
         entry = json.loads(path.read_text())
         catalog.add((entry["Category"], entry["Title"]))
@@ -111,6 +130,12 @@ def check_files(game):
         if tools.get(prefab, ())[:2] != (entry["Category"], entry["Title"]):
             raise ValueError(f"Missing or mismatched placement tool for {prefab}")
         paths.append(prefab)
+    if catalog != documented or len(catalog) != len(paths):
+        raise ValueError(f"Device list mismatch or duplicate entry {catalog ^ documented}")
+    if variants.intersection(paths):
+        raise ValueError("Gate variants must only appear inside Gate")
+    paths.extend(sorted(variants))
+    for prefab in paths:
         if not prefab.startswith("swire/"):
             if game and not (game / "addons/sandbox/Assets" / prefab).is_file():
                 raise FileNotFoundError(prefab)
@@ -126,15 +151,13 @@ def check_files(game):
         for kind in re.findall(r'"__type": "(SW\w+)"', source):
             if kind not in classes:
                 raise ValueError(f"Missing component {kind} in {prefab}")
-    if catalog != documented or len(catalog) != len(paths):
-        raise ValueError(f"Device list mismatch or duplicate entry {catalog ^ documented}")
     owned = {p.relative_to(ASSETS).as_posix() for p in WIRE.rglob("*.prefab")}
     native = {p for p in paths if p.startswith("entities/")}
     if set(paths) != owned | native:
         raise ValueError("Missing or orphaned prefab")
     if set(paths) != set(tools):
         raise ValueError("Placement tool catalog differs from the prefab catalog")
-    if f"The {len(paths)} spawn entries include {len(owned)} addon prefabs" not in guide:
+    if f"The {len(catalog)} spawn entries include {len(owned)-len(variants)} addon prefabs" not in guide:
         raise ValueError("Update the spawn entry and prefab totals in README.md")
     coverage = (ROOT / "Docs/Coverage.md").read_text(encoding="utf-8")
     tools_section, gates_section = coverage.split("## Gate families")
@@ -144,7 +167,7 @@ def check_files(game):
             raise ValueError("Coverage inventory differs from the pinned upstream revision")
     if f"The {len(paths)} placement modes" not in coverage:
         raise ValueError("Update the placement mode count in Docs/Coverage.md")
-    print(f"Verified {len(paths)} spawn entries and placement tools, {len(ids)} asset IDs and {len(object_ids)} object IDs", flush=True)
+    print(f"Verified {len(catalog)} spawn entries and {len(paths)} placement tools, {len(ids)} asset IDs and {len(object_ids)} object IDs", flush=True)
     return {p: tools[p][2] for p in paths}
 
 def run_editor(game, paths):
@@ -152,15 +175,11 @@ def run_editor(game, paths):
     marker = "SWireTest" + uuid.uuid4().hex[:12]
     body = "\n".join(f.read_text() for f in sorted(TESTS.glob("*.csx")))
     body = body.replace("// PREFABS", "\n".join(f'paths.Add( "{p}", "{mode}" );' for p, mode in paths.items()))
-    examples = re.findall(r"```text\n(.+?)\n```", (ROOT / "README.md").read_text(encoding="utf-8"), re.S)
-    numeric, graphics = examples
-    body = body.replace("GUIDE_SUM", json.dumps(numeric)).replace("GUIDE_DRAW", json.dumps(graphics))
     body += """
 if ( !Game.IsPlaying )
 {
     var t = new SWChecks();
     CheckLogic( t );
-    CheckProgram( t );
     CheckExpression2( t );
     CheckLinks( t );
     CheckConsoleScreen( t );
@@ -174,6 +193,7 @@ if ( !Game.IsPlaying )
     CheckStorage( t );
     CheckMechanics( t );
     CheckControls( t );
+    CheckDevices( t );
     CheckWorld( t );
     CheckVehicles( t );
     SWTestCatalog( t );

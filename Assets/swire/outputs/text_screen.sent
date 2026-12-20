@@ -2,7 +2,7 @@
   "Prefab": "swire/outputs/text_screen.prefab",
   "Title": "Wire Text Screen",
   "Description": "Display a string from a Text Gate or an editable message.",
-  "Category": "Wire/Outputs",
+  "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0
 }

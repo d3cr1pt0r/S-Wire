@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/memory/latch.prefab",
   "Title": "Wire Latch",
-  "Description": "Choose edge, transparent, SR, RS or toggle operation.",
-  "Category": "Wire/Memory",
+  "Description": "In Latch mode pulse Clk to store Data. Use S and R in SR or RS mode, or pulse Clk in Toggle mode.",
+  "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0
 }

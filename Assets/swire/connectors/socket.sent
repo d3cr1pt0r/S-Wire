@@ -2,7 +2,7 @@
   "Prefab": "swire/connectors/socket.prefab",
   "Title": "Wire Socket",
   "Description": "Receives a nearby Plug. A through H travel both ways. Eject disconnects the pair.",
-  "Category": "Wire/Connectors",
+  "Category": "Wire/Input, Output/Data Transfer",
   "__references": [],
   "__version": 0
 }

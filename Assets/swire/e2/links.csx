@@ -125,9 +125,11 @@ public sealed class SW2Links
 		}
 		bool numbers = op == "writearray";
 		int count = numbers ? c.Items.Values.Count : Math.Min(256,c.S.Length);
+		// A sequential legacy page write must never run into the console's command registers.
+		bool legacyPage = memory is SWConsole && b.N < 2048f;
 		for ( int i = 0; i < count; i++ )
-			if ( !vm.Charge(6) || !Write(memory,cpu,b.N+i,numbers ? c.Items.Values[i].N : (float)c.S[i]) ) return SW2Math.N(i);
-		if ( !numbers ) Write(memory,cpu, b.N+count,0f );
+			if ( (legacyPage && b.N + i >= 2000f) || !vm.Charge(6) || !Write(memory,cpu,b.N+i,numbers ? c.Items.Values[i].N : (float)c.S[i]) ) return SW2Math.N(i);
+		if ( !numbers && (!legacyPage || b.N + count < 2000f) ) Write(memory,cpu, b.N+count,0f );
 		return SW2Math.N(count);
 	}
 	float Read( SWMemory memory, SW2Chip cpu, float cell )

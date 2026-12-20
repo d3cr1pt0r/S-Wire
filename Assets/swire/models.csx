@@ -10,8 +10,11 @@ public sealed class SWModel
 	static readonly string[] switches = "Toggle|Rocker|Key".Split('|');
 	static readonly string[] dynamicCaps = "Tall|Flat|Medium||Tall Small|Flat Small|Medium Small".Split('|');
 
+	static readonly string[] equipment = "Range sensor|Grabber / Forcer|Beam caster|Speed sensor|Siren|Input|Output|Detonator|GPS|Hydraulic|Target finder|Water sensor|Keyboard|Number pad|Gyroscope|Tall gyroscope|Router|Wireless card|Pointer|Fan|Speaker|Subwoofer|Compact speaker|Medium speaker|Small speaker|Small pixel|Pixel|Large pixel|Mini LED|Nano LED|LED|Large LED|Plug|Socket|Small junction|Wide junction|Thruster".Split('|');
+	static readonly string[] paths = "models/wiremod/jaanus/wiretool/wiretool_range|models/wiremod/jaanus/wiretool/wiretool_grabber_forcer|models/wiremod/jaanus/wiretool/wiretool_beamcaster|models/wiremod/jaanus/wiretool/wiretool_speed|models/wiremod/jaanus/wiretool/wiretool_siren|models/wiremod/jaanus/wiretool/wiretool_input|models/wiremod/jaanus/wiretool/wiretool_output|models/wiremod/jaanus/wiretool/wiretool_detonator|models/wiremod/beer/wiremod/gps|models/wiremod/beer/wiremod/hydraulic|models/wiremod/beer/wiremod/targetfinder|models/wiremod/beer/wiremod/watersensor|models/wiremod/beer/wiremod/keyboard|models/wiremod/beer/wiremod/numpad|models/wiremod/bull/various/gyroscope|models/wiremod/cheeze/wires/gyroscope|models/wiremod/cheeze/wires/router|models/wiremod/cheeze/wires/wireless_card|models/wiremod/fasteroid/pointer|models/wiremod/fasteroid/computerfan|models/wiremod/bull/various/speaker|models/wiremod/bull/various/subwoofer|models/wiremod/cheeze/wires/speaker|models/wiremod/killa-x/speakers/speaker_medium|models/wiremod/killa-x/speakers/speaker_small|models/wiremod/jaanus/wiretool/wiretool_pixel_sml|models/wiremod/jaanus/wiretool/wiretool_pixel_med|models/wiremod/jaanus/wiretool/wiretool_pixel_lrg|models/wiremod/fasteroid/led_mini|models/wiremod/fasteroid/led_nano|models/wiremod/led|models/wiremod/led2|models/sbox/industrial/modular_pipe_kit/m_pipe_s_plug|models/sbox/industrial/modular_pipe_kit/m_pipe_s_base|models/sbox/industrial/wiring/wiring_junction_small|models/sbox/industrial/wiring/wiring_junction_wide|models/sbox/industrial/thrusters/thruster_small".Split('|');
 	public static string Name( int id )
 	{
+		if ( id >= 300 && id < 300 + equipment.Length ) return equipment[id-300];
 		if ( id >= 1 && id <= 24 ) return (id > 16 ? "Nano " : id > 8 ? "Mini " : "") + packages[(id-1)%8];
 		if ( id >= 25 && id <= 54 ) return boards[id-25];
 		if ( id >= 55 && id <= 66 ) return (id < 61 ? "Mini " : "Nano ")+boards[24+(id-55)%6];
@@ -27,7 +30,7 @@ public sealed class SWModel
 	{
 		if ( variable ) return id >= 250 && id <= 256 && id != 253 ? id : 250;
 		if ( button ) return id >= 100 && id < 250 && Name(id) != "" ? id : 136;
-		return id >= 1 && id <= 71 ? id : 2;
+		return id >= 1 && id <= 71 || id >= 300 && id < 300 + equipment.Length ? id : 2;
 	}
 	public GameObject Root;
 	ModelRenderer _moving;
@@ -35,7 +38,9 @@ public sealed class SWModel
 	float _travel;
 	Vector3 _size;
 	static bool Separate( int id ) => id >= 100 && id <= 232;
-	static Model Body( int id ) => Model.Load("wiremodels/wire_"+id+".vmdl");
+	static Model Body( int id ) => Model.Load( id >= 300 ? paths[id-300] + ".vmdl" : "wiremodels/wire_"+id+".vmdl" );
+	public ModelRenderer Case { get; private set; }
+	static bool Fitting( int id ) => id == 332 || id == 333;
 	static Model Cap( int id ) => Model.Load("wiremodels/cap_"+id+".vmdl");
 	static float Yaw( int id )
 	{
@@ -46,6 +51,7 @@ public sealed class SWModel
 	public static Vector3 Size( int id )
 	{
 		var size = Body(id).Bounds.Size;
+		if ( Fitting(id) ) return new Vector3( size.z, size.y, size.x ) * 2f;
 		if ( Separate(id) ) size.z = MathF.Max(size.z,Cap(id).Bounds.Maxs.z);
 		// AMD Test is a single plane. Give it a selectable collision surface.
 		size.z = MathF.Max(size.z,0.05f);
@@ -68,9 +74,20 @@ public sealed class SWModel
 		_size = Size(id);
 		Root = Part(parent,"Wire housing");
 		var body = Part(Root,"Case").AddComponent<ModelRenderer>();
+		Case = body;
 		body.Model = Body(id);
 		body.GameObject.LocalRotation = Rotation.FromYaw(Yaw(id));
-		if ( Separate(id) )
+		if ( id >= 300 )
+		{
+			if ( Fitting(id) )
+			{
+				body.GameObject.LocalRotation = Rotation.FromPitch(-90);
+				body.GameObject.LocalScale = Vector3.One * 2f;
+			}
+			body.GameObject.LocalPosition = Vector3.Up * (_size.z * 0.5f)
+				- body.GameObject.LocalRotation * body.Model.Bounds.Center * body.GameObject.LocalScale.x;
+		}
+		else if ( Separate(id) )
 		{
 			_moving = Part(Root,"Actuator").AddComponent<ModelRenderer>();
 			_moving.Model = Cap(id);

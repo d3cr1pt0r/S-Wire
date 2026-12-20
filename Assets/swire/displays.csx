@@ -233,13 +233,20 @@ public sealed class SWDigital : SWMemoryEndpoint
 		if ( Networking.IsHost && scale != ScreenScale ) ScreenScale = scale;
 		_caseScale = scale;
 		var size = Footprint( PixelWidth, PixelHeight, Aspect, scale );
+		ResizeScreen( size, scale, Case, Lens, Stripe, GetComponent<BoxCollider>(), false );
+	}
+
+	public static void ResizeScreen( Vector2 size, float scale, ModelRenderer housing, ModelRenderer lens,
+		ModelRenderer stripe, BoxCollider box, bool rotated )
+	{
 		// The prefab's box mesh is 50 units per side.
-		Case.GameObject.LocalScale = new Vector3( size.x, size.y, 2.6f ) / 50f;
-		Lens.GameObject.LocalScale = new Vector3( size.x - 3.6f * scale, size.y - 1.5f * scale, 0.3f ) / 50f;
-		Lens.GameObject.LocalPosition = new Vector3( 0.6f * scale, 0, 2.7f );
-		Stripe.GameObject.LocalPosition = new Vector3( 1.25f * scale - size.x * 0.5f, 0, 2.7f );
-		Stripe.GameObject.LocalScale = new Vector3( 0.65f * scale, size.y * 0.75f, 0.24f ) / 50f;
-		var box = GetComponent<BoxCollider>();
+		housing.GameObject.LocalScale = new Vector3( size.x, size.y, 2.6f ) / 50f;
+		float depth = size.x - 3.6f * scale;
+		float span = size.y - 1.5f * scale;
+		lens.GameObject.LocalScale = (rotated ? new Vector3( span, depth, 0.3f ) : new Vector3( depth, span, 0.3f )) / 50f;
+		lens.GameObject.LocalPosition = new Vector3( 0.6f * scale, 0, 2.7f );
+		stripe.GameObject.LocalPosition = new Vector3( 1.25f * scale - size.x * 0.5f, 0, 2.7f );
+		stripe.GameObject.LocalScale = new Vector3( 0.65f * scale, size.y * 0.75f, 0.24f ) / 50f;
 		if ( box.IsValid() ) box.Scale = new Vector3( size.x, size.y, 2.9f );
 	}
 

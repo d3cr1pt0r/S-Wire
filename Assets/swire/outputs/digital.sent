@@ -2,7 +2,7 @@
   "Prefab": "swire/outputs/digital.prefab",
   "Title": "Wire Digital Screen",
   "Description": "Set resolution, aspect ratio and screen scale. Pulse Clk at PixelX and PixelY to plot PixelG, or enable RGB for color.",
-  "Category": "Wire/Outputs",
+  "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0
 }

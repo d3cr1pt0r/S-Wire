@@ -56,7 +56,7 @@ public sealed class SWIndicator : SWDevice
 	protected override void Step( float dt ) { Level = SWMath.Clean( Fraction() ); }
 	protected override void OnUpdate()
 	{
-		if ( Lens != null ) Lens.Tint = Color.Lerp( Low, High, Level );
+		var face = HousingRenderer ?? Lens; if ( face.IsValid() ) face.Tint = Color.Lerp( Low, High, Level );
 	}
 
 	protected override void DefinePorts( SWPorts p )
@@ -77,7 +77,7 @@ public sealed class SWPixel : SWDevice
 	public override string DeviceName => "RGB";
 	float Channel( float value ) => SWMath.Limit( SWMath.Clean( value ) / 255f, 0f, 1f );
 	protected override void Step( float dt ) { Pixel = new Color( Channel( Red ), Channel( Green ), Channel( Blue ) ); }
-	protected override void OnUpdate() { if ( Lens != null ) Lens.Tint = Pixel; }
+	protected override void OnUpdate() { var face = HousingRenderer ?? Lens; if ( face.IsValid() ) face.Tint = Pixel; }
 
 	protected override void DefinePorts( SWPorts p )
 	{

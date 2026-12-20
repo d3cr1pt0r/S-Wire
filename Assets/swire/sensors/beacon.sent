@@ -2,7 +2,7 @@
   "Prefab": "swire/sensors/beacon.prefab",
   "Title": "Wire Beacon Sensor",
   "Description": "Use a GPS position as Target to measure displacement, distance, bearing and elevation.",
-  "Category": "Wire/Sensors",
+  "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0
 }

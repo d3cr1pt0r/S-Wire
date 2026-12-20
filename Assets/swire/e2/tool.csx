@@ -1,9 +1,11 @@
 // The placement tool owns the local document session. Only explicit upload
 // and placement send source to the host. A stale tab cannot overwrite a chip.
-[Title( "Wire Expression 2" ), Group( "Wire / Computing" ), Icon( "code" )]
+[HiddenToolMode]
+[Title( "Wire Expression 2" ), Group( "Wire / Chips, Gates" ), Icon( "code" )]
 public sealed class SWPlaceExpression2 : SWPlacement
 {
 	public override string AssetPath => "swire/computing/expression2.prefab";
+	public override string ToolId => "SWPlaceExpression2";
 	public override int DefaultHousing => 54;
 	public override float Depth => 14f;
 	public override float Span => 20f;

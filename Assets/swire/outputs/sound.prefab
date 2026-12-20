@@ -21,7 +21,7 @@
         "__enabled": true,
         "Flags": 0,
         "Sample": "sounds/flashlight/flashlight-on.sound",
-        "DefaultHousing": 42
+        "DefaultHousing": 320
       },
       {
         "__type": "Sandbox.BoxCollider",

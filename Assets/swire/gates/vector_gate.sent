@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/gates/vector_gate.prefab",
-  "Title": "Wire Vector Gate",
-  "Description": "Connect vector sockets for arithmetic, rotation, latching, calculus and direction operations.",
-  "Category": "Wire/Gates",
-  "__references": [],
-  "__version": 0
-}

@@ -1,6 +1,11 @@
 // This component owns only its working joint. The placement weld stays independent.
 public class SWConstraint : SWNumber
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser && !Target.IsValid();
+	protected override float AimRange => Reach;
+
 	public SWDevice Target { get; set; }
 	public float Strength { get; set; }
 	public float NoCollide { get; set; } = 1f;
@@ -28,7 +33,9 @@ public class SWConstraint : SWNumber
 			else if ( mode == 1 ) Link = GameObject.AddComponent<HingeJoint>();
 			else if ( mode == 2 ) Link = GameObject.AddComponent<SpringJoint>();
 			else Link = GameObject.AddComponent<BallJoint>();
-			var frame = new Transform( WorldPosition, Rotation.LookAt( WorldRotation.Up, WorldRotation.Forward ) );
+			// A motor spins about the hinge frame's Up, the normal of its mounting face.
+			var rotation = this is SWMotor ? WorldRotation : Rotation.LookAt( WorldRotation.Up, WorldRotation.Forward );
+			var frame = new Transform( WorldPosition, rotation );
 			Link.Attachment = Joint.AttachmentMode.LocalFrames;
 			Link.LocalFrame1 = Joint.GetBodyLocalFrame( GameObject, frame );
 			Link.LocalFrame2 = mode == 2 ? new Transform( Vector3.Zero, Rotation.Identity ) : Joint.GetBodyLocalFrame( body.GameObject, frame );
@@ -230,6 +237,11 @@ public sealed class SWFastener : SWConstraint
 [Icon( "memory" ), Title( "Wire Forcer" )]
 public sealed class SWForcer : SWNumber
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser;
+	protected override float AimRange => Length;
+
 	public override string DeviceName => "Forcer";
 	public float Force { get; set; }
 	public float OffsetForce { get; set; }

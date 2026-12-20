@@ -156,7 +156,7 @@ void CheckExpression2Editor( SWChecks t, Scene scene, SW2Chip chip )
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="A+").Activate();
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="Theme").Activate();
 	t.Check(ui.Font==19 && ui.Light,"E2 font size and theme actions");
-	foreach ( var name in "Adder Cruise Counter Oscillator Radar Timer Beacon Balloon".Split(' ') )
+	foreach ( var name in SW2Documents.Examples )
 	{
 		ui.NewTab(name,ui.Template(name));
 		ui.Tick(0.3f);

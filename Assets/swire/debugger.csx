@@ -81,6 +81,7 @@ public sealed class SWDebugHud : Component
 	""";
 }
 
+[HiddenToolMode]
 [Title( "Debugging Tool" ), Group( "Wire" ), Icon( "bug_report" )]
 public sealed class SWDebugger : ToolMode
 {

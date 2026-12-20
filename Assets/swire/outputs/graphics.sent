@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/outputs/graphics.prefab",
   "Title": "Wire Graphics Screen",
-  "Description": "Link the EGP socket to a Numeric Expression. Supports 32 retained shapes in 512 by 512 coordinates.",
-  "Category": "Wire/Outputs",
+  "Description": "Connect an Expression 2 Graphics input to this screen’s EGP output. Try the Dial example.",
+  "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0
 }

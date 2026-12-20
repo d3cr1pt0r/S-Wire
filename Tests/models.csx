@@ -105,6 +105,18 @@ void CheckModels( SWChecks t )
 				model.Destroy();
 			}
 			t.Check(count == 197 && SWModel.Resolve(-1,true,false) == 136 && SWModel.Resolve(250,false,false) == 2,"model catalog bounds");
+			for ( int id = 300; id <= 336; id++ )
+			{
+				t.Check( SWModel.Resolve(id,false,false) == id && SWModel.Name(id) != "", "equipment ID " + id );
+				var housing = new SWModel();
+				housing.Create( null, id );
+				var mesh = housing.Case.Model;
+				var size = SWModel.Size(id);
+				t.Check( mesh.IsValid() && !mesh.IsError && size.x > 0 && size.y > 0 && size.z > 0, "equipment geometry " + id );
+				string prefix = id < 332 ? "materials/wiremod/" : "models/sbox/";
+				t.Check( mesh.Materials.Any() && mesh.Materials.All( m => m.IsValid() && m.Name.StartsWith(prefix) ), "equipment materials " + id );
+				housing.Destroy();
+			}
 			picker.Tick();
 			var tiles = picker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tile")).ToList();
 			t.Check(tiles.Any(x=>x.ModelId==231 && x.HasClass("selected")),"copy follows selection across tabs");

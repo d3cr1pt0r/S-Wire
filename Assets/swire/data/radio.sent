@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/data/radio.prefab",
   "Title": "Wire Radio",
-  "Description": "Match channel numbers on a transmitter and receivers belonging to the same player.",
-  "Category": "Wire/Data",
+  "Description": "Enable Transmit on one radio and match channels on your receivers. Feed InA through InD and read A through D.",
+  "Category": "Wire/Input, Output/Data Transfer",
   "__references": [],
   "__version": 0
 }

@@ -2,7 +2,7 @@
   "Prefab": "swire/inputs/input.prefab",
   "Title": "Wire Key Input",
   "Description": "Bind positive and negative keys for the creator or driver. Supports analog input and toggling.",
-  "Category": "Wire/Inputs",
+  "Category": "Wire/Input, Output/Keyboard Interaction",
   "__references": [],
   "__version": 0
 }

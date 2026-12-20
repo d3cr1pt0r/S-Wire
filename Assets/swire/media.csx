@@ -1,3 +1,4 @@
+[HiddenToolMode]
 [Title( "Wire Pointer" ), Group( "Wire" ), Icon( "my_location" )]
 public sealed class SWPointer : ToolMode
 {
@@ -31,6 +32,14 @@ public sealed class SWConsole : SWMemoryEndpoint
 {
 	public override string DeviceName => "Console Screen";
 	[Property, Hide] public ModelRenderer Lens { get; set; }
+	[Property, Hide] public ModelRenderer Case { get; set; }
+	[Property, Hide] public ModelRenderer Stripe { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 1, 120 ), Title( "Width (characters)" )] public int Columns { get; set; } = 30;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 1, 60 ), Title( "Height (characters)" )] public int Rows { get; set; } = 18;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 8, 64 ), Title( "Character size" )] public int FontSize { get; set; } = 16;
 	public float CharX { get; set; }
 	public float CharY { get; set; }
 	public float Char { get; set; }
@@ -40,7 +49,14 @@ public sealed class SWConsole : SWMemoryEndpoint
 	[Sync( SyncFlags.FromHost )] public Vector3 Cursor { get; set; }
 
 	float[] _memory = new float[2048];
-	bool _ready;
+	// The full page is linear at 2048. Legacy addresses below 2000 alias its beginning.
+	const int PageBase = 2048;
+	float[] _cells;
+	int _columns;
+	int _rows;
+	int _shownColumns;
+	int _shownRows;
+	Vector2 _caseSize;
 	bool _dirty = true;
 	float _next;
 	string _shown;
@@ -56,78 +72,137 @@ public sealed class SWConsole : SWMemoryEndpoint
 		_glyphs.Clear();
 	}
 
+	public static Vector2 Footprint( int columns, int rows, int fontSize )
+	{
+		// Keep the original cell dimensions at size 16. The bezel stays fixed.
+		float scale = Math.Clamp( fontSize, 8, 64 ) / 16f;
+		float width = Math.Clamp( columns, 1, 120 ) * (18.5f / 30f) * scale;
+		float height = Math.Clamp( rows, 1, 60 ) * (10.4f / 18f) * scale;
+		return new Vector2( height + 3.6f, width + 1.5f );
+	}
+
+	void ResizeCase()
+	{
+		var size = Footprint( Columns, Rows, FontSize );
+		if ( _caseSize == size ) return;
+		if ( !Case.IsValid() || !Lens.IsValid() || !Stripe.IsValid() ) return;
+		_caseSize = size;
+		// The console prefab rotates the lens by 90 degrees for text UVs.
+		SWDigital.ResizeScreen( size, 1f, Case, Lens, Stripe, GetComponent<BoxCollider>(), true );
+	}
+
 	void Initialize()
 	{
-		if ( _ready ) return;
-		_ready = true;
-		_memory[2022] = 10.4f / 18.5f;
+		if ( _columns == Columns && _rows == Rows && _cells != null ) return;
+		bool first = _cells == null;
+		_columns = Math.Clamp( Columns, 1, 120 );
+		_rows = Math.Clamp( Rows, 1, 60 );
+		if ( Columns != _columns ) Columns = _columns;
+		if ( Rows != _rows ) Rows = _rows;
+		_memory[2023] = _columns;
+		_memory[2024] = _rows;
+		_cells = new float[2 * _columns * _rows];
+		_dirty = true;
+		_next = 0f;
+		_memory[2031] = 0;
+		_memory[2032] = _columns - 1;
+		_memory[2033] = 0;
+		_memory[2034] = _rows - 1;
+		_memory[2045] = 0;
+		_memory[2046] = 0;
+		if ( !first ) return;
 		for ( int i = 2025; i <= 2030; i++ ) _memory[i] = 1f;
-		_memory[2032] = 29f;
-		_memory[2034] = 17f;
 		_memory[2043] = 0.5f;
 		_memory[2044] = 0.25f;
 		_memory[2047] = 1f;
 	}
 
+	bool Mapped( float address )
+	{
+		if ( !(address >= 0 && address < PageBase + _cells.Length) || address != MathF.Floor( address ) ) return false;
+		if ( address >= PageBase ) return true;
+		if ( address < 2000 ) return address < _cells.Length;
+		return address == 2019 || address >= 2022 && address != 2035;
+	}
+
 	public override float Read( float address )
 	{
 		Initialize();
-		return address >= 0f && address < 2048f ? _memory[(int)address] : 0f;
+		if ( !Mapped( address ) ) return 0f;
+		int i = (int)address;
+		if ( i == 2022 )
+		{
+			var size = Footprint( _columns, _rows, FontSize );
+			return (size.x - 3.6f) / (size.y - 1.5f);
+		}
+		if ( i >= PageBase ) return _cells[i - PageBase];
+		if ( i < 2000 && i < _cells.Length ) return _cells[i];
+		return _memory[i];
 	}
 
 	// Copy from the far edge first so a move never reads an overwritten cell.
 	void Shift( int dx, int dy )
 	{
-		int left = Math.Clamp( (int)_memory[2031], 0, 29 );
-		int right = Math.Clamp( (int)_memory[2032], 0, 29 );
-		int top = Math.Clamp( (int)_memory[2033], 0, 17 );
-		int bottom = Math.Clamp( (int)_memory[2034], 0, 17 );
+		int left = Math.Clamp( (int)_memory[2031], 0, _columns - 1 );
+		int right = Math.Clamp( (int)_memory[2032], 0, _columns - 1 );
+		int top = Math.Clamp( (int)_memory[2033], 0, _rows - 1 );
+		int bottom = Math.Clamp( (int)_memory[2034], 0, _rows - 1 );
 		for ( int j = top; j <= bottom; j++ )
 		{
 			int y = dy > 0 ? bottom + top - j : j;
 			for ( int i = left; i <= right; i++ )
 			{
 				int x = dx > 0 ? right + left - i : i;
-				int dest = 2 * (y * 30 + x);
-				int src = 2 * ((y - dy) * 30 + x - dx);
+				int dest = 2 * (y * _columns + x);
+				int src = 2 * ((y - dy) * _columns + x - dx);
 				bool copy = x - dx >= left && x - dx <= right && y - dy >= top && y - dy <= bottom;
-				_memory[dest] = copy ? _memory[src] : 0f;
-				_memory[dest + 1] = copy ? _memory[src + 1] : 0f;
+				_cells[dest] = copy ? _cells[src] : 0f;
+				_cells[dest + 1] = copy ? _cells[src + 1] : 0f;
 			}
 		}
 	}
 
 	public override bool WriteCell( float address, float value )
 	{
-		if ( !(address >= 0f && address < 2048f) ) return false;
 		Initialize();
+		if ( !Mapped( address ) || !float.IsFinite( value ) ) return false;
 		int i = (int)address;
-		if ( i == 2022 ) return false;
+		if ( i == 2022 || i == 2023 || i == 2024 ) return false;
 		value = SWMath.Clean( value );
-		if ( (i < 2000 || i == 2047) && _memory[i] == value ) return true;
+		if ( i >= PageBase || (i < 2000 && i < _cells.Length) )
+		{
+			int index = i >= PageBase ? i - PageBase : i;
+			if ( _cells[index] != value ) _dirty = true;
+			_cells[index] = value;
+			return true;
+		}
+		if ( i == 2039 && !(value >= 0 && value < _rows) || i == 2040 && !(value >= 0 && value < _columns) ) return false;
+		if ( i == 2045 && !(value >= 0 && value < Math.Min( 2000, _cells.Length ) || value >= PageBase && value < PageBase + _cells.Length) ) return false;
+		if ( i == 2047 && _memory[i] == value ) return true;
 		_memory[i] = value;
 		_dirty = true;
 		int n = (int)value;
-		if ( i == 2019 ) Shift( 30, 0 );
-		if ( i == 2037 ) Shift( Math.Clamp( n, -30, 30 ), 0 );
-		if ( i == 2038 ) Shift( 0, -Math.Clamp( n, -18, 18 ) );
-		if ( i == 2039 && n >= 0 && n < 18 )
-			for ( int j = n * 60; j < n * 60 + 60; j++ ) _memory[j] = 0f;
-		if ( i == 2040 && n >= 0 && n < 30 )
-			for ( int j = n * 2; j < 1080; j += 60 ) { _memory[j] = 0f; _memory[j + 1] = 0f; }
+		if ( i == 2019 ) Shift( _columns, 0 );
+		if ( i == 2037 ) Shift( Math.Clamp( n, -_columns, _columns ), 0 );
+		if ( i == 2038 ) Shift( 0, -Math.Clamp( n, -_rows, _rows ) );
+		if ( i == 2039 && n >= 0 && n < _rows )
+			for ( int j = n * 2 * _columns; j < (n + 1) * 2 * _columns; j++ ) _cells[j] = 0f;
+		if ( i == 2040 && n >= 0 && n < _columns )
+			for ( int j = n * 2; j < _cells.Length; j += 2 * _columns ) { _cells[j] = 0f; _cells[j + 1] = 0f; }
 		if ( i == 2041 ) ClearPage();
 		return true;
 	}
 	public void Clk()
 	{
-		if ( Read( 2047f ) == 0f || CharX < 0f || CharX >= 30f || CharY < 0f || CharY >= 18f ) return;
-		int i = ((int)CharY * 30 + (int)CharX) * 2;
+		if ( Read( 2047f ) == 0f || !(CharX >= 0f && CharX < _columns && CharY >= 0f && CharY < _rows) ) return;
+		int i = PageBase + ((int)CharY * _columns + (int)CharX) * 2;
 		WriteCell( i, Char );
 		WriteCell( i + 1, CharParam );
 	}
 	public void ClearPage()
 	{
-		for ( int i = 0; i < 1080; i++ ) _memory[i] = 0f;
+		Initialize();
+		for ( int i = 0; i < _cells.Length; i++ ) _cells[i] = 0f;
 		_dirty = true;
 	}
 
@@ -142,24 +217,27 @@ public sealed class SWConsole : SWMemoryEndpoint
 	public override float Evaluate( float dt )
 	{
 		Initialize();
+		ResizeCase();
 		_next -= dt;
 		if ( _dirty && _next <= 0f )
 		{
-			var page = new char[557];
-			var colors = new char[1080];
-			for ( int i = 0; i < 540; i++ )
+			var page = new char[_columns * _rows + _rows - 1];
+			var colors = new char[_cells.Length];
+			for ( int i = 0; i < _columns * _rows; i++ )
 			{
-				int pos = i + i / 30;
-				if ( i > 0 && i % 30 == 0 ) page[pos - 1] = '\n';
-				int code = (int)_memory[i * 2];
+				int pos = i + i / _columns;
+				if ( i > 0 && i % _columns == 0 ) page[pos - 1] = '\n';
+				int code = (int)_cells[i * 2];
 				page[pos] = code >= 32 && code < 55296 ? (char)code : ' ';
-				int attr = Math.Clamp( (int)_memory[i * 2 + 1], 0, 999999 );
+				int attr = Math.Clamp( (int)_cells[i * 2 + 1], 0, 999999 );
 				colors[2 * i] = Shade( attr % 1000 );
 				colors[2 * i + 1] = Shade( attr >= 1000 ? attr / 1000 : Math.Clamp( (int)_memory[2042], 0, 999 ) );
 			}
 			Page = new string( page );
 			Colors = new string( colors );
-			Cursor = new Vector3( _memory[2046] > 0f ? Math.Clamp( (int)_memory[2045] / 2, 0, 539 ) : -1,
+			int address = (int)_memory[2045];
+			if ( address >= PageBase ) address -= PageBase;
+			Cursor = new Vector3( _memory[2046] > 0f ? Math.Clamp( address / 2, 0, _columns * _rows - 1 ) : -1,
 				SWMath.Limit( _memory[2043], 0.05f, 60f ), SWMath.Limit( _memory[2044], 0f, 1f ) );
 			_next = 0.1f;
 			_dirty = false;
@@ -170,17 +248,28 @@ public sealed class SWConsole : SWMemoryEndpoint
 	protected override void OnUpdate()
 	{
 		if ( !Lens.IsValid() ) { if ( _shown != Page ) Show( Page ); _shown = Page; return; }
-		if ( Page.Length != 557 || Colors.Length != 1080 ) return;
+		if ( !Networking.IsHost ) ResizeCase();
+		int columns = Math.Clamp( Columns, 1, 120 );
+		int rows = Math.Clamp( Rows, 1, 60 );
+		if ( Page.Length != columns * rows + rows - 1 || Colors.Length != columns * rows * 2 ) return;
+		if ( columns != _shownColumns || rows != _shownRows )
+		{
+			_surface.Release();
+			_shownColumns = columns;
+			_shownRows = rows;
+			_shown = null;
+			_colors = null;
+		}
 		int cursor = Cursor.x >= 0f && Cursor.y > 0f && Time.Now % (2f * Cursor.y) < Cursor.y ? (int)Cursor.x : -1;
 		if ( Page == _shown && Colors == _colors && _oldCursor == cursor && _oldHeight == Cursor.z ) return;
-		var bitmap = _surface.Get( Lens, 600, 342 );
-		for ( int i = 0; i < 540; i++ )
+		var bitmap = _surface.Get( Lens, columns * 20, rows * 19 );
+		for ( int i = 0; i < columns * rows; i++ )
 		{
-			int pos = i + i / 30;
+			int pos = i + i / columns;
 			if ( _shown != null && _colors != null && i != cursor && i != _oldCursor && Page[pos] == _shown[pos]
 				&& Colors[2 * i] == _colors[2 * i] && Colors[2 * i + 1] == _colors[2 * i + 1] ) continue;
-			int x = i % 30 * 20;
-			int y = i / 30 * 19;
+			int x = i % columns * 20;
+			int y = i / columns * 19;
 			int bg = (int)Colors[2 * i + 1] - 65;
 			// The four-float DrawRect can cover adjacent, unchanged cells.
 			var cell = new Rect( x, y, 20, 19 );
@@ -191,7 +280,7 @@ public sealed class SWConsole : SWMemoryEndpoint
 				char ch = Page[pos];
 				if ( !_glyphs.ContainsKey( ch ) )
 				{
-					// Bound retained masks to one page of distinct characters.
+					// Bound retained masks to the original cache budget.
 					if ( _glyphs.Count >= 540 ) ReleaseGlyphs();
 					var mask = SWDisplayTexture.TextMask( ch.ToString(), 20, 19, 16 );
 					if ( mask == null ) continue;

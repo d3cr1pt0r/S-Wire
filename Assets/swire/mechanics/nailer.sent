@@ -2,7 +2,7 @@
   "Prefab": "swire/mechanics/nailer.prefab",
   "Title": "Wire Fastener",
   "Description": "Pulse Weld, Axis or Ballsocket to attach an aimed prop. Pulse Release to remove the joint.",
-  "Category": "Wire/Mechanics",
+  "Category": "Wire/Physics/Constraints",
   "__references": [],
   "__version": 0
 }

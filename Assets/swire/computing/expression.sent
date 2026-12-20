@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/computing/expression.prefab",
-  "Title": "Wire Numeric Expression",
-  "Description": "Edit Code to calculate Out and X, Y, Z from A through D. Supports a numeric subset of E2.",
-  "Category": "Wire/Computing",
-  "__references": [],
-  "__version": 0
-}

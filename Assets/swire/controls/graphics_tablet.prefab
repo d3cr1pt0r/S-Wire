@@ -20,11 +20,23 @@
         "__guid": "cafe4a78-58ef-5906-a728-f61ee5866170",
         "__enabled": true,
         "Flags": 0,
-        "Display": {
+        "Case": {
           "_type": "component",
-          "component_id": "c72f9114-4350-5c01-b812-5a6f24d1f70a",
-          "go": "5b6ed75b-65dd-54df-bc34-d2603128a5c1",
-          "component_type": "TextRenderer"
+          "component_id": "07806c46-9d1f-567e-889b-3ff88ae2dc8b",
+          "go": "e3d6b913-4a5f-5f82-b2b5-e555d0a93392",
+          "component_type": "ModelRenderer"
+        },
+        "Stripe": {
+          "_type": "component",
+          "component_id": "405d8a37-6c63-5baa-b78e-9173539bfc1e",
+          "go": "207fd56d-cf1b-55ed-a463-826ca5a8543a",
+          "component_type": "ModelRenderer"
+        },
+        "Glass": {
+          "_type": "component",
+          "component_id": "d27b9abd-a494-52a7-972b-065252d2efa9",
+          "go": "43e23c99-cbba-531d-9b99-59089eac1ec9",
+          "component_type": "ModelRenderer"
         }
       },
       {
@@ -103,13 +115,13 @@
         "Children": []
       },
       {
-        "__guid": "06ca3804-70f7-5d89-965a-c1f67f3af960",
+        "__guid": "43e23c99-cbba-531d-9b99-59089eac1ec9",
         "__version": 2,
         "Flags": 0,
-        "Name": "Glass",
+        "Name": "Surface",
         "Position": "0.6,0,2.7",
         "Rotation": "0,0,0,1",
-        "Scale": "0.208,0.37,0.0048",
+        "Scale": "0.208,0.37,0.006",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -120,49 +132,12 @@
         "Components": [
           {
             "__type": "Sandbox.ModelRenderer",
-            "__guid": "3fd02eca-54cd-595a-8bc1-325467ae86cf",
+            "__guid": "d27b9abd-a494-52a7-972b-065252d2efa9",
             "__enabled": true,
             "Flags": 0,
             "Model": "models/dev/box.vmdl",
             "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.009,0.014,0.022,1"
-          }
-        ],
-        "Children": []
-      },
-      {
-        "__guid": "5b6ed75b-65dd-54df-bc34-d2603128a5c1",
-        "__version": 2,
-        "Flags": 0,
-        "Name": "Display",
-        "Position": "0.6,0,2.92",
-        "Rotation": "0,0.70710678,0,0.70710678",
-        "Scale": "1,1,1",
-        "Tags": "",
-        "Enabled": true,
-        "NetworkMode": 2,
-        "NetworkFlags": 0,
-        "NetworkOrphaned": 0,
-        "NetworkTransmit": true,
-        "OwnerTransfer": 1,
-        "Components": [
-          {
-            "__type": "Sandbox.TextRenderer",
-            "__guid": "c72f9114-4350-5c01-b812-5a6f24d1f70a",
-            "__enabled": true,
-            "Flags": 0,
-            "__version": 2,
-            "Scale": 0.035,
-            "HorizontalAlignment": "Center",
-            "VerticalAlignment": "Center",
-            "TextScope": {
-              "Text": "Graphics Tablet",
-              "FontName": "Poppins",
-              "FontSize": 56,
-              "FontWeight": 700,
-              "TextColor": "1,0.78,0.28,1",
-              "LineHeight": 1
-            }
+            "Tint": "0.023,0.04,0.06,1"
           }
         ],
         "Children": []

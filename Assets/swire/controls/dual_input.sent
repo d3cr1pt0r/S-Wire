@@ -2,7 +2,7 @@
   "Prefab": "swire/controls/dual_input.prefab",
   "Title": "Wire Dual Input",
   "Description": "Choose independent values for positive, negative and idle states. Bind keys for the creator or driver.",
-  "Category": "Wire/Controls",
+  "Category": "Wire/Input, Output/Keyboard Interaction",
   "__references": [],
   "__version": 0
 }

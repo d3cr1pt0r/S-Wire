@@ -2,7 +2,7 @@
   "Prefab": "swire/memory/bus.prefab",
   "Title": "Wire Address Bus",
   "Description": "Map four memory devices by start address, size and local offset. Rate counts external accesses per second.",
-  "Category": "Wire/Memory",
+  "Category": "Wire/Advanced",
   "__references": [],
   "__version": 0
 }

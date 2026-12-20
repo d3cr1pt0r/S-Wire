@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/media/consolescreen.prefab",
   "Title": "Wire Console Screen",
-  "Description": "Address a 30 by 18 text display. Pulse Clk to store Char and CharParam at CharX and CharY.",
-  "Category": "Wire/Media",
+  "Description": "Pulse Clk to store Char and CharParam at CharX and CharY. For Expression 2 connect a Wirelink input to Memory. Character and color pairs start at 2048.",
+  "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0
 }

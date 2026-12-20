@@ -2,7 +2,7 @@
   "Prefab": "swire/time/clock.prefab",
   "Title": "Wire Clock",
   "Description": "Adjust period, duty, waveform and levels. Turn off Free Running to use Run.",
-  "Category": "Wire/Time",
+  "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0
 }

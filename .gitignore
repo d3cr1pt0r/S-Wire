@@ -21,3 +21,10 @@ code/Properties/*
 
 # Exported / standalone games
 Exports/
+
+# Imported, already compiled device housings from Wiremod Port
+!Assets/models/wiremod/**/*.vmdl_c
+!Assets/materials/wiremod/**/*.vmat_c
+!Assets/materials/wiremod/**/*.vtex_c
+
+__pycache__/

@@ -78,6 +78,12 @@ public enum SWFindShape { Sphere, Cone, Box }
 public sealed class SWFinder : SWVectorSource
 {
 	public override string DeviceName => "Target Finder";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	[Sync( SyncFlags.FromHost )] public Vector3 ConeOrigin { get; private set; }
+	protected override bool LaserEnabled => ShowLaser && Shape == SWFindShape.Cone;
+	protected override Vector3 BeamOrigin => WorldTransform.PointToWorld( ConeOrigin );
+	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public SWFindShape Shape { get; set; }
 	[Property, ClientEditable] public float Radius { get; set; } = 512f;
 	[Property, ClientEditable] public float ConeDegrees { get; set; } = 45f;
@@ -128,6 +134,12 @@ public sealed class SWFinder : SWVectorSource
 	public override Vector3 Calculate( float dt )
 	{
 		var center = Origin.IsValid() ? SWVectorSource.Read( Origin ) : WorldPosition;
+		if ( LaserEnabled )
+		{
+			// A volume search extends through obstacles, unlike a ray trace.
+			ConeOrigin = WorldTransform.PointToLocal( center );
+			AimHit( center + WorldRotation.Up * SWMath.Limit( Radius, 1f, 4096f ) );
+		}
 		_scan -= dt;
 		if ( _scan <= 0f && (Hold <= 0f || !_target.IsValid()) ) { _scan = 0.15f; Find( center ); }
 		Send( Count, _found.Count );

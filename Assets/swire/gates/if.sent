@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/gates/if.prefab",
-  "Title": "Wire If",
-  "Description": "Select IfTrue or IfFalse using Condition.",
-  "Category": "Wire/Gates",
-  "__references": [],
-  "__version": 0
-}

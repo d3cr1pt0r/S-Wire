@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/computing/expression2.prefab",
   "Title": "Wire Expression 2",
-  "Description": "Right-click with the Expression 2 tool to edit a C# subset program.",
-  "Category": "Wire/Computing",
+  "Description": "Right-click to open the editor. Choose an example or type a program, then place the chip or upload changes.",
+  "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0
 }

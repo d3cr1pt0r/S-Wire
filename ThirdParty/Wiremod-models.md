@@ -7,3 +7,11 @@ S&Wire converts LOD 0 and the first skin from the MDL, VVD and DX90 VTX files, r
 Button caps and switch parts are separated for scripted motion. Dynamic buttons move by changing their height. S&Wire builds box colliders from the model bounds and uses its own interaction code. Original physics hulls and animation sequences are excluded. The 17 external button references and the external MaxOfS2D dynamic button reference have no models in the archive and are omitted. Their previous picker IDs remain reserved.
 
 To rebuild, run `python3 Tools/import_wire_models.py /path/to/wire-master.zip` with Pillow installed. Reopen S&Wire in the editor to compile the generated sources. Run `python3 Tools/check.py` to validate the model references and metadata.
+
+## Device models
+
+The supplied local copy of [Wiremod Port, Workshop item 3856907985](https://steamcommunity.com/sharedfiles/filedetails/?id=3856907985) provides 32 compiled device models and 91 referenced materials and textures. These include work from the Jaanus, Beer, Bull, Cheeze, Fasteroid and Killa-X collections. The files retain their original bytes and resource paths under `Assets/models/wiremod` and `Assets/materials/wiremod`. S&Wire uses its own scripts. Run only one of these addons at a time.
+
+Run `python3 Tools/import_device_models.py /path/to/steamapps/workshop/content/590830/3856907985` to repeat the import. The importer follows compiled resource references from an explicit list of models. The original Wiremod archive license above describes the archive. Redistribution rights for the compiled Workshop resources have not been independently verified.
+
+Sandbox supplies the modular pipe plug, socket base, valve lever, two junction boxes and small thruster through mounted `models/sbox/industrial` paths. S&Wire references those resources directly.

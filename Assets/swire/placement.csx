@@ -1,10 +1,20 @@
 // All placement modes share the same controls. The base mode places the sample board.
 // Device-specific settings and prefab paths live in the generated tool catalog.
-[Title( "Wire Counting Board" ), Group( "Wire / Examples" ), Icon( "memory" )]
+[HiddenToolMode]
+[Title( "Wire Counting Board" ), Group( "Wire / Other" ), Icon( "memory" )]
 public class SWPlacement : ToolMode, ICustomSettingsSheet
 {
-	[Property, Title( "Attach to surface" )] public bool Attach { get; set; } = true;
 	public virtual string AssetPath => "swire/examples/demo.prefab";
+	bool _attach;
+	bool _configured;
+	[Property, Title( "Attach to surface" )] public bool Attach
+	{
+		get => _configured ? _attach : !(this is SWPlacePlug || this is SWPlaceDataplug);
+		set { _configured = true; _attach = value; }
+	}
+	public virtual string ToolId => "SWPlacement";
+	public virtual bool IsGate => false;
+	public virtual int GateIndex { get; set; }
 	public virtual string Settings() => "";
 	public virtual SWDevice Match( GameObject obj ) => null;
 	public virtual void Copy( SWDevice device )
@@ -24,7 +34,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool _canCopy;
 	SWLine _ghost = new SWLine();
 	[Property, Hide] public int Housing { get; set; }
-	public int ModelId => DefaultHousing == 0 ? 0 : SWModel.Resolve(Housing == 0 ? DefaultHousing : Housing, DefaultHousing >= 100, DefaultHousing >= 250);
+	public int ModelId => DefaultHousing == 0 ? 0 : SWModel.Resolve(Housing == 0 ? DefaultHousing : Housing, DefaultHousing >= 100 && DefaultHousing < 250, DefaultHousing >= 250 && DefaultHousing < 300);
 	protected string ModelHint => DefaultHousing == 0 ? "" : "   ·   Shift + R apply model";
 	SWModel _preview;
 	int _previewId;
@@ -61,7 +71,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() || device.Scene != Scene ) return;
 		if ( DefaultHousing == 0 || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
-		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != SWModel.Resolve(id,DefaultHousing >= 100,DefaultHousing >= 250) ) return;
+		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != SWModel.Resolve(id,DefaultHousing >= 100 && DefaultHousing < 250,DefaultHousing >= 250 && DefaultHousing < 300) ) return;
 		if ( !FireToolAction(ToolInput.Primary,true) ) return;
 		device.Housing = id;
 		device.RefreshBody();

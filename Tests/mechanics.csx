@@ -1,6 +1,43 @@
+void CheckMotorRotation( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var motor = GameObject.Clone( "swire/mechanics/motor.prefab" ).GetComponent<SWMotor>();
+			motor.GetComponent<Rigidbody>().MotionEnabled = false;
+			motor.WorldRotation = Rotation.LookAt( Vector3.Up, Vector3.Left );
+			var prop = new GameObject();
+			prop.WorldPosition = Vector3.Left * 30f;
+			prop.AddComponent<BoxCollider>().Scale = new Vector3( 16f, 4f, 16f );
+			var body = prop.AddComponent<Rigidbody>();
+			body.Gravity = false;
+			body.MassOverride = 1f;
+			var marker = new GameObject().AddComponent<SWMarker>();
+			marker.Support = prop;
+			var drive = new GameObject().AddComponent<SWLever>();
+			drive.Minimum = -1f;
+			drive.Touch( 1f, 0.5f, true );
+			SWCable.Connect( marker, "Entity", motor, "Target" );
+			SWCable.Connect( drive, "Out", motor, "Mul" );
+			for ( int i = 0; i < 30; i++ ) scene.GameTick( 0.02 );
+			t.Near( motor.Mul, 1f, "wired motor drive" );
+			t.Check( motor.Link.IsValid(), "wired motor hinge" );
+			float spin = body.AngularVelocity.Dot( Vector3.Left );
+			t.Check( MathF.Abs( spin ) > 0.1f, "motor spins around mounting normal " + body.AngularVelocity );
+			drive.Touch( 0f, 0.5f, true );
+			for ( int i = 0; i < 30; i++ ) scene.GameTick( 0.02 );
+			t.Check( spin * body.AngularVelocity.Dot( Vector3.Left ) < 0f, "reverse motor spin " + body.AngularVelocity );
+		}
+	}
+	finally { scene.Destroy(); }
+}
+
 
 void CheckMechanics( SWChecks t )
 {
+	CheckMotorRotation( t );
 	var scene = new Scene();
 	try
 	{

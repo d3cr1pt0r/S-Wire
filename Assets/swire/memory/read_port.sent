@@ -2,7 +2,7 @@
   "Prefab": "swire/memory/read_port.prefab",
   "Title": "Wire Read Port",
   "Description": "Connect a Memory socket and supply an Address.",
-  "Category": "Wire/Memory",
+  "Category": "Wire/Advanced",
   "__references": [],
   "__version": 0
 }

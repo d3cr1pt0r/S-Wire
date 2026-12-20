@@ -2,7 +2,7 @@
   "Prefab": "swire/outputs/pixel.prefab",
   "Title": "Wire RGB Pixel",
   "Description": "Drive Red, Green and Blue from zero to 255.",
-  "Category": "Wire/Outputs",
+  "Category": "Wire/Visuals/Indicators",
   "__references": [],
   "__version": 0
 }

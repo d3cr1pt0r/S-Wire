@@ -5,18 +5,30 @@ public class SWInteractive : SWTextSource, Component.IPressable
 	public bool Looking => _look > 0f;
 	public float CursorX { get; private set; }
 	public float CursorY { get; private set; }
-	public string KeyFace => "1    2    3\n4    5    6\n7    8    9\n*    0    #";
+	protected virtual Vector2 Surface => new Vector2( 18.5f, 10.4f );
+	protected virtual float CenterX => 0.6f;
+	void Locate( Vector3 point )
+	{
+		var local = WorldTransform.PointToLocal( point );
+		var size = Surface;
+		CursorX = 0.5f - local.y / size.x;
+		CursorY = 0.5f - (local.x - CenterX) / size.y;
+		if ( this is SWKeySurface )
+		{
+			if ( local.z < 2.95f ) CursorX = -1f;
+			return;
+		}
+		CursorX = SWMath.Limit( CursorX, 0f, 1f );
+		CursorY = SWMath.Limit( CursorY, 0f, 1f );
+	}
 	Player _user;
 	float _look;
 	float _timeout;
 	float _next;
-	public string KeyAt( float x, float y ) => "123456789*0#".Substring( Math.Clamp( (int)(y * 4f), 0, 3 ) * 3 + Math.Clamp( (int)(x * 3f), 0, 2 ), 1 );
 	public virtual void Touch( float x, float y, bool down ) {}
 	public void Contact( Vector3 point, bool down )
 	{
-		var local = WorldTransform.PointToLocal( point );
-		CursorX = SWMath.Limit( 0.5f - local.y / 18.5f, 0f, 1f );
-		CursorY = SWMath.Limit( 0.5f - (local.x - 0.6f) / 10.4f, 0f, 1f );
+		Locate( point );
 		Touch( CursorX, CursorY, down );
 		Held = down;
 		_timeout = 0.35f;
@@ -36,14 +48,24 @@ public class SWInteractive : SWTextSource, Component.IPressable
 		var eye = player.EyeTransform;
 		if ( (WorldPosition - eye.Position).Length > 192f ) return;
 		var trace = Scene.Trace.FromTo( eye.Position, eye.Position + eye.Forward * 192f ).IgnoreGameObjectHierarchy( player.GameObject ).Run();
-		if ( trace.GameObject != GameObject ) return;
+		if ( this is SWLever && action == 1 && Held && _user == player )
+		{
+			// A dragged handle can move out from under the pointer. Project onto its travel plane.
+			var origin = WorldTransform.PointToLocal( eye.Position );
+			var ray = WorldTransform.PointToLocal( eye.Position + eye.Forward ) - origin;
+			if ( MathF.Abs( ray.z ) > 0.001f )
+			{
+				float t = (9f - origin.z) / ray.z;
+				if ( t >= 0f && t <= 192f ) Contact( eye.Position + eye.Forward * t, true );
+			}
+			return;
+		}
+		if ( !trace.GameObject.IsValid() || trace.GameObject.GetComponentInParent<SWInteractive>() != this ) return;
 		_look = 0.2f;
 		if ( action == 2 )
 		{
 			if ( Held ) return;
-			var point = WorldTransform.PointToLocal( trace.EndPosition );
-			CursorX = SWMath.Limit( 0.5f - point.y / 18.5f, 0f, 1f );
-			CursorY = SWMath.Limit( 0.5f - (point.x - 0.6f) / 10.4f, 0f, 1f );
+			Locate( trace.EndPosition );
 			return;
 		}
 		_user = player;
@@ -154,21 +176,73 @@ public sealed class SWLever : SWInteractive
 	[Property, ClientEditable] public float Maximum { get; set; } = 1f;
 	public SWOutput Position { get; set; } = new SWOutput();
 
+	[Property, Hide] public Rigidbody Handle { get; set; }
+	[Property, ClientEditable, Range( -80, 80 )] public float MinAngle { get; set; } = -50f;
+	[Property, ClientEditable, Range( -80, 80 )] public float MaxAngle { get; set; } = 50f;
+	public SWOutput Angle { get; set; } = new SWOutput();
+	HingeJoint _hinge;
+	bool _drive;
 	float _value;
+	protected override Vector2 Surface => new Vector2( 14f, 6f );
 	public void From( float n ) { Minimum = n; }
 	public void To( float n ) { Maximum = n; }
-	public void SetValue( float n ) { _value = n; }
-	public override void Touch( float x, float y, bool down ) { if ( down ) _value = Minimum + (Maximum - Minimum) * x; }
+	public void SetValue( float n ) { _value = n; _drive = true; }
+	float MoveHandle()
+	{
+		if ( !_hinge.IsValid() )
+		{
+			_hinge = GameObject.AddComponent<HingeJoint>();
+			_hinge.Attachment = Joint.AttachmentMode.LocalFrames;
+			var axis = Rotation.LookAt( Vector3.Up, Vector3.Forward );
+			_hinge.LocalFrame1 = new Transform( Vector3.Up * 3f, axis );
+			_hinge.LocalFrame2 = new Transform( Vector3.Zero, axis );
+			_hinge.Body = Handle.GameObject;
+			_hinge.EnableCollision = false;
+			_hinge.Friction = 100f;
+			_hinge.MaxTorque = 5000f;
+			_drive = true;
+		}
+		float lo = SWMath.Limit( MathF.Min( MinAngle, MaxAngle ), -80f, 79f );
+		float hi = SWMath.Limit( MathF.Max( MinAngle, MaxAngle ), lo + 1f, 80f );
+		_hinge.MinAngle = lo;
+		_hinge.MaxAngle = hi;
+		float angle = SWMath.Limit( _hinge.Angle, lo, hi );
+		bool grabbed = Player.IsHeld( Handle.GameObject.Root );
+		if ( grabbed ) _drive = false;
+		// Free the hinge for the physics gun. At rest a zero-speed motor brakes
+		// relative motion without pinning the lever's base to the world.
+		_hinge.Motor = grabbed ? HingeJoint.MotorMode.Disabled : HingeJoint.MotorMode.TargetVelocity;
+		if ( _drive )
+		{
+			float target = lo + (hi - lo) * SWMath.Divide( _value - Minimum, Maximum - Minimum );
+			float error = target - angle;
+			_hinge.TargetVelocity = SWMath.Limit( error * 14f, -360f, 360f );
+			if ( !Held && MathF.Abs( error ) < 0.12f ) _drive = false;
+		}
+		else
+		{
+			_hinge.TargetVelocity = 0f;
+		}
+		// Avoid tiny nonzero signals from the solver when resting at the stops.
+		if ( angle - lo < 0.12f ) angle = lo;
+		if ( hi - angle < 0.12f ) angle = hi;
+		Send( Angle, angle );
+		return Minimum + (Maximum - Minimum) * (angle - lo) / (hi - lo);
+	}
+	public override void Touch( float x, float y, bool down ) { if ( down ) SetValue( Minimum + (Maximum - Minimum) * x ); }
 	public override float Evaluate( float dt )
 	{
 		_value = SWMath.Limit( _value, MathF.Min( Minimum, Maximum ), MathF.Max( Minimum, Maximum ) );
-		Send( Position, _value );
-		return _value;
+		float position = Handle.IsValid() ? MoveHandle() : _value;
+		Send( Position, position );
+		return position;
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		if ( _hinge.IsValid() ) _hinge.Destroy();
+		Send( Angle, 0f );
 		Send( Position, 0f );
 	}
 
@@ -179,6 +253,7 @@ public sealed class SWLever : SWInteractive
 		if ( p.Number( "Max" ) ) To( p.Value );
 		if ( p.Number( "SetValue" ) ) SetValue( p.Value );
 		p.Output( "Value", Position );
+		p.Output( "Angle", Angle );
 	}
 }
 
@@ -186,6 +261,24 @@ public sealed class SWLever : SWInteractive
 public sealed class SWTablet : SWInteractive
 {
 	public override string DeviceName => "Graphics Tablet";
+	[Property, Hide] public ModelRenderer Case { get; set; }
+	[Property, Hide] public ModelRenderer Stripe { get; set; }
+	[Property, Hide] public ModelRenderer Glass { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 6, 256 )] public float Width { get; set; } = 20f;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 6, 256 )] public float Height { get; set; } = 14f;
+	public static Vector2 Size( float width, float height ) => new Vector2(
+		SWMath.Limit( SWMath.Clean( height ), 6f, 256f ), SWMath.Limit( SWMath.Clean( width ), 6f, 256f ) );
+	protected override Vector2 Surface => new Vector2( Size( Width, Height ).y - 1.5f, Size( Width, Height ).x - 3.6f );
+	Vector2 _size;
+	protected override void OnUpdate()
+	{
+		var size = Size( Width, Height );
+		if ( _size == size || !Case.IsValid() || !Glass.IsValid() || !Stripe.IsValid() ) return;
+		_size = size;
+		SWDigital.ResizeScreen( size, 1f, Case, Glass, Stripe, GetComponent<BoxCollider>(), false );
+	}
 	public SWOutput X { get; set; } = new SWOutput();
 	public SWOutput Y { get; set; } = new SWOutput();
 	public SWOutput Use { get; set; } = new SWOutput();
@@ -263,7 +356,7 @@ public sealed class SWInteractiveProp : SWInteractive
 }
 
 [Icon( "memory" ), Title( "Wire Keypad" )]
-public sealed class SWKeypad : SWInteractive
+public sealed class SWKeypad : SWKeySurface
 {
 	public override string DeviceName => "Keypad";
 	[Property, ClientEditable] public string Combination { get; set; } = "1234";
@@ -272,14 +365,15 @@ public sealed class SWKeypad : SWInteractive
 
 	string _digits = "";
 	int _result;
-	public void Clear() { _digits = ""; }
+	public void Clear() { _digits = ""; Readout = ""; }
 	public override void Touch( float x, float y, bool down )
 	{
 		if ( !down || Held ) return;
-		string key = KeyAt( x, y );
-		if ( key == "#" ) { _result = _digits == Combination ? 1 : -1; Clear(); }
+		string key = PressKey( x, y );
+		if ( key == "" ) return;
+		if ( key == "#" ) { _result = _digits == Combination ? 1 : -1; Clear(); Readout = _result > 0 ? "ACCEPTED" : "DENIED"; }
 		else if ( key == "*" ) Clear();
-		else if ( _digits.Length < 16 ) _digits += key;
+		else if ( _digits.Length < 16 ) { _digits += key; Readout = _digits; }
 	}
 	public override float Evaluate( float dt )
 	{
@@ -288,7 +382,6 @@ public sealed class SWKeypad : SWInteractive
 		if ( n < 0 ) Invalid.Emit( this );
 		return n;
 	}
-	protected override void OnUpdate() { Show( KeyFace ); }
 
 	protected override void ReleaseOutputs()
 	{
@@ -307,7 +400,7 @@ public sealed class SWKeypad : SWInteractive
 }
 
 [Icon( "memory" ), Title( "Wire Numpad" )]
-public sealed class SWNumpad : SWInteractive
+public sealed class SWNumpad : SWKeySurface
 {
 	public override string DeviceName => "Numpad";
 	[Property, ClientEditable] public int Channel { get; set; }
@@ -320,15 +413,25 @@ public sealed class SWNumpad : SWInteractive
 	public override void Touch( float x, float y, bool down )
 	{
 		int key;
-		_key = down && int.TryParse( KeyAt( x, y ), out key ) ? key : -1;
+		_key = down && int.TryParse( PressKey( x, y ), out key ) ? key : -1;
 	}
 	public override float Evaluate( float dt )
 	{
+		int active = 0;
+		string digits = "";
 		for ( int i = 0; i < 10; i++ )
 		{
 			_signal[i] -= dt;
-			Send( _outputs[i], i == _key || _signal[i] > 0f ? 1f : _inputs[i] );
+			float value = i == _key || _signal[i] > 0f ? 1f : _inputs[i];
+			if ( value != 0f )
+			{
+				active |= 1 << (i == 0 ? 10 : i - 1);
+				digits += i.ToString();
+			}
+			Send( _outputs[i], value );
 		}
+		Lit = active;
+		Readout = digits;
 		return _key;
 	}
 	protected override void ReleaseOutputs()
@@ -336,7 +439,6 @@ public sealed class SWNumpad : SWInteractive
 		base.ReleaseOutputs();
 		for ( int i = 0; i < 10; i++ ) Send( _outputs[i], 0f );
 	}
-	protected override void OnUpdate() { Show( KeyFace ); }
 
 	protected override void DefinePorts( SWPorts p )
 	{
@@ -383,6 +485,11 @@ public sealed class SWKeyOutput : SWNumber
 [Icon( "memory" ), Title( "Wire User" )]
 public sealed class SWUser : SWNumber
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser;
+	protected override float AimRange => Range;
+
 	public override string DeviceName => "User";
 	[Property, ClientEditable] public float Range { get; set; } = 128f;
 

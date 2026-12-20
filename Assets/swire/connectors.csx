@@ -13,6 +13,40 @@ public class SWConnector : SWMemory
 	public float Eject { get; set; }
 	float _scan;
 	bool _linked;
+	const float PullDistance = 4f;
+	public bool Seated { get; set; }
+	public SWConnector Released { get; set; }
+	// Both model origins sit at their mounting face. Seat the plug above the socket.
+	public Vector3 Seat => WorldPosition + WorldRotation.Up * (GetComponent<BoxCollider>().IsValid() ? GetComponent<BoxCollider>().Scale.z * WorldScale.z + 0.1f : 0f);
+
+	public void SeatPlug()
+	{
+		if ( !Plug || !Peer.IsValid() ) return;
+		var body = GetComponent<Rigidbody>();
+		if ( !body.IsValid() || body.IsProxy || !body.MotionEnabled || GetComponent<FixedJoint>().IsValid() ) return;
+		var goal = Peer.Seat;
+		if ( Seated && (goal - WorldPosition).Length > PullDistance )
+		{
+			Released = Peer;
+			Unpair();
+			return;
+		}
+		// Let the physics gun move the plug freely after the initial snap.
+		if ( Seated && Player.IsHeld( GameObject.Root ) ) return;
+		Seated = true;
+		WorldRotation = Peer.WorldRotation;
+		WorldPosition = goal;
+		var socket = Peer.GetComponent<Rigidbody>();
+		body.Velocity = socket.IsValid() ? socket.Velocity : Vector3.Zero;
+		body.AngularVelocity = socket.IsValid() ? socket.AngularVelocity : Vector3.Zero;
+	}
+
+	bool InRange( SWConnector other )
+	{
+		var socket = Plug ? other : this;
+		var plug = Plug ? this : other;
+		return (plug.WorldPosition - socket.Seat).Length <= SWMath.Limit( MathF.Min( JoinDistance, other.JoinDistance ), 1f, 256f );
+	}
 	int Count => Mode == 1 ? 4 : 8;
 
 	bool Matches( SWConnector other )
@@ -20,13 +54,17 @@ public class SWConnector : SWMemory
 		if ( !other.IsValid() || !other.Active || other == this || Mode != other.Mode || Channel != other.Channel ) return false;
 		if ( Eject > 0f || other.Eject > 0f || !SharesOwner( other.GameObject ) ) return false;
 		if ( Mode == 1 ) return true;
-		float distance = (WorldPosition - other.WorldPosition).Length;
-		return Plug != other.Plug && distance <= SWMath.Limit( MathF.Min( JoinDistance, other.JoinDistance ), 1f, 256f );
+		return Plug != other.Plug && Released != other && other.Released != this && InRange( other );
 	}
 
 	void Unpair()
 	{
-		if ( Peer.IsValid() && Peer.Peer == this ) Peer.Peer = null;
+		Seated = false;
+		if ( Peer.IsValid() && Peer.Peer == this )
+		{
+			Peer.Seated = false;
+			Peer.Peer = null;
+		}
 		Peer = null;
 	}
 
@@ -36,10 +74,20 @@ public class SWConnector : SWMemory
 		foreach ( var candidate in Scene.GetAllComponents<SWConnector>() )
 		{
 			if ( candidate.Peer.IsValid() || !Matches( candidate ) ) continue;
-			float distance = (WorldPosition - candidate.WorldPosition).Length;
+			var plug = Plug ? this : candidate;
+			var socket = Plug ? candidate : this;
+			float distance = Mode == 1 ? (WorldPosition - candidate.WorldPosition).Length : (plug.WorldPosition - socket.Seat).Length;
+			// Don't snap against a distant physics-gun target that would instantly
+			// pull the plug back out. Releasing it in the join radius also docks it.
+			if ( Mode != 1 && distance > PullDistance && Player.IsHeld( plug.GameObject.Root ) ) continue;
 			if ( distance < nearest ) { Peer = candidate; nearest = distance; }
 		}
-		if ( Peer.IsValid() ) Peer.Peer = this;
+		if ( Peer.IsValid() )
+		{
+			Peer.Peer = this;
+			if ( Plug ) SeatPlug();
+			else if ( Mode != 1 ) Peer.SeatPlug();
+		}
 	}
 
 	SWMemoryEndpoint Remote()
@@ -61,11 +109,14 @@ public class SWConnector : SWMemory
 
 	public override float Evaluate( float dt )
 	{
+		if ( Released.IsValid() && !InRange( Released ) ) Released = null;
+		if ( Peer.IsValid() && !Matches( Peer ) ) Unpair();
+		if ( Seated ) SeatPlug();
 		_scan -= dt;
 		if ( _scan <= 0f )
 		{
 			_scan = 0.1f;
-			if ( !Matches( Peer ) ) { Unpair(); if ( Eject <= 0f ) Search(); }
+			if ( !Peer.IsValid() && Eject <= 0f ) Search();
 		}
 		bool paired = Peer.IsValid() && Peer.Active && Peer.Peer == this && Eject <= 0f;
 		if ( Mode != 2 && (paired || _linked) )
@@ -86,7 +137,24 @@ public class SWConnector : SWMemory
 	protected override void DefinePorts( SWPorts p )
 	{
 		p.Output( "Connected", Connected );
-		if ( p.Number( "Eject" ) ) { Eject = p.Value; if ( Eject > 0f ) Unpair(); }
+		if ( p.Number( "Eject" ) )
+		{
+			Eject = p.Value;
+			if ( Eject > 0f && Peer.IsValid() )
+			{
+				if ( Mode != 1 )
+				{
+					var plug = Plug ? this : Peer;
+					var body = plug.GetComponent<Rigidbody>();
+					if ( plug.Seated && body.IsValid() && !body.IsProxy && body.MotionEnabled )
+					{
+						body.Velocity = plug.Peer.WorldRotation.Up * 140f;
+						plug.Released = plug.Peer;
+					}
+				}
+				Unpair();
+			}
+		}
 		if ( Mode == 2 )
 		{
 			if ( p.Link( "Memory", SWLink.Bank ) ) Local = p.Source as SWMemoryEndpoint;

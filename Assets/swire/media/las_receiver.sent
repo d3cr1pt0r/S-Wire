@@ -2,7 +2,7 @@
   "Prefab": "swire/media/las_receiver.prefab",
   "Title": "Wire Pointer Receiver",
   "Description": "Choose the Wire Pointer tool and hold primary to send a world position to your matching channel.",
-  "Category": "Wire/Media",
+  "Category": "Wire/Detection",
   "__references": [],
   "__version": 0
 }

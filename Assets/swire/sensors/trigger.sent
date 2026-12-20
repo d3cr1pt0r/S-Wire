@@ -2,7 +2,7 @@
   "Prefab": "swire/sensors/trigger.prefab",
   "Title": "Wire Trigger",
   "Description": "Count physics objects in a world-aligned box and pulse Entered or Exited on crossings.",
-  "Category": "Wire/Sensors",
+  "Category": "Wire/Detection",
   "__references": [],
   "__version": 0
 }

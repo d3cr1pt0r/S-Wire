@@ -2,7 +2,7 @@
   "Prefab": "swire/data/data_port.prefab",
   "Title": "Wire Data Port",
   "Description": "Read In0 through In7 or write to Port0 through Port7 using addressed ports.",
-  "Category": "Wire/Data",
+  "Category": "Wire/Advanced",
   "__references": [],
   "__version": 0
 }

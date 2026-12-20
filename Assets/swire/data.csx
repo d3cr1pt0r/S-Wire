@@ -176,39 +176,6 @@ public sealed class SWRelay : SWDevice
 	}
 }
 
-[Icon( "functions" ), Title( "Wire Quadratic" )]
-public sealed class SWQuadratic : SWDevice
-{
-	public float A { get; set; }
-	public float B { get; set; }
-	public float C { get; set; }
-	public SWOutput Pos { get; set; } = new SWOutput();
-	public SWOutput Neg { get; set; } = new SWOutput();
-	public SWOutput Valid { get; set; } = new SWOutput();
-	public override string DeviceName => "Quadratic";
-	protected override void Step( float dt )
-	{
-		float d = B * B - 4f * A * C;
-		if ( d < 0f || A == 0f ) { ReleaseOutputs(); return; }
-		float root = MathF.Sqrt( d );
-		Send( Pos, (-B + root) / (2f * A) );
-		Send( Neg, (-B - root) / (2f * A) );
-		Send( Valid, 1f );
-	}
-	protected override void ReleaseOutputs() { Send( Pos, 0f ); Send( Neg, 0f ); Send( Valid, 0f ); }
-
-	protected override void DefinePorts( SWPorts p )
-	{
-		base.DefinePorts( p );
-		if ( p.Number( "A" ) ) A = p.Value;
-		if ( p.Number( "B" ) ) B = p.Value;
-		if ( p.Number( "C" ) ) C = p.Value;
-		p.Output( "Pos", Pos );
-		p.Output( "Neg", Neg );
-		p.Output( "Valid", Valid );
-	}
-}
-
 [Icon( "straighten" ), Title( "Wire Unit Converter" )]
 public sealed class SWUnits : SWNumber
 {

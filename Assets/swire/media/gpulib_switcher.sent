@@ -2,7 +2,7 @@
   "Prefab": "swire/media/gpulib_switcher.prefab",
   "Title": "Wire Display Switcher",
   "Description": "Link a marked Camera Monitor to Target. Select switches its video between cameras A and B.",
-  "Category": "Wire/Media",
+  "Category": "Wire/Visuals",
   "__references": [],
   "__version": 0
 }

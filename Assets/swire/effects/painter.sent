@@ -2,7 +2,7 @@
   "Prefab": "swire/effects/painter.prefab",
   "Title": "Wire Painter",
   "Description": "Pulse Paint to stamp a colored mark on a surface. Clear removes the marks made by this chip.",
-  "Category": "Wire/Effects",
+  "Category": "Wire/Visuals",
   "__references": [],
   "__version": 0
 }

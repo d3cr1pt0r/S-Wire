@@ -2,7 +2,7 @@
   "Prefab": "swire/physics/freezer.prefab",
   "Title": "Wire Freezer",
   "Description": "Freeze this module or a linked Entity on positive input. Release to unfreeze.",
-  "Category": "Wire/Physics",
+  "Category": "Wire/Physics/Constraints",
   "__references": [],
   "__version": 0
 }

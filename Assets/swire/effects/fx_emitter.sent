@@ -2,7 +2,7 @@
   "Prefab": "swire/effects/fx_emitter.prefab",
   "Title": "Wire FX Emitter",
   "Description": "Turn On and choose an effect. Delay controls repetition. A Direction vector orients it.",
-  "Category": "Wire/Effects",
+  "Category": "Wire/Visuals",
   "__references": [],
   "__version": 0
 }

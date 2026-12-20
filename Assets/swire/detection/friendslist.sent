@@ -2,7 +2,7 @@
   "Prefab": "swire/detection/friendslist.prefab",
   "Title": "Wire Friends List",
   "Description": "Count connected friends of the host or matching names from a comma-separated list. Index selects a player.",
-  "Category": "Wire/Detection",
+  "Category": "Wire/Input, Output",
   "__references": [],
   "__version": 0
 }

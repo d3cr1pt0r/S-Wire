@@ -32,6 +32,7 @@ void SWTestCatalog( SWChecks t )
 				if ( go == null ) continue;
 				go.WorldPosition = new Vector3( count * 100f, 0f, 0f );
 				t.Check( go.GetComponent<Rigidbody>() != null, path + " body" );
+				t.Check( !string.IsNullOrEmpty( SWCatalog.HelpFor( go ) ), path + " inspection help" );
 				if ( path.StartsWith( "swire/" ) )
 				{
 					t.Check( go.GetComponent<SWDevice>() != null, path + " script" );
@@ -42,6 +43,7 @@ void SWTestCatalog( SWChecks t )
 						if ( device != null )
 						{
 							mode.Copy( device );
+							t.Check( mode.ModelId == device.BodyId, path + " model preview matches device" );
 							var ports = device.Pins();
 							t.Check( ports.Inputs.Count + ports.Outputs.Count > 0, path + " visible ports" );
 							SWCheckPorts( t, ports.Inputs, path, false );

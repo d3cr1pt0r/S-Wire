@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/memory/array.prefab",
-  "Title": "Wire Array Gate",
-  "Description": "Create, read, write and search a one-based numeric array. Count and Found report the length and first matching index.",
-  "Category": "Wire/Memory",
-  "__references": [],
-  "__version": 0
-}

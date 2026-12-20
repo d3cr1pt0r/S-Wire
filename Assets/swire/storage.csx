@@ -327,6 +327,10 @@ public sealed class SWDisk : SWMemoryEndpoint
 [Icon( "memory" ), Title( "Wire Optical Head" )]
 public sealed class SWDiskHead : SWNumber
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser;
+
 	public override string DeviceName => "Optical Head";
 	public float Read { get; set; } = 1f;
 	public float Write { get; set; }

@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/detection/serverinfo.prefab",
   "Title": "Wire Server Info",
-  "Description": "Reports connected players, capacity and session uptime. The host name is shown on the chip.",
-  "Category": "Wire/Detection",
+  "Description": "Read Players, MaxPlayers and Uptime. Connect ServerName to the Source input of a Text Screen.",
+  "Category": "Wire/Other",
   "__references": [],
   "__version": 0
 }

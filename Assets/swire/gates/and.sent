@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/gates/and.prefab",
-  "Title": "Wire AND",
-  "Description": "Outputs one while both A and B are positive.",
-  "Category": "Wire/Gates",
-  "__references": [],
-  "__version": 0
-}

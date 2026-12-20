@@ -2,7 +2,7 @@
   "Prefab": "swire/effects/holoemitter.prefab",
   "Title": "Wire Holo Emitter",
   "Description": "Use local XYZ or a world Pos. Connect Grid to change the reference frame.",
-  "Category": "Wire/Effects",
+  "Category": "Wire/Visuals/Holographic",
   "__references": [],
   "__version": 0
 }

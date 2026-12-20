@@ -2,7 +2,7 @@
   "Prefab": "swire/mechanics/grabber.prefab",
   "Title": "Wire Grabber",
   "Description": "Hold Grab to lock the first prop in front of this chip. Release to drop it.",
-  "Category": "Wire/Mechanics",
+  "Category": "Wire/Physics/Constraints",
   "__references": [],
   "__version": 0
 }

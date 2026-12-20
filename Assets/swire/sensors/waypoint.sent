@@ -2,7 +2,7 @@
   "Prefab": "swire/sensors/waypoint.prefab",
   "Title": "Wire Waypoint",
   "Description": "Link the following waypoint to Next. A Beacon Sensor advances within Radius.",
-  "Category": "Wire/Sensors",
+  "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0
 }

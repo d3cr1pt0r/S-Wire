@@ -21,30 +21,30 @@ void CheckGuide( SWChecks t )
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
 			t.Near( screen.First, 6f, "first circuit multiplication" );
 
-			var chip = obj.AddComponent<SWExpression>();
-			chip.Code = GUIDE_SUM;
-			chip.Clocked = true;
-			chip.A = 3f;
-			chip.B = 1f;
-			chip.Clk();
-			t.Near( chip.Evaluate( 0.02f ), 7f, "guide first pulse" );
-			chip.Clk();
-			t.Near( chip.Evaluate( 0.02f ), 13f, "guide second pulse" );
-			chip.B = 0f;
-			chip.Clk();
-			t.Near( chip.Evaluate( 0.02f ), 1f, "guide reset" );
+			var chip = new GameObject().AddComponent<SW2Chip>();
+			var face = GameObject.Clone( "swire/outputs/graphics.prefab" ).GetComponent<SWGraphics>();
+			t.Check( chip.Upload( new SW2Documents().Template( "Dial" ) ), "upload E2 Dial example" );
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			var angle = new GameObject().AddComponent<SWScreen>();
+			SWCable.Connect( chip, "Out", angle, "A" );
+			SWCable.Connect( face, "EGP", chip, "Display" );
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			float firstAngle = angle.First;
+			string captured = face.Frame;
+			t.Check( chip.Problem == "" && captured.Length == 256 && captured[0] == 'E' && captured[112] == 'D', "dial draws after wiring" );
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Check( angle.First > firstAngle && face.Frame != captured && face.Frame[0] == 'E', "moving hand, retained face" );
+			face.Clear();
+			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
+			t.Check( face.HasObject( 1 ) && face.HasObject( 14 ) && face.HasObject( 17 ), "dial redraws after clear" );
 
-			var graphics = GameObject.Clone( "swire/outputs/graphics.prefab" ).GetComponent<SWGraphics>();
-			chip.Code = GUIDE_DRAW;
-			chip.Clocked = false;
-			chip.EGP = graphics;
+			t.Check( chip.Upload( "[Input] Graphics Display; void OnTick(){ Display.egpClear(); Display.egpBox(1,vec2(4,5),vec2(1,2)); Display.egpPos(1,vec2(12,13)); Display.egpColor(1,vec(5,20,30)); }" ), "replace dial" );
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
-			t.Check( chip.Problem == "", "guide EGP compilation" );
-			t.Check( graphics.Frame[0] == 'C' && graphics.Frame[8] == 'E', "guide outline and circle" );
-			t.Check( (int)graphics.Frame[9] == 1149, "guide clamp" );
-			chip.A = 270f;
+			t.Check( face.Frame[0] == 'B' && face.Frame[5] == 'F' && face.Frame[112] == 'A', "replace display program" );
+			t.Check( (int)face.Frame[1] == 1101, "EGP position" );
+			t.Check( chip.Upload( "[Input] Graphics Display; void OnTick(){ Display.egpRemove(1); }" ), "upload removal" );
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
-			t.Check( (int)graphics.Frame[9] == 1359, "guide move circle" );
+			t.Check( face.Frame[0] == 'A', "remove graphic" );
 		}
 	}
 	finally { scene.Destroy(); }

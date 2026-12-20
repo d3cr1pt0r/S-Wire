@@ -2,7 +2,7 @@
   "Prefab": "swire/inputs/value.prefab",
   "Title": "Wire Value",
   "Description": "Set Value in the Wire Value tool. Click a placed chip with that tool to change its output.",
-  "Category": "Wire/Inputs",
+  "Category": "Wire/Input, Output",
   "__references": [],
   "__version": 0
 }

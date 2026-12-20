@@ -50,8 +50,10 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		_grid = AddChild<Sandbox.UI.Panel>();
 		_grid.Classes = "grid";
 		int id = tool.ModelId;
-		if ( id < 100 )
+		if ( id < 100 || id >= 300 )
 		{
+			if ( tool.DefaultHousing >= 300 ) Tab(bar,"Suggested", -1, 1);
+			Tab(bar,"Devices",300,336);
 			Tab(bar,"Packages",1,24);
 			Tab(bar,"Boards",25,48);
 			Tab(bar,"E2",49,66);
@@ -65,7 +67,35 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 			Tab(bar,"Classic",200,229);
 			Tab(bar,"Switches",230,232);
 		}
+		if ( tool.DefaultHousing >= 300 && id == tool.DefaultHousing ) Page(-1,1);
 		SelectModel(id);
+	}
+
+	// Start with a short list of suitable alternatives. Other packages remain available.
+	void Suggested( List<int> ids )
+	{
+		int id = _tool.DefaultHousing;
+		ids.Add(id);
+		if ( id == 332 || id == 333 ) return;
+		if ( id == 320 ) { for ( int i=321; i<=324; i++ ) ids.Add(i); }
+		else if ( id == 326 || id == 328 ) { for ( int i=325; i<=331; i++ ) if ( i!=id ) ids.Add(i); }
+		else if ( id == 314 ) ids.Add(315);
+		else if ( id == 316 || id == 317 ) ids.Add(id == 316 ? 317 : 316);
+		else if ( id == 312 || id == 305 || id == 306 )
+		{
+			if ( id != 312 ) ids.Add(312);
+			ids.Add(313);
+			if ( id != 305 ) ids.Add(305);
+		}
+		else if ( id == 336 || id == 319 ) ids.Add(id == 336 ? 319 : 336);
+		else
+		{
+			if ( id != 300 ) ids.Add(300);
+			if ( id != 302 ) ids.Add(302);
+			if ( id != 304 ) ids.Add(304);
+		}
+		if ( id != 334 ) ids.Add(334);
+		if ( id != 335 ) ids.Add(335);
 	}
 
 	public void Pick( int id, int last )
@@ -81,10 +111,10 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		_selected = id;
 		string group = id >= 150 && id <= 197 ? "Small " : id >= 200 && id <= 229 ? "Classic " : "";
 		_title.Text = "Model   ·   "+group+SWModel.Name(id);
-		if ( id < _first || id > _last )
+		if ( !_tiles.Any( x => x.ModelId == id ) )
 		{
 			foreach ( var tab in _tabs )
-				if ( id >= tab.ModelId && id <= tab.Last ) { tab.Choose(); break; }
+				if ( tab.ModelId > 0 && id >= tab.ModelId && id <= tab.Last ) { tab.Choose(); break; }
 		}
 		foreach ( var tile in _tiles ) tile.SetClass("selected",tile.ModelId == id);
 	}
@@ -108,7 +138,8 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		_grid.DeleteChildren(true);
 		_grid.ScrollOffset = Vector2.Zero;
 		var ids = new List<int>();
-		for ( int i=first; i<=last; i++ )
+		if ( first == -1 ) Suggested( ids );
+		else for ( int i=first; i<=last; i++ )
 			if ( SWModel.Name(i) != "" ) ids.Add(i);
 		int rows = (ids.Count+7)/8;
 		var scene = new Scene();
@@ -163,7 +194,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		picture.Texture = preview;
 		string name = SWModel.Name(id);
 		string size = name.StartsWith("Nano ") ? "N" : name.StartsWith("Mini ") ? "M" :
-			id >= 254 || id >= 220 && id <= 229 ? "S" : "";
+			id >= 254 && id <= 256 || id >= 220 && id <= 229 ? "S" : "";
 		if ( size != "" )
 		{
 			var badge = t.AddChild<Sandbox.UI.Label>();

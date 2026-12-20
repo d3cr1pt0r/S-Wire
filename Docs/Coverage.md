@@ -4,7 +4,7 @@ This inventory uses [Wiremod revision db3e56d88d30](https://github.com/wiremod/w
 
 Of 106 upstream tools, **90** have partial S&Wire implementations, **7** use Sandbox entities, **4** programmable tools are deferred and **5** have cosmetic effects only. A partial mapping describes the behavior available here. It does not imply matching ports, models or all original settings. The effect devices do no damage.
 
-The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 131 placement modes share the [controls in the guide](../README.md#tool-controls). The menu uses Sandbox’s Tools tab. The default bindings use middle-click to undo a bend. Cable material selection and adding arbitrary wirelink sockets through the Wiring Tool are missing. Expression 2 exposes a dedicated Wirelink output.
+The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 126 placement modes share the [controls in the guide](../README.md#tool-controls). The S&Wire tab groups the gate variants under Gate. The default bindings use middle-click to undo a bend. Cable material selection and adding arbitrary wirelink sockets through the Wiring Tool are missing. Expression 2 exposes a dedicated Wirelink output.
 
 The [Debugging Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_debugger.lua) supports the Shift + F shortcut, aim inspection, pin, unpin, clear and vertical watches. S&Wire samples accessible devices within 4096 units, limits the watch list to eight and shortens long values. Complex references may show a linked object name. The [upstream model catalog](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/wire/client/cl_modelplug.lua) and the supplied archive provide 48 shared chip and gate choices, 18 E2 models and five additional chip models. See the [conversion notes](../ThirdParty/Wiremod-models.md). Dedicated screens and input surfaces keep their functional faces.
 
@@ -27,7 +27,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `characterlcd` | Partial | Character LCD stores two rows of 16 printable ASCII characters. |
 | `clutch` | Partial | Clutch uses an adjustable hinge brake to resist rotation. |
 | `colorer` | Partial | Colorer reads RGBA from an aimed surface or tints it from four numeric channels or a vector. |
-| `consolescreen` | Partial | Console Screen has 30 × 18 characters, 2,048 addresses, foreground and background colors, scrolling, viewport clearing and a blinking cursor. Hardware scaling and rotation are omitted. |
+| `consolescreen` | Partial | Console Screen has up to 120 × 60 characters, adjustable physical character size, legacy registers and a linear page at 2048, foreground and background colors, scrolling, viewport clearing and a blinking cursor. Register-controlled scaling and rotation are omitted. |
 | `cpu` | Deferred | CPU interpreter and editor deferred. |
 | `damage_detector` | Partial | Damage Detector samples health loss on the mounted or marked prop. It cannot identify an attacker or recover events between samples. |
 | `data_satellitedish` | Partial | Satellite Dish forwards line-of-sight transfers to a linked receiver. |
@@ -41,7 +41,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `digitalscreen` | Partial | Digital Screen has five memory color modes, point-filtered 24-bit RGB rendering, fill, row and column clearing. Tool and memory resolution range from 1 × 1 to 512 × 512 with a 32 × 16 default. The tool supports automatic or fixed aspect ratios and 0.25× to 10× physical scale. Port values use Sandbox floats. |
 | `dual_input` | Partial | Dual Input maps two analog or toggle bindings to independent positive, negative and idle values. |
 | `dynamic_button` | Partial | Six imported choices with moving controls, hold, toggle, Set and configurable on and off values and colors. Original material overrides are unavailable. |
-| `egp` | Partial | Graphics Screen supports 32 retained shapes with ten EGP commands. No text, textures, HUD, parenting or object API. |
+| `egp` | Partial | Expression 2 can draw up to 32 retained objects on a Graphics Screen, including shapes and text. See the [Dial example](../README.md#drawing-on-a-graphics-screen). Materials, polygons and parenting are missing. |
 | `emarker` | Partial | Entity Marker publishes the mounted prop or a Ranger hit and the corresponding world position. |
 | `exit_point` | Partial | Exit Point sets a seat exit at a chip or vector position. Disabling restores the previous exits. |
 | `explosive` | Effects only | Timed Pop plays a cancellable countdown and visual cue. |
@@ -76,7 +76,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `lamp` | Parent | Wire Lamp points to the Sandbox prefab and uses its native controls. |
 | `las_receiver` | Partial | Pointer Receiver tracks a channel on the Wire Pointer tool and publishes a position and activity flag. |
 | `latch` | Partial | Constraint Latch creates a weld while Activate is high. The memory gate named Latch is independent. |
-| `lever` | Partial | Lever responds to holding Use and moving across its face. Min, Max and SetValue control the range and position. |
+| `lever` | Partial | Lever has an adjustable hinge, a physical grip and a Use drag action. Min, Max and SetValue control the range and position. |
 | `light` | Parent | Wire Light points to the Sandbox prefab and uses its native controls. |
 | `locator` | Partial | Locator exposes position and the three components of world velocity. |
 | `materializer` | Partial | Materializer applies one of four preset surfaces or clears the model’s material override. |
@@ -87,7 +87,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `output` | Partial | Numpad Output drives a digit on matching Wire Numpads owned by the creator. |
 | `painter` | Partial | Painter stamps colored marks on a surface and clears the marks made by that chip. |
 | `pixel` | Partial | RGB Pixel uses three 0–255 inputs to tint a lens. |
-| `plug` | Partial | Plug and Socket pair by owner, channel and distance with eight bidirectional lines and Eject. There is no physical snap joint. |
+| `plug` | Partial | Plug and Socket pair by owner, channel and distance with eight bidirectional lines and Eject. Loose plugs snap into matching sockets and release when dragged away. |
 | `pod` | Partial | Pod Controller reads a Sandbox seat, including occupancy, driver, heading, movement and speed. It exposes a subset of bindings. |
 | `radio` | Partial | Radio has four numeric channels, one transmitter per group and owner-scoped receivers. |
 | `ranger` | Partial | Ranger publishes hit, distance, hit position and normal. Entity Probe can sample the hit object. |
@@ -128,7 +128,7 @@ The implementation uses float signals, fixed-size sockets and typed component re
 | Upstream file stem | Coverage |
 | --- | --- |
 | `angle` | Vector Gate operates on pitch, yaw and roll triples. Rotation, direction axes and wrapping are included. |
-| `arithmetic` | Math & Logic, Function, Multi Gate, Range and Quadratic support scalar arithmetic and reductions. |
+| `arithmetic` | Gate operations support scalar arithmetic and reductions. |
 | `array` | Array Gate supports one-based read, write, append, clear, count and search on up to 4,096 numbers. |
 | `bitwise` | Integer AND, OR, XOR, NOT and shifts on numeric pins. |
 | `comparison` | Equality with tolerance, order comparisons and inclusive or exclusive range tests. |
@@ -142,6 +142,6 @@ The implementation uses float signals, fixed-size sockets and typed component re
 | `serverinfo` | Server Info exposes the server name, player count, player limit and scene time. |
 | `string` | Text Gate has 20 string and conversion modes with a 256-character cap. |
 | `time` | Timer, accumulation, smoothing, derivative, delta, clock waveforms and Delay. |
-| `trig` | Function and Math & Logic include degree and radian operations, atan2 and angle differences. |
+| `trig` | Gate includes degree and radian operations, atan2 and angle differences. |
 | `unitconv` | Unit Converter accepts a subset of length, mass and speed units. |
 | `vector` | Vector, Vector Gate and Vector Measure cover construction, arithmetic, calculus, rotation, comparison and latching. |

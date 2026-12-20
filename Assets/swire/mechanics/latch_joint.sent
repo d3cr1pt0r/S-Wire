@@ -2,7 +2,7 @@
   "Prefab": "swire/mechanics/latch_joint.prefab",
   "Title": "Wire Constraint Latch",
   "Description": "Hold Activate to weld to a marked or traced prop. Lower Activate to release.",
-  "Category": "Wire/Mechanics",
+  "Category": "Wire/Physics/Constraints",
   "__references": [],
   "__version": 0
 }

@@ -125,11 +125,51 @@ public class SW2Documents
 		else { Active.Saved = ""; Notice = "Removed from library. Tab kept as a draft."; }
 		return Recover();
 	}
+	public static readonly string[] Examples = "Adder Cruise Counter Oscillator Radar Dial Timer Beacon Balloon".Split(' ');
+
 	public string Template( string name )
 	{
 		if ( name == "Cruise" ) return "[Input] float Speed;\n[Input] float Target;\n[Output] float Throttle;\n[Output] float Brake;\n\nvoid OnTick()\n{\n    float diff = Target - Speed;\n    Throttle = Math.Clamp(diff / 20f, 0f, 1f);\n    Brake = Math.Clamp(-diff / 20f, 0f, 1f);\n}\n";
 		if ( name == "Counter" ) return "[Input] float Button;\n[Input] float Reset;\n[Output] float Count;\n\nvoid OnInput(string name)\n{\n    if (name == \"Button\" && Rising(name)) Count++;\n    if (Rising(\"Reset\")) Count = 0;\n}\n";
 		if ( name == "Oscillator" ) return "[Output] float Wave;\n[Local] float Phase;\n\nvoid OnTick()\n{\n    Phase += TickInterval();\n    Wave = Math.Sin(Phase * Math.PI * 2f);\n}\n";
+		if ( name == "Dial" ) return @"// Connect Display to the Graphics Screen's EGP output.
+[Input] Graphics Display;
+[Output] float Out;
+[Local] Wirelink Previous;
+
+void DrawFace()
+{
+    Display.egpClear();
+    Display.egpCircle(1, vec2(256,256), vec2(232,232));
+    Display.egpColor(1, vec(11,28,44));
+    Display.egpCircleOutline(2, vec2(256,256), vec2(218,218));
+    Display.egpColor(2, vec(44,190,195));
+    for (int i = 0; i < 12; i++)
+    {
+        Vector2 mark = vec2(256 + 190*cos(i*30), 256 + 190*sin(i*30));
+        Display.egpCircle(i+3, mark, vec2(7,7));
+    }
+    Display.egpCircle(17, vec2(256,256), vec2(12,12));
+}
+
+void OnTick()
+{
+    // One clockwise revolution every six seconds.
+    Out = (Out + 60*TickInterval()) % 360;
+    if (!Display.IsValid()) return;
+    if (Display != Previous || !Display.egpHasObject(1))
+    {
+        DrawFace();
+        Previous = Display;
+    }
+
+    Vector2 tip = vec2(256 + 170*sin(Out), 256 - 170*cos(Out));
+    Display.egpLine(15, vec2(256,256), tip);
+    Display.egpColor(15, vec(255,169,66));
+    Display.egpCircle(16, tip, vec2(14,14));
+    Display.egpColor(16, vec(255,169,66));
+}
+";
 		if ( name == "Radar" ) return "[Input] Graphics Display;\n[Output] float Range;\n\nvoid OnTick()\n{\n    Ranger hit = Ranger(1024);\n    Range = hit.Distance();\n    Display.egpCircle(1, vec2(256,256), vec2(230,230));\n    Display.egpColor(1, vec(10,45,38));\n    Display.egpCircle(2, vec2(256,256-Range*0.2f), vec2(10,10));\n    Display.egpColor(2, vec(70,255,140));\n}\n";
 		if ( name == "Beacon" ) return "[Output] Vector3 Position;\n[Output] float Distance;\n\nvoid OnTick()\n{\n    if (FindCanQuery()) FindInSphere(Entity().Pos(), 500);\n    Entity target = FindClosest(Entity().Pos());\n    Position = target.Pos();\n    Distance = Entity().Distance(target);\n}\n";
 		if ( name == "Balloon" ) return "[Input] Entity Target;\n[Input] float Lift;\n\nvoid OnTick()\n{\n    if (Target.IsValidPhysics())\n    {\n        Target.ApplyForce(Vector3.Up * Target.Mass() * Lift);\n    }\n}\n";

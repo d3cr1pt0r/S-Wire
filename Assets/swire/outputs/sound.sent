@@ -2,7 +2,7 @@
   "Prefab": "swire/outputs/sound.prefab",
   "Title": "Wire Sound Emitter",
   "Description": "Pulse Play, Stop or Toggle. Set volume and relative pitch in percent.",
-  "Category": "Wire/Outputs",
+  "Category": "Wire/Other/Sound",
   "__references": [],
   "__version": 0
 }

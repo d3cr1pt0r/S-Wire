@@ -2,7 +2,7 @@
   "Prefab": "swire/mechanics/gimbal.prefab",
   "Title": "Wire Gimbal",
   "Description": "Turn a mounted body toward a position or vector. Angle overrides direction and AngleOffset adjusts alignment.",
-  "Category": "Wire/Mechanics",
+  "Category": "Wire/Physics",
   "__references": [],
   "__version": 0
 }

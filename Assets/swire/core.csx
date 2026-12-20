@@ -9,8 +9,9 @@ public class SWDevice : Component
 	// Only the catalog ID travels across the network. The visual children are local.
 	[Sync( SyncFlags.FromHost ), Property, ClientEditable, Hide] public int Housing { get; set; }
 	[Property, Hide] public int DefaultHousing { get; set; }
-	public int BodyId => DefaultHousing == 0 ? 0 : SWModel.Resolve( Housing == 0 ? DefaultHousing : Housing, DefaultHousing >= 100, DefaultHousing >= 250 );
+	public int BodyId => DefaultHousing == 0 ? 0 : SWModel.Resolve( Housing == 0 ? DefaultHousing : Housing, DefaultHousing >= 100 && DefaultHousing < 250, DefaultHousing >= 250 && DefaultHousing < 300 );
 	SWModel _body;
+	protected ModelRenderer HousingRenderer => _body == null ? null : _body.Case;
 	int _lastHousing;
 	bool _ready;
 	// Old saves have the generic case and a text face. Leave purpose-built
@@ -21,7 +22,7 @@ public class SWDevice : Component
 		if ( !box.IsValid() || box.Scale.x != 14 || !Display.IsValid() && !(this is SWDecoder) ) return;
 		if ( this is SWScreen || this is SWLcd || this is SWTextScreen || this is SWTyping || this is SWInteractive && !(this is SWButtonBase) ) return;
 		DefaultHousing = this is SWDynamicButton ? 250 : this is SWButton ? 136 : this is SW2Chip ? 54 :
-			this is SWExpression ? 49 : this is SWGate ? 43 : this is SWValue ? 70 : this is SWRelay ? 71 : 42;
+			this is SWGate ? 43 : this is SWValue ? 70 : this is SWRelay ? 71 : 42;
 		foreach ( var child in GameObject.Children )
 			if ( child.Name == "Case" || child.Name == "Stripe" || child.Name == "Glass" ) child.Enabled = false;
 		if ( Display.IsValid() && DefaultHousing < 100 )
@@ -105,10 +106,40 @@ public class SWDevice : Component
 		return body.IsValid() && !body.IsProxy && CanChange( body.GameObject ) ? body : null;
 	}
 
+	protected virtual float AimRange => -1f;
+	protected virtual bool LaserEnabled => false;
+	protected virtual Vector3 BeamOrigin => WorldPosition;
+	[Sync( SyncFlags.FromHost )] public Vector3 BeamOffset { get; private set; }
+	SWLine _laser;
+	float _beamWait;
+	protected void AimHit( Vector3 end )
+	{
+		if ( LaserEnabled ) BeamOffset = WorldTransform.PointToLocal( end );
+		_beamWait = 0.05f;
+	}
+	void UpdateLaser( float dt )
+	{
+		if ( Networking.IsHost )
+		{
+			_beamWait -= dt;
+			if ( !LaserEnabled ) BeamOffset = Vector3.Zero;
+			else if ( _beamWait <= 0f && AimRange >= 0f ) TraceUp( AimRange );
+		}
+		if ( BeamOffset == Vector3.Zero || !LaserEnabled )
+		{
+			if ( _laser != null ) { _laser.Clear(); _laser = null; }
+			return;
+		}
+		if ( _laser == null ) _laser = new SWLine();
+		_laser.Draw( BeamOrigin, WorldTransform.PointToWorld( BeamOffset ), null, null, new Color( 1f, 0.12f, 0.035f ), 0.14f );
+	}
+
 	public SceneTraceResult TraceUp( float length )
 	{
-		return Scene.Trace.FromTo( WorldPosition, WorldPosition + WorldRotation.Up * SWMath.Limit( length, 0f, 8192f ) )
+		var hit = Scene.Trace.FromTo( WorldPosition, WorldPosition + WorldRotation.Up * SWMath.Limit( length, 0f, 8192f ) )
 			.IgnoreGameObjectHierarchy( GameObject ).Run();
+		AimHit( hit.EndPosition );
+		return hit;
 	}
 
 	protected void SpawnOwned( GameObject obj )
@@ -129,14 +160,17 @@ public class SWDevice : Component
 	protected override void OnFixedUpdate()
 	{
 		if ( !_ready || Housing != _lastHousing ) RefreshBody();
+		if ( SpawnMenuHost.IsOpen ) SWHelp.UpdateInspector();
 		if ( Networking.IsHost ) Step( Time.Delta );
-		if ( _body != null && DefaultHousing >= 100 ) AnimateBody( _body, Time.Delta );
+		if ( LaserEnabled || _laser != null || BeamOffset != Vector3.Zero ) UpdateLaser( Time.Delta );
+		if ( _body != null && DefaultHousing >= 100 && DefaultHousing < 300 ) AnimateBody( _body, Time.Delta );
 	}
 
 	protected override void OnDisabled()
 	{
 		if ( _body != null ) _body.Destroy();
 		_body = null;
+		if ( _laser != null ) { _laser.Clear(); _laser = null; }
 		_ready = false;
 		if ( Networking.IsHost ) ReleaseOutputs();
 	}

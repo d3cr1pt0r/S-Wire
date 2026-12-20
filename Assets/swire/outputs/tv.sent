@@ -2,7 +2,7 @@
   "Prefab": "entities/sents/tv/tv.prefab",
   "Title": "Wire Camera Monitor",
   "Description": "Connect Display to a Camera's Video output. Wire On to control power.",
-  "Category": "Wire/Outputs",
+  "Category": "Wire/Visuals",
   "__references": [],
   "__version": 0
 }

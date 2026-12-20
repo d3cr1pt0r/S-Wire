@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/gates/multi.prefab",
-  "Title": "Wire Multi Gate",
-  "Description": "Set Inputs to use A through H. Select mode reads Choice from 1 to 8.",
-  "Category": "Wire/Gates",
-  "__references": [],
-  "__version": 0
-}

@@ -2,7 +2,7 @@
   "Prefab": "swire/controls/interactiveprop.prefab",
   "Title": "Wire Interactive Panel",
   "Description": "Use the top half to toggle two switches. Hold Use across the bottom half to adjust a slider.",
-  "Category": "Wire/Controls",
+  "Category": "Wire/Input, Output",
   "__references": [],
   "__version": 0
 }

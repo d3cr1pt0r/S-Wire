@@ -2,7 +2,7 @@
   "Prefab": "entities/thruster/basic.prefab",
   "Title": "Wire Thruster",
   "Description": "Connect Activate and Reverse to control the Sandbox thruster.",
-  "Category": "Wire/Physics",
+  "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0
 }

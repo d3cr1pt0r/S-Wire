@@ -15,6 +15,7 @@ public sealed class SWSocket
 
 public enum SWStage { Input, Source, Output }
 
+[HiddenToolMode]
 [Title( "Wiring Tool" ), Group( "Wire" ), Icon( "cable" )]
 public sealed class SWWiringTool : ToolMode
 {

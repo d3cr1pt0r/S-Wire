@@ -2,7 +2,7 @@
   "Prefab": "swire/memory/counter.prefab",
   "Title": "Wire Counter",
   "Description": "Count rising edges up or down. Reset clears the count.",
-  "Category": "Wire/Memory",
+  "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0
 }

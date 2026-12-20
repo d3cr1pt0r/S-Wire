@@ -2,7 +2,7 @@
   "Prefab": "swire/data/store.prefab",
   "Title": "Wire Data Store",
   "Description": "Retain eight values for a Data Transferer to read or write. Also accepts memory links.",
-  "Category": "Wire/Data",
+  "Category": "Wire/Memory",
   "__references": [],
   "__version": 0
 }

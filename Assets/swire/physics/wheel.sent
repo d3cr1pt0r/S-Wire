@@ -2,7 +2,7 @@
   "Prefab": "entities/wheel/basic.prefab",
   "Title": "Wire Wheel",
   "Description": "Wire Forward, Reverse and Brake to drive the wheel. TurnLeft and TurnRight steer it.",
-  "Category": "Wire/Physics",
+  "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0
 }

@@ -2,7 +2,7 @@
   "Prefab": "entities/camera/camera_entity.prefab",
   "Title": "Wire Camera",
   "Description": "Select Display on a Camera Monitor, then connect this camera's Video output.",
-  "Category": "Wire/Sensors",
+  "Category": "Wire/Visuals",
   "__references": [],
   "__version": 0
 }

@@ -2,7 +2,7 @@
   "Prefab": "entities/sents/lights/spotlight.prefab",
   "Title": "Wire Lamp",
   "Description": "Wire On to a switch, or pulse Toggle to change the light state.",
-  "Category": "Wire/Outputs",
+  "Category": "Wire/Visuals/Lights",
   "__references": [],
   "__version": 0
 }

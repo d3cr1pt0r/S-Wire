@@ -37,6 +37,10 @@ public sealed class SWDish : SWNumber
 [Icon( "sync_alt" ), Title( "Wire Data Transferer" )]
 public sealed class SWTransfer : SWDataPort
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser;
+
 	[Property, ClientEditable] public float Distance { get; set; } = 1024f;
 	[Property, ClientEditable] public bool DefaultZero { get; set; } = true;
 	[Property, ClientEditable] public bool IgnoreZero { get; set; }
@@ -65,6 +69,7 @@ public sealed class SWTransfer : SWDataPort
 		float distance = SWMath.Limit( Range > 0f ? Range : Distance, 0f, 32000f );
 		var end = WorldPosition + WorldRotation.Up * distance;
 		var trace = Scene.Trace.FromTo( WorldPosition, end ).IgnoreGameObjectHierarchy( GameObject ).Run();
+		AimHit( trace.EndPosition );
 		if ( !trace.Hit || trace.GameObject == null ) return false;
 		var target = trace.GameObject;
 		var store = target.GetComponentInParent<SWDataStore>();

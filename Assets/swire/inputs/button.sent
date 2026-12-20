@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/inputs/button.prefab",
   "Title": "Wire Button",
-  "Description": "Hold or toggle. Pressed is binary, Out uses your configured values. Pick a model in Tools. Shift + R applies it to an existing button.",
-  "Category": "Wire/Inputs",
+  "Description": "Hold or toggle. Pressed is binary, Out uses your configured values. Pick a model under S&Wire. Shift + R applies it to an existing button.",
+  "Category": "Wire/Input, Output",
   "__references": [],
   "__version": 0
 }

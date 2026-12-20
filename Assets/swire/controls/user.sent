@@ -2,7 +2,7 @@
   "Prefab": "swire/controls/user.prefab",
   "Title": "Wire User",
   "Description": "Pulse Fire to press an interactive Wire device in front of this chip.",
-  "Category": "Wire/Controls",
+  "Category": "Wire/Other",
   "__references": [],
   "__version": 0
 }

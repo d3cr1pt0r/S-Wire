@@ -1,8 +1,8 @@
 {
   "Prefab": "swire/gates/gate.prefab",
-  "Title": "Wire Math & Logic",
-  "Description": "Choose a two-input calculation, comparison, logic or bitwise operation.",
-  "Category": "Wire/Gates",
+  "Title": "Wire Gate",
+  "Description": "Choose an operation, then connect its named inputs. Read Out for the result.",
+  "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0
 }

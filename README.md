@@ -2,21 +2,23 @@
 
 S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) for the s&box **Sandbox** game. Open [s_wire.sbproj](s_wire.sbproj) in the s&box editor. The existing project already targets `facepunch.sandbox` and starts in `scenes/testing_scene.scene`.
 
-The 131 spawn entries include 124 addon prefabs, including two examples, and seven references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+**Disable Wiremod Port (Workshop item 3856907985) before starting Sandbox with S&Wire.** Their scripts conflict. S&Wire includes the device assets it needs. Restart Sandbox after changing the active addons.
 
-The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. The existing Numeric Expression and Graphics Screen subsets still work. Combat effects are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
+The 116 spawn entries include 109 addon prefabs and seven references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+
+The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Combat effects are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
 ## First circuit
 
-Press **Play** in the s&box editor. Hold **Q** and open the **Tools** tab. Each Wire category contains placement tools. The **Wire** group contains the **Wiring Tool** and **Debugging Tool**. Release Q to aim in the world.
+Press **Play** in the s&box editor. Hold **Q** and open **S&Wire** beside Tools. Use the first group for wiring, debugging and the pointer. Expand **How to use** for instructions. Release Q to aim in the world.
 
-1. Choose **Wire / Inputs → Wire Value**. Set **Value** to `2`, aim at a surface and left-click. Change **Value** to `3` in the same tool and place another chip beside it.
-2. Choose **Wire / Gates → Wire Math & Logic**, set **Operation** to **Add** and place a gate. Choose **Wire / Outputs → Wire Screen** and place a screen.
-3. Choose **Wire → Wiring Tool**. **Click the receiving input first.** Aim at the gate. The **Inputs** list appears to the left of the crosshair before you click. Use the mouse wheel or right-click to highlight `A`. Left-click the gate, then left-click the `2` chip. Its only output connects automatically.
+1. Choose **Input, Output → Value**. Set **Value** to `2`, aim at a surface and left-click. Change **Value** to `3` in the same tool and place another chip beside it.
+2. Choose **Chips, Gates → Gate**, set **Operation** to **Add** and place a gate. Choose **Visuals / Screens → Screen** and place a screen.
+3. Choose **S&Wire → Tools → Wiring Tool**. **Click the receiving input first.** Aim at the gate. The **Inputs** list appears to the left of the crosshair before you click. Use the mouse wheel or right-click to highlight `A`. Left-click the gate, then left-click the `2` chip. Its only output connects automatically.
 4. Select `B` on the gate, then click the `3` chip. Select `A` on the screen, then click the gate. The screen should read `5`.
-5. Switch back to **Wire Math & Logic**. Set **Operation** to **Multiply** and left-click the existing gate. The wires stay connected and the screen should read `6`.
+5. Switch back to **Wire Gate**. Set **Operation** to **Multiply** and left-click the existing gate. The wires stay connected and the screen should read `6`.
 
-For a ready-made circuit, choose **Wire / Examples → Wire Counting Board**. Place it on a flat surface. The green clock drives the light and counter. The red total should match the purple count.
+For a ready-made circuit, choose **Other → Counting Board**. Place it on a flat surface. The green clock drives the light and counter. The red total should match the purple count.
 
 ### Tool controls
 
@@ -54,7 +56,11 @@ Each input takes one source. Choosing a new compatible source replaces the previ
 
 ### Models and inspection
 
-Open **Q → Tools → Wire / Inputs → Wire Button**. Select a thumbnail above the button settings. The tabs group normal, small and classic buttons and switches. Scroll inside the grid to see more. Hover for names. The M, N and S badges mark Mini, Nano and Small variants. **Wire / Controls → Wire Dynamic Button**, chips and gates use the same inline grid.
+The **Devices** page adds 37 equipment models, including the Ranger, Grabber, Forcer, gyroscopes and speakers. Tools with a dedicated housing open on **Suggested**. Keypads, tablets, screens and the lever have their own working surfaces.
+
+Select one device in the context menu and expand **How to use**. Turn off **Show laser** to hide an aiming beam. Ray tools stop the beam at the hit point. Target Finder shows the centerline of its cone to the search radius. A linked constraint uses its marker instead of tracing.
+
+Open **Q → S&Wire → Input, Output → Button**. Select a thumbnail above the button settings. The tabs group normal, small and classic buttons and switches. Scroll inside the grid to see more. Hover for names. The M, N and S badges mark Mini, Nano and Small variants. **Input, Output → Dynamic Button**, chips and gates use the same inline grid.
 
 Release Q to preview the selected model at its actual size. To change only the model on an existing device, aim at it with the matching placement tool and press **Shift + R**. This preserves wire connections, settings and running programs.
 
@@ -62,7 +68,7 @@ Release Q to preview the selected model at its actual size. To change only the m
 
 The picker includes **120 buttons and switches**, **6 dynamic buttons** and **71 chips and gates**, including 18 Expression 2 variants. The thumbnails show the converted Wiremod models. Some models are small. The thumbnails are normalized for visibility and the placement preview shows the actual size. Use **Toggle** for a latching switch. Leave it off for a momentary button. Button sends binary `Pressed` and configurable `Out`. Dynamic Button also has on and off colors. Leave the label blank to show only the original artwork. A custom label draws over the face.
 
-Choose **Wire → Debugging Tool** or press **Shift + F** with the Wiring Tool. Aim at a chip to see its inputs on the left and outputs on the right. A dash means no wire supplies the input. Reference ports can show a linked object name. A short pulse can fall between HUD samples.
+Choose **S&Wire → Tools → Debugging Tool** or press **Shift + F** with the Wiring Tool. Aim at a chip to see its inputs on the left and outputs on the right. A dash means no wire supplies the input. Reference ports can show a linked object name. A short pulse can fall between HUD samples.
 
 - **Left-click** pins a live watch. Up to eight watches stay visible when you switch back to wiring.
 - **Right-click** removes the aimed device from the watch list. **R** clears all watches.
@@ -70,40 +76,49 @@ Choose **Wire → Debugging Tool** or press **Shift + F** with the Wiring Tool. 
 
 ## Devices
 
-Find each category under **Q → Tools → Wire / Category**. Tool names start with **Wire**. The **Entities** tab also retains prefab entries for direct spawning.
+Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categories](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/stools). S&Wire extensions use their closest functional group. The **Entities** tab also retains prefab entries for direct spawning.
 
 | Category | Devices |
 | --- | --- |
-| Inputs | Value, Switch, Key Input, Advanced Input, Button |
-| Gates | Math & Logic, AND, NOT, Function, Multi Gate, Range, If, Router, Seven Segment, Vector Gate, Vector Measure, Quadratic, Unit Converter |
-| Memory | Latch, Counter, RAM, Read Port, ROM, Address Bus, Write Port, Array Gate, Dupe Drive, Flash Drive, Extended Bus, Optical Disk, Optical Head |
-| Time | Timer, Clock, Delay |
-| Data | Vector, Radio, Text Gate, Data Store, Data Transferer, Satellite Dish, Data Rate, Data Port, Relay |
-| Sensors | GPS, Gyroscope, Speedometer, Locator, Waypoint, Trigger, Beacon Sensor, Ranger, Entity Probe, Water Sensor, Camera |
-| Outputs | Screen, Indicator, RGB Pixel, Text Screen, Digital Screen, Graphics Screen, Oscilloscope, Character LCD, Sound Emitter, Light, Lamp, Camera Monitor |
-| Physics | Vector Thruster, Weight, Freezer, Thruster, Hoverball, Wheel |
-| Computing | Numeric Expression, Expression 2 |
-| Connectors | Plug, Socket, Two-way Radio, Data Plug, Data Socket |
-| Detection | Entity Marker, Advanced Marker, Target Finder, Damage Detector, Friends List, Server Info |
-| Mechanics | Constraint Latch, Grabber, Motor, Clutch, Hydraulic, Fastener, Forcer, Buoyancy, Gimbal, Teleporter, Balloon Deployer, Prop Spawner |
-| Controls | Dynamic Button, Lever, Graphics Tablet, Interactive Panel, Keypad, Numpad, Numpad Output, User, Text Entry, Keyboard, Text Receiver, Dual Input, Value Bank |
-| Vehicles | Pod Controller, Eye Pod, Exit Point, Vehicle Controller, Camera Controller |
-| Effects | Colorer, Materializer, Painter, Trail, Holo Grid, Holo Emitter, FX Emitter, Signal Pop, Timed Pop, Spark Light |
-| Media | Console Screen, Display Switcher, HUD Indicator, Pointer Receiver |
-| Examples | Counting Board, Dial |
+| Chips, Gates | Clock, Counter, Delay, Expression 2, Gate, Latch, Timer, Vector |
+| Input, Output | Button, Dynamic Button, Friends List, Interactive Panel, Keypad, Lever, Switch, Value, Value Bank |
+| Input, Output/Data Transfer | Plug, Radio, Relay, Socket, Two-way Radio |
+| Input, Output/Keyboard Interaction | Advanced Input, Dual Input, Key Input, Keyboard, Numpad, Numpad Output, Text Entry, Text Receiver |
+| Input, Output/Mouse Interaction | Graphics Tablet |
+| Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, RAM, ROM, Read Port, Write Port |
+| Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Head, Satellite Dish |
+| Detection | Advanced Marker, Damage Detector, Entity Marker, Entity Probe, GPS, Gyroscope, Pointer Receiver, Ranger, Speedometer, Trigger, Water Sensor |
+| Detection/Beacon | Beacon Sensor, Locator, Target Finder, Waypoint |
+| Physics | Balloon Deployer, Clutch, Gimbal, Prop Spawner, Signal Pop, Spark Light, Teleporter, Timed Pop, Weight |
+| Physics/Constraints | Constraint Latch, Fastener, Freezer, Grabber, Hydraulic |
+| Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Thruster, Vector Thruster, Wheel |
+| Vehicle Control | Camera Controller, Exit Point, Eye Pod, Pod Controller, Vehicle Controller |
+| Visuals | Camera, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, Trail |
+| Visuals/Screens | Character LCD, Console Screen, Digital Screen, Graphics Screen, Oscilloscope, Screen, Text Screen |
+| Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
+| Visuals/Lights | Lamp, Light |
+| Visuals/Holographic | Holo Emitter, Holo Grid |
+| Other | Counting Board, Server Info, User |
+| Other/Sound | Sound Emitter |
 
 Camera, Camera Monitor, Light, Lamp, Thruster, Hoverball and Wheel use the installed Sandbox prefabs and their native controls. The original project template and test scene are unchanged.
 
 ### Wiring recipes
 
+Open **Chips, Gates → Gate**. Click a category to expand or collapse it, then select an operation. The checkmark shows the equipped gate. Click its name at the top to find it in the tree.
+
+Type a gate or category name into **Search gates**. Matching branches open automatically. Clear the search to restore your open categories. To edit a placed gate in place, choose an operation with the same socket layout.
+
+<img src="Docs/gate-tree.png" width="360" alt="Wire Gate tree with Logic expanded and XOR selected">
+
 - **Buttons and pulses.** Click Counter’s `Increment` and then Button’s `Pressed`. Click Seven Segment’s `Digit` and then Counter’s `Out`. Holding the button counts once. Select `Reset` and click another button. Key Input and Advanced Input accept creator or driver bindings.
 - **Signals over time.** Set Clock to **Sine**, **Min** to `-1`, **Max** to `1` and **Seconds** to `1`. Select Oscilloscope’s `Y` and then Clock’s `Out`. Enable **Sweep**, or turn it off and wire both axes for an XY plot. A positive `Hold` pauses acquisition.
-- **Selection.** On Multi Gate choose **Select** and set **Inputs** to the number of active sockets. Choice `1` selects A, `2` selects B and so on up to H. Router sends `Data` to the corresponding output according to `Path`. Use a separate input on a gate for each source you want to combine.
+- **Selection.** In Gate → Multi-input choose **Select** and set **Inputs** to the number of active sockets. Choice `1` selects A, `2` selects B and so on up to H. Router sends `Data` to the corresponding output according to `Path`. Use a separate input on a gate for each source you want to combine.
 - **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Position`. Select Screen’s `A`, then the sensor’s `Magnitude`. X, Y and Z are separate numeric outputs. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Its component output can feed Entity Probe.
 - **Wireless.** Set two radios belonging to one player to the same channel. Enable **Transmit** on one. Wire values into `InA` through `InD` on that unit and read `A` through `D` on the receiver. Use one transmitter per channel. A disconnected receiver searches twice per second.
-- **Text.** Set Text Gate to **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. The `Out` port carries a numeric result such as length. Text operations are capped at 256 characters and Text Screen shows up to 128.
+- **Text.** In Gate → Text choose **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. The `Out` port carries a numeric result such as length. Text operations are capped at 256 characters and Text Screen shows up to 128.
 - On Character LCD, pulse `Clk` with `CharAddress` from 0 to 31 and `Character` from 32 to 126.
-- In **Wire / Outputs → Wire Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
+- In **Visuals / Screens → Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
 - Digital Screen coordinates start at the top left. Set `PixelX` from 0 to width minus one, `PixelY` from 0 to height minus one and `PixelG` from 0 to 255. Pulse `Clk` to plot, `Flood` to fill or `Clear` to erase. Turn on **RGB** to use `PixelR`, `PixelG` and `PixelB` with 256 levels per channel. The screen uses point filtering to keep neighboring pixels distinct.
 - To light a single bar on Seven Segment, turn on **Manual** and connect `G` to a Switch. The middle bar lights when the switch is on. The other six bars have separate inputs `A` through `F`.
 
@@ -117,8 +132,10 @@ Trigger counts distinct physics object roots within a world-aligned box ten time
 
 ### Controls and messages
 
-- Press **Use** (default **E**) on a Dynamic Button. Hold Use and move across a Lever to change its value. Graphics Tablet reports normalized X and Y, with a separate `Use` signal while held. Interactive Panel has two switches above a slider.
-- Set a Keypad’s **Combination**, press the digits on its face and press `#` to confirm. Press `*` to clear. Wire a Counter to `Valid` or `Invalid` to count attempts. Numpad exposes each digit separately. Numpad Output drives a digit on the same creator’s Wire Numpads by channel.
+![Keypad and Numpad with pressed keys and LCD readouts, beside the hinged Lever](Docs/controls.png)
+
+- Press **Use** (default **E**) on a Dynamic Button. Grab the hinged Lever with the physics gun or hold Use and drag across its travel. Adjust Min Angle and Max Angle in degrees and Minimum and Maximum for the output levels. SetValue drives the handle. Graphics Tablet Width and Height are outside dimensions in world units. The surface reports normalized X and Y, with a separate `Use` signal while held. Interactive Panel has two switches above a slider.
+- Set a Keypad’s **Combination**, press the digits on its face and press `#` to confirm. Press `*` to clear. Wire a Counter to `Valid` or `Invalid` to count attempts. The LCD shows the typed digits and confirmation result. Numpad lights each active digit and shows the held keys on its LCD. Numpad Output drives a digit on the same creator’s Wire Numpads by channel.
 - Place Text Entry and Text Receiver with the same **Channel**. Select Text Screen’s `Source`, then Text Receiver’s `Message`. Use the entry and press Enter to submit. **Prefix** on the receiver filters submissions. Keyboard also publishes its live `String` and the most recent character code. These devices only read text entered in their own fields.
 - Dual Input sets independent levels for positive, negative and idle states. Value Bank supplies eight fixed numbers and a string from one chip. Its `Out` repeats `A`.
 
@@ -134,19 +151,24 @@ Place Pod Controller or Eye Pod on a chair or link `Seat` to its marker. Exit Po
 
 ### Media and effects
 
-- Select Holo Emitter’s `Pos` input and then a Pointer Receiver’s `Pos` output. Choose **Q → Tools → Wire → Wire Pointer**, match the channel and hold the primary button over the world. The receiver’s `Active` drops when updates stop. For a local coordinate system, link a Holo Grid to the emitter’s `Grid` and feed X, Y and Z instead.
+- Select Holo Emitter’s `Pos` input and then a Pointer Receiver’s `Pos` output. Choose **Q → S&Wire → Tools → Pointer**, match the channel and hold the primary button over the world. The receiver’s `Active` drops when updates stop. For a local coordinate system, link a Holo Grid to the emitter’s `Grid` and feed X, Y and Z instead.
 - Place Display Switcher on Camera Monitor. Link `A` and `B` to two Camera `Video` outputs. Connect `Select` to a Switch. Camera Controller can move a camera’s view and change its field of view while `Activated` is high.
-- Console Screen uses zero-based `CharX` and `CharY` coordinates on a 30 × 18 grid. Pulse `Clk` to write the code in `Char`. HUD Indicator displays `A` to its creator. Use a different **Slot** from 0 to 9 for each readout.
+- Console Screen uses zero-based `CharX` and `CharY` coordinates on a grid of 1–120 columns and 1–60 rows (default 30 × 18). Pulse `Clk` to write the code in `Char`. HUD Indicator displays `A` to its creator. Use a different **Slot** from 0 to 9 for each readout.
 - Use FX Emitter, Spark Light, Signal Pop or Timed Pop for cosmetic feedback. Painter marks a surface, Colorer reads or changes a prop’s tint, and Materializer selects a preset material.
 
 ### Display memory
 
-Select Read Port’s or Write Port’s `Memory` input, then the display’s `Memory` output. Both displays use row-major addresses starting at zero. Hold `Clk` low while changing the coordinate inputs, then pulse it to write one pixel or character. By default the clock starts high.
+Select Read Port’s or Write Port’s `Memory` input, then the display’s `Memory` output. Both displays store rows from top to bottom, with zero-based coordinates. Hold `Clk` low while changing the coordinate inputs, then pulse it to write one pixel or character. By default the clock starts high.
 
-**Console Screen** stores two cells per character. Write the character code at `2 × (30 × y + x)`, then its color at the next address. The last three decimal digits of `CharParam` set the foreground RGB levels from 0 to 9. The preceding three digits set the background. For example, `900` gives red text and `900999` gives white text on red.
+**Console Screen** grows wider with each column and taller with each row. At the same **Character size** (8–64, default 16), letters stay the same physical size on every grid. For example, going from 30 × 18 to 60 × 36 doubles both dimensions of the text area. Changing the grid clears the page, resets the viewport and hides the cursor. Changing only character size scales the text and the cells together and preserves the page.
+
+For any grid, write the character code at `2048 + 2 × (columns × y + x)`, then its color at the next address. Read the column count from `Screen[2023]`. Addresses 0–1999 still access the first 1,000 characters if present, so existing 30 × 18 programs work unchanged. Use the 2048 base for larger pages to avoid writing to control registers.
+
+The last three decimal digits of `CharParam` set the foreground RGB levels from 0 to 9. The preceding three digits set the background. For example, `900` gives red text and `900999` gives white text on red.
 
 | Console register | Behavior |
 | --- | --- |
+| 2022, 2023, 2024 | Read height divided by width of the lens, column count and row count |
 | 2031–2034 | Set the first and last column, then the first and last row of the viewport |
 | 2019 | Clear that viewport |
 | 2037, 2038 | Shift by columns or rows. Positive values move text right or up |
@@ -176,52 +198,23 @@ Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for R
 
 Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs. Hold `Eject` high to prevent pairing. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Two-way Radio exchanges four numeric lines in both directions without the distance check.
 
-Aim the glass side of a Data Transferer at a Data Store. The transferer reads the store into `Port0` through `Port7`. Hold `Send` high to write `In0` through `In7` back after each read. For direct transmission, aim at a second transferer. The receiving device presents the values on its eight output ports. You can also aim at a Satellite Dish whose `Receiver` input is linked to the receiving transferer’s `Memory` output.
+Plugs start loose. Attach the socket to a surface, match channels and bring the plug to the socket or release it inside the join radius. Pull it away and clear the join radius before reconnecting. Pulse Eject to push a seated plug out.
+
+Aim the face of a Data Transferer at a Data Store. The transferer reads the store into `Port0` through `Port7`. Hold `Send` high to write `In0` through `In7` back after each read. For direct transmission, aim at a second transferer. The receiving device presents the values on its eight output ports. You can also aim at a Satellite Dish whose `Receiver` input is linked to the receiving transferer’s `Memory` output.
 
 The ray samples roughly every 125 ms. **Default Zero** clears stale values after half a second. **Ignore Zero** keeps a previous value when a direct transmission contains zero. Data Rate measures input changes per second and can also sit between an addressed port and a memory endpoint to count transactions. Its `Out` repeats `Input`.
 
 ## Expression 2
 
-Select **Wire / Computing → Wire Expression 2**. Right-click to open the editor. The first tab adds A and B. Close it and left-click a surface to place the chip, then use the Wiring Tool. Right-click your chip to edit, inspect or upload a replacement. **Save** writes a local copy. **Upload** changes a running chip. The [language and API guide](Docs/Expression2.md) covers examples, limits and compatibility.
-
-## Numeric Expression
-
-Edit **Code** on **Wire Numeric Expression**. The four numeric inputs are `A B C D` and the outputs are `Out X Y Z`. With **Clocked** off, the program runs every host physics step. With it on, a pulse on `Clk` requests a run. Multiple pulses in one step coalesce. `Restart` or a code change discards the previous program state. `Fault` goes high on a compile error or instruction limit, and the chip shows the problem.
-
-Try the following with **Clocked** enabled. Set A to 3 and B to 1. The first pulse yields 7 and the next yields 13. Set B to 0 and pulse again to reset the sum.
-
-```text
-@inputs A B
-@outputs Out X
-@persist Acc
-if (B > 0) {
-    Acc += A
-} else {
-    Acc = 0
-}
-Out = Acc * 2 + sin(90)
-X = $A
-```
-
-- Numeric statements support `=`, `+=`, `-=`, `*=`, `/=`, postfix increment and decrement, arithmetic, comparisons, `!`, `&`, `|`, ternary expressions, `if`, `elseif`, `else` and `while`. Use braces for blocks and separate assignments with newlines. Comments start with `#`.
-- Use `@name`, `@inputs`, `@outputs` and `@persist`. Directives declare fixed sockets or numeric state. Variables start with an uppercase letter. Locals and outputs start at zero each run. `$A` gives the change since the previous run and `~A` tests whether A changed. `first()` is true on the first run. `tickInterval()` gives the physics step in seconds.
-- Available math includes `_PI`, `abs`, `round`, `floor`, `ceil`, `sqrt`, `exp`, `log`, `sign`, `min`, `max`, `mod`, `clamp`, `lerp`, degree-based `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2` and radian `sinr`, `cosr`, `tanr`.
-- The interpreter permits 2,048 source characters, 64 variables including ports, 16 nesting levels, 256 compiled instructions and 1,024 executed instructions per run. It cannot run arbitrary C# or Lua. General user functions, arrays, events, typed variables and the full E2 standard library are missing.
+Select **Chips, Gates → Expression 2**. Right-click to open the editor. The first tab adds A and B. Close it and left-click a surface to place the chip, then use the Wiring Tool. Right-click your chip to edit, inspect or upload a replacement. **Save** writes a local copy. **Upload** changes a running chip. The [language and API guide](Docs/Expression2.md) covers examples, limits and compatibility.
 
 ### Drawing on a Graphics Screen
 
-Spawn **Wire Dial** for a working example. Its Numeric Expression chip and Graphics Screen are linked in the prefab. For a separate chip, select the chip’s **EGP** input and then the screen’s **EGP** output. The reference lets the chip send drawing commands back to the screen. Wire the chip’s A input to a Value and change it to move the circle.
+1. Place **Visuals / Screens → Graphics Screen**.
+2. Open the **Expression 2** editor, select **Examples → Dial**, then close the editor and place the chip.
+3. With the **Wiring Tool**, select the chip’s `Display` input first, then the screen’s `EGP` output.
 
-```text
-@inputs A EGP:wirelink
-if (first()) {
-    EGP:egpClear()
-    EGP:egpBoxOutline(1, vec2(256,256), vec2(460,460))
-    EGP:egpCircle(2, vec2(256,256), vec2(30,30))
-    EGP:egpColor(2, vec(70,220,180))
-}
-EGP:egpPos(2, vec2(clamp(A,60,452),256))
-```
+The chip draws the face once when connected and redraws it if the screen is cleared. The hand turns clockwise every six seconds. The chip’s `Out` reports the angle in degrees. Edit the `60` in `OnTick` to change the speed, then click **Upload**.
 
 Graphics Screen retains 32 objects, numbered 1 through 32 and drawn in index order. Coordinates start at the upper left and span 512 units on each axis. The client draws a 256 × 256 texture. Changed frames publish at most ten times per second.
 
@@ -234,13 +227,13 @@ Graphics Screen retains 32 objects, numbered 1 through 32 and drawn in index ord
 | `egpPos`, `egpSize` | Index and a `vec2` position or size |
 | `egpRemove`, `egpClear` | Remove takes the object index. Clear takes no arguments. |
 
-The vector constructors above are literal argument forms for EGP calls. Each component may be a numeric expression. There is no general vector type in the interpreter.
+See the [Expression 2 API reference](Docs/Expression2-API.md) for additional graphics commands.
 
 ![The Dial example rendered by the s&box editor](Docs/dial.png)
 
 ## Development and verification
 
-[Assets/swire](Assets/swire) contains the editor-loaded `.csx` scripts, `.prefab` files, `.sent` spawn entries and metadata. No extra Lua installation or standalone game project is needed. Edit device behavior in the scripts. Change generated tool modes, presets, geometry and spawn descriptions in [Tools/build_devices.py](Tools/build_devices.py) before regenerating. Preserve each asset's `.meta` alongside its source. Compiled `*_c` files and `.sbox` are editor outputs.
+[Assets/swire](Assets/swire) contains the editor-loaded `.csx` scripts, `.prefab` files, `.sent` spawn entries and metadata. No extra Lua installation or standalone game project is needed. Edit device behavior in the scripts. Change generated tool modes, presets, geometry and spawn descriptions in [Tools/build_devices.py](Tools/build_devices.py) before regenerating. Preserve each asset's `.meta` alongside its source. Keep the imported compiled device resources and Digital Screen shader. The remaining compiled files and `.sbox` are editor outputs.
 
 The host evaluates signals on physics steps. Pulse handlers capture edges on delivery. Publishing on the next step prevents a circuit with feedback from recursing indefinitely. Device update order can introduce a step of latency per connection. Numeric logic gates treat positive values as high. A pulse input fires when its signal rises above 0.5. Chip labels sample values more slowly than wires, so use a counter to detect short pulses.
 
@@ -256,15 +249,15 @@ python3 Tools/build_devices.py
 # With S&Wire open in the editor and Play stopped, substitute the sbox install path
 python3 Tools/check.py --editor "/path/to/steamapps/common/sbox"
 
-# After Steam downloads the update, check the installed scripts and Digital Screen assets
+# After Steam downloads the update, check the installed scripts, models and screen assets
 python3 Tools/check.py --workshop "/path/to/steamapps/workshop/content/590830/3857630523"
 ```
 
-The Digital Screen uses [its own shader](Assets/shaders/swire_digital.shader). Include `shaders/swire_digital.shader_c` and `swire/outputs/digital_screen.vmat_c` in the Workshop upload. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge.
+The Digital Screen uses [its own shader](Assets/shaders/swire_digital.shader). Include `shaders/swire_digital.shader_c`, `swire/outputs/digital_screen.vmat_c` and the compiled assets under `models/wiremod` and `materials/wiremod` when packaging. Review the [asset credits and distribution notes](ThirdParty/Wiremod-models.md) before publishing. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge.
 
 The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. Open the editor, click the toolbar to move focus away from the code field, press Escape and check that movement and the spawn menu work. Then aim the Wiring Tool at a Wire Screen to check the input list.
 
-The file check verifies generated assets, placement tools, metadata IDs, internal references, script class names and the guide's catalog. The optional editor check writes a temporary script under `Assets`, reads its result from `logs/sbox-dev.log` and removes the script. It uses isolated scenes. It selects every placement tool, clones every prefab, advances the simulation, tests connections and device behavior, and runs both example programs from this guide. A Sandbox player and toolgun exercise simulated input actions against real scene traces. Wait for content compilation to finish before running it. If the editor has stale prefab paths, reopen the project and run it again.
+The file check verifies generated assets, placement tools, metadata IDs, internal references, script class names and the guide's catalog. The optional editor check writes a temporary script under `Assets`, reads its result from `logs/sbox-dev.log` and removes the script. It uses isolated scenes. It selects every placement tool, clones every prefab, advances the simulation, tests connections and device behavior, and runs the Dial example. A Sandbox player and toolgun exercise simulated input actions against real scene traces. Wait for content compilation to finish before running it. If the editor has stale prefab paths, reopen the project and run it again.
 
 The images above are editor renders. Tests exercise port visibility, placement, scene traces, simulated Use, the text submit handler and an empty buggy on a test floor. Manual menu selection, physical keyboard input, audio playback, multiple network clients, disk persistence across restarts and a published package still need separate testing.
 

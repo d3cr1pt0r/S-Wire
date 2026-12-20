@@ -2,7 +2,7 @@
   "Prefab": "swire/vehicles/vehicle.prefab",
   "Title": "Wire Vehicle Controller",
   "Description": "Mount on an empty buggy or wire its marker. Raise Engine to enable throttle, steering and handbrake.",
-  "Category": "Wire/Vehicles",
+  "Category": "Wire/Vehicle Control",
   "__references": [],
   "__version": 0
 }

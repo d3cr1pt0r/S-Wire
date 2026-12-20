@@ -2,7 +2,7 @@
   "Prefab": "swire/outputs/screen.prefab",
   "Title": "Wire Screen",
   "Description": "Display A and optionally B. Hold freezes the reading.",
-  "Category": "Wire/Outputs",
+  "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0
 }

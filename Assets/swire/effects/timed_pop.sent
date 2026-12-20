@@ -2,7 +2,7 @@
   "Prefab": "swire/effects/timed_pop.prefab",
   "Title": "Wire Timed Pop",
   "Description": "Cosmetic countdown with Start, Delay and Cancel. Out pulses when the effect plays.",
-  "Category": "Wire/Effects",
+  "Category": "Wire/Physics",
   "__references": [],
   "__version": 0
 }

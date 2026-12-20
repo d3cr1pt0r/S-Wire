@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/examples/dial.prefab",
-  "Title": "Wire Dial",
-  "Description": "An expression chip draws an animated dial. Inspect Code to edit it.",
-  "Category": "Wire/Examples",
-  "__references": [],
-  "__version": 0
-}

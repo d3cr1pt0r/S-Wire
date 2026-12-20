@@ -146,6 +146,11 @@ public sealed class SWSpawner : SWNumber
 [Icon( "memory" ), Title( "Wire Colorer" )]
 public sealed class SWColorer : SWNumber
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser;
+	protected override float AimRange => Length;
+
 	public override string DeviceName => "Colorer";
 	public float Fire { get; set; }
 	public float Red { get; set; } = 255f;
@@ -216,6 +221,11 @@ public enum SWSurface { Steel, Tiles, White, Glow, Restore }
 [Icon( "memory" ), Title( "Wire Materializer" )]
 public sealed class SWMaterial : SWNumber
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser;
+	protected override float AimRange => Length;
+
 	public override string DeviceName => "Materializer";
 	[Property, ClientEditable] public SWSurface Surface { get; set; }
 	public float Length { get; set; } = 128f;
@@ -254,6 +264,11 @@ public sealed class SWMaterial : SWNumber
 [Icon( "memory" ), Title( "Wire Painter" )]
 public sealed class SWPainter : SWNumber
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	protected override bool LaserEnabled => ShowLaser;
+	protected override float AimRange => Length;
+
 	public override string DeviceName => "Painter";
 	[Property, ClientEditable] public Color Ink { get; set; } = Color.White;
 	[Property, ClientEditable] public float Size { get; set; } = 4f;

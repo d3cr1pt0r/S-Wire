@@ -2,7 +2,7 @@
   "Prefab": "entities/hoverball/hoverball.prefab",
   "Title": "Wire Hoverball",
   "Description": "Wire Up and Down to change altitude. Pulse Toggle to switch hovering.",
-  "Category": "Wire/Physics",
+  "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0
 }
