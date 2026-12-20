@@ -133,16 +133,14 @@ public sealed class SWRouter : SWDevice
 }
 
 [Icon( "looks_one" ), Title( "Wire Seven Segment" )]
-public sealed class SWDecoder : SWRaster
+public sealed class SWDecoder : SWDevice
 {
-	protected override void OnHousingChanged( BoxCollider box )
-	{
-		if ( !Lens.IsValid() ) return;
-		var size = box.Scale;
-		Lens.GameObject.LocalPosition = Vector3.Up * size.z;
-		Lens.GameObject.LocalScale = new Vector3(size.x*0.8f,size.y*0.8f,0.12f)/50f;
-	}
+	public const int ZeroDigit = 63;
+	[Property, Hide] public ModelRenderer[] Bars { get; set; }
+	[Property, ClientEditable, Title( "On color" )] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
+	[Property, ClientEditable, Title( "Off color" )] public Color OffColor { get; set; } = new Color( 0.04f, 0.045f, 0.05f );
 	[Property, ClientEditable] public bool Manual { get; set; }
+	[Sync( SyncFlags.FromHost )] public int Lit { get; private set; } = ZeroDigit;
 	int _segments;
 	public float Digit { get; set; }
 	public float Clear { get; set; }
@@ -160,7 +158,7 @@ public sealed class SWDecoder : SWRaster
 		if ( Manual ) return _segments;
 		switch ( (int)(MathF.Abs( MathF.Floor( Digit ) ) % 10f) )
 		{
-			case 0: return 63;
+			case 0: return ZeroDigit;
 			case 1: return 6;
 			case 2: return 91;
 			case 3: return 79;
@@ -173,34 +171,77 @@ public sealed class SWDecoder : SWRaster
 		}
 		return 0;
 	}
-	int _lastMask = -1;
-	protected override void Step( float dt )
+
+	// Preview and older saves share the prefab's geometry and orientation.
+	public static ModelRenderer[] CopyBars( SWDecoder template, GameObject parent )
 	{
-		int mask = Mask();
-		Draw( mask );
-		if ( mask != _lastMask )
+		var bars = new ModelRenderer[7];
+		for ( int i = 0; i < bars.Length; i++ )
 		{
-			_lastMask = mask;
-			Fill( 0 );
-			Bar( mask, 1, 13, 1, 6, 2 );
-			Bar( mask, 2, 19, 2, 2, 5 );
-			Bar( mask, 4, 19, 9, 2, 5 );
-			Bar( mask, 8, 13, 13, 6, 2 );
-			Bar( mask, 16, 11, 9, 2, 5 );
-			Bar( mask, 32, 11, 2, 2, 5 );
-			Bar( mask, 64, 13, 7, 6, 2 );
+			var source = template.Bars[i];
+			var bar = new GameObject( true, source.GameObject.Name );
+			bar.Parent = parent;
+			bar.LocalTransform = source.GameObject.LocalTransform;
+			bars[i] = bar.AddComponent<ModelRenderer>();
+			bars[i].Model = source.Model;
 		}
-		base.Step( dt );
+		return bars;
 	}
-	void Bar( int mask, int bit, int x, int y, int width, int height )
+
+	void UpgradeChip( BoxCollider box )
 	{
-		for ( int i = x; i < x + width; i++ )
-			for ( int j = y; j < y + height; j++ )
-				Plot( i, j, (mask & bit) == 0 ? 1 : 15 );
+		DefaultHousing = 0;
+		var template = Sandbox.GameObject.GetPrefab( "swire/gates/decoder.prefab" )?.GetComponent<SWDecoder>( true );
+		if ( !template.IsValid() || template.Bars == null ) return;
+		box.Enabled = false;
+		foreach ( var child in GameObject.Children )
+			if ( child.Name == "Lens" || child.Name == "Case" || child.Name == "Stripe" || child.Name == "Glass" ) child.Enabled = false;
+		Bars = CopyBars( template, GameObject );
+		foreach ( var source in template.GetComponents<HullCollider>( true ) )
+		{
+			var hull = GameObject.AddComponent<HullCollider>();
+			hull.Points = new List<Vector3>( source.Points );
+			hull.Type = HullCollider.PrimitiveType.Points;
+		}
 	}
+
+	protected override void OnEnabled()
+	{
+		// Older saves contain a single board collider and a textured lens.
+		var box = GetComponent<BoxCollider>();
+		if ( Bars == null && box.IsValid() ) UpgradeChip( box );
+		base.OnEnabled();
+		_lastMask = -1;
+		RefreshBars();
+	}
+
+	public static void Paint( ModelRenderer[] bars, int mask, Color on, Color off )
+	{
+		if ( bars == null ) return;
+		for ( int i = 0; i < bars.Length; i++ )
+		{
+			var tint = (mask & (1 << i)) != 0 ? on : off;
+			if ( bars[i].IsValid() && bars[i].Tint != tint ) bars[i].Tint = tint;
+		}
+	}
+
+	int _lastMask;
+	Color _lastOn;
+	Color _lastOff;
+	void RefreshBars()
+	{
+		if ( _lastMask == Lit && _lastOn == Ink && _lastOff == OffColor ) return;
+		_lastMask = Lit;
+		_lastOn = Ink;
+		_lastOff = OffColor;
+		Paint( Bars, Lit, Ink, OffColor );
+	}
+	protected override void OnUpdate() { RefreshBars(); }
+	protected override void Step( float dt ) { Draw( Mask() ); }
 	protected override void ReleaseOutputs() { Draw( 0 ); }
 	void Draw( int mask )
 	{
+		Lit = mask;
 		Send( A, (mask >> 0) & 1 );
 		Send( B, (mask >> 1) & 1 );
 		Send( C, (mask >> 2) & 1 );

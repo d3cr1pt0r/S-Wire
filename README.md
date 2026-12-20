@@ -122,7 +122,9 @@ Type a gate or category name into **Search gates**. Matching branches open autom
 - On Character LCD, pulse `Clk` with `CharAddress` from 0 to 31 and `Character` from 32 to 126.
 - In **Visuals / Screens → Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
 - Digital Screen coordinates start at the top left. Set `PixelX` from 0 to width minus one, `PixelY` from 0 to height minus one and `PixelG` from 0 to 255. Pulse `Clk` to plot, `Flood` to fill or `Clear` to erase. Turn on **RGB** to use `PixelR`, `PixelG` and `PixelB` with 256 levels per channel. The screen uses point filtering to keep neighboring pixels distinct.
-- To light a single bar on Seven Segment, turn on **Manual** and connect `G` to a Switch. The middle bar lights when the switch is on. The other six bars have separate inputs `A` through `F`.
+- **Seven Segment** places seven physical bars that move together. Aim at any bar to wire the indicator. Connect `Digit` to show the last digit, or turn on **Manual** to drive the bars separately. Inputs `A` through `F` run clockwise from the top. Connect `G` to a Switch to light the middle bar. A positive `Clear` turns all seven off. Set **On color** and **Off color** in the tool.
+
+![Four Seven Segment indicators showing 0, 2, 4 and 8 in the editor](Docs/seven-segment.png)
 
 ![Oscilloscope rendering a sampled sine wave in the editor](Docs/oscilloscope.png)
 

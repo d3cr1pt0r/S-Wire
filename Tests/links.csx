@@ -133,7 +133,7 @@ void CheckLinks( SWChecks t )
 			t.Near( data.Read( 3f ), 9f, "addressed input" );
 			t.Near( weight.Body.Mass, 17f, "mass assignment" );
 			t.Check( thruster.Body.Velocity.x > 0f, "thrust" );
-			t.Check( decoder.Frame[237] == 'P' && decoder.Mask() == 127, "display eight" );
+			t.Check( decoder.Lit == 127 && decoder.Bars.All( bar => bar.Tint == decoder.Ink ), "display eight" );
 			decoder.Clear = 1f;
 			t.Check( inverter.A == 0f || inverter.A == 1f, "feedback remained finite" );
 			freezer.Freeze( 1f );
@@ -173,7 +173,7 @@ void CheckLinks( SWChecks t )
 			t.Near( reader.Reading, 0f, "disconnect memory" );
 			t.Near( vec.Sample.z, 0f, "disconnect vector" );
 			t.Check( message.Content == message.Message, "text fallback" );
-			t.Check( decoder.Frame[237] != 'P' && decoder.Mask() == 0, "blank digit" );
+			t.Check( decoder.Lit == 0 && decoder.Bars.All( bar => bar.Tint == decoder.OffColor ), "blank digit" );
 			t.Check( digital.FramePixel( 131 ) == 16777215 && digital.FramePixel( 132 ) == 0, "addressed pixel" );
 			t.Check( lcd.Lines[17] == 'A', "LCD second row" );
 			digital.Clear();

@@ -149,7 +149,7 @@ public static class SWCatalog
 		if ( device is SWRange ) return "Connect Value, Min and Max. Clamp returns a limited value. Inclusive and Exclusive return 1 for a match.";
 		if ( device is SWIf ) return "Select IfTrue or IfFalse using Condition.";
 		if ( device is SWRouter ) return "Route Data to outputs A through H using Path 1 through 8.";
-		if ( device is SWDecoder ) return "Display the last digit, or turn on Manual to light segments A through G individually.";
+		if ( device is SWDecoder ) return "Place seven physical bars. Wire Digit for a number or enable Manual to drive A through G. Clear turns every bar off.";
 		if ( device is SWLatch ) return "Pulse Clk to sample Data or toggle between two levels. Transparent follows Data while Clk is high. Toggle While needs a positive While.";
 		if ( device is SWCounter ) return "Count rising edges up or down. Connect Clk to sample the direction on each clock pulse. Reset clears the count.";
 		if ( device is SWRam ) return "Write Data at AddrWrite while Clk is positive. Read AddrRead. Cell numbering starts at zero.";

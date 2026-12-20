@@ -57,6 +57,7 @@ def check_model_sources():
     if set(folder.glob("*.vmdl")) != models:
         raise ValueError("Wiremod model files differ from picker IDs")
     sources = set(models)
+    sources.update({WIRE / "gates/segment.vmdl", WIRE / "gates/segment.obj"})
     for model in models:
         refs = re.findall(r'(?:filename|to) = "(wiremodels/[^"]+)"', model.read_text())
         if len(refs) < 2:
@@ -95,7 +96,7 @@ def check_workshop(item):
         if path.suffix in {".vmdl", ".vmat"}:
             compiled = item / (str(path.relative_to(ASSETS)) + "_c")
             if not compiled.is_file() or not compiled.stat().st_size:
-                raise ValueError(f"Missing Wiremod asset in Workshop item: {compiled}")
+                raise ValueError(f"Missing model or material in Workshop item: {compiled}")
     for name, data in resources(ASSETS):
         if (item / name).read_bytes() != data:
             raise ValueError(f"Workshop device asset differs: {name}")
@@ -221,6 +222,7 @@ if ( !Game.IsPlaying )
     CheckBreen( t );
     CheckGraphics( t );
     CheckLinks( t );
+    CheckSevenSegment( t );
     CheckConsoleScreen( t );
     CheckDigitalScreen( t );
     CheckGuide( t );

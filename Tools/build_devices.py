@@ -31,7 +31,7 @@ DEVICES = [
     ("range", "SWRange", "Range", "Gates", "Connect Value, Min and Max. Clamp returns a limited value. Inclusive and Exclusive return 1 for a match."),
     ("if", "SWIf", "If", "Gates", "Select IfTrue or IfFalse using Condition."),
     ("router", "SWRouter", "Router", "Gates", "Route Data to outputs A through H using Path 1 through 8."),
-    ("decoder", "SWDecoder", "Seven Segment", "Gates", "Display the last digit, or turn on Manual to light segments A through G individually."),
+    ("decoder", "SWDecoder", "Seven Segment", "Gates", "Place seven physical bars. Wire Digit for a number or enable Manual to drive A through G. Clear turns every bar off."),
     ("latch", "SWLatch", "Latch", "Memory", "Pulse Clk to sample Data or toggle between two levels. Transparent follows Data while Clk is high. Toggle While needs a positive While."),
     ("counter", "SWCounter", "Counter", "Memory", "Count rising edges up or down. Connect Clk to sample the direction on each clock pulse. Reset clears the count."),
     ("ram", "SWRam", "RAM", "Memory", "Write Data at AddrWrite while Clk is positive. Read AddrRead. Cell numbering starts at zero."),
@@ -238,8 +238,8 @@ def obj(key, name, pos="0,0,0", scale="1,1,1"):
                 NetworkMode=2, NetworkFlags=0, NetworkOrphaned=0, NetworkTransmit=True,
                 OwnerTransfer=1, Components=[], Children=[])
 
-def add(go, kind, *, enabled=True, **settings):
-    ident = uid(go["__guid"] + "/" + kind)
+def add(go, kind, *, enabled=True, suffix="", **settings):
+    ident = uid(go["__guid"] + "/" + kind + suffix)
     go["Components"].append(dict(__type=kind, __guid=ident, __enabled=enabled, Flags=0, **settings))
     return dict(_type="component", component_id=ident, go=go["__guid"], component_type=kind.split(".")[-1])
 
@@ -251,6 +251,8 @@ def box(go, name, pos, dimensions, tint, material="materials/dev/primary_white.v
                MaterialOverride=material, Tint=tint)
 
 def module_depth(kind):
+    if kind == "SWDecoder":
+        return 22
     if kind in ("SWKeypad", "SWNumpad"):
         return 20
     if kind == "SWLever":
@@ -261,7 +263,7 @@ def module_depth(kind):
 
 def housing(key, category):
     if key.startswith("demo") or key in {"screen", "text_screen", "lcd", "digital", "graphics", "scope",
-            "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "numpad"}:
+            "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "numpad", "decoder"}:
         return 0
     # Prefer dedicated housings, retaining the original board families for arithmetic and storage.
     defaults = {
@@ -276,7 +278,7 @@ def housing(key, category):
         326: "pixel", 328: "indicator", 332: "plug dataplug", 333: "socket datasocket",
         334: "emarker marker_list damage_detector exit_point weight", 335: "spawner teleporter hologrid",
         336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle cam",
-        3: "timer clock delay", 5: "vector text", 43: "gate function range multi if measure vector_gate units decoder",
+        3: "timer clock delay", 5: "vector text", 43: "gate function range multi if measure vector_gate units",
     }
     for model, keys in defaults.items():
         if key in keys.split():
@@ -328,6 +330,31 @@ def lever(go):
     return go, add(go, "SWLever", Handle=handle)
 
 
+def seven_segment(go):
+    # Keep the hulls on the device so every bar selects the same wiring and rigid body.
+    # The OBJ importer maps file XYZ to model ZXY.
+    vertices = []
+    for line in (OUT / "gates/segment.obj").read_text().splitlines():
+        if line.startswith("v "):
+            y, z, x = map(float, line.split()[1:])
+            vertices.append((x, y, z))
+    bars = []
+    # Local +X is up the digit, -Y is the viewer's right.
+    for name, x, y in (("A", 10, 0), ("B", 5, -5), ("C", -5, -5), ("D", -10, 0),
+                       ("E", -5, 5), ("F", 5, 5), ("G", 0, 0)):
+        child = obj("decoder/" + name, name, f"{x},{y},0")
+        points = vertices
+        if y:
+            child["Rotation"] = "0,0,0.70710678,0.70710678"
+            points = [(-v, u, z) for u, v, z in vertices]
+        go["Children"].append(child)
+        bars.append(add(child, "Sandbox.ModelRenderer", Model="swire/gates/segment.vmdl",
+                        Tint="0.1,0.95,0.65,1" if name != "G" else "0.04,0.045,0.05,1"))
+        add(go, "Sandbox.HullCollider", suffix="/" + name, Type="Points",
+            Points=[f"{x+u:g},{y+v:g},{z:g}" for u, v, z in points])
+    return go, add(go, "SWDecoder", Bars=bars)
+
+
 def module(key, kind, name, category, settings=None):
     go = obj(key, "Wire " + name)
     color = PALETTE[category]
@@ -338,9 +365,11 @@ def module(key, kind, name, category, settings=None):
         return key_surface(go, kind)
     if kind == "SWLever":
         return lever(go)
+    if kind == "SWDecoder":
+        return seven_segment(go)
     if model:
         config["DefaultHousing"] = model
-        if kind not in ("SWButton", "SWDynamicButton", "SWDecoder"):
+        if kind not in ("SWButton", "SWDynamicButton"):
             return go, add(go, kind, **config)
     else:
         case = box(go, "Case", "0,0,1.3", (depth,20,2.6), "0.036,0.047,0.07,1")
@@ -353,7 +382,7 @@ def module(key, kind, name, category, settings=None):
         config.update(Case=case, Stripe=stripe)
         config["Lens"] = box(go, "Lens", "0.6,0,2.7", (18.5,10.4,0.3), "1,1,1,1", emissive)
         go["Children"][-1]["Rotation"] = "0,0,-0.70710678,0.70710678"
-    elif kind in ("SWIndicator", "SWPixel", "SWDigital", "SWScope", "SWDecoder", "SWGraphics"):
+    elif kind in ("SWIndicator", "SWPixel", "SWDigital", "SWScope", "SWGraphics"):
         if kind == "SWDigital":
             config.update(Case=case, Stripe=stripe)
             emissive = "swire/outputs/digital_screen.vmat"
@@ -374,7 +403,8 @@ def module(key, kind, name, category, settings=None):
 
 def save(key, root, width=20, depth=14):
     height = 3.1 if key in ("keypad", "numpad") else 2.1 if key == "lever" else 2.9
-    add(root, "Sandbox.BoxCollider", Center=f"0,0,{height/2:g}", Scale=f"{depth},{width},{height:g}")
+    if key != "decoder":
+        add(root, "Sandbox.BoxCollider", Center=f"0,0,{height/2:g}", Scale=f"{depth},{width},{height:g}")
     add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride=4)
     root["__variables"] = []
     write(key + ".prefab", dict(RootObject=root, ResourceVersion=2, ShowInMenu=False,
@@ -443,6 +473,8 @@ def build_tools():
         lines = groups.setdefault(category, ["// Generated by Tools/build_devices.py. Edit chip settings in the device scripts."])
         depth = f"{module_depth(kind)}f"
         span = "14f" if kind in ("SWKeypad", "SWNumpad") else "18f" if kind == "SWLever" else "20f"
+        if kind == "SWDecoder":
+            span = "12f"
         if kind == "SWTablet":
             depth, span = "SWTablet.Size( Width, Height ).x", "SWTablet.Size( Width, Height ).y"
         if kind == "SWDigital":
@@ -451,7 +483,8 @@ def build_tools():
         if kind == "SWConsole":
             depth = "SWConsole.Footprint( Columns, Rows, FontSize ).x"
             span = "SWConsole.Footprint( Columns, Rows, FontSize ).y"
-        lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "memory" )]',
+        icon = "looks_one" if kind == "SWDecoder" else "memory"
+        lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "{icon}" )]',
                       f'public sealed class {cls} : SWPlacement', '{',
                       f'\tpublic override string AssetPath => "{prefab}";',
                       f'\tpublic override string ToolId => "{cls}";',

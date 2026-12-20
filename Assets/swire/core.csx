@@ -19,7 +19,7 @@ public class SWDevice : Component
 	void UpgradeCase()
 	{
 		var box = GetComponent<BoxCollider>();
-		if ( !box.IsValid() || box.Scale.x != 14 || !Display.IsValid() && !(this is SWDecoder) ) return;
+		if ( !box.IsValid() || box.Scale.x != 14 || !Display.IsValid() ) return;
 		if ( this is SWScreen || this is SWLcd || this is SWTextScreen || this is SWTyping || this is SWInteractive && !(this is SWButtonBase) ) return;
 		DefaultHousing = this is SWDynamicButton ? 250 : this is SWButton ? 136 : this is SW2Chip ? 54 :
 			this is SWGate ? 43 : this is SWValue ? 70 : this is SWRelay ? 71 : 42;

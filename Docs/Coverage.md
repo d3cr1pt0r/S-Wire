@@ -16,7 +16,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 
 | Upstream file stem | Status | Available behavior or gap |
 | --- | --- | --- |
-| `7seg` | Partial | Seven Segment displays a digit or takes separate A through G levels in Manual mode. Clear blanks all seven. |
+| `7seg` | Partial | Seven beveled bars have separate collision shapes and share one rigid body. Choose on and off colors, wire Digit or drive A through G in Manual mode. Clear blanks all seven. |
 | `addressbus` | Partial | Address Bus maps four memory banks with per-bank offsets. Overlaps read the first bank and write to all matches. Only endpoints can occupy banks. |
 | `adv_emarker` | Partial | Up to 128 distinct marked objects, an indexed entity, ten numbered outputs, the full list and add, remove and clear controls. |
 | `adv_input` | Partial | Advanced Input ramps from the start value between limits using two bindings or Direction. Supports toggle and reset. |

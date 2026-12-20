@@ -38,6 +38,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	protected string ModelHint => DefaultHousing == 0 ? "" : "   ·   Shift + R apply model";
 	SWModel _preview;
 	int _previewId;
+	GameObject _digit;
+	ModelRenderer[] _bars;
 	public void BuildSettingsSheet( Sandbox.UI.Panel body )
 	{
 		if ( DefaultHousing != 0 )
@@ -55,6 +57,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		_ghost.Clear();
 		if ( _preview != null ) _preview.Destroy();
 		_preview = null;
+		if ( _digit.IsValid() ) _digit.Destroy();
+		_digit = null;
+		_bars = null;
 	}
 	protected bool ApplySelectedModel()
 	{
@@ -97,6 +102,21 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	public void Preview( GameObject hit, Transform tx )
 	{
+		if ( this is SWPlaceDecoder decoder )
+		{
+			if ( !_digit.IsValid() )
+			{
+				var template = Sandbox.GameObject.GetPrefab( AssetPath )?.GetComponent<SWDecoder>( true );
+				if ( !template.IsValid() || template.Bars == null ) return;
+				_digit = new GameObject( true, "Wire segment preview" );
+				_digit.NetworkMode = NetworkMode.Never;
+				_digit.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
+				_bars = SWDecoder.CopyBars( template, _digit );
+			}
+			_digit.WorldTransform = tx;
+			SWDecoder.Paint( _bars, decoder.Manual ? 0 : SWDecoder.ZeroDigit, decoder.Ink, decoder.OffColor );
+			return;
+		}
 		if ( ModelId != 0 )
 		{
 			if ( _preview == null || _previewId != ModelId )

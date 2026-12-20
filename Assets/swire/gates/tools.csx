@@ -111,17 +111,17 @@ public sealed class SWPlaceRouter : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Seven Segment" ), Group( "Wire / Visuals/Indicators" ), Icon( "memory" )]
+[Title( "Wire Seven Segment" ), Group( "Wire / Visuals/Indicators" ), Icon( "looks_one" )]
 public sealed class SWPlaceDecoder : SWPlacement
 {
 	public override string AssetPath => "swire/gates/decoder.prefab";
 	public override string ToolId => "SWPlaceDecoder";
-	public override string Description => "Display the last digit, or turn on Manual to light segments A through G individually.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 43;
+	public override string Description => "Place seven physical bars. Wire Digit for a number or enable Manual to drive A through G. Clear turns every bar off.";
+	public override float Depth => 22f;
+	public override float Span => 12f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
+	[Property, Title( "On color" )] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
+	[Property, Title( "Off color" )] public Color OffColor { get; set; } = new Color( 0.04f, 0.045f, 0.05f );
 	[Property] public bool Manual { get; set; }
 	public override string Settings() => WriteConfiguration<SWDecoder>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDecoder>();

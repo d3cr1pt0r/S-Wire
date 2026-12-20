@@ -16,25 +16,243 @@
     "OwnerTransfer": 1,
     "Components": [
       {
+        "__type": "Sandbox.HullCollider",
+        "__guid": "c305c40b-d1fa-59e8-8059-09385f86eb93",
+        "__enabled": true,
+        "Flags": 0,
+        "Type": "Points",
+        "Points": [
+          "10,-4.85,0",
+          "11,-3.85,0",
+          "11,3.85,0",
+          "10,4.85,0",
+          "9,3.85,0",
+          "9,-3.85,0",
+          "10,-4.85,0.75",
+          "11,-3.85,0.75",
+          "11,3.85,0.75",
+          "10,4.85,0.75",
+          "9,3.85,0.75",
+          "9,-3.85,0.75",
+          "10,-4.61,1",
+          "10.83,-3.78,1",
+          "10.83,3.78,1",
+          "10,4.61,1",
+          "9.17,3.78,1",
+          "9.17,-3.78,1"
+        ]
+      },
+      {
+        "__type": "Sandbox.HullCollider",
+        "__guid": "494c095f-066e-5549-8546-3785c362e434",
+        "__enabled": true,
+        "Flags": 0,
+        "Type": "Points",
+        "Points": [
+          "9.85,-5,0",
+          "8.85,-4,0",
+          "1.15,-4,0",
+          "0.15,-5,0",
+          "1.15,-6,0",
+          "8.85,-6,0",
+          "9.85,-5,0.75",
+          "8.85,-4,0.75",
+          "1.15,-4,0.75",
+          "0.15,-5,0.75",
+          "1.15,-6,0.75",
+          "8.85,-6,0.75",
+          "9.61,-5,1",
+          "8.78,-4.17,1",
+          "1.22,-4.17,1",
+          "0.39,-5,1",
+          "1.22,-5.83,1",
+          "8.78,-5.83,1"
+        ]
+      },
+      {
+        "__type": "Sandbox.HullCollider",
+        "__guid": "eb4bd510-a01f-53e4-b174-38c77c725467",
+        "__enabled": true,
+        "Flags": 0,
+        "Type": "Points",
+        "Points": [
+          "-0.15,-5,0",
+          "-1.15,-4,0",
+          "-8.85,-4,0",
+          "-9.85,-5,0",
+          "-8.85,-6,0",
+          "-1.15,-6,0",
+          "-0.15,-5,0.75",
+          "-1.15,-4,0.75",
+          "-8.85,-4,0.75",
+          "-9.85,-5,0.75",
+          "-8.85,-6,0.75",
+          "-1.15,-6,0.75",
+          "-0.39,-5,1",
+          "-1.22,-4.17,1",
+          "-8.78,-4.17,1",
+          "-9.61,-5,1",
+          "-8.78,-5.83,1",
+          "-1.22,-5.83,1"
+        ]
+      },
+      {
+        "__type": "Sandbox.HullCollider",
+        "__guid": "085c1e0c-4947-5b1c-a543-e54eb2352f02",
+        "__enabled": true,
+        "Flags": 0,
+        "Type": "Points",
+        "Points": [
+          "-10,-4.85,0",
+          "-9,-3.85,0",
+          "-9,3.85,0",
+          "-10,4.85,0",
+          "-11,3.85,0",
+          "-11,-3.85,0",
+          "-10,-4.85,0.75",
+          "-9,-3.85,0.75",
+          "-9,3.85,0.75",
+          "-10,4.85,0.75",
+          "-11,3.85,0.75",
+          "-11,-3.85,0.75",
+          "-10,-4.61,1",
+          "-9.17,-3.78,1",
+          "-9.17,3.78,1",
+          "-10,4.61,1",
+          "-10.83,3.78,1",
+          "-10.83,-3.78,1"
+        ]
+      },
+      {
+        "__type": "Sandbox.HullCollider",
+        "__guid": "e95f7237-0a52-5831-9d74-6e6a2fe0295d",
+        "__enabled": true,
+        "Flags": 0,
+        "Type": "Points",
+        "Points": [
+          "-0.15,5,0",
+          "-1.15,6,0",
+          "-8.85,6,0",
+          "-9.85,5,0",
+          "-8.85,4,0",
+          "-1.15,4,0",
+          "-0.15,5,0.75",
+          "-1.15,6,0.75",
+          "-8.85,6,0.75",
+          "-9.85,5,0.75",
+          "-8.85,4,0.75",
+          "-1.15,4,0.75",
+          "-0.39,5,1",
+          "-1.22,5.83,1",
+          "-8.78,5.83,1",
+          "-9.61,5,1",
+          "-8.78,4.17,1",
+          "-1.22,4.17,1"
+        ]
+      },
+      {
+        "__type": "Sandbox.HullCollider",
+        "__guid": "c09d52c2-6c37-56f6-b772-31bc293e7f0a",
+        "__enabled": true,
+        "Flags": 0,
+        "Type": "Points",
+        "Points": [
+          "9.85,5,0",
+          "8.85,6,0",
+          "1.15,6,0",
+          "0.15,5,0",
+          "1.15,4,0",
+          "8.85,4,0",
+          "9.85,5,0.75",
+          "8.85,6,0.75",
+          "1.15,6,0.75",
+          "0.15,5,0.75",
+          "1.15,4,0.75",
+          "8.85,4,0.75",
+          "9.61,5,1",
+          "8.78,5.83,1",
+          "1.22,5.83,1",
+          "0.39,5,1",
+          "1.22,4.17,1",
+          "8.78,4.17,1"
+        ]
+      },
+      {
+        "__type": "Sandbox.HullCollider",
+        "__guid": "dc695cc7-7acd-58d2-8909-6dff73fd1fb1",
+        "__enabled": true,
+        "Flags": 0,
+        "Type": "Points",
+        "Points": [
+          "0,-4.85,0",
+          "1,-3.85,0",
+          "1,3.85,0",
+          "0,4.85,0",
+          "-1,3.85,0",
+          "-1,-3.85,0",
+          "0,-4.85,0.75",
+          "1,-3.85,0.75",
+          "1,3.85,0.75",
+          "0,4.85,0.75",
+          "-1,3.85,0.75",
+          "-1,-3.85,0.75",
+          "0,-4.61,1",
+          "0.83,-3.78,1",
+          "0.83,3.78,1",
+          "0,4.61,1",
+          "-0.83,3.78,1",
+          "-0.83,-3.78,1"
+        ]
+      },
+      {
         "__type": "SWDecoder",
         "__guid": "1f49bd9d-9d65-51cc-b724-bfe4d1337817",
         "__enabled": true,
         "Flags": 0,
-        "DefaultHousing": 43,
-        "Lens": {
-          "_type": "component",
-          "component_id": "48a6fb2d-a042-5673-8551-31ccbd4f6245",
-          "go": "1101affb-504e-5477-b9be-5fda60e3d5a0",
-          "component_type": "ModelRenderer"
-        }
-      },
-      {
-        "__type": "Sandbox.BoxCollider",
-        "__guid": "ca44752a-cf61-571d-bbc7-bebbc2fd245e",
-        "__enabled": true,
-        "Flags": 0,
-        "Center": "0,0,1.45",
-        "Scale": "14,20,2.9"
+        "Bars": [
+          {
+            "_type": "component",
+            "component_id": "b784c4d9-be2f-5594-b2ba-64c09631ee69",
+            "go": "4063307e-84cb-5ff4-b034-20f99f676503",
+            "component_type": "ModelRenderer"
+          },
+          {
+            "_type": "component",
+            "component_id": "cb8d2da0-8cca-5258-9431-d4e005f28cff",
+            "go": "5eaa79af-9338-5f6b-a0db-7926767e62dd",
+            "component_type": "ModelRenderer"
+          },
+          {
+            "_type": "component",
+            "component_id": "f9408cbb-4475-5ec8-85c1-9ef542665fa1",
+            "go": "2060284d-0548-521d-90b4-769b347fcf9a",
+            "component_type": "ModelRenderer"
+          },
+          {
+            "_type": "component",
+            "component_id": "b64e5e8d-0355-555b-a4ff-12013f0327e3",
+            "go": "0af4cf1a-d454-52a9-9f1e-5109417e3c6e",
+            "component_type": "ModelRenderer"
+          },
+          {
+            "_type": "component",
+            "component_id": "a8aa4e4a-2a8a-55d6-af96-1bf747847bac",
+            "go": "89985f95-573b-5d06-b53d-b33b2aeaa707",
+            "component_type": "ModelRenderer"
+          },
+          {
+            "_type": "component",
+            "component_id": "fa4d4050-11a6-534a-a57c-4f348fcfe714",
+            "go": "76525066-24b6-51c4-9aa0-b7866d913c18",
+            "component_type": "ModelRenderer"
+          },
+          {
+            "_type": "component",
+            "component_id": "67423e4a-8603-51a1-9dbd-a12045daaa01",
+            "go": "a5a62e7b-b1aa-58b7-a4a0-d7363b552529",
+            "component_type": "ModelRenderer"
+          }
+        ]
       },
       {
         "__type": "Sandbox.Rigidbody",
@@ -48,13 +266,13 @@
     ],
     "Children": [
       {
-        "__guid": "1101affb-504e-5477-b9be-5fda60e3d5a0",
+        "__guid": "4063307e-84cb-5ff4-b034-20f99f676503",
         "__version": 2,
         "Flags": 0,
-        "Name": "Lens",
-        "Position": "0.6,0,2.7",
+        "Name": "A",
+        "Position": "10,0,0",
         "Rotation": "0,0,0,1",
-        "Scale": "0.208,0.37,0.006",
+        "Scale": "1,1,1",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -65,12 +283,173 @@
         "Components": [
           {
             "__type": "Sandbox.ModelRenderer",
-            "__guid": "48a6fb2d-a042-5673-8551-31ccbd4f6245",
+            "__guid": "b784c4d9-be2f-5594-b2ba-64c09631ee69",
             "__enabled": true,
             "Flags": 0,
-            "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white_emissive.vmat",
-            "Tint": "0.1,0.16,0.18,1"
+            "Model": "swire/gates/segment.vmdl",
+            "Tint": "0.1,0.95,0.65,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "5eaa79af-9338-5f6b-a0db-7926767e62dd",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "B",
+        "Position": "5,-5,0",
+        "Rotation": "0,0,0.70710678,0.70710678",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "cb8d2da0-8cca-5258-9431-d4e005f28cff",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "swire/gates/segment.vmdl",
+            "Tint": "0.1,0.95,0.65,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "2060284d-0548-521d-90b4-769b347fcf9a",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "C",
+        "Position": "-5,-5,0",
+        "Rotation": "0,0,0.70710678,0.70710678",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "f9408cbb-4475-5ec8-85c1-9ef542665fa1",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "swire/gates/segment.vmdl",
+            "Tint": "0.1,0.95,0.65,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "0af4cf1a-d454-52a9-9f1e-5109417e3c6e",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "D",
+        "Position": "-10,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "b64e5e8d-0355-555b-a4ff-12013f0327e3",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "swire/gates/segment.vmdl",
+            "Tint": "0.1,0.95,0.65,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "89985f95-573b-5d06-b53d-b33b2aeaa707",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "E",
+        "Position": "-5,5,0",
+        "Rotation": "0,0,0.70710678,0.70710678",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "a8aa4e4a-2a8a-55d6-af96-1bf747847bac",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "swire/gates/segment.vmdl",
+            "Tint": "0.1,0.95,0.65,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "76525066-24b6-51c4-9aa0-b7866d913c18",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "F",
+        "Position": "5,5,0",
+        "Rotation": "0,0,0.70710678,0.70710678",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "fa4d4050-11a6-534a-a57c-4f348fcfe714",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "swire/gates/segment.vmdl",
+            "Tint": "0.1,0.95,0.65,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "a5a62e7b-b1aa-58b7-a4a0-d7363b552529",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "G",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "67423e4a-8603-51a1-9dbd-a12045daaa01",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "swire/gates/segment.vmdl",
+            "Tint": "0.04,0.045,0.05,1"
           }
         ],
         "Children": []
