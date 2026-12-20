@@ -249,7 +249,7 @@ public static class SWCatalog
 		if ( device is SWLaserReceiver ) return "Match your Wire Pointer channel. Hold primary to send position, normal, distance and hit entity. Active drops on release.";
 		if ( device is SWHoloGrid ) return "Transform Holo Emitter coordinates relative to the grid, a marked prop, or world coordinates.";
 		if ( device is SWHolo ) return "Use local XYZ or a world Pos. Connect Grid to change the reference frame.";
-		if ( device is SWEffects ) return "Turn On and choose an effect. Delay controls repetition. A Direction vector orients it.";
+		if ( device is SWEffects ) return "Pick an effect and wire On to play it. Wiring Effect overrides the selection. Delay sets the interval and Direction aims the particles.";
 		if ( device is SWSignalPop ) return "Pulse Trigger for a cosmetic pop at the marked position. Has no effect on props or players.";
 		if ( device is SWTimedPop ) return "Cosmetic countdown with Start, Delay and Cancel. Out pulses when the effect plays.";
 		if ( device is SWSpark ) return "Play a local spark animation while Lit is high.";

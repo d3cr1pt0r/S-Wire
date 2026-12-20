@@ -16,6 +16,7 @@ ASSETS = ROOT / "Assets"
 WIRE = ASSETS / "swire"
 TESTS = ROOT / "Tests"
 DIGITAL_ASSETS = ("swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader")
+EMITTER_ASSETS = [p.relative_to(ASSETS).as_posix() for p in sorted(WIRE.rglob("*.semit"))]
 STARTUP_SCENE = "scenes/swire_testing.scene"
 
 
@@ -100,11 +101,11 @@ def check_workshop(item):
     for name, data in resources(ASSETS):
         if (item / name).read_bytes() != data:
             raise ValueError(f"Workshop device asset differs: {name}")
-    for source in DIGITAL_ASSETS:
+    for source in (*DIGITAL_ASSETS, *EMITTER_ASSETS):
         compiled = item / (source + "_c")
         if not compiled.is_file() or not compiled.stat().st_size:
-            raise ValueError(f"Missing Digital Screen asset in Workshop item: {compiled}")
-    print(f"Verified {len(expected)} Workshop scripts, embedded UI styles and Digital Screen assets")
+            raise ValueError(f"Missing compiled asset in Workshop item: {compiled}")
+    print(f"Verified {len(expected)} Workshop scripts, embedded UI styles, Digital Screen assets and emitter definitions")
 
 def check_files(game):
     subprocess.run([sys.executable, ROOT / "Tools/build_devices.py", "--check"], check=True)
@@ -115,7 +116,7 @@ def check_files(game):
     if (ASSETS / "models/wiremod").exists():
         raise ValueError("Remove stale shared model paths before packaging")
     ids = set()
-    sources = [p for p in WIRE.rglob("*") if p.suffix in {".prefab", ".sent", ".csx"}]
+    sources = [p for p in WIRE.rglob("*") if p.suffix in {".prefab", ".sent", ".semit", ".csx"}]
     sources.append(ASSETS / scene)
     sources.extend(ASSETS / source for source in DIGITAL_ASSETS)
     sources.extend(check_model_sources())
@@ -212,6 +213,9 @@ def run_editor(game, paths):
     marker = "SWireTest" + uuid.uuid4().hex[:12]
     body = "\n".join(f.read_text() for f in sorted(TESTS.glob("*.csx")))
     body = body.replace("// PREFABS", "\n".join(f'paths.Add( "{p}", "{mode}" );' for p, mode in paths.items()))
+    sandbox = game / "addons/sandbox/Assets"
+    stock = [p.relative_to(sandbox).as_posix() for p in sorted(sandbox.rglob("*.semit"))]
+    body = body.replace("/* EMITTERS */", ", ".join(map(json.dumps, stock + EMITTER_ASSETS)))
     body += """
 if ( !Game.IsPlaying )
 {
@@ -236,6 +240,7 @@ if ( !Game.IsPlaying )
     CheckMechanics( t );
     CheckControls( t );
     CheckDevices( t );
+    CheckFxEmitter( t );
     CheckWorld( t );
     CheckVehicles( t );
     SWTestCatalog( t );

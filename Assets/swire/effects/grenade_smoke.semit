@@ -1,0 +1,8 @@
+{
+  "Prefab": "weapons/mp5/grenade_smoke.prefab",
+  "Direction": "Up",
+  "Title": "Grenade Smoke",
+  "Description": "",
+  "__references": [],
+  "__version": 0
+}

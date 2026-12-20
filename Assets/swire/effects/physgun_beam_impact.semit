@@ -1,0 +1,8 @@
+{
+  "Prefab": "weapons/physgun/effects/beam-end.prefab",
+  "Direction": "Forward",
+  "Title": "Physgun Beam Impact",
+  "Description": "",
+  "__references": [],
+  "__version": 0
+}

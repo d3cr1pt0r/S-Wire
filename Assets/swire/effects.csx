@@ -1,17 +1,20 @@
 // Play one local, non-colliding particle effect per emitter. Never spawn physical debris.
 public class SWBurst : SWNumber
 {
+	protected const string Sparks = "entities/particles/fx_sparks.prefab";
+	protected const string Dust = "entities/particles/emitter/fx_stomper_dust.prefab";
+
 	[Sync( SyncFlags.FromHost )] public int Sequence { get; set; }
-	[Sync( SyncFlags.FromHost )] public int EffectId { get; set; }
+	[Sync( SyncFlags.FromHost )] public string ParticlePath { get; set; }
 	[Sync( SyncFlags.FromHost )] public Vector3 Origin { get; set; }
 	[Sync( SyncFlags.FromHost )] public Rotation Facing { get; set; }
 	int _seen;
 	float _life;
 	GameObject _effect;
 
-	protected void Burst( int id, Vector3 position, Rotation rotation )
+	protected void Burst( string prefab, Vector3 position, Rotation rotation )
 	{
-		EffectId = id;
+		ParticlePath = prefab;
 		Origin = position;
 		Facing = rotation;
 		Sequence++;
@@ -25,15 +28,12 @@ public class SWBurst : SWNumber
 		if ( _seen == Sequence ) return;
 		_seen = Sequence;
 		if ( _effect.IsValid() ) _effect.Destroy();
-		string path = "entities/particles/fx_sparks.prefab";
-		if ( EffectId == 1 ) path = "entities/particles/emitter/fx_water_splash.prefab";
-		if ( EffectId == 2 ) path = "entities/particles/emitter/fx_stomper_dust.prefab";
-		if ( EffectId == 3 ) path = "entities/particles/emitter/fx_energy_orb.prefab";
-		_effect = Sandbox.GameObject.Clone( path );
+		_effect = Sandbox.GameObject.Clone( ParticlePath, new Transform( Origin, Facing ) );
 		if ( !_effect.IsValid() ) return;
 		_effect.NetworkMode = NetworkMode.Never;
 		_effect.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
-		_effect.WorldTransform = new Transform( Origin, Facing );
+		// Some stock effects detach smoke when destroyed. Keep it with this burst.
+		foreach ( var part in _effect.GetComponentsInChildren<TemporaryEffect>( true ) ) part.BecomeOrphan = false;
 		_life = 1.5f;
 	}
 	protected override void OnDisabled()
@@ -170,20 +170,47 @@ public sealed class SWHolo : SWNumber
 public sealed class SWEffects : SWBurst
 {
 	public override string DeviceName => "FX Emitter";
+	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "semit", AllowPackages = true ), Title( "#tool.setting.effect" )] public string EffectDef { get; set; } = "entities/particles/sparks.semit";
 	public float On { get; set; }
 	public float Effect { get; set; }
 	public float Delay { get; set; } = 0.5f;
 	public SWVectorSource Direction { get; set; }
 
 	float _next;
+	ScriptedEmitter SelectedEffect()
+	{
+		// Wire IDs stay independent of the order and contents of the resource grid.
+		string path = EffectDef;
+		if ( Wired( "Effect" ) || Effect != 0f )
+		{
+			switch ( (int)Effect )
+			{
+				case 1: path = "entities/particles/emitter/water_splash.semit"; break;
+				case 2: path = "entities/particles/emitter/stomper_dust.semit"; break;
+				case 3: path = "entities/particles/emitter/energy_orb.semit"; break;
+				default: path = "entities/particles/sparks.semit"; break;
+			}
+		}
+		if ( string.IsNullOrWhiteSpace( path ) || !path.EndsWith( ".semit" ) ) return null;
+		return GameResource.Load<ScriptedEmitter>( path );
+	}
+
 	public override float Evaluate( float dt )
 	{
 		_next -= dt;
 		if ( On <= 0f ) { _next = 0f; return 0f; }
 		if ( _next > 0f ) return 0f;
 		_next = SWMath.Limit( Delay, 0.15f, 60f );
+		var effect = SelectedEffect();
 		var dir = SWVectorSource.Read( Direction );
-		Burst( (int)Effect, WorldPosition + WorldRotation.Up * 4f, dir.Length > 0.001f ? Rotation.LookAt( dir.Normal ) : WorldRotation );
+		var aim = dir.Length > 0.001f ? Rotation.LookAt( dir.Normal ) : WorldRotation * Rotation.From( -90, 0, 0 );
+		string prefab = Sparks;
+		if ( effect.IsValid() && effect.Prefab != null )
+		{
+			prefab = effect.Prefab.ResourcePath;
+			if ( effect.Direction == ScriptedEmitter.EffectDirection.Up ) aim *= Rotation.From( 90, 0, 0 );
+		}
+		Burst( prefab, WorldPosition + WorldRotation.Up * 4f, aim );
 		return 1f;
 	}
 
@@ -210,7 +237,7 @@ public sealed class SWSignalPop : SWBurst
 		if ( !_pop ) return 0f;
 		_pop = false;
 		var obj = Resolve( Target );
-		Burst( 2, obj.IsValid() ? obj.WorldPosition : WorldPosition, WorldRotation );
+		Burst( Dust, obj.IsValid() ? obj.WorldPosition : WorldPosition, WorldRotation );
 		return 1f;
 	}
 
@@ -237,7 +264,7 @@ public sealed class SWTimedPop : SWBurst
 		if ( _time >= 0f )
 		{
 			_time -= dt;
-			if ( _time <= 0f ) { Cancel(); Send( Remaining, 0f ); Burst( 2, WorldPosition, WorldRotation ); return 1f; }
+			if ( _time <= 0f ) { Cancel(); Send( Remaining, 0f ); Burst( Dust, WorldPosition, WorldRotation ); return 1f; }
 		}
 		Send( Remaining, MathF.Max( _time, 0f ) );
 		return 0f;
@@ -270,7 +297,7 @@ public sealed class SWSpark : SWBurst
 	{
 		_next -= dt;
 		if ( Lit <= 0f ) return 0f;
-		if ( _next <= 0f ) { Burst( 0, WorldPosition + WorldRotation.Up * 4f, WorldRotation ); _next = 1f; }
+		if ( _next <= 0f ) { Burst( Sparks, WorldPosition + WorldRotation.Up * 4f, WorldRotation ); _next = 1f; }
 		return 1f;
 	}
 

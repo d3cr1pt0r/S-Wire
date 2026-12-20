@@ -1,0 +1,8 @@
+{
+  "Prefab": "weapons/toolgun/effects/impact-success.prefab",
+  "Direction": "Up",
+  "Title": "Toolgun Impact",
+  "Description": "",
+  "__references": [],
+  "__version": 0
+}

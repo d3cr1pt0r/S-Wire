@@ -1,0 +1,8 @@
+{
+  "Prefab": "prefabs/weapon_effects/pistol_muzzleflash.prefab",
+  "Direction": "Forward",
+  "Title": "Pistol Muzzle Flash",
+  "Description": "",
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,8 @@
+{
+  "Prefab": "vehicles/buggy/buggy_backfire.prefab",
+  "Direction": "Forward",
+  "Title": "Buggy Backfire",
+  "Description": "",
+  "__references": [],
+  "__version": 0
+}

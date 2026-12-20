@@ -1,0 +1,8 @@
+{
+  "Prefab": "prefabs/weapon_effects/rifle_muzzleflash.prefab",
+  "Direction": "Forward",
+  "Title": "Rifle Muzzle Flash",
+  "Description": "",
+  "__references": [],
+  "__version": 0
+}

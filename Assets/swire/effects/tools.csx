@@ -102,11 +102,12 @@ public sealed class SWPlaceFxEmitter : SWPlacement
 {
 	public override string AssetPath => "swire/effects/fx_emitter.prefab";
 	public override string ToolId => "SWPlaceFxEmitter";
-	public override string Description => "Turn On and choose an effect. Delay controls repetition. A Direction vector orients it.";
+	public override string Description => "Pick an effect and wire On to play it. Wiring Effect overrides the selection. Delay sets the interval and Direction aims the particles.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Sandbox.UI.ResourceSelect( Extension = "semit", AllowPackages = true ), Title( "#tool.setting.effect" )] public string EffectDef { get; set; } = "entities/particles/sparks.semit";
 	public override string Settings() => WriteConfiguration<SWEffects>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEffects>();
 }

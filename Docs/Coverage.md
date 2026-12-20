@@ -54,7 +54,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `fpga` | Deferred | Programmable gate editor deferred. |
 | `freezer` | Partial | Freezing and solid collision control operate independently. Releases the motion and shape changes it applied. |
 | `friendslist` | Partial | Friends List counts connected friends of the host and names from a comma-separated list. Index selects a player. |
-| `fx_emitter` | Partial | FX Emitter plays one of four stock particle effects at an adjustable interval and direction. |
+| `fx_emitter` | Partial | FX Emitter uses the Sandbox effect picker with eight additional stock particle prefabs. Supports interval, direction and numeric overrides 0–3. |
 | `gates` | Partial | Configurable devices and presets. See the gate families below. |
 | `gimbal` | Partial | Gimbal turns the mounted body toward a position, direction or angle with optional offset. |
 | `gps` | Partial | GPS publishes world position, stores 256 points and recalls one at a time. |

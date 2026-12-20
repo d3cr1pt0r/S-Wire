@@ -152,7 +152,7 @@ DEVICES = [
     # effects
     ("hologrid", "SWHoloGrid", "Holo Grid", "Effects", "Transform Holo Emitter coordinates relative to the grid, a marked prop, or world coordinates."),
     ("holoemitter", "SWHolo", "Holo Emitter", "Effects", "Use local XYZ or a world Pos. Connect Grid to change the reference frame."),
-    ("fx_emitter", "SWEffects", "FX Emitter", "Effects", "Turn On and choose an effect. Delay controls repetition. A Direction vector orients it."),
+    ("fx_emitter", "SWEffects", "FX Emitter", "Effects", "Pick an effect and wire On to play it. Wiring Effect overrides the selection. Delay sets the interval and Direction aims the particles."),
     ("signal_pop", "SWSignalPop", "Signal Pop", "Effects", "Pulse Trigger for a cosmetic pop at the marked position. Has no effect on props or players."),
     ("timed_pop", "SWTimedPop", "Timed Pop", "Effects", "Cosmetic countdown with Start, Delay and Cancel. Out pulses when the effect plays."),
     ("spark", "SWSpark", "Spark Light", "Effects", "Play a local spark animation while Lit is high."),

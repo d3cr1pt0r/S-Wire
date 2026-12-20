@@ -1,0 +1,8 @@
+{
+  "Prefab": "prefabs/weapon_effects/shotgun_muzzleflash.prefab",
+  "Direction": "Forward",
+  "Title": "Shotgun Muzzle Flash",
+  "Description": "",
+  "__references": [],
+  "__version": 0
+}

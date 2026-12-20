@@ -166,7 +166,9 @@ Place Pod Controller or Eye Pod on a chair or link `Seat` to its marker. Pod Con
 - Select Holo Emitter’s `Pos` input and then a Pointer Receiver’s `Pos` output. Choose **Q → S&Wire → Tools → Pointer**, match the channel and hold the primary button over the world. The receiver’s `Active` drops when updates stop. For a local coordinate system, link a Holo Grid to the emitter’s `Grid` and feed X, Y and Z instead.
 - Place Display Switcher on Camera Monitor. Link `A` and `B` to two Camera `Video` outputs. Connect `Select` to a Switch. Camera Controller can move a camera’s view and change its field of view while `Activated` is high.
 - Console Screen uses zero-based `CharX` and `CharY` coordinates on a grid of 1–120 columns and 1–60 rows (default 30 × 18). Pulse `Clk` to write the code in `Char`. HUD Indicator displays `A` to its creator. Use a different **Slot** from 0 to 9 for each readout.
-- Use FX Emitter, Spark Light, Signal Pop or Timed Pop for cosmetic feedback. Painter marks a surface, Colorer reads or changes a prop’s tint, and Materializer selects a preset material.
+- Under **Visuals → FX Emitter**, choose a thumbnail in **Effect** and wire `On` to play it. Set `Delay` in seconds and aim with a `Direction` vector. The Sandbox picker includes eight more existing effects while S&Wire is mounted, including Balloon Pop, Buggy Backfire and three muzzle flashes.
+- A connected `Effect` input overrides the picker. Use 0 for sparks, 1 for water splash, 2 for stomper dust or 3 for energy orb. Disconnect it to use the selected thumbnail again.
+- Use Spark Light, Signal Pop or Timed Pop for cosmetic feedback. Painter marks a surface, Colorer reads or changes a prop’s tint, and Materializer selects a preset material.
 
 ### Display memory
 
