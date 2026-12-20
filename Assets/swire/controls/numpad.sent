@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/numpad.prefab",
   "Title": "Wire Numpad",
-  "Description": "Press digits, decimal, E for Enter or arithmetic keys. Toggle latches each key independently. Match the Numpad Output channel.",
+  "Description": "Press digits, decimal, Enter or arithmetic keys on the number pad. Toggle latches each key independently. Match the Numpad Output channel.",
   "Category": "Wire/Input, Output/Keyboard Interaction",
   "__references": [],
   "__version": 0

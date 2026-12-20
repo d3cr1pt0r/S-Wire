@@ -226,7 +226,7 @@ public static class SWCatalog
 		if ( device is SWTablet ) return "Set Width and Height in world units. Aim at the surface for normalized X and Y. Hold Use to draw.";
 		if ( device is SWInteractiveProp ) return "Use the top half to toggle two switches. Hold Use across the bottom half to adjust a slider.";
 		if ( device is SWKeypad ) return "Press digits on the face. The star clears the entry and the hash confirms. Mask digits with Secure Mode. Valid or Invalid stays high for two seconds.";
-		if ( device is SWNumpad ) return "Press digits, decimal, E for Enter or arithmetic keys. Toggle latches each key independently. Match the Numpad Output channel.";
+		if ( device is SWNumpad ) return "Press digits, decimal, Enter or arithmetic keys on the number pad. Toggle latches each key independently. Match the Numpad Output channel.";
 		if ( device is SWKeyOutput ) return "Hold A to press a key on matching owned pads. Keys 0–9 are digits, 10–15 are decimal, Enter, +, -, * and /.";
 		if ( device is SWUser ) return "Pulse Fire to press an interactive Wire device in front of this chip.";
 		if ( device is SWTextEntry ) return "Use to open a text field. Enter publishes String and a Clk pulse to matching receivers.";

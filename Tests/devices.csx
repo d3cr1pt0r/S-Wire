@@ -88,6 +88,11 @@ void CheckWireTab( SWChecks t )
 			tab.Tick();
 			tab.Descendants.OfType<UISheet>().First().Rebuild();
 			t.Check( tab.Descendants.OfType<SWModelTile>().Any( x => x.ModelId == 300 && x.HasClass("selected") ), "ranger enters correct model page" );
+			list.OnSelect( "SWPlaceNumpad" );
+			tab.Tick();
+			tab.Descendants.OfType<UISheet>().First().Rebuild();
+			t.Check( tab.Descendants.OfType<SWModelTile>().Count( x => x.ModelId == 313 && x.HasClass("selected") ) == 1
+				&& gun.GetMode<SWPlaceKeyboard>().ModelId == 312, "Numpad and Keyboard use their own equipment models" );
 			t.Check( !gun.GetMode<SWPlaceDataplug>().Attach && gun.GetMode<SWPlaceDatasocket>().Attach, "socket mounts and plug moves" );
 			foreach ( string id in new string[] { "SWWiringTool", "SWDebugger", "SWPointer", "SWPlaceGate" } )
 			{
@@ -180,30 +185,72 @@ void CheckDevices( SWChecks t )
 			finder.Shape = SWFindShape.Sphere;
 			scene.GameTick( 0.04 );
 			t.Check( finder.BeamOffset == Vector3.Zero, "undirected search clears the beam" );
-			foreach ( string name in new string[] { "keypad", "numpad" } )
+			var panel = SWTestPrefab( "swire/controls/keypad.prefab" );
+			var pad = panel.GetComponent<SWKeypad>();
+			pad.GetComponent<Rigidbody>().MotionEnabled = false;
+			pad.WorldPosition = Vector3.Right * 100f;
+			pad.WorldRotation = Rotation.LookAt( Vector3.Up, Vector3.Forward );
+			scene.GameTick( 0.04 );
+			string keys = "123456789*0#";
+			for ( int i = 0; i < keys.Length; i++ )
 			{
-				var panel = SWTestPrefab( "swire/controls/" + name + ".prefab" );
-				var pad = panel.GetComponent<SWKeySurface>();
-				pad.GetComponent<Rigidbody>().MotionEnabled = false;
-				pad.WorldPosition = Vector3.Right * (name == "keypad" ? 100f : 200f);
-				pad.WorldRotation = Rotation.LookAt( Vector3.Up, Vector3.Forward );
-				scene.GameTick( 0.04 );
-				string keys = name == "keypad" ? "123456789*0#" : "123+456-789*0.E/";
-				for ( int i = 0; i < keys.Length; i++ )
-				{
-					if ( keys[i] == ' ' ) continue;
-					var cap = pad.GameObject.Children.First( x => x.Name == "Key" + i );
-					var hit = scene.Trace.FromTo( cap.WorldPosition + Vector3.Forward * 15f, cap.WorldPosition - Vector3.Forward ).Run();
-					pad.Contact( hit.EndPosition, true );
-					scene.GameTick( 0.02 );
-					t.Check( hit.GameObject == pad.GameObject && pad.KeyAt( pad.CursorX, pad.CursorY ) == keys.Substring( i, 1 ), name + " trace key " + i );
-					t.Check( cap.LocalPosition.z < 2.7f && (pad.Flash & (1 << i)) != 0, "key depression " + i );
-					if ( i == 0 ) t.Check( pad.Display.Text == "1", name + " LCD" );
-					pad.Contact( hit.EndPosition, false );
-				}
-				t.Check( pad.KeyAt( 4f/keys.Length, 0.1f ) == "" && pad.KeyAt( 0.5f, -0.2f ) == "", "no ghost key on bezel or gap" );
+				var cap = pad.GameObject.Children.First( x => x.Name == "Key" + i );
+				var hit = scene.Trace.FromTo( cap.WorldPosition + Vector3.Forward * 15f, cap.WorldPosition - Vector3.Forward ).Run();
+				pad.Contact( hit.EndPosition, true );
+				scene.GameTick( 0.02 );
+				t.Check( hit.GameObject == panel && pad.KeyAt( pad.CursorX, pad.CursorY ) == keys.Substring( i, 1 ), "keypad trace key " + i );
+				t.Check( cap.LocalPosition.z < 2.7f && (pad.Flash & (1 << i)) != 0, "key depression " + i );
+				if ( i == 0 ) t.Check( pad.Display.Text == "1", "keypad LCD" );
+				pad.Contact( hit.EndPosition, false );
 			}
+			t.Check( pad.KeyAt( 4f/keys.Length, 0.1f ) == "" && pad.KeyAt( 0.5f, -0.2f ) == "", "no ghost key on bezel or gap" );
+			CheckNumpad( t, scene );
 		}
 	}
 	finally { scene.Destroy(); }
+}
+
+void CheckNumpad( SWChecks t, Scene scene )
+{
+	var tool = new GameObject().AddComponent<SWPlaceNumpad>();
+	var wall = new GameObject();
+	var tx = SWPlacement.Placement( Vector3.Right * 200f, Vector3.Forward, Vector3.Up, 0 );
+	var model = Model.Load( "models/swire/beer/wiremod/numpad.vmdl" );
+	tool.Preview( wall, tx );
+	var preview = scene.GetAllComponents<ModelRenderer>().Single( m => m.Model == model );
+	var obj = tool.Build( wall, tx, true, true, tool.Settings() );
+	var pad = obj.GetComponent<SWNumpad>();
+	var body = obj.GetComponentsInChildren<ModelRenderer>().Single();
+	t.Check( pad.BodyId == 313 && body.Model == model && !pad.Display.IsValid() && !obj.GetComponentsInChildren<TextRenderer>().Any(), "Numpad has only the imported number pad" );
+	t.Check( preview.WorldTransform == body.WorldTransform && body.WorldRotation.Forward.Dot( tx.Forward ) < -0.99f, "Numpad preview and placement face upright" );
+	t.Check( obj.GetComponent<BoxCollider>().Scale == model.Bounds.Size, "Numpad collision fits the model" );
+	tool.Enabled = false;
+	scene.GameTick( 0.04 );
+	string cells = " /*-789+456+123E00.E";
+	for ( int i = 0; i < cells.Length; i++ )
+	{
+		var point = tx.PointToWorld( new Vector3( 3.48f - (i / 4) * 1.68f, 2.52f - (i % 4) * 1.68f, 0 ) );
+		var hit = scene.Trace.FromTo( point + tx.Up * 10f, point ).Run();
+		pad.Contact( hit.EndPosition, true );
+		int key = "0123456789.E+-*/".IndexOf( cells[i] );
+		t.Check( hit.GameObject == obj && pad.Evaluate( 0.02f ) == key, "Numpad printed cell " + i );
+		t.Check( pad.Lit == (key < 0 ? 0 : 1 << key), "Numpad active key " + i );
+		pad.Contact( hit.EndPosition, false );
+		pad.Evaluate( 0.02f );
+	}
+	t.Check( pad.KeyAt( 0.25f, 0.9f ) == "0" && pad.KeyAt( 0.875f, 0.4f ) == "+" && pad.KeyAt( 0.875f, 0.8f ) == "E", "Numpad double keys have no gap" );
+	t.Check( pad.KeyAt( 0.25f, 0.3f ) == "" && pad.KeyAt( 0f, 0.7f ) == "", "Numpad gaps and rim are inactive" );
+
+	var source = new GameObject().AddComponent<SWValue>();
+	SWCable.Connect( source, "Out", pad, "Enter" );
+	for ( int i = 0; i < 12; i++ ) scene.GameTick( 0.02 );
+	var outline = scene.GetAllComponents<LineRenderer>().Single( line => line.UseVectorPoints && line.VectorPoints.Count == 5 && line.VectorPoints.First() == line.VectorPoints.Last() );
+	t.Check( pad.Lit == 1 << 11 && pad.Flash == 0, "wired Enter stays highlighted after the press ends" );
+	var start = outline.VectorPoints.First();
+	obj.WorldPosition += Vector3.Up * 10f;
+	scene.GameTick( 0.04 );
+	t.Near( (outline.VectorPoints.First() - start).Length, 10f, "Numpad highlight moves with its housing" );
+	source.Value = 0f;
+	scene.GameTick( 0.06 );
+	t.Check( pad.Lit == 0 && !outline.IsValid(), "Numpad highlight clears on release" );
 }

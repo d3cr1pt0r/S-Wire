@@ -92,7 +92,7 @@ void CheckControls( SWChecks t )
 			SWCable.Connect( numbers, "Plus", screen, "B" );
 			numbers.OnValue = 9f;
 			numbers.OffValue = -1f;
-			numbers.Touch( 0.1f, 0.1f, true );
+			numbers.Touch( 0.125f, 0.7f, true );
 			numbers.Evaluate( 0.02f );
 			t.Check( numbers.Readout == "1+" && screen.B == 9f && screen.A == -1f, "simultaneous physical and virtual keys" );
 			signal.Enabled = false;

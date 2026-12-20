@@ -119,7 +119,7 @@ DEVICES = [
     ("graphics_tablet", "SWTablet", "Graphics Tablet", "Controls", "Set Width and Height in world units. Aim at the surface for normalized X and Y. Hold Use to draw."),
     ("interactiveprop", "SWInteractiveProp", "Interactive Panel", "Controls", "Use the top half to toggle two switches. Hold Use across the bottom half to adjust a slider."),
     ("keypad", "SWKeypad", "Keypad", "Controls", "Press digits on the face. The star clears the entry and the hash confirms. Mask digits with Secure Mode. Valid or Invalid stays high for two seconds."),
-    ("numpad", "SWNumpad", "Numpad", "Controls", "Press digits, decimal, E for Enter or arithmetic keys. Toggle latches each key independently. Match the Numpad Output channel."),
+    ("numpad", "SWNumpad", "Numpad", "Controls", "Press digits, decimal, Enter or arithmetic keys on the number pad. Toggle latches each key independently. Match the Numpad Output channel."),
     ("output", "SWKeyOutput", "Numpad Output", "Controls", "Hold A to press a key on matching owned pads. Keys 0–9 are digits, 10–15 are decimal, Enter, +, -, * and /."),
     ("user", "SWUser", "User", "Controls", "Pulse Fire to press an interactive Wire device in front of this chip."),
     # end controls
@@ -253,7 +253,7 @@ def box(go, name, pos, dimensions, tint, material="materials/dev/primary_white.v
 def module_depth(kind):
     if kind == "SWDecoder":
         return 22
-    if kind in ("SWKeypad", "SWNumpad"):
+    if kind == "SWKeypad":
         return 20
     if kind == "SWLever":
         return 8
@@ -263,7 +263,7 @@ def module_depth(kind):
 
 def housing(key, category):
     if key.startswith("demo") or key in {"screen", "text_screen", "lcd", "digital", "graphics", "scope",
-            "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "numpad", "decoder"}:
+            "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "decoder"}:
         return 0
     # Prefer dedicated housings, retaining the original board families for arithmetic and storage.
     defaults = {
@@ -273,7 +273,7 @@ def housing(key, category):
         303: "speed", 304: "spark", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "signal_pop timed_pop", 308: "gps waypoint",
         309: "hydraulic motor clutch", 310: "target_finder", 311: "water buoyancy",
-        312: "keyboard", 314: "gyro gimbal", 316: "bus extbus router dish gpulib_switcher",
+        312: "keyboard", 313: "numpad", 314: "gyro gimbal", 316: "bus extbus router dish gpulib_switcher",
         317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
         326: "pixel", 328: "indicator", 332: "plug dataplug", 333: "socket datasocket",
         334: "emarker marker_list damage_detector exit_point weight", 335: "spawner teleporter hologrid",
@@ -295,22 +295,17 @@ def legend(go, name, text, pos, color="0.9,0.98,1,1"):
                TextScope=dict(Text=text, FontName="Poppins", FontSize=56, FontWeight=700, TextColor=color))
 
 
-def key_surface(go, kind):
+def keypad(go):
     box(go, "Shell", "0,0,1.2", (20, 14, 2.4), "0.025,0.039,0.06,1")
     box(go, "Rim", "0,0,2.4", (19.5, 13.5, 0.18), "0.055,0.083,0.116,1")
     box(go, "LCD", "7.4,0,2.57", (3.4, 12, 0.25), "0.004,0.038,0.033,1")
     display = legend(go, "Readout", "READY", "7.4,0,2.74", "0.24,1,0.74,1")
-    labels = "123456789*0#" if kind == "SWKeypad" else "123+456-789*0.E/"
-    cols = len(labels) // 4
-    pitch = 12 // cols
-    for i, label in enumerate(labels):
-        if label == " ":
-            continue
-        key = obj(go["__guid"] + "/key" + label, "Key" + str(i), f"{3.25-i//cols*3.5},{((cols-1)/2-i%cols)*pitch:g},2.8")
+    for i, label in enumerate("123456789*0#"):
+        key = obj(go["__guid"] + "/key" + label, "Key" + str(i), f"{3.25-i//3*3.5},{(1-i%3)*4},2.8")
         go["Children"].append(key)
-        box(key, "Cap", "0,0,0", (3.08, pitch * 0.88, 0.6), "0.12,0.17,0.23,1")
+        box(key, "Cap", "0,0,0", (3.08, 3.52, 0.6), "0.12,0.17,0.23,1")
         legend(key, "Legend", label, "0,0,0.34")
-    return go, add(go, kind, Display=display)
+    return go, add(go, "SWKeypad", Display=display)
 
 
 def lever(go):
@@ -361,8 +356,8 @@ def module(key, kind, name, category, settings=None):
     depth = module_depth(kind)
     model = housing(key, category)
     config = dict(settings or {})
-    if kind in ("SWKeypad", "SWNumpad"):
-        return key_surface(go, kind)
+    if kind == "SWKeypad":
+        return keypad(go)
     if kind == "SWLever":
         return lever(go)
     if kind == "SWDecoder":
@@ -402,7 +397,7 @@ def module(key, kind, name, category, settings=None):
     return go, ref
 
 def save(key, root, width=20, depth=14):
-    height = 3.1 if key in ("keypad", "numpad") else 2.1 if key == "lever" else 2.9
+    height = 3.1 if key == "keypad" else 2.1 if key == "lever" else 2.9
     if key != "decoder":
         add(root, "Sandbox.BoxCollider", Center=f"0,0,{height/2:g}", Scale=f"{depth},{width},{height:g}")
     add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride=4)
@@ -472,7 +467,7 @@ def build_tools():
         cls = "SWPlace" + "".join(part.title() for part in key.split("_"))
         lines = groups.setdefault(category, ["// Generated by Tools/build_devices.py. Edit chip settings in the device scripts."])
         depth = f"{module_depth(kind)}f"
-        span = "14f" if kind in ("SWKeypad", "SWNumpad") else "18f" if kind == "SWLever" else "20f"
+        span = "14f" if kind == "SWKeypad" else "18f" if kind == "SWLever" else "20f"
         if kind == "SWDecoder":
             span = "12f"
         if kind == "SWTablet":
@@ -605,7 +600,7 @@ def build():
         OUT.mkdir(exist_ok=True, parents=True)
     for key, kind, name, category, help_text, *preset in DEVICES:
         go, _ = module(key, kind, name, category, *preset)
-        save(key, go, width=14 if kind in ("SWKeypad", "SWNumpad") else 18 if kind == "SWLever" else 20, depth=module_depth(kind))
+        save(key, go, width=14 if kind == "SWKeypad" else 18 if kind == "SWLever" else 20, depth=module_depth(kind))
         entry(key, name, category, help_text)
     for key, (category, name, prefab) in NATIVE.items():
         entry(key, name, category, HELP[key], f"entities/{prefab}.prefab")

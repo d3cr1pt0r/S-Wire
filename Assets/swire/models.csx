@@ -44,6 +44,7 @@ public sealed class SWModel
 	static Model Cap( int id ) => Model.Load("wiremodels/cap_"+id+".vmdl");
 	static float Yaw( int id )
 	{
+		if ( id == 313 ) return 180f; // Number row 7–9 faces the top of the placement.
 		if ( id == 71 || id >= 230 ) return 0f;
 		if ( id >= 100 && id < 200 ) return 180f;
 		return -90f;

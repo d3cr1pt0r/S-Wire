@@ -22,7 +22,8 @@ public class SWInteractive : SWTextSource
 		CursorY = 0.5f - (local.x - CenterX) / size.y;
 		if ( this is SWKeySurface )
 		{
-			if ( local.z < 2.95f ) CursorX = -1f;
+			var box = GetComponent<BoxCollider>();
+			if ( box.IsValid() && local.z < box.Center.z + box.Scale.z * 0.5f - 0.01f ) CursorX = -1f;
 			return;
 		}
 		CursorX = SWMath.Limit( CursorX, 0f, 1f );
@@ -382,6 +383,49 @@ public sealed class SWKeypad : SWKeySurface
 	public SWOutput Valid { get; set; } = new SWOutput();
 	public SWOutput Invalid { get; set; } = new SWOutput();
 
+	protected override Vector2 Surface => new Vector2( 12f, 14f );
+	protected override float CenterX => -2f;
+	GameObject[] _tops = new GameObject[12];
+	ModelRenderer[] _faces = new ModelRenderer[12];
+	int _shown = -1;
+	string _previous;
+	protected override string Labels => "123456789*0#";
+
+	public override string KeyAt( float x, float y )
+	{
+		if ( !(x >= 0 && x < 1 && y >= 0 && y < 1) ) return "";
+		float col = x * 3;
+		float row = y * 4;
+		if ( MathF.Abs( col - (int)col - 0.5f ) > 0.44f || MathF.Abs( row - (int)row - 0.5f ) > 0.44f ) return "";
+		return Labels.Substring( (int)row * 3 + (int)col, 1 );
+	}
+	protected override void OnUpdate()
+	{
+		if ( !Display.IsValid() ) return;
+		if ( _previous != Readout )
+		{
+			_previous = Readout;
+			Display.Text = string.IsNullOrEmpty( Readout ) ? "ENTER CODE" : Readout;
+			Display.Scale = MathF.Min( 0.043f, 0.31f / Display.Text.Length );
+		}
+		int mask = Lit | Flash;
+		if ( mask == _shown ) return;
+		for ( int i = 0; i < Labels.Length; i++ )
+		{
+			if ( !_tops[i].IsValid() )
+			{
+				_tops[i] = GameObject.Children.FirstOrDefault( c => c.Name == "Key" + i );
+				if ( !_tops[i].IsValid() ) continue;
+				_faces[i] = _tops[i].GetComponentInChildren<ModelRenderer>();
+			}
+			bool down = (mask & (1 << i)) != 0;
+			_tops[i].LocalPosition = new Vector3( CenterX + (1.5f - i / 3) * 3.5f, (1 - i % 3) * 4f, down ? 2.58f : 2.8f );
+			_faces[i].Tint = down ? new Color(0.01f,0.72f,0.56f) : Labels[i] == '*' ? new Color(0.65f,0.14f,0.05f)
+				: Labels[i] == '#' ? new Color(0.02f,0.36f,0.20f) : new Color(0.12f,0.17f,0.23f);
+		}
+		_shown = mask;
+	}
+
 	string _digits = "";
 	int _result;
 	float _remaining;
@@ -443,6 +487,101 @@ public sealed class SWNumpad : SWKeySurface
 	[Property, ClientEditable] public float OffValue { get; set; }
 
 	const string Symbols = "0123456789.E+-*/";
+	protected override string Labels => Symbols;
+	// The Wiremod model has one printed face. Rectangles follow the wire IDs
+	// in a four-column, five-row grid, including the double-sized 0, Enter and +.
+	static readonly Rect[] Keys = new Rect[] {
+		new Rect( 0, 4, 2, 1 ),
+		new Rect( 0, 3, 1, 1 ), new Rect( 1, 3, 1, 1 ), new Rect( 2, 3, 1, 1 ),
+		new Rect( 0, 2, 1, 1 ), new Rect( 1, 2, 1, 1 ), new Rect( 2, 2, 1, 1 ),
+		new Rect( 0, 1, 1, 1 ), new Rect( 1, 1, 1, 1 ), new Rect( 2, 1, 1, 1 ),
+		new Rect( 2, 4, 1, 1 ), new Rect( 3, 3, 1, 2 ), new Rect( 3, 1, 1, 2 ),
+		new Rect( 3, 0, 1, 1 ), new Rect( 2, 0, 1, 1 ), new Rect( 1, 0, 1, 1 )
+	};
+	// Fit the printed grid inside the rim and keep it aligned after housing changes.
+	Vector3 _size;
+	protected override Vector2 Surface => new Vector2( _size.y * 0.84f, _size.x * 0.87f );
+	protected override float CenterX => _size.x * 0.012f;
+	protected override void OnHousingChanged( BoxCollider box )
+	{
+		_size = box.Scale;
+		ClearLights();
+	}
+
+	protected override void OnEnabled()
+	{
+		// Replace only the generated pieces of the old chip and keypad-style saves.
+		if ( DefaultHousing == 0 )
+		{
+			DefaultHousing = 313;
+			if ( Display.IsValid() )
+			{
+				foreach ( var child in GameObject.Children )
+				{
+					if ( child == Display.GameObject || child.Name == "Shell" || child.Name == "Rim" || child.Name == "LCD" ||
+						child.Name == "Case" || child.Name == "Stripe" || child.Name == "Glass" ||
+						child.Name.StartsWith( "Key" ) && child.Children.Any( x => x.Name == "Cap" ) ) child.Enabled = false;
+				}
+				Display = null;
+			}
+		}
+		base.OnEnabled();
+	}
+
+	public override string KeyAt( float x, float y )
+	{
+		var point = new Vector2( x * 4f, y * 5f );
+		for ( int i = 0; i < Keys.Length; i++ )
+			if ( Keys[i].Shrink( 0.06f ).IsInside( point ) ) return Symbols.Substring( i, 1 );
+		return "";
+	}
+
+	SWLine[] _lights = new SWLine[16];
+	List<GameObject> _anchors;
+	List<Vector3> _corners = new List<Vector3>();
+	Transform _drawnAt;
+	int _shown;
+	protected override void OnUpdate()
+	{
+		int mask = Lit | Flash;
+		if ( _size.z <= 0f || (_shown == mask && (mask == 0 || _drawnAt == WorldTransform)) ) return;
+		_drawnAt = WorldTransform;
+		if ( _anchors == null ) _anchors = new List<GameObject> { GameObject, GameObject, GameObject };
+		var size = Surface;
+		for ( int i = 0; i < Keys.Length; i++ )
+		{
+			if ( (mask & (1 << i)) == 0 )
+			{
+				if ( (_shown & (1 << i)) != 0 ) _lights[i].Clear();
+				continue;
+			}
+			if ( _lights[i] == null ) _lights[i] = new SWLine();
+			var key = Keys[i].Shrink( 0.06f );
+			float top = CenterX + (0.5f - key.Top / 5f) * size.y;
+			float bottom = CenterX + (0.5f - key.Bottom / 5f) * size.y;
+			float left = (0.5f - key.Left / 4f) * size.x;
+			float right = (0.5f - key.Right / 4f) * size.x;
+			float z = _size.z + 0.04f;
+			var start = _drawnAt.PointToWorld( new Vector3( top, left, z ) );
+			_corners.Clear();
+			_corners.Add( new Vector3( top, right, z ) );
+			_corners.Add( new Vector3( bottom, right, z ) );
+			_corners.Add( new Vector3( bottom, left, z ) );
+			_lights[i].Draw( start, start, _anchors, _corners, new Color( 0.06f, 0.96f, 0.67f ), 0.065f );
+		}
+		_shown = mask;
+	}
+	void ClearLights()
+	{
+		foreach ( var light in _lights ) if ( light != null ) light.Clear();
+		_shown = 0;
+	}
+	protected override void OnDisabled()
+	{
+		ClearLights();
+		base.OnDisabled();
+	}
+
 	string[] _names = new string[] { "Key0", "Key1", "Key2", "Key3", "Key4", "Key5", "Key6", "Key7", "Key8", "Key9", "Decimal", "Enter", "Plus", "Minus", "Multiply", "Divide" };
 	List<SWKeyOutput> _sources = new List<SWKeyOutput>();
 	SWOutput[] _outputs = new SWOutput[16];
@@ -471,20 +610,14 @@ public sealed class SWNumpad : SWKeySurface
 		}
 		_latched = Toggle ? _latched ^ (down & ~_previous) : down;
 		_previous = down;
-		int active = 0;
 		string digits = "";
 		for ( int i = 0; i < 16; i++ )
 		{
 			bool pressed = (_latched & (1 << i)) != 0;
-			if ( pressed )
-			{
-				int cell = Labels.IndexOf( Symbols[i] );
-				if ( cell >= 0 ) active |= 1 << cell;
-				digits += Symbols[i];
-			}
+			if ( pressed ) digits += Symbols[i];
 			Send( _outputs[i], pressed ? OnValue : OffValue );
 		}
-		Lit = active;
+		Lit = _latched;
 		Readout = digits;
 		return _key;
 	}

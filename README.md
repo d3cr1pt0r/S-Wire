@@ -136,11 +136,11 @@ Trigger counts distinct physics object roots within a world-aligned box ten time
 
 ### Controls and messages
 
-![Keypad and Numpad with pressed keys and LCD readouts, beside the hinged Lever](Docs/controls.png)
+![Keypad with its LCD, the Wiremod number pad with 9 highlighted, and the hinged Lever](Docs/controls.png)
 
 - Press **Use** (default **E**) on a Dynamic Button. Grab the hinged Lever with the physics gun or hold Use and drag across its travel. Adjust Min Angle and Max Angle in degrees and Minimum and Maximum for the output levels. SetValue drives the handle. Graphics Tablet Width and Height are outside dimensions in world units. The surface reports normalized X and Y, with a separate `Use` signal while held. Interactive Panel has two switches above a slider.
 - Set a Keypad’s **Combination**, press the digits on its face and press `#` to confirm. Press `*` to clear. Wire a Counter to `Valid` or `Invalid` to count attempts. **Secure Mode** masks the digits on the keypad. The result lasts two seconds, during which the keypad ignores further presses.
-- Numpad has 16 keys. Numpad Output drives keys on the same creator’s matching channel. Keys 0–9 are digits. Keys 10–15 correspond to `Decimal`, `Enter` (E), `Plus`, `Minus`, `Multiply` and `Divide`. A positive `A` holds the key. Toggle mode latches each key independently. Older ten-key models retain their physical layout and accept all 16 signals.
+- Numpad uses the **Number pad** model next to **Keyboard** in the Devices picker. Press **Use** on a printed key. Active keys light up with a green outline. Numpad Output drives keys on the same creator’s matching channel. Keys 0–9 are digits. Keys 10–15 correspond to `Decimal`, `Enter`, `Plus`, `Minus`, `Multiply` and `Divide`. A positive `A` holds the key. Toggle mode latches each key independently.
 - Place Text Entry and Text Receiver with the same **Channel**. Select Text Screen’s `Source`, then Text Receiver’s `Message`. Use the entry and press Enter to submit. **Prefix** on the receiver filters submissions. Keyboard also publishes its live `String` and the most recent character code. These devices only read text entered in their own fields.
 - Dual Input sets independent levels for positive, negative and idle states. Value Bank supplies eight fixed numbers and a string from one chip. Its `Out` repeats `A`. **Output Names** accepts comma-separated labels such as `Speed, Turn, Brake`. Changing labels preserves the connections.
 

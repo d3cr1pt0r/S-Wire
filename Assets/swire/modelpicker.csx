@@ -81,10 +81,10 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		else if ( id == 326 || id == 328 ) { for ( int i=325; i<=331; i++ ) if ( i!=id ) ids.Add(i); }
 		else if ( id == 314 ) ids.Add(315);
 		else if ( id == 316 || id == 317 ) ids.Add(id == 316 ? 317 : 316);
-		else if ( id == 312 || id == 305 || id == 306 )
+		else if ( id == 312 || id == 313 || id == 305 || id == 306 )
 		{
 			if ( id != 312 ) ids.Add(312);
-			ids.Add(313);
+			if ( id != 313 ) ids.Add(313);
 			if ( id != 305 ) ids.Add(305);
 		}
 		else if ( id == 336 || id == 319 ) ids.Add(id == 336 ? 319 : 336);

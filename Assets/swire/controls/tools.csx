@@ -106,9 +106,10 @@ public sealed class SWPlaceNumpad : SWPlacement
 {
 	public override string AssetPath => "swire/controls/numpad.prefab";
 	public override string ToolId => "SWPlaceNumpad";
-	public override string Description => "Press digits, decimal, E for Enter or arithmetic keys. Toggle latches each key independently. Match the Numpad Output channel.";
-	public override float Depth => 20f;
-	public override float Span => 14f;
+	public override string Description => "Press digits, decimal, Enter or arithmetic keys on the number pad. Toggle latches each key independently. Match the Numpad Output channel.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 313;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public bool Toggle { get; set; }

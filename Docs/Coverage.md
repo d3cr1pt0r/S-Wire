@@ -84,7 +84,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `materializer` | Partial | Materializer applies one of four preset surfaces or clears the model’s material override. |
 | `motor` | Partial | Hinge drive with signed speed multiplier and adjustable torque and friction. |
 | `nailer` | Partial | Fastener creates a weld, hinge or ball joint to a marked or traced prop and can release it again. |
-| `numpad` | Partial | Sixteen physical and wired keys with toggle and configurable values. Older ten-key models retain their layout. |
+| `numpad` | Partial | Wiremod number pad with 16 clickable and wired keys, active key outlines, toggle and configurable values. Older keypad-style Numpads switch to the number pad on load. |
 | `oscilloscope` | Partial | Oscilloscope has sweep and XY modes, full scale, sample period, hold and clear. Uses a 32 × 16 grid. |
 | `output` | Partial | Holds one of 16 keys on same-owner Wire Numpads by channel. Releasing or removing the source releases its key. |
 | `painter` | Partial | Painter stamps colored marks on a surface and clears the marks made by that chip. |
