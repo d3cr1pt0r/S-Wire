@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/memory/rom.prefab",
   "Title": "Wire ROM",
-  "Description": "Enter space or comma separated numbers in Values. Read from address zero. Size gives the cell count.",
+  "Description": "Enter numbers from address zero or connect an array to Data. Wire zero to AllowWrite to protect the contents. Pulse Clear to erase.",
   "Category": "Wire/Advanced",
   "__references": [],
   "__version": 0

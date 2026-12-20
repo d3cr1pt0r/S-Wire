@@ -12,7 +12,7 @@ public sealed class SWPlaceLatchJoint : SWPlacement
 	public override int DefaultHousing => 301;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Reach { get; set; } = 128f;
+	[Property] public float Reach { get; set; } = 100f;
 	public override string Settings() => WriteConfiguration<SWLatchJoint>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLatchJoint>();
 }
@@ -29,8 +29,8 @@ public sealed class SWPlaceGrabber : SWPlacement
 	public override int DefaultHousing => 301;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Reach { get; set; } = 128f;
-	[Property, Title( "No grab gravity" )] public bool SuspendGravity { get; set; }
+	[Property] public float Reach { get; set; } = 100f;
+	[Property, Title( "No grab gravity" )] public bool SuspendGravity { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWGrabber>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGrabber>();
 }
@@ -230,7 +230,7 @@ public sealed class SWPlaceClutch : SWPlacement
 	public override int DefaultHousing => 309;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Reach { get; set; } = 128f;
+	[Property] public float Reach { get; set; } = 100f;
 	public override string Settings() => WriteConfiguration<SWClutch>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWClutch>();
 }
@@ -459,7 +459,7 @@ public sealed class SWPlaceNailer : SWPlacement
 	public override int DefaultHousing => 301;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Reach { get; set; } = 128f;
+	[Property] public float Reach { get; set; } = 100f;
 	[Property] public float ForceLimit { get; set; }
 	public override string Settings() => WriteConfiguration<SWFastener>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFastener>();
@@ -479,7 +479,7 @@ public sealed class SWPlaceForcer : SWPlacement
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public float ForceMultiplier { get; set; } = 1f;
 	[Property] public bool Reaction { get; set; }
-	[Property, Title( "Beam length" )] public float Length { get; set; } = 256f;
+	[Property, Title( "Beam length" )] public float Length { get; set; } = 100f;
 	public override string Settings() => WriteConfiguration<SWForcer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWForcer>();
 }
@@ -490,12 +490,12 @@ public sealed class SWPlaceBuoyancy : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/buoyancy.prefab";
 	public override string ToolId => "SWPlaceBuoyancy";
-	public override string Description => "Mount on a prop or link an Entity. Percent controls how much gravity to counteract while in water.";
+	public override string Description => "Mount on a prop or right-click to link bodies. Percent is a ratio from -10 to 10. Use 1 for normal buoyancy or raise it for extra lift.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 311;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public float Percent { get; set; } = 100f;
+	[Property, Title( "Buoyancy ratio" ), Range( -10, 10 ), Description( "1 keeps normal buoyancy. Raise it for extra lift or use negative values to sink." )] public float Percent { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWBuoyancy>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBuoyancy>();
 }
@@ -522,12 +522,13 @@ public sealed class SWPlaceTeleporter : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/teleporter.prefab";
 	public override string ToolId => "SWPlaceTeleporter";
-	public override string Description => "Pulse Jump to relocate the mounted prop to XYZ or Position. Angle rotates the assembly. Select single-body movement to leave other bodies behind.";
+	public override string Description => "Pulse Jump to relocate the mounted prop to XYZ or TargetPos. TargetAngle rotates the assembly. Select single-body movement to leave other bodies behind.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 335;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Sounds { get; set; } = true;
+	[Property] public bool Effects { get; set; } = true;
 	[Property] public bool MoveAssembly { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWTeleporter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTeleporter>();
@@ -539,15 +540,15 @@ public sealed class SWPlaceBalloondeployer : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/balloondeployer.prefab";
 	public override string ToolId => "SWPlaceBalloondeployer";
-	public override string Description => "Choose a shape and pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon.";
+	public override string Description => "Choose a shape and pulse Deploy for a tethered balloon. Set Length and Force during flight. 500 gives the standard lift. Weld replaces the tether on deployment. Retract removes the balloon.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Weld { get; set; }
 	[Property] public bool Popable { get; set; } = true;
-	[Property] public float Length { get; set; } = 72f;
-	[Property] public float Force { get; set; } = 1f;
+	[Property] public float Length { get; set; } = 64f;
+	[Property] public float Force { get; set; } = 500f;
 	[Property] public SWBalloonShape Shape { get; set; }
 	public override string Settings() => WriteConfiguration<SWBalloon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBalloon>();
@@ -559,18 +560,18 @@ public sealed class SWPlaceSpawner : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/spawner.prefab";
 	public override string ToolId => "SWPlaceSpawner";
-	public override string Description => "Spawn copies with optional delay, freeze and automatic removal. Undo removes the latest copy. Link UndoEnt and pulse UndoSelected to choose one.";
+	public override string Description => "Spawn copies with optional delay, freeze and automatic removal. Props lists the newest first. Undo removes the oldest. Send a specific prop to UndoEnt to remove it.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 335;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Limit { get; set; } = 4;
-	[Property] public float Cooldown { get; set; } = 1f;
+	[Property] public float Cooldown { get; set; } = 0.2f;
 	[Property] public float Distance { get; set; } = 64f;
 	[Property] public bool SpawnFrozen { get; set; }
 	[Property] public float UndoDelay { get; set; }
 	[Property] public float SpawnDelay { get; set; }
-	[Property] public bool SpawnEffect { get; set; } = true;
+	[Property] public bool SpawnEffect { get; set; }
 	public override string Settings() => WriteConfiguration<SWSpawner>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSpawner>();
 }

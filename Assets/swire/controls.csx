@@ -53,6 +53,11 @@ public class SWInteractive : SWTextSource
 	public void UseRequest( Player player, int action )
 	{
 		if ( !player.IsValid() || player.Network.Owner != Rpc.Caller || player.Scene != Scene || !Active ) return;
+		if ( this is SWWheel )
+		{
+			var ownership = GetComponentInParent<Ownable>();
+			if ( ownership.IsValid() && ownership.Owner != null && ownership.Owner != Rpc.Caller ) return;
+		}
 		if ( Held && _user.IsValid() && _user != player ) return;
 		if ( action == 0 )
 		{
@@ -113,6 +118,7 @@ public class SWButtonBase : SWInteractive
 {
 	public override GameObject EntityAt( int slot ) => Operator;
 	public override string DeviceName => "Button";
+	SWOutput _entId = new SWOutput();
 	[Property, ClientEditable] public bool Toggle { get; set; }
 	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
 	[Property, ClientEditable] public float OffValue { get; set; }
@@ -136,6 +142,7 @@ public class SWButtonBase : SWInteractive
 	protected override void ReleaseOutputs()
 	{
 		Pushed = false;
+		Send( _entId, 0f );
 		base.ReleaseOutputs();
 	}
 	public void SetState( float n ) { Pushed = n > 0f; }
@@ -145,12 +152,17 @@ public class SWButtonBase : SWInteractive
 		if ( !Toggle ) Pushed = down;
 		else if ( down && !Held ) Flip();
 	}
-	public override float Evaluate( float dt ) => Pushed ? OnValue : OffValue;
+	public override float Evaluate( float dt )
+	{
+		Send( _entId, EntityNumber( Operator ) );
+		return Pushed ? OnValue : OffValue;
+	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		p.Reference( "User", SWLink.Entity, 1 );
+		p.Reference( "Entity", SWLink.Entity, 1 );
+		p.Output( "EntID", _entId );
 		if ( p.Number( "Set" ) && p.Changed ) SetState( p.Value );
 		if ( p.Pulse( "Toggle" ) ) Flip();
 	}
@@ -182,8 +194,8 @@ public sealed class SWDynamicButton : SWButtonBase
 {
 	public override string DeviceName => "Dynamic Button";
 	protected override Color CapColor => Pushed ? OnColor : OffColor;
-	[Property, ClientEditable] public Color OnColor { get; set; } = new Color( 0.04f, 0.9f, 0.32f );
-	[Property, ClientEditable] public Color OffColor { get; set; } = new Color( 0.86f, 0.08f, 0.05f );
+	[Property, ClientEditable] public Color OnColor { get; set; } = Color.Green;
+	[Property, ClientEditable] public Color OffColor { get; set; } = Color.Red;
 }
 
 [Icon( "memory" ), Title( "Wire Lever" )]
@@ -832,7 +844,7 @@ public sealed class SWKeyOutput : SWNumber
 {
 	public override string DeviceName => "Numpad Output";
 	[Property, ClientEditable] public int Channel { get; set; }
-	[Property, ClientEditable, Title( "Key" )] public SWPadKey PadKey { get; set; }
+	[Property, ClientEditable, Title( "Key" )] public SWPadKey PadKey { get; set; } = SWPadKey.One;
 	[Property, Hide] public int Key
 	{
 		get => (int)PadKey;
@@ -870,7 +882,7 @@ public sealed class SWUser : SWNumber
 	protected override float AimRange => Range;
 
 	public override string DeviceName => "User";
-	[Property, ClientEditable] public float Range { get; set; } = 128f;
+	[Property, ClientEditable] public float Range { get; set; } = 200f;
 
 	bool _fire;
 	bool _held;

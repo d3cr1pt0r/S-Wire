@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/beacon.prefab",
   "Title": "Wire Beacon Sensor",
-  "Description": "Connect Target to a position or a finder channel such as 2_Pos. Read distance, bearing, elevation, direction and target velocity.",
+  "Description": "Right-click the sensor and a beacon to link. Or wire Target to a position or finder channel such as 2. Local axes are right, forward and up.",
   "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0

@@ -21,7 +21,7 @@ public sealed class SWPlaceMarkerList : SWPlacement
 {
 	public override string AssetPath => "swire/detection/marker_list.prefab";
 	public override string ToolId => "SWPlaceMarkerList";
-	public override string Description => "Add marked objects and read the full Entities list or the first ten numbered outputs. Index selects the entry to remove.";
+	public override string Description => "Connect Entity and pulse Add Entity or Remove Entity. Read the full Entities list or the first ten numbered outputs.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 334;
@@ -36,23 +36,24 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 {
 	public override string AssetPath => "swire/detection/target_finder.prefab";
 	public override string ToolId => "SWPlaceTargetFinder";
-	public override string Description => "Select target types and range. Enable Players to track people. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles.";
+	public override string Description => "Starts with NPCs. Enable Players or Props to track them. Set range and scan interval. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 310;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public SWFindShape Shape { get; set; }
-	[Property] public float Radius { get; set; } = 512f;
-	[Property] public float MinRange { get; set; }
+	[Property] public float Radius { get; set; } = 1000f;
+	[Property] public float MinRange { get; set; } = 1f;
 	[Property] public float ConeDegrees { get; set; } = 45f;
 	[Property] public Vector3 Dimensions { get; set; } = new Vector3( 256f, 256f, 256f );
 	[Property, Range( 1, 10 )] public int MaxTargets { get; set; } = 1;
-	[Property, Range( 0, 128 )] public int MaxCandidates { get; set; }
-	[Property, Range( 0.1f, 5f )] public float ScanInterval { get; set; } = 0.15f;
+	[Property, Range( 0, 30 ), Title( "Alternate targets" ), Description( "Extra nearby targets available for cycling. Set to 0 for all within the scan limit." )] public int MaxCandidates { get; set; } = 1;
+	[Property, Range( 0.1f, 5f )] public float ScanInterval { get; set; } = 1f;
 	[Property] public bool Players { get; set; }
-	[Property] public bool NPCs { get; set; }
-	[Property] public bool Props { get; set; } = true;
+	[Property] public bool NPCs { get; set; } = true;
+	[Property, Title( "RPG rockets" )] public bool Rockets { get; set; }
+	[Property] public bool Props { get; set; }
 	[Property] public bool Vehicles { get; set; }
 	[Property] public bool Locators { get; set; }
 	[Property] public bool Hoverballs { get; set; }
@@ -69,8 +70,8 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 	[Property] public bool CaseSensitive { get; set; }
 	[Property] public bool CheckPlayerColor { get; set; }
 	[Property] public Color PlayerColor { get; set; } = Color.White;
-	[Property] public bool ExcludePlayerColor { get; set; }
-	[Property] public bool HighlightTargets { get; set; }
+	[Property] public bool ExcludePlayerColor { get; set; } = true;
+	[Property] public bool HighlightTargets { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWFinder>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFinder>();
 }
@@ -97,13 +98,12 @@ public sealed class SWPlaceFriendslist : SWPlacement
 {
 	public override string AssetPath => "swire/detection/friendslist.prefab";
 	public override string ToolId => "SWPlaceFriendslist";
-	public override string Description => "Count connected friends of the host or matching names from a comma-separated list. Index selects a player.";
+	public override string Description => "Enter names separated by commas. Check a player or wire a list to Any or All. Checked pulses 1 for a match or -1 for a miss.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Description( "Enter player names separated by commas." )] public string Names { get; set; } = "";
-	[Property] public bool IncludeFriends { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWFriends>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFriends>();
 }

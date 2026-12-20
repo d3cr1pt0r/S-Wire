@@ -7,8 +7,10 @@ void CheckBeacons( SWChecks t )
 		{
 			var one = SWMounted( "swire/sensors/waypoint.prefab", 0f, 0f ).GetComponent<SWWaypoint>();
 			var two = SWMounted( "swire/sensors/waypoint.prefab", 200f, 0f ).GetComponent<SWWaypoint>();
-			one.Next = two;
-			two.Next = one;
+			t.Check( new GameObject().AddComponent<SWPlaceWaypoint>().Radius == 150f, "original waypoint radius" );
+			one.Radius = two.Radius = 32f;
+			t.Check( one.ToggleLink(two.GameObject) && two.ToggleLink(one.GameObject), "join waypoints directly" );
+			t.Check( one.Entities.Count == 2 && two.Entities.Count == 2, "circular waypoint routes are bounded" );
 			var a = SWMounted( "swire/sensors/beacon.prefab", 25f, 0f ).GetComponent<SWBeacon>();
 			var b = SWMounted( "swire/sensors/beacon.prefab", 60f, 0f ).GetComponent<SWBeacon>();
 			a.Target = one;
@@ -18,8 +20,12 @@ void CheckBeacons( SWChecks t )
 			var trigger = SWMounted( "swire/sensors/trigger.prefab", 400f, 0f ).GetComponent<SWTrigger>();
 			var marker = SWMounted( "swire/sensors/locator.prefab", 400f, 32f ).GetComponent<SWLocator>();
 			var edges = new GameObject().AddComponent<SWCounter>();
-			SWCable.Connect( trigger, "Entered", edges, "Increment" );
-			SWCable.Connect( trigger, "Exited", edges, "Decrement" );
+			var entered = new GameObject().AddComponent<SWEntityProbe>();
+			var exited = new GameObject().AddComponent<SWEntityProbe>();
+			t.Check( SWCable.Connect( trigger, "Entered", entered, "Entity" ).IsValid(), "trigger entered entity" );
+			t.Check( SWCable.Connect( trigger, "Exited", exited, "Entity" ).IsValid(), "trigger exited entity" );
+			SWCable.Connect( trigger, "Enter Pulse", edges, "Increment" );
+			SWCable.Connect( trigger, "Exit Pulse", edges, "Decrement" );
 			for ( int i = 0; i < 15; i++ ) scene.GameTick( 0.02 );
 			t.Near( a.Sample.x, 175f, "first beacon advanced" );
 			t.Near( b.Sample.x, -60f, "second beacon unchanged" );
@@ -38,6 +44,8 @@ void CheckBeacons( SWChecks t )
 			t.Near( trigger.Reading, 0f, "empty trigger" );
 			t.Check( trigger.Marked == null, "trigger clears entity" );
 			t.Near( edges.Reading, 0f, "trigger exit" );
+			t.Near( entered.Sample.x, 600f, "last entered object persists" );
+			t.Near( exited.Sample.x, 600f, "last exited object persists" );
 		}
 	}
 	finally { scene.Destroy(); }
@@ -58,6 +66,9 @@ void CheckFinder( SWChecks t )
 			var a = SWMounted( "swire/sensors/locator.prefab", 80f, 0f );
 			var b = SWMounted( "swire/sensors/locator.prefab", 140f, 0f );
 			var c = SWMounted( "swire/sensors/locator.prefab", 200f, 0f );
+			t.Check( finder.NPCs && !finder.Props && !finder.Players && finder.HighlightTargets, "Wiremod finder starts with NPC tracking and painting" );
+			t.Check( finder.Radius == 1000 && finder.MinRange == 1 && finder.MaxCandidates == 1 && finder.ScanInterval == 1f, "Wiremod finder limits and period" );
+			finder.ScanInterval = 0.15f;
 			finder.Props = false;
 			finder.Locators = true;
 			finder.MaxTargets = 2;
@@ -67,6 +78,17 @@ void CheckFinder( SWChecks t )
 			t.Check( finder.Marked == a && finder.EntityAt( 2 ) == b, "finder ranks nearest two" );
 			t.Near( probe.Sample.x, 140f, "channel entity provider" );
 			t.Near( beacon.Magnitude.Value, 140f, "beacon tracks second channel" );
+			var second = new GameObject().AddComponent<SWBeacon>();
+			t.Check( SWCable.Connect( finder, "2", second, "Target" ).IsValid(), "numbered target carries both a flag and a beacon" );
+			t.Near( second.Calculate(0.02f).x, 140f, "numbered beacon uses the selected target" );
+			SWCable.Unlink( second, "Target" );
+			t.Check( second.ToggleLink(a) && second.Calculate(0.02f).x == 80f, "direct locator link" );
+			second.LocalAxes = true;
+			t.Near( second.Calculate(0.02f).y, 80f, "local beacon Y is forward" );
+			second.WorldRotation = Rotation.FromYaw(90f);
+			t.Near( second.Calculate(0.02f).x, 80f, "local beacon X is right" );
+			t.Near( second.Bearing.Value, 90f, "bearing positive to the right" );
+			t.Check( second.ToggleLink(a) && second.Calculate(0.02f) == Vector3.Zero, "unlink stops tracking" );
 			SWCable.Connect( control, "Out", finder, "2-HoldTarget" );
 			control.Out.Emit( control, 1f );
 			c.WorldPosition = Vector3.Forward * 40f;
@@ -79,7 +101,9 @@ void CheckFinder( SWChecks t )
 			finder.Next();
 			t.Check( finder.Marked == b, "cycle skips targets on other channels" );
 			marker.Items.Add( b );
-			SWCable.Connect( marker, "Entities", finder, "IgnoreList" );
+			t.Check( SWCable.Connect( marker, "Entities", finder, "Ignore" ).IsValid(), "finder list filter" );
+			var ranger = new GameObject().AddComponent<SWRanger>();
+			t.Check( SWCable.Connect( marker, "Entities", ranger, "Ignore" ).IsValid(), "ranger list filter" );
 			finder.Calculate( 0.3f );
 			t.Check( finder.Marked == a && finder.Count.Value == 2f, "marker ignore list" );
 			finder.MaxTargets = 1;
@@ -133,9 +157,9 @@ void CheckFinder( SWChecks t )
 			volume.Dimensions = Vector3.One * 256f;
 			volume.Filter = SWTriggerFilter.Players;
 			t.Check( volume.Evaluate( 0.2f ) == 2f && volume.Entities.Contains( visitor ) && volume.Entities.Contains( player ), "trigger identifies both players" );
-			visitor.WorldPosition = Vector3.Left * 850f;
+			visitor.WorldPosition = Vector3.Left * (finder.Radius + 100f);
 			t.Check( volume.Evaluate( 0.2f ) == 1f && volume.EntityAt( 2 ) == visitor, "trigger reports exiting player" );
-			player.WorldPosition = Vector3.Forward * 900f;
+			player.WorldPosition = Vector3.Forward * (finder.Radius + 150f);
 			finder.Calculate( 0.3f );
 			t.Check( finder.Marked == player, "global hold across range" );
 			finder.Hold = 0f;

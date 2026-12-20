@@ -71,9 +71,9 @@ public sealed class SWPlaceAdvanced : SWPlacement
 	[Property] public bool ToggleMode { get; set; }
 	[Property] public float OffValue { get; set; }
 	[Property] public float Minimum { get; set; }
-	[Property] public float Maximum { get; set; } = 100f;
-	[Property] public float StartValue { get; set; }
-	[Property] public float Speed { get; set; } = 10f;
+	[Property] public float Maximum { get; set; } = 10f;
+	[Property] public float StartValue { get; set; } = 5f;
+	[Property] public float Speed { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWAdvancedInput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWAdvancedInput>();
 }

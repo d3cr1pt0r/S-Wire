@@ -36,31 +36,31 @@ DEVICES = [
     ("counter", "SWCounter", "Counter", "Memory", "Count rising edges up or down. Connect Clk to sample the direction on each clock pulse. Reset clears the count."),
     ("ram", "SWRam", "RAM", "Memory", "Write Data at AddrWrite while Clk is positive. Read AddrRead. Cell numbering starts at zero."),
     ("read_port", "SWReadPort", "Read Port", "Memory", "Connect a Memory socket and supply an Address."),
-    ("rom", "SWRom", "ROM", "Memory", "Enter space or comma separated numbers in Values. Read from address zero. Size gives the cell count."),
+    ("rom", "SWRom", "ROM", "Memory", "Enter numbers from address zero or connect an array to Data. Wire zero to AllowWrite to protect the contents. Pulse Clear to erase."),
     ("bus", "SWAddressBus", "Address Bus", "Memory", "Map four memory devices by start address, size and local offset. Rate counts external accesses per second."),
     ("timer", "SWTimer", "Timer", "Time", "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Monostable produces a pulse lasting Time seconds. Other modes process A."),
     ("clock", "SWClock", "Clock", "Time", "Adjust period, duty, waveform and levels. Connecting Run overrides Free Running. Use TickTime for Pulse or PulseTime and GapTime for Square."),
     ("delay", "SWDelay", "Delay", "Time", "A pulse on Clk triggers the delay then the hold. Set zero delay for a one-shot."),
     ("screen", "SWScreen", "Screen", "Outputs", "Display A and optionally B. Hold freezes the reading."),
     ("indicator", "SWIndicator", "Indicator", "Outputs", "Interpolate between two colors using A."),
-    ("pixel", "SWPixel", "RGB Pixel", "Outputs", "Drive Red, Green and Blue from zero to 255."),
+    ("pixel", "SWPixel", "RGB Pixel", "Outputs", "Drive Red, Green and Blue from zero to 255. RGB uses three colour digits and three grey digits. PackedRGB accepts a 24-bit colour."),
     ("vector", "SWVector", "Vector", "Data", "Assemble X, Y and Z and an editable offset into a single vector."),
     ("vector_gate", "SWVectorGate", "Vector Gate", "Gates", "Connect vector sockets for arithmetic, rotation, latching, calculus and direction operations."),
     ("measure", "SWMeasure", "Vector Measure", "Gates", "Compare vectors or compute length, distance, dot product or angle."),
-    ("gps", "SWGps", "GPS", "Sensors", "World position and up to 256 waypoints. Pulse Store, Next or Remove Position."),
+    ("gps", "SWGps", "GPS", "Sensors", "World position and up to 256 waypoints. Pulse Store/Save Pos, Next or Remove Save Position."),
     ("gyro", "SWGyroscope", "Gyroscope", "Sensors", "Pitch, yaw and roll in degrees on X, Y and Z. Signed or unsigned."),
     ("speed", "SWSpeedometer", "Speedometer", "Sensors", "Read velocity in world or local space, angular velocity and speed in mph and km/h."),
     ("locator", "SWLocator", "Locator", "Sensors", "Output a beacon position and VX, VY and VZ velocity components."),
-    ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Link the following waypoint to Next. A Beacon Sensor advances within Radius."),
+    ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority."),
     ("trigger", "SWTrigger", "Trigger", "Sensors", "Read Entities and EntCount. Entered and Exited pulse on crossings. Filter 0 selects all, 1 players and 2 nonplayers."),
-    ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Connect Target to a position or a finder channel such as 2_Pos. Read distance, bearing, elevation, direction and target velocity."),
-    ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read hit position, distance, normal, entity and velocity. Ignore an entity or a list."),
+    ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Right-click the sensor and a beacon to link. Or wire Target to a position or finder channel such as 2. Local axes are right, forward and up."),
+    ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read Pos, Dist, HitNormal, Entity and Vel. Enable extra motion, colour or ID outputs as needed."),
     ("probe", "SWEntityProbe", "Entity Probe", "Sensors", "Inspect the object under a Ranger. Read mass, frozen state and a vector property."),
     ("water", "SWWater", "Water Sensor", "Sensors", "Detect whether the device is inside water."),
     ("vthruster", "SWVectorThruster", "Vector Thruster", "Physics", "Choose direction space, exhaust and sound. Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length."),
-    ("weight", "SWWeight", "Weight", "Physics", "Adjust mass in kilograms on this module or a linked Entity. Zero uses the configured default."),
+    ("weight", "SWWeight", "Weight", "Physics", "Adjust mass in kilograms on this module or a linked Entity. Positive Weight sets the mass. Zero leaves it unchanged."),
     ("freezer", "SWFreezer", "Freezer", "Physics", "Freeze the module or linked Entity. Disable Collisions changes solid contacts independently. Release to restore both."),
-    ("radio", "SWRadio", "Radio", "Data", "Match Channel and Secure for two-way sharing. Transmit enables a dedicated sender. Use A through D and 5 through 32 for extra signals."),
+    ("radio", "SWRadio", "Radio", "Data", "Match Channel and Secure for two-way sharing. Each numbered input sends to the same output on the other radios. Secure limits reception to the same owner."),
     ("text", "SWText", "Text Gate", "Data", "Set literal text or process linked strings. Out carries length, comparison or conversion results."),
     ("text_screen", "SWTextScreen", "Text Screen", "Outputs", "Display a string from a Text Gate or an editable message."),
     ("expression2", "SW2Chip", "Expression 2", "Computing", "Right-click to open the editor. Choose an example or type a program, then place the chip or upload changes."),
@@ -72,32 +72,33 @@ DEVICES = [
     ("store", "SWDataStore", "Data Store", "Data", "Retain eight values for a Data Transferer to read or write. Also accepts memory links."),
     ("transfer", "SWTransfer", "Data Transferer", "Data", "Aim at another transferer, a satellite dish or a data store. Raise Send to write to the store."),
     ("dish", "SWDish", "Satellite Dish", "Data", "Link the Receiver socket to a Data Transferer. Aim a second transferer at this dish."),
-    ("meter", "SWDataRate", "Data Rate", "Data", "Pass Input to Out. Measure signal changes and addressed transactions per second."),
-    ("data_port", "SWDataPort", "Data Port", "Data", "Read In0 through In7 or write to Port0 through Port7 using addressed ports."),
+    ("meter", "SWDataRate", "Data Rate", "Data", "Pass Input to Output. Set Smooth to zero for raw rates. Measure signal changes and addressed transactions per second."),
+    ("data_port", "SWDataPort", "Data Port", "Data", "Use addresses 0 through 7 to read each Port input or write the matching output."),
     ("relay", "SWRelay", "Relay", "Data", "Route up to eight poles across ten positions. Wire Switch or bind keys. Zero turns off, unplugging restores Normal Position."),
     ("units", "SWUnits", "Unit Converter", "Gates", "Pick two lengths, speeds or masses. Text wires override the selected units."),
-    ("sound", "SWSound", "Sound Emitter", "Outputs", "Pick a sound to preview it. Pulse Play, Stop or Toggle. Set Volume and PitchRelative as percentages or enable Relative Inputs to use 1 for 100 percent."),
+    ("sound", "SWSound", "Sound Emitter", "Outputs", "Pick a sound, then pulse Play, Stop or Toggle. Sample selects square, saw, triangle or sine (1–4). Relative Inputs uses 1 for full volume and normal pitch."),
     # storage
     ("array", "SWArray", "Array Gate", "Memory", "Create, read, write and search a one-based numeric array. Count and Found report the length and first matching index."),
-    ("dhdd", "SWDupeDrive", "Dupe Drive", "Memory", "Capture an Array into saved device storage. Enable AllowWrite and pulse Store to snapshot the data."),
+    ("dhdd", "SWDupeDrive", "Dupe Drive", "Memory", "Capture an Array into saved device storage. Pulse Store to take another snapshot. Wire zero to AllowWrite to lock it."),
     ("hdd", "SWDrive", "Flash Drive", "Memory", "Address a host data file scoped to the creator and drive ID. Drive capacity is measured in cells."),
     ("extbus", "SWExtendedBus", "Extended Bus", "Memory", "Configure eight inclusive address ranges through registers 0 to 15. User data starts at register 32 by default."),
     ("cd_disk", "SWDisk", "Optical Disk", "Memory", "Stores 16 tracks with 64 angular sectors each. Aim an Optical Head at the face to read or write a sector."),
+    ("cd_lock", "SWDiskLock", "Optical Disk Lock", "Memory", "Bring a loose Optical Disk within 16 units to seat it. Raise Disable to release. Locked and DiskEntity report the attached disk."),
     ("cd_ray", "SWDiskHead", "Optical Head", "Memory", "Read or write the disk sector under the ray. Moving or rotating the disk changes the address."),
     # end storage
     # connectors
-    ("plug", "SWPlug", "Plug", "Connectors", "Bring this plug within range of a Socket on the same channel for eight bidirectional lines."),
-    ("socket", "SWSocketDevice", "Socket", "Connectors", "Match the Plug channel. A through H travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug."),
+    ("plug", "SWPlug", "Plug", "Connectors", "Bring this plug within range of a Socket on the same channel for eight bidirectional lines and an array on In and Out."),
+    ("socket", "SWSocketDevice", "Socket", "Connectors", "Match the Plug channel. A through H and the In and Out arrays travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug."),
     ("twoway_radio", "SWDuplex", "Two-way Radio", "Connectors", "Use a nonzero channel. Each radio exchanges A through D with its nearest matching partner."),
     ("dataplug", "SWDataPlug", "Data Plug", "Connectors", "Move the loose plug to a matching Data Socket. Use Memory to access the remote bank. Pull away to release."),
     ("datasocket", "SWDataSocket", "Data Socket", "Connectors", "Connect a local bank to Memory. The opposite Data Plug can read or write it."),
     # end connectors
     # detection
     ("emarker", "SWMarker", "Entity Marker", "Detection", "Right-click the marker and a prop to link them. R clears the link. A wired Ranger overrides the target."),
-    ("marker_list", "SWMarkerList", "Advanced Marker", "Detection", "Add marked objects and read the full Entities list or the first ten numbered outputs. Index selects the entry to remove."),
-    ("target_finder", "SWFinder", "Target Finder", "Detection", "Select target types and range. Enable Players to track people. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles."),
+    ("marker_list", "SWMarkerList", "Advanced Marker", "Detection", "Connect Entity and pulse Add Entity or Remove Entity. Read the full Entities list or the first ten numbered outputs."),
+    ("target_finder", "SWFinder", "Target Finder", "Detection", "Starts with NPCs. Enable Players or Props to track them. Set range and scan interval. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles."),
     ("damage_detector", "SWDamage", "Damage Detector", "Detection", "Wire an entity or list. Clk pulses for each reported hit. Damage totals the sample. Health-only changes lack attacker and impulse data."),
-    ("friendslist", "SWFriends", "Friends List", "Detection", "Count connected friends of the host or matching names from a comma-separated list. Index selects a player."),
+    ("friendslist", "SWFriends", "Friends List", "Detection", "Enter names separated by commas. Check a player or wire a list to Any or All. Checked pulses 1 for a match or -1 for a miss."),
     ("serverinfo", "SWServer", "Server Info", "Detection", "Read Players, MaxPlayers and Uptime. Connect ServerName to the Source input of a Text Screen."),
     # end detection
     # mechanics
@@ -108,9 +109,9 @@ DEVICES = [
     ("hydraulic", "SWHydraulic", "Hydraulic", "Mechanics", "Click two attachment points, then place the controller. Right-click a prop to find the opposite point. R cancels or removes. Drive Length, In or Out."),
     ("nailer", "SWFastener", "Fastener", "Mechanics", "Pulse Weld, Axis or Ballsocket to attach an aimed prop. Pulse Release to remove the joint."),
     ("forcer", "SWForcer", "Forcer", "Mechanics", "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for speed along the beam. Enable Reaction for recoil."),
-    ("buoyancy", "SWBuoyancy", "Buoyancy", "Mechanics", "Mount on a prop or link an Entity. Percent controls how much gravity to counteract while in water."),
+    ("buoyancy", "SWBuoyancy", "Buoyancy", "Mechanics", "Mount on a prop or right-click to link bodies. Percent is a ratio from -10 to 10. Use 1 for normal buoyancy or raise it for extra lift."),
     ("gimbal", "SWGimbal", "Gimbal", "Mechanics", "Turn a mounted body toward a position or vector. Angle overrides direction and AngleOffset adjusts alignment."),
-    ("teleporter", "SWTeleporter", "Teleporter", "Mechanics", "Pulse Jump to relocate the mounted prop to XYZ or Position. Angle rotates the assembly. Select single-body movement to leave other bodies behind."),
+    ("teleporter", "SWTeleporter", "Teleporter", "Mechanics", "Pulse Jump to relocate the mounted prop to XYZ or TargetPos. TargetAngle rotates the assembly. Select single-body movement to leave other bodies behind."),
     # end mechanics
     # controls
     ("button", "SWButton", "Button", "Inputs", "Hold or toggle. Pressed is binary, Out uses your configured values. Pick a model under S&Wire. Shift + R applies it to an existing button."),
@@ -124,8 +125,8 @@ DEVICES = [
     ("user", "SWUser", "User", "Controls", "Hold Fire to press a Wire control in front of this chip. Release Fire to let go, even if the target has moved."),
     # end controls
     # entry
-    ("textentry", "SWTextEntry", "Text Entry", "Controls", "Use or pulse Prompt near the owner to open the field. Block closes it. User and InUse identify active editing."),
-    ("keyboard", "SWKeyboard", "Keyboard", "Controls", "Use to type into a dedicated field. String updates live. Key gives the last character code. Enter submits."),
+    ("textentry", "SWTextEntry", "Text Entry", "Controls", "Pulse Prompt near the owner or link a vehicle to prompt its driver. Clear Disable Use to open by hand. Block Input closes the field."),
+    ("keyboard", "SWKeyboard", "Keyboard", "Controls", "Use to type into a dedicated field. Output updates live. Memory gives the last character code. Enter submits. Hold Kick to lock the keyboard."),
     ("textreceiver", "SWTextReceiver", "Text Receiver", "Controls", "Receive Wire submissions by channel or enable public chat. Enter one search per line for up to 24 literal or Lua pattern matches."),
     # end entry
     # vehicles
@@ -136,8 +137,8 @@ DEVICES = [
     ("cam", "SWCameraControl", "Camera Controller", "Vehicles", "Steer a Camera feed or enable Player View for the owner or linked seats while Activated. HitPos follows the view ray."),
     # end vehicles
     # worldtools
-    ("balloondeployer", "SWBalloon", "Balloon Deployer", "Mechanics", "Choose a shape and pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon."),
-    ("spawner", "SWSpawner", "Prop Spawner", "Mechanics", "Spawn copies with optional delay, freeze and automatic removal. Undo removes the latest copy. Link UndoEnt and pulse UndoSelected to choose one."),
+    ("balloondeployer", "SWBalloon", "Balloon Deployer", "Mechanics", "Choose a shape and pulse Deploy for a tethered balloon. Set Length and Force during flight. 500 gives the standard lift. Weld replaces the tether on deployment. Retract removes the balloon."),
+    ("spawner", "SWSpawner", "Prop Spawner", "Mechanics", "Spawn copies with optional delay, freeze and automatic removal. Props lists the newest first. Undo removes the oldest. Send a specific prop to UndoEnt to remove it."),
     ("colorer", "SWColorer", "Colorer", "Effects", "Read RGBA from the surface in front. Raise Fire to tint it with four channels or a vector."),
     ("materializer", "SWMaterial", "Materializer", "Effects", "Pulse Paint to change the hit prop material. Choose Steel, Tiles, White, Glow or Restore."),
     ("painter", "SWPainter", "Painter", "Effects", "Pulse Paint to stamp a colored mark on a surface. Clear removes the marks made by this chip."),
@@ -167,7 +168,7 @@ DEVICES = [
     ("rt_camera", "SWRenderCamera", "RT Camera", "Media", "Connect Video to an RT Screen or monitor. Wire Active and FOV to control the camera."),
     ("rt_screen", "SWRenderScreen", "RT Screen", "Media", "Connect Camera to Video. Set the origin and visible fraction on each axis with Scroll and Scale."),
     ("detonator", "SWDetonator", "Detonator", "Effects", "Pulse Trigger to damage the linked Entity or mounted prop and consume the detonator."),
-    ("explosive", "SWExplosive", "Explosive", "Effects", "Set Detonate to the trigger value to start a delayed blast. Choose a reload time or remove after use."),
+    ("explosive", "SWExplosive", "Explosive", "Effects", "Set Detonate to the trigger value or damage the charge to zero health. Pulse ResetHealth to repair it. Delay and reload time are in seconds."),
     ("simple_explosive", "SWSimpleExplosive", "Simple Explosive", "Effects", "Trigger an immediate blast with Detonate. Return to zero to rearm or enable Remove After."),
     ("igniter", "SWIgniter", "Igniter", "Effects", "Pulse A to ignite the target ahead for Length seconds. Pulse Extinguish to put the fire out."),
     ("turret", "SWTurret", "Turret", "Effects", "Choose a gun to load its firing sound. Pick a sound to preview it or clear to restore the gun’s sound. Pulse Shoot or hold Fire. HitEntity keeps the last hit."),
@@ -177,7 +178,6 @@ DEVICES = [
     ("write_only", "SWWriteOnly", "Write Only Memory", "Gates", "Write Data at AddrWrite while Clk is high. The four cells have no read port and Out stays zero."),
     ("angle_gate", "SWAngleGate", "Angle Gate", "Gates", "Work with pitch, yaw and roll in degrees. Use Choice to select one of eight angles."),
     ("entity_gate", "SWEntityGate", "Entity Gate", "Gates", "Link an entity to A to inspect its motion or transform a vector. Choice selects among A through H."),
-    ("wheel", "SWWheel", "Wheel", "Physics", ""),
     ("hoverball", "SWHover", "Hoverball", "Physics", ""),
     ("lamp", "SWLamp", "Lamp", "Outputs", ""),
     ("light", "SWLight", "Light", "Outputs", ""),
@@ -187,15 +187,16 @@ DEVICES = [
 NATIVE = {
     "camera": ("Sensors", "Camera", "camera/camera_entity"),
     "tv": ("Outputs", "Camera Monitor", "sents/tv/tv"),
+    "wheel": ("Physics", "Wheel", "wheel/basic"),
 }
 
 HELP = {key: description for key, _, _, _, description, *_ in DEVICES}
 HELP.update({
+    "wheel": "Pick a wheel and click a surface. Right click changes the suspension axis or copies a wheel. Reload reverses. Shift places another. A: Go selects forward, reverse or stop. B: Break and C: SpeedMod are percentages.",
     "light": "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Use RGB or separate Red, Green and Blue channels from 0 to 255.",
     "lamp": "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Use RGB or separate Red, Green and Blue channels from 0 to 255.",
     "thruster": "Choose exhaust and sound. Wire A to thrust into the mounting surface. Negative A reverses thrust when Bidirectional is on. Force Min ignores weak inputs. Force Max caps forward input.",
     "hoverball": "Use ZVelocity to change height or set ZTarget. HoverMode enables lift. Position and Distance report position and height error.",
-    "wheel": "Place on a prop for a free axle. A selects forward, back or stop. Break and SpeedMod are percentages. Use reverses direction.",
     "camera": "Select Display on a Camera Monitor, then connect this camera's Video output.",
     "tv": "Connect Display to a Camera's Video output. Wire On to control power.",
 })
@@ -213,10 +214,10 @@ GROUPS = {
     "Input, Output/Keyboard Interaction": "advanced dual_input input keyboard numpad output textentry textreceiver",
     "Input, Output/Mouse Interaction": "graphics_tablet",
     "Advanced": "bus dataplug datasocket data_port meter extbus hdd ram rom read_port write_port",
-    "Memory": "cd_disk cd_ray dish store transfer dhdd",
+    "Memory": "cd_disk cd_lock cd_ray dish store transfer dhdd",
     "Detection": "emarker marker_list damage_detector gps gyro las_receiver ranger speed trigger water probe",
     "Detection/Beacon": "locator beacon target_finder waypoint",
-    "Physics": "clutch balloondeployer gimbal spawner teleporter weight timed_pop signal_pop spark detonator explosive simple_explosive igniter turret",
+    "Physics": "clutch balloondeployer gimbal spawner teleporter weight timed_pop signal_pop spark detonator explosive simple_explosive igniter",
     "Physics/Constraints": "freezer grabber hydraulic latch_joint nailer",
     "Physics/Force": "buoyancy forcer hoverball motor thruster vthruster wheel",
     "Vehicle Control": "cam exit_point eyepod pod vehicle",
@@ -225,9 +226,17 @@ GROUPS = {
     "Visuals/Indicators": "decoder hudindicator indicator pixel",
     "Visuals/Lights": "light lamp",
     "Visuals/Holographic": "holoemitter hologrid",
-    "Other": "user serverinfo demo",
+    "Other": "user serverinfo demo turret",
     "Other/Sound": "sound",
 }
+# WireToolSetup.setCategory accepts extra locations. The original spawn menu
+# adds these to the same tool. Keep a single tool class and spawn asset.
+EXTRA_GROUPS = {
+    "cam": "Visuals",
+    "keyboard": "Vehicle Control",
+    "weight": "Detection",
+}
+
 # These tools keep distinct typed ports and saved prefabs. Only Gate is listed.
 GATE_MODES = "gate function range multi if router vector_gate measure text array units calendar quadratic grid_ram write_only angle_gate entity_gate".split()
 GROUP = {key: group for group, keys in GROUPS.items() for key in keys.split()}
@@ -278,8 +287,8 @@ def module_depth(kind):
     return 22 if kind in ("SWGraphics", "SWRenderScreen") else 14
 
 def housing(key, category):
-    if key in {"turret", "wheel", "hoverball", "lamp", "light", "lever", "thruster"}:
-        return {"turret": 400, "wheel": 407, "hoverball": 411, "lamp": 416, "light": 421, "lever": 424, "thruster": 336}[key]
+    if key in {"turret", "hoverball", "lamp", "light", "lever", "thruster"}:
+        return {"turret": 400, "hoverball": 411, "lamp": 416, "light": 421, "lever": 424, "thruster": 336}[key]
     if key.startswith("demo") or key in {"screen", "text_screen", "rt_screen", "lcd", "digital", "graphics", "scope",
             "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "decoder"}:
         return 0
@@ -427,7 +436,7 @@ def save(key, root, width=20, depth=14):
     height = 3.1 if key == "keypad" else 2.1 if key == "lever" else 2.9
     if key != "decoder":
         add(root, "Sandbox.BoxCollider", Center=f"0,0,{height/2:g}", Scale=f"{depth},{width},{height:g}")
-    add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride={"wheel": 20, "turret": 10, "hoverball": 1, "vthruster": 3}.get(key, 4))
+    add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride={"turret": 10, "hoverball": 1, "vthruster": 3}.get(key, 4))
     root["__variables"] = []
     write(key + ".prefab", dict(RootObject=root, ResourceVersion=2, ShowInMenu=False,
                                 DontBreakAsTemplate=False, __references=[], __version=2))
@@ -493,6 +502,16 @@ def build_tools():
     def mode(key, category, name, prefab, kind=None, preset=None):
         cls = "SWPlace" + "".join(part.title() for part in key.split("_"))
         lines = groups.setdefault(category, ["// Generated by Tools/build_devices.py. Edit chip settings in the device scripts."])
+        if key == "wheel":
+            lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "tire_repair" )]',
+                          f'public sealed class {cls} : ToolMode, IToolActionEvents', '{',
+                          f'\tpublic string AssetPath => "{prefab}";'])
+            template = (Path(__file__).parent / "templates/wheeltool.csx.in").read_text()
+            fields = [f'\t[Property{attrs}] public {tp} {field} {{ get; set; }}{default}'
+                      for attrs, tp, field, default in imports["SWWheel"][1]]
+            lines.extend(template.replace("\t// WIRE_SETTINGS", "\n".join(fields)).splitlines())
+            lines.append('}')
+            return
         depth = f"{module_depth(kind)}f"
         span = "14f" if kind == "SWKeypad" else "18f" if kind == "SWLever" else "20f"
         if kind == "SWDecoder":
@@ -516,6 +535,8 @@ def build_tools():
         if kind:
             if housing(key, category):
                 lines.append(f'\tpublic override int DefaultHousing => {housing(key, category)};')
+            if kind == "SWWaypoint":
+                lines.append('\t[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }')
             if kind in {"SWButton", "SWDynamicButton"}:
                 enum = kind + "Model"
                 lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',
@@ -530,6 +551,10 @@ def build_tools():
                                   '\t\tset => _shootSound = value;',
                                   '\t}'])
                     continue
+                if key == "light":
+                    # Lamp shares the light driver but starts white and switched on.
+                    default = {"Colour": " = Color.Black;", "Brightness": " = 2f;", "Distance": " = 256f;",
+                               "StartOn": ""}.get(field, default)
                 if key == "twoway_radio" and field == "Channel":
                     default = " = 1;"
                 if key in GATE_MODES and field == "Operation":
@@ -588,7 +613,8 @@ def build_catalog():
     lines = ["// Generated by Tools/build_devices.py", "public static class SWCatalog", "{",
              "\tpublic static void Fill( SWTab tab )", "\t{"]
     for group, keys in GROUPS.items():
-        for key in sorted(keys.split(), key=names.get):
+        extra = [key for key, location in EXTRA_GROUPS.items() if location == group]
+        for key in sorted(keys.split() + extra, key=names.get):
             lines.append(f'\t\ttab.Entry( "{group}", "{names[key]}", "{tool(key)}" );')
     lines += ["\t}", "\tpublic static string HelpFor( GameObject obj )", "\t{",
               '\t\tif ( !obj.IsValid() ) return "";',
@@ -598,9 +624,10 @@ def build_catalog():
               f'\t\t\tif ( device is SWClock && obj.GetComponentInChildren<SWCounter>().IsValid() ) return "{HELP["demo"]}";',
               '\t\t\treturn Help( device );',
               '\t\t}']
-    for key, cls in zip(NATIVE, ("CameraFeed", "TVEntity")):
+    for key, cls in zip(NATIVE, ("CameraFeed", "TVEntity", "WheelEntity")):
         lines.append(f'\t\tif ( obj.GetComponentInParent<{cls}>().IsValid() ) return "{HELP[key]}";')
     lines += ['\t\treturn "";', "\t}", "\tpublic static string Help( SWDevice device )", "\t{"]
+    lines.append(f'\t\tif ( device is SWWheel ) return "{HELP["wheel"]}";')
     for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in ("SWDataPort", "SWArray", "SWInput", "SWGraphics")):
         lines.append(f'\t\tif ( device is {cls} ) return {json.dumps(HELP[key], ensure_ascii=False)};')
     lines += ['\t\treturn "";', "\t}", "\tpublic static void Gates( SWGatePicker menu )", "\t{"]

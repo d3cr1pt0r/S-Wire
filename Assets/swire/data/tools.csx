@@ -22,15 +22,14 @@ public sealed class SWPlaceRadio : SWPlacement
 {
 	public override string AssetPath => "swire/data/radio.prefab";
 	public override string ToolId => "SWPlaceRadio";
-	public override string Description => "Match Channel and Secure for two-way sharing. Transmit enables a dedicated sender. Use A through D and 5 through 32 for extra signals.";
+	public override string Description => "Match Channel and Secure for two-way sharing. Each numbered input sends to the same output on the other radios. Secure limits reception to the same owner.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 317;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public int Channel { get; set; }
-	[Property] public bool Transmit { get; set; }
-	[Property] public int Signals { get; set; } = 4;
-	[Property] public bool Secure { get; set; } = true;
+	[Property] public int Channel { get; set; } = 1;
+	[Property, Range( 1, 32 )] public int Signals { get; set; } = 4;
+	[Property] public bool Secure { get; set; }
 	public override string Settings() => WriteConfiguration<SWRadio>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRadio>();
 }
@@ -82,8 +81,8 @@ public sealed class SWPlaceTransfer : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Distance { get; set; } = 1024f;
-	[Property] public bool DefaultZero { get; set; } = true;
+	[Property] public float Distance { get; set; } = 25000f;
+	[Property] public bool DefaultZero { get; set; }
 	[Property] public bool IgnoreZero { get; set; }
 	public override string Settings() => WriteConfiguration<SWTransfer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTransfer>();
@@ -110,13 +109,13 @@ public sealed class SWPlaceMeter : SWPlacement
 {
 	public override string AssetPath => "swire/data/meter.prefab";
 	public override string ToolId => "SWPlaceMeter";
-	public override string Description => "Pass Input to Out. Measure signal changes and addressed transactions per second.";
+	public override string Description => "Pass Input to Output. Set Smooth to zero for raw rates. Measure signal changes and addressed transactions per second.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Interval { get; set; } = 0.25f;
-	[Property, Range( 0, 1 )] public float Smooth { get; set; } = 1f;
+	[Property, Range( 0, 1 )] public float Smooth { get; set; } = 0.95f;
 	public override string Settings() => WriteConfiguration<SWDataRate>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDataRate>();
 }
@@ -127,7 +126,7 @@ public sealed class SWPlaceDataPort : SWPlacement
 {
 	public override string AssetPath => "swire/data/data_port.prefab";
 	public override string ToolId => "SWPlaceDataPort";
-	public override string Description => "Read In0 through In7 or write to Port0 through Port7 using addressed ports.";
+	public override string Description => "Use addresses 0 through 7 to read each Port input or write the matching output.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;
@@ -147,10 +146,10 @@ public sealed class SWPlaceRelay : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 71;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public int Poles { get; set; } = 2;
-	[Property] public int Throws { get; set; } = 4;
+	[Property] public int Poles { get; set; } = 1;
+	[Property] public int Throws { get; set; } = 2;
 	[Property] public int NormalPosition { get; set; }
-	[Property] public bool Toggle { get; set; }
+	[Property] public bool Toggle { get; set; } = true;
 	[Property] public ClientInput Key1 { get; set; }
 	[Property] public ClientInput Key2 { get; set; }
 	[Property] public ClientInput Key3 { get; set; }

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/gps.prefab",
   "Title": "Wire GPS",
-  "Description": "World position and up to 256 waypoints. Pulse Store, Next or Remove Position.",
+  "Description": "World position and up to 256 waypoints. Pulse Store/Save Pos, Next or Remove Save Position.",
   "Category": "Wire/Detection",
   "__references": [],
   "__version": 0

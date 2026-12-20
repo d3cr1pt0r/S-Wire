@@ -21,8 +21,11 @@ public sealed class SWTextChannel : SWTextSource
 	{
 		if ( !device.IsValid() || !device.Active ) return "";
 		if ( device is SWConstants bank ) return bank.TextAt(slot);
+		if ( device is SWKeyboard keyboard )
+			return keyboard.Key.Value > 0 && keyboard.Text.Length > 0 ? keyboard.Text.Substring(keyboard.Text.Length - 1) : "";
 		if ( device is SWTextReceiver receiver ) return receiver.TextAt(slot);
 		if ( device is SWEntityGate entity ) return entity.Marked.IsValid() ? entity.Marked.Name : "";
+		if ( device is SWRanger ranger && slot == 5 ) return ranger.HitSteamId;
 		if ( device is SWVectorSource vector ) return SWAngleGate.Triple( vector.Sample );
 		return "";
 	}

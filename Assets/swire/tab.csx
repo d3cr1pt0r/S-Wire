@@ -109,7 +109,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 	public void Present( ToolMode mode )
 	{
 		var tool = mode as SWPlacement;
-		string id = tool.IsValid() ? tool.ToolId : mode is SWWiringTool ? "SWWiringTool" :
+		string id = tool.IsValid() ? tool.ToolId : mode is SWPlaceWheel ? "SWPlaceWheel" : mode is SWWiringTool ? "SWWiringTool" :
 			mode is SWDebugger ? "SWDebugger" : mode is SWPointer ? "SWPointer" : mode is SWWirelinkTool ? "SWWirelinkTool" : "";
 		ApplyGate( tool );
 		bool gate = tool.IsValid() && tool.IsGate;

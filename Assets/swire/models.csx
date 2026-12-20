@@ -74,19 +74,17 @@ public sealed class SWModel
 		if ( tool is SWPlaceThruster ) return new int[] { 336, 413, 414, 415 };
 		if ( tool is SWPlaceTurret ) return new int[] { 400, 401, 402, 403, 404, 405, 406 };
 		if ( tool is SWPlaceVthruster ) return new int[] { 336, 413, 414, 415 };
-		if ( tool is SWPlaceWheel ) return new int[] { 407, 408, 409, 410 };
 		if ( tool is SWPlaceRanger ) return new int[] { 300, 304, 302, 328, 430, 433, 334 };
 		if ( tool is SWPlaceTargetFinder ) return new int[] { 310, 430, 334 };
 		return null;
 	}
 
-	public static bool Dedicated( int id ) => id == 400 || id == 407 || id == 411 || id == 416 || id == 421 || id == 424;
+	public static bool Dedicated( int id ) => id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
 	public static int Select( int id, int preset )
 	{
 		if ( preset == 0 ) return 0;
 		if ( id == 0 ) return preset;
 		if ( preset == 400 ) return id >= 400 && id <= 406 ? id : preset;
-		if ( preset == 407 ) return id >= 407 && id <= 410 ? id : preset;
 		if ( preset == 411 || preset == 424 ) return id == preset+1 ? id : preset;
 		if ( preset == 416 || preset == 421 ) return id >= 416 && id <= 423 ? id : preset;
 		if ( id == 427 || id == 428 ) return id;
@@ -135,7 +133,7 @@ public sealed class SWModel
 	public ModelRenderer Case { get; private set; }
 	public Vector3 Dimensions => _size;
 	public bool Box { get; private set; }
-	public bool RawPivot => _id >= 400 && _id <= 410;
+	public bool RawPivot => _id >= 400 && _id <= 406;
 	public Vector3 Center => RawPivot ? (Box ? Vector3.Zero : Case.Model.Bounds.Center) : Vector3.Up * (_size.z * 0.5f);
 	Vector3 _scale = Vector3.One;
 
@@ -207,7 +205,7 @@ public sealed class SWModel
 			if ( id == 427 || id == 428 ) _moving = body;
 			if ( Fitting(id) ) body.GameObject.LocalRotation = Rotation.FromPitch(-90);
 			body.GameObject.LocalScale = Vector3.One * ModelScale(id);
-			if ( id >= 400 && id <= 410 ) return;
+			if ( id >= 400 && id <= 406 ) return;
 			body.GameObject.LocalPosition = Vector3.Up * (_size.z * 0.5f)
 				- body.GameObject.LocalRotation * body.Model.Bounds.Center * body.GameObject.LocalScale.x;
 		}

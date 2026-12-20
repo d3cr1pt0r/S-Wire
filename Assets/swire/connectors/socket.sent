@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/connectors/socket.prefab",
   "Title": "Wire Socket",
-  "Description": "Match the Plug channel. A through H travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug.",
+  "Description": "Match the Plug channel. A through H and the In and Out arrays travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug.",
   "Category": "Wire/Input, Output/Data Transfer",
   "__references": [],
   "__version": 0

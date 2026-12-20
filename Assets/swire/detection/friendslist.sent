@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/detection/friendslist.prefab",
   "Title": "Wire Friends List",
-  "Description": "Count connected friends of the host or matching names from a comma-separated list. Index selects a player.",
+  "Description": "Enter names separated by commas. Check a player or wire a list to Any or All. Checked pulses 1 for a match or -1 for a miss.",
   "Category": "Wire/Input, Output",
   "__references": [],
   "__version": 0

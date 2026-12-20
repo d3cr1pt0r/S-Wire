@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/connectors/plug.prefab",
   "Title": "Wire Plug",
-  "Description": "Bring this plug within range of a Socket on the same channel for eight bidirectional lines.",
+  "Description": "Bring this plug within range of a Socket on the same channel for eight bidirectional lines and an array on In and Out.",
   "Category": "Wire/Input, Output/Data Transfer",
   "__references": [],
   "__version": 0

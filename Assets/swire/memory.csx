@@ -293,9 +293,9 @@ public class SWInput : SWNumber
 public sealed class SWAdvancedInput : SWInput
 {
 	[Property, ClientEditable] public float Minimum { get; set; }
-	[Property, ClientEditable] public float Maximum { get; set; } = 100f;
-	[Property, ClientEditable] public float StartValue { get; set; }
-	[Property, ClientEditable] public float Speed { get; set; } = 10f;
+	[Property, ClientEditable] public float Maximum { get; set; } = 10f;
+	[Property, ClientEditable] public float StartValue { get; set; } = 5f;
+	[Property, ClientEditable] public float Speed { get; set; } = 1f;
 	public float Direction { get; set; }
 	float _value;
 	bool _start = true;
@@ -321,24 +321,25 @@ public sealed class SWAdvancedInput : SWInput
 [Icon( "sd_card" ), Title( "Wire ROM" )]
 public sealed class SWRom : SWMemoryEndpoint
 {
-	[Property, ClientEditable, TextArea, Description( "Separate numbers with spaces, commas or line breaks." )] public string Values { get; set; } = "0 1 2 3 4 5 6 7";
+	[Property, ClientEditable, TextArea, Description( "Separate numbers with spaces, commas or line breaks." )] public string Values { get; set; } = "";
 	public SWOutput Size { get; set; } = new SWOutput();
-	string _source;
-	List<float> _cells = new List<float>();
+	public float AllowWrite { get; set; } = 1f;
+	[Property, Hide] public string LoadedValues { get; set; }
+	[Property, Hide] public List<float> Cells { get; set; } = new List<float>();
 	public override string DeviceName => "ROM";
 
 	void LoadValues()
 	{
-		if ( _source == Values ) return;
-		_source = Values;
-		_cells.Clear();
+		if ( LoadedValues == Values ) return;
+		LoadedValues = Values;
+		Cells.Clear();
 		if ( Values == null || Values.Length > 8192 ) return;
 		int start = 0;
-		for ( int i = 0; i <= Values.Length && _cells.Count < 1024; i++ )
+		for ( int i = 0; i <= Values.Length && Cells.Count < 1024; i++ )
 		{
 			if ( i < Values.Length && !" ,\t\r\n".Contains( Values[i] ) ) continue;
 			float value;
-			if ( i > start ) _cells.Add( float.TryParse( Values.Substring( start, i - start ), out value ) ? SWMath.Clean( value ) : 0f );
+			if ( i > start ) Cells.Add( float.TryParse( Values.Substring( start, i - start ), out value ) ? SWMath.Clean( value ) : 0f );
 			start = i + 1;
 		}
 	}
@@ -346,14 +347,33 @@ public sealed class SWRom : SWMemoryEndpoint
 	public override float Read( float address )
 	{
 		LoadValues();
-		return address >= 0f && address < _cells.Count ? _cells[(int)address] : 0f;
+		return address >= 0f && address < Cells.Count ? Cells[(int)address] : 0f;
 	}
-	protected override void Step( float dt ) { base.Step( dt ); Send( Size, _cells.Count ); }
+	public override bool WriteCell( float address, float value )
+	{
+		if ( AllowWrite < 1f || !(address >= 0f && address < 4096f) ) return false;
+		LoadValues();
+		int index = (int)address;
+		while ( Cells.Count <= index ) Cells.Add( 0f );
+		Cells[index] = SWMath.Clean( value );
+		return true;
+	}
+	void Import( SWArray data )
+	{
+		if ( !data.IsValid() || AllowWrite < 1f ) return;
+		LoadValues();
+		Cells.Clear();
+		for ( int i = 1; i <= data.CountUsed; i++ ) WriteCell( i, data.Read( i ) );
+	}
+	protected override void Step( float dt ) { base.Step( dt ); Send( Size, Cells.Count ); }
 	protected override void ReleaseOutputs() { base.ReleaseOutputs(); Send( Size, 0f ); }
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Number( "AllowWrite" ) ) AllowWrite = p.Value;
+		if ( p.Link( "Data", SWLink.Array ) ) Import( p.Source as SWArray );
+		if ( p.Number( "Clear" ) && p.Value != 0f && p.Changed ) { LoadValues(); Cells.Clear(); }
 		p.Reference( "Memory" );
 		p.Output( "Size", Size );
 	}

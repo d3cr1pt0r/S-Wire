@@ -12,8 +12,8 @@ public sealed class SWPlaceColorer : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public bool OutputColour { get; set; } = true;
-	[Property] public float Length { get; set; } = 128f;
+	[Property] public bool OutputColour { get; set; }
+	[Property] public float Length { get; set; } = 2000f;
 	public override string Settings() => WriteConfiguration<SWColorer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWColorer>();
 }
@@ -31,7 +31,7 @@ public sealed class SWPlaceMaterializer : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public SWSurface Surface { get; set; }
-	[Property] public float Length { get; set; } = 128f;
+	[Property] public float Length { get; set; } = 2048f;
 	public override string Settings() => WriteConfiguration<SWMaterial>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMaterial>();
 }
@@ -50,7 +50,7 @@ public sealed class SWPlacePainter : SWPlacement
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public Color Ink { get; set; } = Color.White;
 	[Property] public float Size { get; set; } = 4f;
-	[Property] public float Length { get; set; } = 128f;
+	[Property] public float Length { get; set; } = 2048f;
 	public override string Settings() => WriteConfiguration<SWPainter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPainter>();
 }
@@ -120,7 +120,7 @@ public sealed class SWPlaceFxEmitter : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Sandbox.UI.ResourceSelect( Extension = "semit", AllowPackages = true ), Title( "#tool.setting.effect" )] public string EffectDef { get; set; } = "entities/particles/sparks.semit";
-	[Property] public float Delay { get; set; } = 0.5f;
+	[Property] public float Delay { get; set; } = 0.07f;
 	public override string Settings() => WriteConfiguration<SWEffects>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEffects>();
 }
@@ -181,7 +181,7 @@ public sealed class SWPlaceDetonator : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 307;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public float Damage { get; set; } = 100f;
+	[Property] public float Damage { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWDetonator>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDetonator>();
 }
@@ -192,7 +192,7 @@ public sealed class SWPlaceExplosive : SWPlacement
 {
 	public override string AssetPath => "swire/effects/explosive.prefab";
 	public override string ToolId => "SWPlaceExplosive";
-	public override string Description => "Set Detonate to the trigger value to start a delayed blast. Choose a reload time or remove after use.";
+	public override string Description => "Set Detonate to the trigger value or damage the charge to zero health. Pulse ResetHealth to repair it. Delay and reload time are in seconds.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 307;
@@ -201,8 +201,13 @@ public sealed class SWPlaceExplosive : SWPlacement
 	[Property] public float Radius { get; set; } = 300f;
 	[Property] public float TriggerValue { get; set; } = 1f;
 	[Property] public bool RemoveAfter { get; set; }
-	[Property] public float Delay { get; set; } = 1f;
-	[Property] public float ReloadTimeSeconds { get; set; } = 1f;
+	[Property] public float Delay { get; set; }
+	[Property] public float ReloadTimeSeconds { get; set; }
+	[Property, Range( 1, 10000 )] public float MaxHealth { get; set; } = 100f;
+	[Property] public bool ExplodeAtZero { get; set; } = true;
+	[Property, Title( "Restore health after reload" )] public bool ResetAtExplode { get; set; } = true;
+	[Property, Title( "Show damage colour" )] public bool ColorEffect { get; set; } = true;
+	[Property, Title( "Burn during countdown" )] public bool FireEffect { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWExplosive>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExplosive>();
 }
@@ -238,14 +243,14 @@ public sealed class SWPlaceIgniter : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool IgnitePlayers { get; set; }
-	[Property] public float Range { get; set; } = 512f;
+	[Property] public float Range { get; set; } = 2048f;
 	[Property] public float Duration { get; set; } = 10f;
 	public override string Settings() => WriteConfiguration<SWIgniter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWIgniter>();
 }
 
 [HiddenToolMode]
-[Title( "Wire Turret" ), Group( "Wire / Physics" ), Icon( "memory" )]
+[Title( "Wire Turret" ), Group( "Wire / Other" ), Icon( "memory" )]
 public sealed class SWPlaceTurret : SWPlacement
 {
 	public override string AssetPath => "swire/effects/turret.prefab";

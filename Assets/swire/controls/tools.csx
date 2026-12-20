@@ -20,8 +20,8 @@ public sealed class SWPlaceDynamicButton : SWPlacement
 	[Property] public bool Toggle { get; set; }
 	[Property] public float OnValue { get; set; } = 1f;
 	[Property] public float OffValue { get; set; }
-	[Property] public Color OnColor { get; set; } = new Color( 0.04f, 0.9f, 0.32f );
-	[Property] public Color OffColor { get; set; } = new Color( 0.86f, 0.08f, 0.05f );
+	[Property] public Color OnColor { get; set; } = Color.Green;
+	[Property] public Color OffColor { get; set; } = Color.Red;
 	public override string Settings() => WriteConfiguration<SWDynamicButton>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDynamicButton>();
 }
@@ -139,7 +139,7 @@ public sealed class SWPlaceOutput : SWPlacement
 	public override int DefaultHousing => 306;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
-	[Property, Title( "Key" )] public SWPadKey PadKey { get; set; }
+	[Property, Title( "Key" )] public SWPadKey PadKey { get; set; } = SWPadKey.One;
 	public override string Settings() => WriteConfiguration<SWKeyOutput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWKeyOutput>();
 }
@@ -156,7 +156,7 @@ public sealed class SWPlaceUser : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Range { get; set; } = 128f;
+	[Property] public float Range { get; set; } = 200f;
 	public override string Settings() => WriteConfiguration<SWUser>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWUser>();
 }
@@ -167,14 +167,14 @@ public sealed class SWPlaceTextentry : SWPlacement
 {
 	public override string AssetPath => "swire/controls/textentry.prefab";
 	public override string ToolId => "SWPlaceTextentry";
-	public override string Description => "Use or pulse Prompt near the owner to open the field. Block closes it. User and InUse identify active editing.";
+	public override string Description => "Pulse Prompt near the owner or link a vehicle to prompt its driver. Clear Disable Use to open by hand. Block Input closes the field.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 305;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
-	[Property] public float HoldSeconds { get; set; }
-	[Property] public bool DisableUse { get; set; }
+	[Property] public bool DisableUse { get; set; } = true;
+	[Property] public float HoldSeconds { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWTextEntry>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextEntry>();
 }
@@ -185,13 +185,12 @@ public sealed class SWPlaceKeyboard : SWPlacement
 {
 	public override string AssetPath => "swire/controls/keyboard.prefab";
 	public override string ToolId => "SWPlaceKeyboard";
-	public override string Description => "Use to type into a dedicated field. String updates live. Key gives the last character code. Enter submits.";
+	public override string Description => "Use to type into a dedicated field. Output updates live. Memory gives the last character code. Enter submits. Hold Kick to lock the keyboard.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 312;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
-	[Property] public float HoldSeconds { get; set; }
 	public override string Settings() => WriteConfiguration<SWKeyboard>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWKeyboard>();
 }
@@ -212,7 +211,7 @@ public sealed class SWPlaceTextreceiver : SWPlacement
 	[Property] public bool ListenToChat { get; set; }
 	[Property] public bool IgnoreCase { get; set; } = true;
 	[Property] public bool LuaPatterns { get; set; }
-	[Property, TextArea, Description( "Enter one match per line, up to 24 lines." )] public string Matches { get; set; } = "";
+	[Property, TextArea, Description( "Enter one match per line, up to 24 lines." )] public string Matches { get; set; } = "Hello World";
 	public override string Settings() => WriteConfiguration<SWTextReceiver>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextReceiver>();
 }

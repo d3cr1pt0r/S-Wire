@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 import uuid
-from build_devices import GATE_MODES, FOLDERS
+from build_devices import EXTRA_GROUPS, GATE_MODES, FOLDERS
 from import_device_models import MODELS, resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,7 +132,7 @@ def check_files(game):
     if (ASSETS / "models/wiremod").exists():
         raise ValueError("Remove stale shared model paths before packaging")
     ids = set()
-    sources = [p for p in WIRE.rglob("*") if p.suffix in {".prefab", ".sent", ".semit", ".csx"}]
+    sources = [p for p in WIRE.rglob("*") if p.suffix in {".prefab", ".sent", ".semit", ".csx", ".sound", ".wav"}]
     sources.append(ASSETS / scene)
     sources.extend(ASSETS / source for source in DIGITAL_ASSETS)
     sources.extend(check_model_sources())
@@ -159,8 +159,8 @@ def check_files(game):
                     raise ValueError(f"Tool leaks into Tools tab in {path}")
         for title, group, cls, prefab in re.findall(
             r'\[Title\( "(Wire [^"]+)" \), Group\( "Wire / ([^"]+)" \).*?\]\s+'
-            r'public (?:sealed )?class (SWPlace\w+) : (?:SWPlacement|ToolMode)(?:, ICustomSettingsSheet)?\s*\{\s*'
-            r'(?:\[Property[^\n]*\n\s*)*public (?:virtual|override) string AssetPath => "([^"]+)"', source
+            r'public (?:sealed )?class (SWPlace\w+) : (?:SWPlacement|ToolMode)(?:, (?:ICustomSettingsSheet|IToolActionEvents))?\s*\{\s*'
+            r'(?:\[Property[^\n]*\n\s*)*public (?:(?:virtual|override) )?string AssetPath => "([^"]+)"', source
         ):
             if prefab in tools:
                 raise ValueError(f"Duplicate placement tool for {prefab}")
@@ -184,8 +184,19 @@ def check_files(game):
         if tools.get(prefab, ())[:2] != (entry["Category"], entry["Title"]):
             raise ValueError(f"Missing or mismatched placement tool for {prefab}")
         paths.append(prefab)
-    if catalog != documented or len(catalog) != len(paths):
-        raise ValueError(f"Device list mismatch or duplicate entry {catalog ^ documented}")
+    entries = re.findall(r'tab.Entry\( "([^"]+)", "([^"]+)", "(\w+)" \);', (WIRE / "catalog.csx").read_text())
+    menu = {("Wire/" + group, "Wire " + name, cls) for group, name, cls in entries}
+    if len(menu) != len(entries):
+        raise ValueError("Duplicate tool in a menu category")
+    expected = {tools[prefab] for prefab in paths}
+    for key, group in EXTRA_GROUPS.items():
+        _, title, cls = tools[f"swire/{FOLDERS[key]}/{key}.prefab"]
+        expected.add(("Wire/" + group, title, cls))
+    if menu != expected:
+        raise ValueError(f"Tool menu mismatch {menu ^ expected}")
+    locations = {(group, title) for group, title, _ in menu}
+    if locations != documented or len(catalog) != len(paths):
+        raise ValueError(f"Device list mismatch or duplicate entry {locations ^ documented}")
     if variants.intersection(paths):
         raise ValueError("Gate variants must only appear inside Gate")
     paths.extend(sorted(variants))
@@ -255,6 +266,21 @@ if ( !Game.IsPlaying )
     CheckGuide( t );
     CheckTransfer( t );
     CheckBeacons( t );
+    CheckLocalUtilities( t );
+    CheckWater( t );
+    CheckMenuCategories( t );
+    CheckLiveOptions( t );
+    CheckDiskLock( t );
+    CheckOptical( t );
+    CheckOriginalSound( t );
+    CheckOriginalEffects( t );
+    CheckCameraPorts( t );
+    CheckOriginalPhysics( t );
+    CheckOriginalStorage( t );
+    CheckOriginalControls( t );
+    CheckFriendInputs( t );
+    CheckNavigation( t );
+    CheckTraceLinks( t );
     CheckFinder( t );
     CheckCountingBoard( t );
     CheckTools( t );
@@ -262,6 +288,7 @@ if ( !Game.IsPlaying )
     CheckStorage( t );
     CheckMechanics( t );
     CheckActuators( t );
+    CheckWheel( t );
     CheckMotorPlacement( t );
     CheckWallPlacement( t );
     CheckWorkshopControls( t );

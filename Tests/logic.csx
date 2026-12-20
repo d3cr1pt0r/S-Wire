@@ -70,11 +70,13 @@ void CheckLogic( SWChecks t )
 	rom.Values = "8, -9  10\n11";
 	t.Near( rom.Read( 1f ), -9f, "signed ROM value" );
 	t.Near( rom.Read( 3f ), 11f, "multiline ROM" );
+	rom.AllowWrite = 0f;
 	t.Check( !rom.WriteCell( 1f, 9f ), "read-only ROM" );
 	rom.Values = "2";
 	t.Near( rom.Read( 1f ), 0f, "ROM edit discards old values" );
 	var ramp = new SWAdvancedInput();
 	ramp.StartValue = 7f;
+	ramp.Speed = 10f;
 	ramp.Direction = 1f;
 	ramp.Maximum = 10f;
 	t.Near( ramp.Evaluate( 0.1f ), 7f, "ramp start" );
@@ -227,7 +229,7 @@ void CheckBasicGates( SWChecks t )
 			SWCable.Unlink( bulb, "Distance" );
 			relay.NormalPosition = 1;
 			SWCable.Connect( button, "Pressed", clicks, "Increment" );
-			SWCable.Connect( clicks, "Out", relay, "A1" );
+			SWCable.Connect( clicks, "Out", relay, "1A" );
 			SWCable.Connect( relay, "A", bulb, "On" );
 			button.Contact( Vector3.Zero, true );
 			for ( int i = 0; i < 6; i++ ) scene.GameTick( 0.02 );

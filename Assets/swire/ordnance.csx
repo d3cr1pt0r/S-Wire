@@ -30,6 +30,15 @@ public class SWCharge : SWOrdnance
 	protected virtual float Countdown => 0f;
 	protected virtual float ReloadTime => 0.2f;
 	protected virtual bool WaitForZero => true;
+	protected bool Pending => _pending;
+	protected bool Reloading => _reload > 0f;
+	protected virtual void Reloaded() { }
+	protected void StartCountdown()
+	{
+		if ( _pending || _reload > 0f ) return;
+		_remaining = SWMath.Limit( Countdown, 0f, 600f );
+		_pending = true;
+	}
 	public bool Armed => !_pending && !_held && _reload <= 0f;
 	bool _held;
 	bool _pending;
@@ -40,8 +49,7 @@ public class SWCharge : SWOrdnance
 		if ( value == 0f ) { _held = false; return; }
 		if ( !Armed || MathF.Abs( value ) != MathF.Abs( TriggerValue ) ) return;
 		_held = WaitForZero;
-		_remaining = SWMath.Limit( Countdown, 0f, 600f );
-		_pending = true;
+		StartCountdown();
 	}
 
 	public void Explode( bool consume )
@@ -55,7 +63,11 @@ public class SWCharge : SWOrdnance
 
 	public override float Evaluate( float dt )
 	{
-		_reload -= dt;
+		if ( _reload > 0f )
+		{
+			_reload -= dt;
+			if ( _reload <= 0f ) Reloaded();
+		}
 		if ( !_pending ) return 0f;
 		_remaining -= dt;
 		if ( _remaining <= 0f ) Explode( false );
@@ -78,11 +90,99 @@ public class SWCharge : SWOrdnance
 public sealed class SWExplosive : SWCharge
 {
 	public override string DeviceName => "Explosive";
-	[Property, ClientEditable] public float Delay { get; set; } = 1f;
-	[Property, ClientEditable] public float ReloadTimeSeconds { get; set; } = 1f;
+	[Property, ClientEditable] public float Delay { get; set; }
+	[Property, ClientEditable] public float ReloadTimeSeconds { get; set; }
 	protected override float Countdown => Delay;
 	protected override float ReloadTime => ReloadTimeSeconds;
 	protected override bool WaitForZero => false;
+	[Property, ClientEditable, Range( 1, 10000 )] public float MaxHealth { get; set; } = 100f;
+	[Property, ClientEditable] public bool ExplodeAtZero { get; set; } = true;
+	[Property, ClientEditable, Title( "Restore health after reload" )] public bool ResetAtExplode { get; set; } = true;
+	[Property, ClientEditable, Title( "Show damage colour" )] public bool ColorEffect { get; set; } = true;
+	[Property, ClientEditable, Title( "Burn during countdown" )] public bool FireEffect { get; set; } = true;
+	[Sync( SyncFlags.FromHost )] public float HealthFraction { get; set; } = 1f;
+	SWOutput _health = new SWOutput();
+	float _maximum;
+	Prop _receiver;
+	GameObject _fire;
+
+	// Breen cannot implement the engine's by-reference IDamageable method.
+	// Use a native receiver with enough headroom to survive lethal hits.
+	const float Reserve = 50000f;
+	protected override Component CreateAdapter()
+	{
+		if ( !Networking.IsHost ) return null;
+		_receiver = GameObject.AddComponent<Prop>(false);
+		_receiver.Health = Reserve;
+		return _receiver;
+	}
+	void SetHealth( float value )
+	{
+		HealthFraction = SWMath.Limit( value / _maximum, 0f, 1f );
+		Send( _health, HealthFraction * _maximum );
+	}
+	void Repair()
+	{
+		_maximum = SWMath.Limit( MaxHealth, 1f, 10000f );
+		SetHealth( _maximum );
+	}
+	protected override void Reloaded()
+	{
+		if ( ResetAtExplode ) Repair();
+	}
+	public override float Evaluate( float dt )
+	{
+		if ( _maximum != SWMath.Limit( MaxHealth, 1f, 10000f ) ) Repair();
+		if ( _receiver.IsValid() && _receiver.Health != Reserve )
+		{
+			float loss = Reserve - _receiver.Health;
+			_receiver.Health = Reserve;
+			if ( loss > 0f && _health.Value > 0f && !Reloading )
+			{
+				SetHealth( _health.Value - loss );
+				if ( ExplodeAtZero && _health.Value <= 0f ) StartCountdown();
+			}
+		}
+		var left = base.Evaluate( dt );
+		if ( Pending && FireEffect && !_fire.IsValid() )
+		{
+			_fire = Sandbox.GameObject.Clone( "/prefabs/engine/ignite.prefab", WorldTransform, GameObject, false, null );
+			if ( _fire.IsValid() )
+			{
+				_fire.Flags |= GameObjectFlags.NotSaved;
+				_fire.Enabled = true;
+				if ( GameObject.Network.Active ) GameObject.Network.Refresh( _fire );
+			}
+		}
+		else if ( !Pending || !FireEffect ) ClearFire();
+		return left;
+	}
+	void ClearFire()
+	{
+		if ( !_fire.IsValid() ) return;
+		_fire.Destroy();
+		if ( GameObject.IsValid() && GameObject.Network.Active ) GameObject.Network.Refresh( _fire );
+		_fire = null;
+	}
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		var model = HousingRenderer;
+		if ( model.IsValid() ) model.Tint = ColorEffect ? new Color( 1f, HealthFraction, HealthFraction ) : Color.White;
+	}
+	protected override void ReleaseOutputs()
+	{
+		ClearFire();
+		_maximum = 0f;
+		Send( _health, 0f );
+		base.ReleaseOutputs();
+	}
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "ResetHealth" ) && p.Changed && p.Value != 0f ) Repair();
+		p.Output( "Health", _health );
+	}
 }
 
 [Title( "Wire Simple Explosive" ), Icon( "flash_on" )]
@@ -95,7 +195,7 @@ public sealed class SWSimpleExplosive : SWCharge
 public sealed class SWDetonator : SWOrdnance
 {
 	public override string DeviceName => "Detonator";
-	[Property, ClientEditable] public float Damage { get; set; } = 100f;
+	[Property, ClientEditable] public float Damage { get; set; } = 1f;
 	public SWDevice Target;
 	bool _trigger;
 
@@ -153,7 +253,7 @@ public sealed class SWIgniter : SWOrdnance
 {
 	public override string DeviceName => "Igniter";
 	[Property, ClientEditable] public bool IgnitePlayers { get; set; }
-	[Property, ClientEditable] public float Range { get; set; } = 512f;
+	[Property, ClientEditable] public float Range { get; set; } = 2048f;
 	[Property, ClientEditable] public float Duration { get; set; } = 10f;
 	protected override float AimRange => Range;
 	protected override bool LaserEnabled => true;
@@ -230,6 +330,12 @@ public sealed class SWTurret : SWOrdnance
 	bool _fire, _shoot;
 	GameObject _hit;
 	public override GameObject Marked => _hit;
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		_hit = null;
+		SetTrace( null, Vector3.Zero, Vector3.Zero, 0f );
+	}
 	[Sync( SyncFlags.FromHost )] public Vector3 EndPoint { get; set; }
 	[Sync( SyncFlags.FromHost )] public int Shots { get; set; }
 	string _shootSound;
@@ -300,6 +406,7 @@ public sealed class SWTurret : SWOrdnance
 		foreach ( var hit in hits )
 		{
 			EndPoint = hit.EndPosition;
+			SetTrace( hit.Hit ? hit.GameObject : null, EndPoint, hit.Normal, (EndPoint - muzzle.Position).Length );
 			ends.Add( EndPoint );
 			impacts.Add( hit.Hit );
 			if ( !hit.Hit || !hit.GameObject.IsValid() ) continue;
@@ -387,5 +494,6 @@ public sealed class SWTurret : SWOrdnance
 		if ( p.Number( "Spread" ) ) _spread = p.Value;
 		if ( p.Number( "NumBullets" ) ) _bullets = p.Value;
 		p.Reference( "HitEntity", SWLink.Entity );
+		p.Reference( "Bullet", SWLink.Ranger );
 	}
 }

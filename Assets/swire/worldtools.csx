@@ -18,8 +18,8 @@ public sealed class SWBalloon : SWNumber
 	float _lift;
 	BalloonEntity _entity;
 	SpringJoint _tether;
-	[Property, ClientEditable] public float Length { get; set; } = 72f;
-	[Property, ClientEditable] public float Force { get; set; } = 1f;
+	[Property, ClientEditable] public float Length { get; set; } = 64f;
+	[Property, ClientEditable] public float Force { get; set; } = 500f;
 	[Property, ClientEditable] public SWBalloonShape Shape { get; set; }
 	[Property, Hide] public float BalloonType
 	{
@@ -94,7 +94,7 @@ public sealed class SWBalloon : SWNumber
 			if ( _tether.IsValid() ) _tether.MaxLength = SWMath.Limit( Length, 20f, 1024f );
 			if ( _entity.IsValid() )
 			{
-				_entity.LiftReferenceMass = _lift * SWMath.Limit( Force, 0.01f, 10f );
+				_entity.LiftReferenceMass = _lift * SWMath.Limit( Force / 500f, -10f, 10f );
 				if ( _entity.Enabled != Popable ) _entity.Enabled = Popable;
 				// The native component owns both popping and lift. Maintain the
 				// same mass scaling when its damage handler is disabled.
@@ -138,7 +138,7 @@ public sealed class SWSpawner : SWNumber
 {
 	public override string DeviceName => "Prop Spawner";
 	[Property, ClientEditable] public int Limit { get; set; } = 4;
-	[Property, ClientEditable] public float Cooldown { get; set; } = 1f;
+	[Property, ClientEditable] public float Cooldown { get; set; } = 0.2f;
 	[Property, ClientEditable] public float Distance { get; set; } = 64f;
 	[Property, ClientEditable] public bool SpawnFrozen { get; set; }
 	[Property, ClientEditable] public float UndoDelay { get; set; }
@@ -150,9 +150,11 @@ public sealed class SWSpawner : SWNumber
 	List<GameObject> _copies = new List<GameObject>();
 	float _wait;
 	bool _spawn;
-	public override GameObject Marked => _copies.Count > 0 ? _copies[_copies.Count - 1] : null;
+	public override GameObject Marked => _copies.Count > 0 ? _copies[0] : null;
+	public override List<GameObject> Entities => _copies;
+	GameObject _lastUndo;
 	List<float> _expiry = new List<float>();
-	[Property, ClientEditable] public bool SpawnEffect { get; set; } = true;
+	[Property, ClientEditable] public bool SpawnEffect { get; set; }
 	float _effect;
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	public void SpawnFlash( Vector3 at )
@@ -183,6 +185,12 @@ public sealed class SWSpawner : SWNumber
 	}
 	public override float Evaluate( float dt )
 	{
+		var selected = Resolve( UndoEntity );
+		if ( selected != _lastUndo )
+		{
+			_lastUndo = selected;
+			UndoSpecific( selected );
+		}
 		for ( int i = _copies.Count - 1; i >= 0; i-- )
 		{
 			if ( !_copies[i].IsValid() || (_expiry[i] > 0f && (_expiry[i] -= dt) <= 0f) ) RemoveCopy( i );
@@ -206,15 +214,15 @@ public sealed class SWSpawner : SWNumber
 			box.Scale = source.Model.Bounds.Size;
 			obj.AddComponent<Rigidbody>();
 		}
-		_wait = SWMath.Limit( Cooldown, 0.25f, 60f );
+		_wait = SWMath.Limit( Cooldown, 0.2f, 60f );
 		obj.Tags.Add( "removable" );
 		if ( SWSpawn.PublishGenerated( obj, SpawnOwner(), source.Model.ResourcePath ) )
 		{
 			var copy = obj.GetComponent<Rigidbody>();
 			if ( SpawnFrozen && copy.IsValid() ) copy.MotionEnabled = false;
 			if ( Wired("SpawnEffect") ? _effect > 0 : SpawnEffect ) SpawnFlash(obj.WorldPosition);
-			_copies.Add( obj );
-			_expiry.Add( SWMath.Limit( UndoDelay, 0f, 86400f ) );
+			_copies.Insert( 0, obj );
+			_expiry.Insert( 0, SWMath.Limit( UndoDelay, 0f, 86400f ) );
 		}
 		return _copies.Count;
 	}
@@ -235,6 +243,7 @@ public sealed class SWSpawner : SWNumber
 		if ( p.Pulse( "UndoSelected" ) ) UndoSpecific( Resolve( UndoEntity ) );
 		if ( p.Link( "Template", SWLink.Entity ) ) Template = p.Source as SWDevice;
 		p.Reference( "LastSpawned", SWLink.Entity );
+		p.Reference( "Props", SWLink.EntityList );
 	}
 }
 
@@ -247,13 +256,13 @@ public sealed class SWColorer : SWNumber
 	protected override float AimRange => Length;
 
 	public override string DeviceName => "Colorer";
-	[Property, ClientEditable] public bool OutputColour { get; set; } = true;
+	[Property, ClientEditable] public bool OutputColour { get; set; }
 	public float Fire { get; set; }
 	public float Red { get; set; } = 255f;
 	public float Green { get; set; } = 255f;
 	public float Blue { get; set; } = 255f;
 	public float Alpha { get; set; } = 255f;
-	[Property, ClientEditable] public float Length { get; set; } = 128f;
+	[Property, ClientEditable] public float Length { get; set; } = 2000f;
 	public SWVectorSource RGB { get; set; }
 	public SWOutput R { get; set; } = new SWOutput();
 	public SWOutput G { get; set; } = new SWOutput();
@@ -324,7 +333,7 @@ public sealed class SWMaterial : SWNumber
 
 	public override string DeviceName => "Materializer";
 	[Property, ClientEditable] public SWSurface Surface { get; set; }
-	[Property, ClientEditable] public float Length { get; set; } = 128f;
+	[Property, ClientEditable] public float Length { get; set; } = 2048f;
 	public SWTextSource Requested { get; set; }
 
 	bool _paint;
@@ -368,7 +377,7 @@ public sealed class SWPainter : SWNumber
 	public override string DeviceName => "Painter";
 	[Property, ClientEditable] public Color Ink { get; set; } = Color.White;
 	[Property, ClientEditable] public float Size { get; set; } = 4f;
-	[Property, ClientEditable] public float Length { get; set; } = 128f;
+	[Property, ClientEditable] public float Length { get; set; } = 2048f;
 	public SWTextSource Decal { get; set; }
 
 	List<GameObject> _marks = new List<GameObject>();

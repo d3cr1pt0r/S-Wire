@@ -9,7 +9,6 @@ public class SWTyping : SWTextSource
 	}
 
 	[Property, ClientEditable] public int Channel { get; set; }
-	[Property, ClientEditable] public float HoldSeconds { get; set; }
 	public SWOutput Clk = new SWOutput();
 	public SWOutput Key = new SWOutput();
 	public virtual bool Live => false;
@@ -117,7 +116,7 @@ public class SWTyping : SWTextSource
 	{
 		Text = SWText.Clip( message, 256 );
 		_lastKey = Text.Length == 0 ? 0 : (int)Text[Text.Length - 1];
-		_hold = HoldSeconds;
+		_hold = this is SWTextEntry entry ? entry.HoldSeconds : 0f;
 		if ( !submit ) return;
 		_send = true;
 		foreach ( var receiver in Scene.GetAllComponents<SWTextReceiver>() )
@@ -145,6 +144,7 @@ public class SWTyping : SWTextSource
 			return;
 		}
 		_focusWait = 0.1f;
+		if ( this is SWKeyboard keyboard ) keyboard.UpdateKeys( _author );
 		if ( Live && _field.Text != _previous ) { _previous = _field.Text; Enter( _author, _previous, false ); }
 	}
 	public override float Evaluate( float dt )
@@ -172,12 +172,26 @@ public class SWTyping : SWTextSource
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		p.Reference( "String" );
-		p.Output( "Clk", Clk );
-		p.Output( "Key", Key );
-		p.Output( "InUse", InUse );
 		p.Reference( "User", SWLink.Entity );
-		if ( p.Number( "Block" ) ) Blocked = p.Value > 0f;
+		if ( Live )
+		{
+			p.Reference( "Output", SWLink.Text );
+			p.Reference( "OutputChar", SWLink.Text, 1 );
+			p.Output( "Memory", Key );
+			p.Output( "InUse", InUse );
+			p.Output( "Clk", Clk );
+			if ( p.Number( "Kick" ) ) Blocked = p.Value != 0f;
+			if ( p.Pulse( "Reset Output String" ) ) Text = "";
+		}
+		else
+		{
+			p.Reference( "Text", SWLink.Text );
+			p.Output( "Entered", Clk );
+			p.Output( "Key", Key );
+			p.Output( "In Use", InUse );
+			if ( p.Number( "Block Input" ) ) Blocked = p.Value != 0f;
+			if ( p.Pulse( "Reset" ) ) Text = "";
+		}
 		if ( p.Pulse( "Prompt" ) && !Blocked && !User.IsValid() )
 		{
 			var owner = SpawnOwner();
@@ -186,7 +200,6 @@ public class SWTyping : SWTextSource
 			_timeout = 3f;
 			PromptId++;
 		}
-		if ( p.Pulse( "Reset" ) ) Text = "";
 	}
 }
 
@@ -195,7 +208,8 @@ public sealed class SWTextEntry : SWTyping
 {
 	public override string DeviceName => "Text Entry";
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public bool DisableUse { get; set; }
+	[Property, ClientEditable] public bool DisableUse { get; set; } = true;
+	[Property, ClientEditable] public float HoldSeconds { get; set; } = 1f;
 }
 
 [Icon( "memory" ), Title( "Wire Keyboard" )]
@@ -204,6 +218,53 @@ public sealed class SWKeyboard : SWTyping
 	public override string DeviceName => "Keyboard";
 
 	public override bool Live => true;
+	// Only sample printable controls while this keyboard owns a focused field.
+	const string Printable = "abcdefghijklmnopqrstuvwxyz0123456789";
+	List<float> _heldKeys = new List<float>();
+	string _sentKeys = "";
+	public override List<float> NumericArray => _heldKeys;
+
+	public void UpdateKeys( Player author )
+	{
+		string keys = "";
+		bool shift = Input.Keyboard.Down("lshift") || Input.Keyboard.Down("rshift");
+		for ( int i=0; i<Printable.Length; i++ )
+		{
+			string key = Printable.Substring( i, 1 );
+			if ( Input.Keyboard.Down( key ) ) keys += shift ? key.ToUpper() : key;
+		}
+		if ( Input.Keyboard.Down("space") ) keys += " ";
+		if ( Input.Keyboard.Down("backspace") ) keys += "\b";
+		if ( Input.Keyboard.Down("enter") ) keys += "\n";
+		if ( _sentKeys == keys ) return;
+		_sentKeys = keys;
+		HeldKeys( author, keys );
+	}
+
+	[Rpc.Host]
+	public void HeldKeys( Player author, string keys )
+	{
+		if ( !Active || Blocked || !author.IsValid() || author != User || author.Network.Owner != Rpc.Caller || keys == null || keys.Length > 40 ) return;
+		_heldKeys.Clear();
+		for ( int i=0; i<keys.Length; i++ ) _heldKeys.Add( (int)keys[i] );
+	}
+	public override float Evaluate( float dt )
+	{
+		float count = base.Evaluate( dt );
+		if ( !User.IsValid() ) _heldKeys.Clear();
+		return count;
+	}
+	protected override void ReleaseOutputs()
+	{
+		_heldKeys.Clear();
+		_sentKeys = "";
+		base.ReleaseOutputs();
+	}
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		p.Reference( "ActiveKeys", SWLink.Array, 1 );
+	}
 }
 
 [Icon( "memory" ), Title( "Wire Text Receiver" )]
@@ -217,7 +278,7 @@ public sealed class SWTextReceiver : SWTextSource
 	[Property, ClientEditable] public bool ListenToChat { get; set; }
 	[Property, ClientEditable] public bool IgnoreCase { get; set; } = true;
 	[Property, ClientEditable] public bool LuaPatterns { get; set; }
-	[Property, ClientEditable, TextArea, Description( "Enter one match per line, up to 24 lines." )] public string Matches { get; set; } = "";
+	[Property, ClientEditable, TextArea, Description( "Enter one match per line, up to 24 lines." )] public string Matches { get; set; } = "Hello World";
 	bool _changed;
 	GameObject _sender;
 	public override GameObject Marked => _sender.IsValid() ? _sender : null;

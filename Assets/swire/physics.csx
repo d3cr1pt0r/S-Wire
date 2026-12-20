@@ -192,7 +192,7 @@ public sealed class SWWeight : SWNumber
 		var body = Entity == null ? Body : ControlledBody( Entity );
 		if ( body != _modified ) Restore();
 		if ( !body.IsValid() || body.IsProxy ) return 0f;
-		float next = SWMath.Limit( SWMath.Clean( Mass > 0f ? Mass : DefaultMass ), 0.1f, 10000f );
+		float next = SWMath.Limit( SWMath.Clean( Mass > 0f ? Mass : DefaultMass ), 0.001f, 50000f );
 		if ( _modified == null || next != _applied )
 		{
 			if ( _modified == null || body.MassOverride != _applied ) _original = body.MassOverride;
@@ -206,7 +206,8 @@ public sealed class SWWeight : SWNumber
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Mass" ) ) Mass = p.Value;
+		if ( p.Number( "Weight" ) && p.Value > 0f ) Mass = p.Value;
+		p.Output( "Weight", Out );
 		if ( p.Link( "Entity", SWLink.Entity ) ) Entity = p.Source as SWDevice;
 	}
 }
@@ -216,20 +217,38 @@ public sealed class SWWater : SWNumber
 {
 	public override string DeviceName => "Water";
 	SWOutput _depth = new SWOutput();
-	public override float Evaluate( float dt )
+	float _next;
+	float _submerged;
+
+	public static bool Sample( Scene scene, Vector3 position, out float depth )
 	{
-		float depth = 0f;
-		foreach ( var water in Scene.GetAllComponents<WaterVolume>() )
+		depth = 0f;
+		foreach ( var water in scene.GetAllComponents<WaterVolume>() )
 		{
 			var box = water.GetComponent<BoxCollider>();
-			if ( !box.IsValid() || !box.Active ) continue;
-			var local = box.WorldTransform.PointToLocal(WorldPosition) - box.Center;
-			var half = box.Scale*0.5f;
-			if ( MathF.Abs(local.x)<=half.x && MathF.Abs(local.y)<=half.y && MathF.Abs(local.z)<=half.z )
-				depth = MathF.Max(depth,(half.z-local.z)*box.WorldScale.z);
+			if ( !water.Active || !box.IsValid() || !box.Active ) continue;
+			var local = box.WorldTransform.PointToLocal( position ) - box.Center;
+			var half = box.Scale * 0.5f;
+			if ( MathF.Abs( local.x ) <= half.x && MathF.Abs( local.y ) <= half.y && MathF.Abs( local.z ) <= half.z )
+				depth = MathF.Max( depth, (half.z - local.z) * MathF.Abs( box.WorldScale.z ) );
 		}
-		Send(_depth,depth);
-		return depth > 0 || WaterBody.Find(Scene,WorldPosition) != null ? 1f : 0f;
+		return depth > 0f || WaterBody.Find( scene, position ) != null;
+	}
+	public override float Evaluate( float dt )
+	{
+		_next -= dt;
+		if ( _next > 0f ) return _submerged;
+		_next = 0.125f;
+		float depth;
+		_submerged = Sample( Scene, WorldPosition, out depth ) ? 1f : 0f;
+		Send( _depth, depth );
+		return _submerged;
+	}
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		_next = _submerged = 0f;
+		Send( _depth, 0f );
 	}
 	protected override void DefinePorts( SWPorts p ) { base.DefinePorts(p); p.Output("Depth",_depth); }
 }
@@ -299,151 +318,243 @@ public sealed class SWFreezer : SWDevice
 	}
 }
 
-// Radios default to private channels. Discovery is rate-limited per receiver.
-// Only the host reads values, and no global scene or component references survive.
+// A channel belongs to its active subscribers. The last departure releases
+// the stored values, and no global table keeps references to unloaded scenes.
 [Icon( "settings_input_antenna" ), Title( "Wire Radio" )]
-public sealed class SWRadio : SWDevice
+public sealed class SWRadio : SWMemoryEndpoint
 {
-	[Property, ClientEditable] public int Channel { get; set; }
-	[Property, ClientEditable] public bool Transmit { get; set; }
+	[Property, ClientEditable] public int Channel { get; set; } = 1;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public int Signals { get; set; } = 4;
-	[Property, ClientEditable] public bool Secure { get; set; } = true;
+	[Property, ClientEditable, Range( 1, 32 )] public int Signals { get; set; } = 4;
+	[Property, ClientEditable] public bool Secure { get; set; }
 	int _channel;
 	int Frequency => Wired( "Channel" ) ? _channel : Channel;
 	protected override int Layout => Math.Clamp( Signals, 1, 32 );
-	float[] _values = new float[32];
+	public override string DeviceName => "Radio";
+
 	SWOutput[] _outputs = new SWOutput[32];
-	public float InA { get => _values[0]; set => _values[0] = value; }
-	public override string DeviceName => Transmit ? "Transmitter" : "Receiver";
-	// The most recently changed sender wins independently for each line.
-	long[] _changed = new long[32];
-	long[] _selected = new long[32];
 	float[] _received = new float[32];
-	static readonly long[] Sequence = new long[1];
-	List<SWRadio> _peers = new List<SWRadio>();
-	float _searchIn;
-	int _lastFrequency;
-	bool _lastSecure;
-	bool Compatible( SWRadio radio )
+	float[] _data;
+	List<SWRadio> _subscribers;
+	int _frequency;
+	Connection _owner;
+	bool _secure;
+	void LoadChannel()
 	{
-		if ( !radio.IsValid() || radio==this || !radio.Active || Frequency!=radio.Frequency || Secure!=radio.Secure ) return false;
-		return !Secure || SharesOwner(radio.GameObject);
+		for ( int i = 0; i < _received.Length; i++ ) _received[i] = _data[i];
+	}
+	void Join()
+	{
+		var owner = Secure ? SpawnOwner() : null;
+		bool sameScope = _secure == Secure && _owner == owner;
+		if ( _subscribers != null && sameScope && _frequency == Frequency ) return;
+		var previous = sameScope ? _data : null;
+		if ( _subscribers != null ) _subscribers.Remove( this );
+		_subscribers = null;
+		_frequency = Frequency;
+		_owner = owner;
+		_secure = Secure;
+		foreach ( var peer in Scene.GetAllComponents<SWRadio>() )
+		{
+			if ( peer == this || !peer.Active || peer._subscribers == null || peer._frequency != _frequency ||
+				peer._secure != _secure || peer._owner != owner || (_secure && !SharesOwner( peer.GameObject )) ) continue;
+			_data = peer._data;
+			_subscribers = peer._subscribers;
+			break;
+		}
+		if ( _subscribers == null )
+		{
+			_subscribers = new List<SWRadio>();
+			_data = new float[32];
+		}
+		_subscribers.Add( this );
+		Pins();
+		if ( previous == null ) { LoadChannel(); return; }
+		// Wiremod copies all lines when retuning within the same owner scope.
+		for ( int i = 0; i < _data.Length; i++ ) _data[i] = previous[i];
+		foreach ( var peer in _subscribers ) peer.LoadChannel();
+	}
+	public override float Read( float address )
+	{
+		if ( !Active || !(address >= 0f && address < Layout) ) return 0f;
+		Join();
+		return _data[(int)address];
+	}
+	public override bool WriteCell( float address, float value )
+	{
+		if ( !Active || !(address >= 0f && address < Layout) ) return false;
+		Join();
+		int line = (int)address;
+		_data[line] = SWMath.Clean( value );
+		foreach ( var peer in _subscribers )
+			if ( peer != this ) peer._received[line] = _data[line];
+		return true;
 	}
 	protected override void Step( float dt )
 	{
-		if ( Transmit ) { if ( _peers.Count > 0 ) ReleaseOutputs(); return; }
-		_searchIn -= dt;
-		if ( _searchIn <= 0 || _lastFrequency!=Frequency || _lastSecure!=Secure )
-		{
-			_lastFrequency = Frequency;
-			_lastSecure = Secure;
-			_searchIn = 0.25f;
-			_peers.Clear();
-			foreach ( var other in Scene.GetAllComponents<SWRadio>() ) if ( Compatible(other) ) _peers.Add(other);
-		}
-		for ( int i=0; i<Layout; i++ ) { _selected[i] = -1; _received[i] = 0; }
-		foreach ( var radio in _peers )
-		{
-			if ( !Compatible(radio) ) continue;
-			int n = Math.Min(Layout,radio.Layout);
-			for ( int i=0; i<n; i++ )
-			{
-				if ( radio._changed[i]==0 && radio._values[i]==0 ) continue;
-				if ( radio._changed[i]<=_selected[i] ) continue;
-				_received[i] = radio._values[i];
-				_selected[i] = radio._changed[i];
-			}
-		}
-		for ( int i=0; i<Layout; i++ ) if ( _outputs[i]!=null ) Send(_outputs[i],_received[i]);
+		Join();
+		int lines = Layout;
+		for ( int i = 0; i < lines; i++ ) Send( _outputs[i], _received[i] );
 	}
 	protected override void ReleaseOutputs()
 	{
-		_peers.Clear();
-		_searchIn = 0;
-		foreach ( var output in _outputs ) Send(output,0f);
+		if ( _subscribers != null ) _subscribers.Remove( this );
+		_subscribers = null;
+		_data = null;
+		_owner = null;
+		foreach ( var output in _outputs ) Send( output, 0f );
 	}
-
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		if ( p.Number( "Channel" ) ) { _channel = (int)p.Value; return; }
+		if ( p.Number( "Channel" ) ) { _channel = (int)p.Value; if ( Active ) Join(); return; }
 		if ( !p.Registering )
 		{
-			if ( p.Changed ) _changed[p.Index] = ++Sequence[0];
-			_values[p.Index] = p.Value;
+			if ( p.Changed ) WriteCell( p.Index, p.Value );
 			return;
 		}
 		for ( int i = 0; i < Layout; i++ )
 		{
-			string id = i < 4 ? "ABCD".Substring( i, 1 ) : (i+1).ToString();
-			p.Indexed( "In" + id, i );
-			if ( i<4 ) p.Indexed(id,i);
+			string id = (i + 1).ToString();
+			p.Indexed( id, i );
 			if ( _outputs[i] == null ) _outputs[i] = new SWOutput();
 			p.Output( id, _outputs[i] );
 		}
+		p.Reference( "Memory" );
 	}
 }
-
-public enum SWSpinAxis { X, Y, Z }
 
 [Title( "Wire Wheel" ), Icon( "tire_repair" )]
 public sealed class SWWheel : SWInteractive
 {
 	public override string DeviceName => "Wheel";
-	[Property, ClientEditable, Range( 1, 10000 )] public float Torque { get; set; } = 3000f;
-	[Property, ClientEditable] public float ForwardValue { get; set; } = 1f;
-	[Property, ClientEditable] public float BackValue { get; set; } = -1f;
-	[Property, ClientEditable] public float StopValue { get; set; }
-	[Property, ClientEditable] public SWSpinAxis SpinAxis { get; set; } = SWSpinAxis.Y;
-	[Property, Hide] public HingeJoint Axle { get; set; }
-	[Property, Hide] public bool Reversed { get; set; }
-	float _drive, _brake, _modifier, _forward, _back, _speed = 1f, _power = 1f;
-	public Vector3 Axis => SpinAxis == SWSpinAxis.X ? WorldRotation.Forward : SpinAxis == SWSpinAxis.Z ? WorldRotation.Up : WorldRotation.Left;
+	[Property, Hide] public string Definition { get; set; } = "entities/wheel/basic.wdef";
+	[Property, ClientEditable, Group( "Wire" ), Title( "Forward value" ), Range( -10, 10 )] public float ForwardValue { get; set; } = 1f;
+	[Property, ClientEditable, Group( "Wire" ), Title( "Reverse value" ), Range( -10, 10 )] public float BackValue { get; set; } = -1f;
+	[Property, ClientEditable, Group( "Wire" ), Title( "Stop value" ), Range( -10, 10 )] public float StopValue { get; set; }
+	[Property, ClientEditable, Group( "Axle" ), Range( 10, 10000 ), Description( "3000 gives the selected Sandbox power." )] public float Torque { get; set; } = 3000f;
+	[Property, ClientEditable, Group( "Axle" ), Range( 0, 50 ), Description( "Resistance when coasting. Zero lets the wheel spin freely." )] public float Friction { get; set; } = 1f;
+	[Property, ClientEditable, Group( "Axle" ), Title( "No collision with support" )] public bool DisableCollision { get; set; } = true;
+	[Property, ClientEditable, Group( "Axle" ), Title( "Force limit" ), Range( 0, 50000 ), Description( "Force needed to break the joint. Zero is unlimited." )] public float ForceLimit { get; set; }
+
+	float _go, _brake, _modifier, _forward, _reverse, _left, _right;
+	bool _hasGo, _stop, _driving, _steering;
+	float _showDirection;
+	bool _lastReversed;
+
 	public override void Touch( float x, float y, bool down )
 	{
-		if ( down && !Held ) Reversed = !Reversed;
+		if ( !down || Held || !Networking.IsHost ) return;
+		var wheel = GetComponent<WheelEntity>();
+		if ( !wheel.IsValid() ) return;
+		wheel.Reversed = !wheel.Reversed;
+		GameObject.Network.Refresh();
 	}
-	public void Mount( GameObject support )
+
+	protected override void OnEnabled()
 	{
-		if ( Axle.IsValid() ) Axle.Destroy();
-		if ( !support.IsValid() ) return;
-		var reference = MathF.Abs(Axis.z) > 0.99f ? Vector3.Forward : Vector3.Up;
-		var frame = new Transform( WorldPosition, Rotation.LookAt(Vector3.Cross(reference,Axis).Normal,Axis) );
-		Axle = GameObject.AddComponent<HingeJoint>(false);
-		Axle.Attachment = Joint.AttachmentMode.LocalFrames;
-		Axle.LocalFrame1 = Joint.GetBodyLocalFrame(GameObject,frame);
-		Axle.LocalFrame2 = Joint.GetBodyLocalFrame(support,frame);
-		Axle.Body = support;
-		Axle.EnableCollision = false;
-		Axle.Enabled = true;
+		base.OnEnabled();
+		_showDirection = 2f;
 	}
+
+	protected override void OnUpdate()
+	{
+		var wheel = GetComponent<WheelEntity>();
+		if ( !wheel.IsValid() ) return;
+		if ( _lastReversed != wheel.Reversed ) _showDirection = 2f;
+		_lastReversed = wheel.Reversed;
+		if ( _showDirection <= 0f ) return;
+		_showDirection -= Time.Delta;
+		wheel.DrawDirection();
+	}
+
+	public void ConfigureAxle()
+	{
+		var joint = GetComponentInChildren<WheelJoint>( true );
+		if ( !joint.IsValid() ) return;
+		joint.EnableCollision = !DisableCollision;
+		joint.BreakForce = ForceLimit;
+		Support = joint.Body;
+	}
+
 	public override float Evaluate( float dt )
 	{
-		var body = GetComponent<Rigidbody>();
-		if ( !body.IsValid() || body.IsProxy ) return 0;
-		if ( _brake > 0f ) body.AngularVelocity *= 1f - SWMath.Limit(_brake,0,100)*0.01f;
-		float drive = Wired("A") ? _drive : _forward - _back;
-		float torque = Torque * 100f * drive * (Reversed ? -1f : 1f) * (1f + _modifier * 0.01f) * _power * _speed;
-		if ( torque != 0 ) body.ApplyTorque( Axis * SWMath.Limit(torque,-1e9f,1e9f) );
-		return drive;
+		var wheel = GetComponent<WheelEntity>();
+		var joint = GetComponentInChildren<WheelJoint>();
+		if ( !wheel.IsValid() || !joint.IsValid() ) return 0f;
+		if ( Support != null && !Support.IsValid() )
+		{
+			GameObject.Destroy();
+			return 0f;
+		}
+		if ( !joint.Body.IsValid() ) return 0f;
+		if ( joint.EnableCollision == DisableCollision || joint.BreakForce != ForceLimit ) ConfigureAxle();
+
+		// Sandbox reads the creator and driver before fixed update. Only take over
+		// the axes being wired. A drive or brake signal also resets native steering.
+		bool drive = _hasGo || _forward != 0f || _reverse != 0f || Wired( "Forward" ) || Wired( "Reverse" );
+		bool steer = _left != 0f || _right != 0f || Wired( "TurnLeft" ) || Wired( "TurnRight" );
+		float command = _hasGo ? _go : SWMath.Limit( _forward - _reverse, -1f, 1f );
+		float brake = _stop ? 1f : _brake;
+		float scale = 1f + _modifier * 0.01f;
+		if ( scale < 0f ) command = -command;
+		if ( scale == 0f || brake > 0f ) command = 0f;
+		bool control = drive || brake > 0f;
+		if ( control || _driving )
+		{
+			float steering = joint.TargetSteeringAngle;
+			if ( brake > 0f )
+			{
+				wheel.BrakeSignal( true );
+				joint.MaxSpinTorque *= brake;
+			}
+			else if ( drive && command == 0f && Friction > 0f )
+			{
+				// WheelJoint has no hinge friction. Limit its zero-speed motor
+				// to the requested rolling resistance while the wire is idle.
+				wheel.BrakeSignal( true );
+				joint.MaxSpinTorque = Friction;
+			}
+			else
+			{
+				wheel.ForwardSignal( drive ? command : 0f );
+				if ( joint.EnableSpinMotor ) joint.MaxSpinTorque *= Torque / 3000f * MathF.Abs( scale );
+			}
+			if ( !steer ) joint.TargetSteeringAngle = steering;
+		}
+		if ( steer || _steering ) wheel.TurnRightSignal( steer ? _right - _left : 0f );
+		_driving = control;
+		_steering = steer;
+		return drive ? (wheel.Reversed ? -command : command) : 0f;
 	}
+
+	protected override void ReleaseOutputs()
+	{
+		var wheel = GetComponent<WheelEntity>();
+		if ( wheel.IsValid() && _driving ) wheel.ForwardSignal( 0f );
+		if ( wheel.IsValid() && _steering ) wheel.TurnRightSignal( 0f );
+		_driving = _steering = false;
+		base.ReleaseOutputs();
+	}
+
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts(p);
-		if ( p.Number("A") )
+		base.DefinePorts( p );
+		if ( p.Number( "A: Go" ) )
 		{
-			if ( p.Value == ForwardValue ) _drive = 1f;
-			else if ( p.Value == BackValue ) _drive = -1f;
-			else if ( p.Value == StopValue ) _drive = 0f;
+			_hasGo = !p.Releasing;
+			if ( !_hasGo ) _go = 0f;
+			else if ( p.Value == ForwardValue ) _go = 1f;
+			else if ( p.Value == BackValue ) _go = -1f;
+			else if ( p.Value == StopValue ) _go = 0f;
 		}
-		if ( p.Number("Break") ) _brake = p.Value;
-		if ( p.Number("SpeedMod") ) _modifier = p.Value;
-		if ( p.Number("Forward") ) _forward = p.Value;
-		if ( p.Number("Reverse") ) _back = p.Value;
-		if ( p.Number("Brake") ) _brake = p.Value > 0 ? 100f : 0f;
-		if ( p.Number("Speed") ) _speed = SWMath.Limit(p.Value,0,1);
-		if ( p.Number("Torque") ) _power = SWMath.Limit(p.Value,0,1);
+		if ( p.Number( "B: Break" ) ) _brake = SWMath.Limit( p.Value * 0.01f, 0f, 1f );
+		if ( p.Number( "C: SpeedMod" ) ) _modifier = p.Value;
+		if ( p.Number( "Forward" ) ) _forward = p.Value;
+		if ( p.Number( "Reverse" ) ) _reverse = p.Value;
+		if ( p.Number( "Brake" ) ) _stop = p.Value > 0f;
+		if ( p.Number( "TurnLeft" ) ) _left = p.Value;
+		if ( p.Number( "TurnRight" ) ) _right = p.Value;
+		p.WheelSettings( GetComponent<WheelEntity>() );
 	}
 }
 

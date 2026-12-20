@@ -4,7 +4,9 @@ S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) 
 
 **Using Wiremod Port too?** S&Wire can share a project with Wiremod Port (Workshop item 3856907985). Their tools and wiring systems remain separate. Earlier S&Wire builds can still prevent both addons from loading. If the console reports an inaccessible interface on `SWDevice`, disable the older S&Wire copy and restart Sandbox. Use one copy of S&Wire at a time.
 
-The 126 spawn entries include 124 addon prefabs and two references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+See the [component comparison](Docs/ComponentParity.md) for verified behavior, known gaps and the current socket names. The latest changes use the new names directly. Reconnect any existing wires that used earlier names.
+
+The 127 spawn entries include 124 addon prefabs and three references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
 The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light, Timed Pop and Signal Pop are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
@@ -32,7 +34,7 @@ After you choose an input, the left panel keeps that selection visible. Aim at a
 
 If neither panel appears, release Q, check that **Wiring Tool** is active and enable **Tool Info** in Sandbox’s interface settings. After an editor hotload that added tool modes, stop Play and start again. Reopen the project if Sandbox still has an older list of tools.
 
-**Motor** and [Hydraulic](#hydraulic) use three clicks. **R** cancels a placement in progress or removes an existing constraint. **Spawn angle** rotates the controller.
+[Wheel](#wheel-motor-and-turret) uses Sandbox’s wheel placement controls. **Motor** and [Hydraulic](#hydraulic) use three clicks. **R** cancels a placement in progress or removes an existing constraint. **Spawn angle** rotates the controller.
 
 | With a placement tool | Action |
 | --- | --- |
@@ -80,7 +82,7 @@ Choose **S&Wire → Tools → Debugging Tool** or press **Shift + F** with the W
 
 ## Devices
 
-Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categories](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/stools). S&Wire extensions use their closest functional group. The **Entities** tab also retains prefab entries for direct spawning.
+Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categories](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/stools). Camera Controller, Keyboard and Weight each appear in two groups. Both entries open the same tool. S&Wire extensions use their closest functional group. The **Entities** tab also retains prefab entries for direct spawning.
 
 | Category | Devices |
 | --- | --- |
@@ -90,22 +92,22 @@ Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categor
 | Input, Output/Keyboard Interaction | Advanced Input, Dual Input, Key Input, Keyboard, Numpad, Numpad Output, Text Entry, Text Receiver |
 | Input, Output/Mouse Interaction | Graphics Tablet |
 | Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, RAM, ROM, Read Port, Write Port |
-| Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Head, Satellite Dish |
-| Detection | Advanced Marker, Damage Detector, Entity Marker, Entity Probe, GPS, Gyroscope, Pointer Receiver, Ranger, Speedometer, Trigger, Water Sensor |
+| Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Disk Lock, Optical Head, Satellite Dish |
+| Detection | Advanced Marker, Damage Detector, Entity Marker, Entity Probe, GPS, Gyroscope, Pointer Receiver, Ranger, Speedometer, Trigger, Water Sensor, Weight |
 | Detection/Beacon | Beacon Sensor, Locator, Target Finder, Waypoint |
-| Physics | Balloon Deployer, Clutch, Detonator, Explosive, Gimbal, Igniter, Prop Spawner, Signal Pop, Simple Explosive, Spark Light, Teleporter, Timed Pop, Turret, Weight |
+| Physics | Balloon Deployer, Clutch, Detonator, Explosive, Gimbal, Igniter, Prop Spawner, Signal Pop, Simple Explosive, Spark Light, Teleporter, Timed Pop, Weight |
 | Physics/Constraints | Constraint Latch, Fastener, Freezer, Grabber, Hydraulic |
 | Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Thruster, Vector Thruster, Wheel |
-| Vehicle Control | Camera Controller, Exit Point, Eye Pod, Pod Controller, Vehicle Controller |
-| Visuals | Camera, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
+| Vehicle Control | Camera Controller, Exit Point, Eye Pod, Keyboard, Pod Controller, Vehicle Controller |
+| Visuals | Camera, Camera Controller, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
 | Visuals/Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Oscilloscope, Screen, Text Screen |
 | Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
 | Visuals/Lights | Lamp, Light |
 | Visuals/Holographic | Holo Emitter, Holo Grid |
-| Other | Counting Board, Server Info, User |
+| Other | Counting Board, Server Info, Turret, User |
 | Other/Sound | Sound Emitter |
 
-Camera and Camera Monitor use Sandbox prefabs. Light, Lamp, Thruster, Hoverball and Wheel now have dedicated S&Wire prefabs. Existing Sandbox entities keep their native controls. Replace a previously placed fixed wheel with the Wire Wheel for the new axle and ports.
+Camera, Camera Monitor and Wheel reference Sandbox prefabs. For a mounted wheel with suspension and Wiremod controls, use **S&Wire → Physics / Force → Wheel**. The Entities entry spawns a loose Basic wheel. You can also apply the Wire Wheel tool to a mounted Sandbox wheel.
 
 [Garry’s Mod Wiremod](https://github.com/wiremod/wire) defines the original tool behavior. The s&box Workshop port is a secondary reference. See the [Workshop comparison and implementation notes](Docs/WorkshopParityAudit.md) and the [Workshop component guide](Docs/WorkshopComponentReview.md) for Signal Bridge, Wirelink, player views, LCD registers, ordnance and the new gates.
 
@@ -122,8 +124,8 @@ Type a gate or category name into **Search gates**. Matching branches open autom
 - **Combining inputs.** Add, Multiply, Average, Min, Max and multi-input logic gates use the connected sockets from A through H. One connected value is paired with zero. With `10` on C and `20` on H, Average gives `15`. Connecting `0` to A changes the result to `10`. Disconnecting A restores `15`.
 - **Clocked circuits.** With no wire on Counter’s `Clk`, each rising edge of `Increment` or `Decrement` counts once. Wire `Clk` to control when to count. Clock’s `Run` overrides Free Running. Use `TickTime` for Pulse or `PulseTime` and `GapTime` for Square. Delay accepts a zero-length delay and gives a single high tick for zero hold.
 - **Selection.** In Gate → Multi-input choose **Select**. Choice `1` selects A, `2` selects B and so on up to H. Router sends `Data` to the corresponding output according to `Path`. Use a separate input on a gate for each source you want to combine.
-- **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Position`. Select Screen’s `A`, then the sensor’s `Magnitude`. X, Y and Z are separate numeric outputs. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Its component output can feed Entity Probe.
-- **Wireless.** Match **Channel** and **Secure**. Each Radio can send and receive. Connect `A` through `D` or `InA` through `InD` and read the matching outputs at the other radios. Each line uses the latest change from another sender, including zero. **Transmit** makes a dedicated sender. Set **Signals** up to 32 to add `In5` through `In32`. Secure channels are owner-only. Turn Secure off on both ends for a public channel.
+- **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Vector`. Select Screen’s `A`, then the sensor’s `Magnitude`. X, Y and Z are separate numeric outputs. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Connect its `RangerData` to Entity Probe or Entity Marker. Enable motion, colour or ID outputs in the Ranger settings when needed. A GPS stores points on `Store/Save Pos`. Pulse `Next` to cycle or `Remove Save Position` to delete the selected point.
+- **Wireless.** Match **Channel** and **Secure**. Radio starts on public channel 1 with four numbered signals. Connect an input on one radio to send to the matching output on the others. Increase **Signals** for up to 32 lines. Memory address 0 corresponds to signal 1. Each channel retains its last values until its final radio leaves. Switching channels copies those values into the destination within the same access group. Enable **Secure** on both ends to limit sharing to the same owner.
 - **Value Bank.** Choose a type for each of the four values. For a light’s `RGB`, select **Vector** and enter `255,128,0`. For a Text Screen, select **Text** and enter `ready`. **Angle** takes pitch, yaw and roll in degrees. Leave unused values blank. The A through H outputs remain available.
 - **Text.** In Gate → Text choose **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. The `Out` port carries a numeric result such as length. Text operations are capped at 256 characters and Text Screen shows up to 128.
 - On Character LCD, pulse `Clk` with `CharAddress` starting at zero. The default 16 × 2 grid can grow to 56 × 16. Use `Memory` for cursor, color and scrolling controls.
@@ -137,9 +139,11 @@ Type a gate or category name into **Search gates**. Matching branches open autom
 
 ### Beacons and volume detection
 
-Select Beacon Sensor’s `Target`, then the first Waypoint’s `Position`. Select the first Waypoint’s `Next`, then the second Waypoint’s `Position`. Each sensor advances when it enters the current waypoint’s **Radius** and pulses `Arrived`. Link the last back to the first for a circuit. Keep arrival areas separate so the sensor can leave one before entering the next. Pulse `Restart` to return to the first target. For a single moving target, link a Locator. Its velocity is also available on `VX`, `VY` and `VZ`.
+Right-click Beacon Sensor, then a Waypoint, Locator or Target Finder with the sensor tool. To use a wire, select the sensor’s `Target`, then the first Waypoint’s `Position` or a numbered Finder output. Select the first Waypoint’s `Next`, then the second Waypoint’s `Position`. Each sensor advances when it enters the current waypoint’s **Radius** and pulses `Arrived`. Link the last back to the first for a circuit. Keep arrival areas separate so the sensor can leave one before entering the next. Pulse `Restart` to return to the first target. For a single moving target, link a Locator. Its velocity is also available on `VX`, `VY` and `VZ`.
 
-Trigger counts distinct physics object roots within a world-aligned box ten times per second. It ignores its own root. Set **Dimensions** and **Local Offset**, or provide vector links to `Size` and `Offset`. Wire a counter’s `Increment` and `Decrement` inputs to `Entered` and `Exited` respectively. Enable **Same Owner** to restrict detections. The one-based `Index` selects which object to publish through `Entity`. Fast crossings between samples can be missed.
+Water Sensor checks for water every 0.125 seconds. Buoyancy uses a ratio from −10 to 10 on its `Percent` input. A value of 1 keeps normal lift. Right-click the controller and each body to link more than one.
+
+Trigger counts distinct physics object roots within a world-aligned box ten times per second. It ignores its own root. Set **Dimensions** and **Local Offset**, or provide vector links to `Size` and `Offset`. Wire a counter’s `Increment` and `Decrement` inputs to `Enter Pulse` and `Exit Pulse` respectively. Use `Entered` and `Exited` to identify the last objects that crossed. Enable **Same Owner** to restrict detections. The one-based `Index` selects which object to publish through `Entity`. Fast crossings between samples can be missed.
 
 ### Controls and messages
 
@@ -148,33 +152,43 @@ Trigger counts distinct physics object roots within a world-aligned box ten time
 - Press **Use** (default **E**) on a Dynamic Button. Grab the hinged Lever with the physics gun or hold Use and drag across its travel. Adjust Min Angle and Max Angle in degrees and Minimum and Maximum for the output levels. SetValue drives the handle. Graphics Tablet Width and Height are outside dimensions in world units. The surface reports normalized X and Y, with a separate `Use` signal while held. Use **Interactive Panel** to open up to 16 switches, 16 knobs and 16 momentary buttons. Disable **Open Panel** for the original face controls.
 - Set a Keypad’s **Combination**, press the digits on its face and press `#` to confirm. Press `*` to clear. Wire a Counter to `Valid` or `Invalid` to count attempts. **Secure Mode** masks the digits on the keypad. The result lasts two seconds, during which the keypad ignores further presses.
 - Numpad uses the **Number pad** model next to **Keyboard** in the Devices picker. Press **Use** on a printed key. Active keys light up with a green outline. Numpad Output drives keys on the same creator’s matching channel. Keys 0–9 are digits. Keys 10–15 correspond to `Decimal`, `Enter`, `Plus`, `Minus`, `Multiply` and `Divide`. A positive `A` holds the key. Toggle mode latches each key independently.
-- Place Text Entry and Text Receiver with the same **Channel**. Select Text Screen’s `Source`, then Text Receiver’s `Message`. Use the entry and press Enter to submit. **Prefix** on the receiver filters submissions. Keyboard also publishes its live `String` and the most recent character code. Pulse `Prompt` to open Text Entry for the nearby owner. `Block` closes the field. Text Receiver can also listen to public chat and expose the sender and up to 24 matches.
+- Place Text Entry and Text Receiver with the same **Channel**. Pulse `Prompt` for the nearby owner or a linked driver. For direct use, turn off **Disable Use**. Press Enter to submit. `Text` holds the submission for one second by default and `Entered` pulses. `Block Input` closes the field. The receiver’s **Prefix** filters submissions. It can also listen to public chat and expose the sender and up to 24 matches.
+- Use Keyboard to open a live text field. Read `Output` for the line, `OutputChar` for the most recent character, `Memory` for its code and `ActiveKeys` for held keys. Pulse `Reset Output String` to clear the line. Hold `Kick` to close and lock the keyboard.
+- Enter comma-separated player names in Friends List. `Friends` lists the connected matches. Wire `CheckEntity`, `CheckSteamID`, `CheckEntityID`, `Any` or `All` to test membership. `Checked` pulses 1 for a match or −1 for a miss.
 - Dual Input sets independent levels for positive, negative and idle states. Value Bank supplies eight fixed numbers, a string, a vector and an angle from one chip. Its `Out` repeats `A`. **Output Names** accepts comma-separated labels such as `Speed, Turn, Brake`. Changing labels preserves the connections.
 
 ### Player-tracking spotlight
 
-1. Place a **Target Finder**. Enable **Players**, disable **Props**, and set **Radius**. Optional name and SteamID64 lists accept comma-separated entries. Enable **Ignore Owner** to exclude yourself.
+1. Place a **Target Finder**. Enable **Players**, disable **NPCs** and **Props**, and set **Radius**. Optional name and SteamID64 lists accept comma-separated entries. Enable **Ignore Owner** to exclude yourself.
 2. Place a **Gimbal** on the body you want to rotate. Connect its `Target` to the finder’s `1_Pos` and its `On` to `Valid`. Connect the Lamp’s `On` to the same `Valid`. Connect a Beacon Sensor’s `Target` to `1_Pos` to read distance and direction.
 3. An unlocked single channel follows the closest matching target. Raise `Hold` to freeze the scan. Pulse `Next` to cycle. Use **Max Targets** for up to ten channels. Each has a validity signal, entity and position, with independent controls such as `2-HoldTarget` and `2-NextTarget`. The original `Position`, `Entity` and `Valid` follow channel one.
-4. To ignore several objects, connect the finder’s `IgnoreList` to the `Entities` output on an Advanced Marker or Trigger. The Trigger also exposes `EnteredEntity` and `ExitedEntity` alongside the crossing pulses.
+4. To ignore several objects, connect the finder’s `Ignore` input to the `Entities` output on an Advanced Marker or Trigger. The same wiring works on Ranger. Use `Ignore Entity` for one marked object.
 
 ### Markers, joints and vehicles
 
-1. Place an **Entity Marker** directly on the movable prop. It publishes the prop through `Entity` and its world coordinates through `Position`. For a changing target, link the marker’s `Ranger` to a Ranger’s `Hit position`.
+1. Place an **Entity Marker** directly on the movable prop. It publishes the prop through `Entity` and its world coordinates through `Position`. For a changing target, link the marker’s `Ranger` to a Ranger’s `RangerData`.
 2. Place **Constraint Latch** on a different body or a fixed surface. Select the latch’s `Target` and then the marker’s `Entity`. Select `Activate` and then a Dynamic Button’s `Out`. Holding the button joins the bodies. Releasing it removes the joint.
 3. To weld two remote props, wire a marker for each to `Ent1` and `Ent2`. The latch itself can sit elsewhere. Fastener offers separate `Weld`, `Axis`, `Ballsocket` and `Release` pulses.
 
 **Thruster** and **Vector Thruster** start with fire and no sound. Choose **Exhaust effect** and **Thrust sound** independently. Choose **Off** to disable either one. **Direction space** on Vector Thruster selects local axes, world axes or local XY with world Z.
 
-Weight, Freezer and Vector Thruster act on their own bodies unless their `Entity` input is linked. Teleporter moves the connected assembly by default. Choose single-body mode to move just the target. Prop Spawner accepts a marker on `Template` and copies the model and tint with `Spawn`. Pulse `Undo` to remove its latest copy. For one specific copy, link its marker to `UndoEnt` and pulse `UndoSelected`. The limit is 16 live copies per spawner.
+Weight, Freezer and Vector Thruster act on their own bodies unless their `Entity` input is linked. Wire a positive mass to `Weight`. Zero leaves it unchanged. Teleporter uses `TargetPos` and `TargetAngle` and moves the connected assembly by default. Choose single-body mode to move just the target. Prop Spawner accepts a marker on `Template` and copies the model and tint with `Spawn`. The `Props` list puts the newest first. Pulse `Undo` to remove the oldest copy. For a specific copy, link its marker to `UndoEnt`. The limit is 16 live copies per spawner.
 
-Right-click a Pod Controller or Eye Pod and then a chair, mount the controller on a chair or link `Seat` to its marker. Pod Controller reports the driver on `Entity` and `Driver`, the seat on `Vehicle` and the aimed object on `AimEntity`. `Disable` suppresses driver inputs while preserving occupancy. Pulse `Eject` to release the driver. `Lock` prevents entry into a vacant seat. Eye Pod’s `Reset` centers the view. Set `SetPitch`, `SetYaw` or `SetViewAngle` to control the driver’s aim. `UnfreezePitch` and `UnfreezeYaw` release each axis independently. Exit Point’s **Local** option makes wired positions and angles relative to the chair. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
+Right-click a Pod Controller or Eye Pod and then a chair, mount the controller on a chair or wire a seat marker to Pod Controller’s `Seat` or Eye Pod’s `Vehicle`. Pod Controller reports the driver on `Entity` and `Driver`, the seat on `Vehicle` and the aimed object on `AimEntity`. `Disable` suppresses driver inputs while preserving occupancy. Pulse `Eject` to release the driver. `Lock` prevents entry into a vacant seat. Eye Pod’s `Reset` centers the view. Set `SetPitch`, `SetYaw` or `SetViewAngle` to control the driver’s aim. `UnfreezePitch` and `UnfreezeYaw` release each axis independently. Exit Point’s **Local** option makes wired positions and angles relative to the chair. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
 
 ### Wheel, Motor and Turret
 
-- **Physics / Force → Wheel.** Choose car tyre, bicycle, tractor or smooth. Place it on a prop with **Attach to surface** on. Local Y is the default spin axis. Wire `A` to `1`, `-1` or `0` for forward, reverse or coast. You can change those values in the tool. **Use** reverses direction. `Break` removes a percentage of angular velocity per step. `SpeedMod` adjusts torque by a percentage, so `-100` cuts the drive.
+- **Physics / Force → Wheel.** Choose a wheel in the Sandbox picker. Right-click a surface to change the suspension axis and press **R** to reverse the drive. Left-click a surface to mount the wheel. Aim at an existing wheel to copy its settings with right-click or update it with left-click. **Shift + left-click** places another wheel. The owner can press **Use** to reverse a mounted wheel.
+  - Bind the Sandbox creator or driver controls, or wire `A: Go`. Its default commands are `1` forward, `-1` reverse and `0` coast. Choose three different values. Unrecognized values keep the previous command.
+  - `B: Break` applies 0–100% of Sandbox’s brake torque. `C: SpeedMod` adjusts drive torque by a percentage. At `-100` the wheel coasts. `TurnLeft` and `TurnRight` accept values from 0 to 1.
+  - **Speed** and **Power** both start at 0.5. The `Speed` and `Torque` wires override these settings. The **Torque** slider scales wired drive relative to 3000. **Friction** limits coasting torque. **Force limit** sets the break force and zero means unlimited. **No collision with support** starts on. [Wheel verification](Docs/Wheel.md)
 - **Physics / Force → Motor.** Click the driven prop at its axle, the base or map at the pivot, then a surface for the controller. **Position Offset** separates the two contact points. `Mul` sets direction and scales torque. `0.5` halves the torque limit, `-1` reverses the drive and `0` releases the drive while preserving the hinge. Left-click the controller to rebuild with its wiring intact. Right-click to copy its settings.
-- **Physics → Turret.** Choose MP5, M4A1, USP, 1911, Magnum, Shotgun or M700 on **Gun**. Aim the barrel with **Spawn angle**. Pulse `Shoot` once or hold `Fire`. A pulse during cooldown is discarded. `HitEntity` keeps the last hit through a miss. Each gun uses its Sandbox firing sound. The USP and 1911 share a sound. Open **Firing sound** to search and preview sounds, then choose **Apply**. **Clear** restores the selected gun’s sound. A wired `Sound` input overrides the picker and accepts a `.sound` event path. **Mute shots** silences both. The **Tracer** dropdown offers Default, AR2, Helicopter, Airboat, Laser, Tool and None. **Tracer every X bullets** sets the interval within a shot. Zero hides tracers.
+- **Other → Turret.** Choose MP5, M4A1, USP, 1911, Magnum, Shotgun or M700 on **Gun**. Aim the barrel with **Spawn angle**. Pulse `Shoot` once or hold `Fire`. A pulse during cooldown is discarded. `HitEntity` keeps the last hit through a miss. Each gun uses its Sandbox firing sound. The USP and 1911 share a sound. Open **Firing sound** to search and preview sounds, then choose **Apply**. **Clear** restores the selected gun’s sound. A wired `Sound` input overrides the picker and accepts a `.sound` event path. **Mute shots** silences both. The **Tracer** dropdown offers Default, AR2, Helicopter, Airboat, Laser, Tool and None. **Tracer every X bullets** sets the interval within a shot. Zero hides tracers.
+
+### Light and sound
+
+- **Lamp** projects a beam. Use the texture picker to choose the projected image. **Light** starts off with black colour. Choose a colour and switch it on.
+- **Sound Emitter** starts with a square wave. Choose a sound in the picker and pulse `Play`, `Stop` or `Toggle`. Enable **Repeat** for a loop. The `Sample` input selects square (1), saw (2), triangle (3) or sine (4). Disconnect it to return to the picker. With **Relative Inputs** on, `Volume` and `PitchRelative` use 1 for full gain and normal pitch.
 
 ### Hydraulic
 
@@ -225,26 +239,26 @@ The last three decimal digits of `CharParam` set the foreground RGB levels from 
 
 Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for Read Port. Set both addresses to `8`, send `22` to Write Port's `Data`, then pulse its `Clk`. Read Port's `Out` should become `22`. Holding the write clock high writes continuously. An unclocked reader follows the selected address. RAM also has direct `AddrWrite`, `Data`, `Clk`, `Reset` and `AddrRead` inputs.
 
-- RAM defaults to 1,024 zero-based cells and supports up to 131,072. ROM takes up to 1,024 space- or comma-separated numbers from the **Values** property, limited to 8,192 characters. Invalid cells read as zero.
-- Data Port translates addresses 0 through 7 to independent input and output banks. Reading samples an `In` socket. Writing changes a `Port` socket.
+- RAM defaults to 1,024 zero-based cells and supports up to 131,072. ROM takes up to 1,024 space- or comma-separated numbers from the **Values** property, limited to 8,192 characters. Invalid cells read as zero. ROM accepts `Data` arrays, addressed writes and `Clear` by default. Set `AllowWrite` to zero to protect it.
+- Data Port translates addresses 0 through 7 to independent input and output banks. Read address 0 to sample input `Port0`. Write address 0 to drive output `Port0`. The same rule applies through `Port7`.
 - Address Bus accepts four endpoint links, such as RAM, ROM, Data Store or Data Port. Set each bank's start, size and local offset. The local address is `address - start + offset`. Overlaps read the first matching bank and write to every matching writable bank. The bus itself can feed Read Port or Write Port. Bus-to-bus connections are excluded.
 - Extended Bus accepts eight banks. Write the start and inclusive end of bank 1 to registers 0 and 1, continuing through 14 and 15 for bank 8. Register 16 sets the base address, initially 32. For example, with bank 8 spanning 64 through 67, address 99 reads cell 3 of that bank.
-- Array Gate uses one-based addresses. Pulse `Append` to add `Value`. `Count` reports the number of cells in use and `Found` gives the first match. Connect Dupe Drive’s `Data` to `Array`, set `AllowWrite` high and pulse `Store` to save a snapshot on the drive.
+- Array Gate uses one-based addresses. Pulse `Append` to add `Value`. `Count` reports the number of cells in use and `Found` gives the first match. Connect Dupe Drive’s `Data` to `Array`, then pulse `Store` to refresh the snapshot. `AllowWrite` defaults to 1.
 - Flash Drives with the same owner and **Drive ID** share data in the scene. The host saves changed cells to its game data folder about once a second and on disable. IDs range from 0 to 31. Each drive exposes up to 8,192 cells. Unowned drives are temporary.
-- Aim an Optical Head at an Optical Disk. The hit selects one of 16 tracks and 64 sectors per track. Raise `Write` to store `Value`. Lower it to read the cell as the disk moves.
+- Bring a loose Optical Disk within 16 units of an Optical Disk Lock. Read `Locked` and `DiskEntity` to check seating. Raise `Disable` to release it. The lock waits two seconds before capturing again. Aim an Optical Head at an Optical Disk. The hit selects one of 16 tracks and 64 sectors per track. Raise `Write` to store `Value`. Lower it to read the cell as the disk moves.
 - Live RAM, latched values, counters, display contents and program variables are transient. Configuration, ROM source, expression code and wiring are authored properties. The test suite checks prefab cloning and isolation. Saving and pasting player-built dupes in multiplayer still needs verification.
 
 ### Data transfer
 
-Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs. Hold `Eject` high to prevent pairing. Data Plug and Data Socket also carry A through H in both directions. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Enable **Weld On Plug** on a Data Socket to hold its plug with a configurable break force. Two-way Radio exchanges four numeric lines with the nearest matching radio on a nonzero channel. Channel zero disconnects it.
+Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs and its `In` array to the opposite `Out`. Hold `Eject` high to prevent pairing. Data Plug and Data Socket also carry A through H in both directions. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Enable **Weld On Plug** on a Data Socket to hold its plug with a configurable break force. Two-way Radio exchanges four numeric lines with the nearest matching radio on a nonzero channel. Channel zero disconnects it.
 
-**Relay** switches up to eight lines together across ten positions. With two poles, switch position 3 routes `A3` and `B3` to `A` and `B`. A zero on `Switch` turns it off. Disconnect the wire to return to **Normal Position**, or use key bindings to override the selection.
+**Relay** switches up to eight lines together across ten positions. With two poles, switch position 3 routes `3A` and `3B` to `A` and `B`. A zero on `Switch` turns it off. Disconnect the wire to return to **Normal Position**, or use key bindings to override the selection.
 
-Plugs start loose. Set the Socket’s **Break Force** above zero to use a breakable joint. Attach the socket to a surface, match channels and bring the plug to the socket or release it inside the join radius. Pull it away and clear the join radius before reconnecting. Pulse Eject to push a seated plug out.
+The default join distance is 5 units. Socket starts with a **Break Force** of 5000. Choose zero for a loose connection. Attach the socket to a surface, match channels and bring the plug to the socket or release it inside the join radius. Pull it away and clear the join radius before reconnecting. Pulse Eject to push a seated plug out.
 
-Aim the face of a Data Transferer at a Data Store. The transferer reads the store into `Port0` through `Port7`. Hold `Send` high to write `In0` through `In7` back after each read. For direct transmission, aim at a second transferer. The receiving device presents the values on its eight output ports. You can also aim at a Satellite Dish whose `Receiver` input is linked to the receiving transferer’s `Memory` output.
+Aim the face of a Data Transferer at a Data Store. The transferer reads the store into outputs `A` through `H`. Hold `Send` high to write inputs `A` through `H` back after each read. For direct transmission, aim at a second transferer. The receiving device presents the values on its eight output ports. You can also aim at a Satellite Dish whose `Receiver` input is linked to the receiving transferer’s `Memory` output.
 
-The ray samples roughly every 125 ms. **Default Zero** clears stale values after half a second. **Ignore Zero** keeps a previous value when a direct transmission contains zero. Data Rate measures input changes per second and can also sit between an addressed port and a memory endpoint to count transactions. Its `Out` repeats `Input`.
+The ray samples roughly every 125 ms. **Default Zero** clears stale values after half a second. **Ignore Zero** keeps a previous value when a direct transmission contains zero. Data Rate measures input changes per second and can also sit between an addressed port and a memory endpoint to count transactions. Its `Output` repeats `Input`. `Wire_DataRate` counts signal changes and `HiSpeed_DataRate` counts memory operations.
 
 ## Expression 2
 
@@ -284,6 +298,9 @@ python3 Tools/check.py
 
 # Regenerate prefab and spawn sources after editing the generator
 python3 Tools/build_devices.py
+
+# Regenerate the four Sound Emitter presets from their waveforms
+python3 Tools/build_tones.py
 
 # With S&Wire open in the editor and Play stopped, substitute the sbox install path
 python3 Tools/check.py --editor "/path/to/steamapps/common/sbox"

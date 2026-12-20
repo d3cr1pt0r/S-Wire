@@ -1,0 +1,11 @@
+{
+  "UI": false,
+  "Volume": "1",
+  "Pitch": "1",
+  "Decibels": 70,
+  "Sounds": [
+    "swire/tones/triangle.vsnd"
+  ],
+  "DistanceAttenuation": true,
+  "Distance": 1500
+}

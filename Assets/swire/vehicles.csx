@@ -1,18 +1,35 @@
 public class SWSeatControl : SWNumber
 {
 	public SWDevice Seat { get; set; }
+	protected SWDevice SeatList;
+	protected List<GameObject> WiredSeats => SeatList.IsValid() && SeatList.Active ? SeatList.Entities : null;
+	protected BaseChair FindChair( GameObject obj )
+	{
+		if ( !CanChange(obj) ) return null;
+		return obj.GetComponentInParent<BaseChair>(true) ?? obj.GetComponentInChildren<BaseChair>(true);
+	}
 	float _search;
 	BaseChair _nearby;
 	public BaseChair Chair
 	{
 		get
 		{
-			var obj = LinkedObject ?? (Seat.IsValid() ? Resolve( Seat ) : Support);
-			if ( CanChange(obj) )
+			var items = WiredSeats;
+			if ( items != null )
 			{
-				var chair = obj.GetComponentInParent<BaseChair>(true) ?? obj.GetComponentInChildren<BaseChair>(true);
-				if ( chair.IsValid() ) return chair;
+				BaseChair first = null;
+				foreach ( var item in items )
+				{
+					var candidate = FindChair( item );
+					if ( !candidate.IsValid() ) continue;
+					if ( candidate.IsOccupied ) return candidate;
+					if ( !first.IsValid() ) first = candidate;
+				}
+				return first;
 			}
+			var obj = Seat.IsValid() ? Resolve( Seat ) : LinkedObject ?? Support;
+			var chair = FindChair( obj );
+			if ( chair.IsValid() ) return chair;
 			if ( !(this is SWPod pod) || Seat.IsValid() || LinkedObject.IsValid() ) return null;
 			if ( Time.Now >= _search )
 			{
@@ -39,7 +56,15 @@ public class SWSeatControl : SWNumber
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Link( "Seat", SWLink.Entity ) ) Seat = p.Source as SWDevice;
+		if ( this is SWPod )
+		{
+			if ( p.Link( "Seat", SWLink.Entity ) ) Seat = p.Source as SWDevice;
+			return;
+		}
+		bool exit = this is SWExit;
+		string single = exit ? "Entity" : "Vehicle";
+		if ( p.Link( single, SWLink.Entity ) ) { Seat = p.Source as SWDevice; SeatList = null; }
+		if ( p.Link( exit ? "Entities" : "Vehicles", SWLink.EntityList ) ) { SeatList = p.Source as SWDevice; Seat = null; }
 	}
 }
 
@@ -204,6 +229,7 @@ public sealed class SWEyePod : SWSeatControl
 		if ( mask != 0 ) local.EyeAngles = angles;
 	}
 	[Property, ClientEditable] public bool Absolute { get; set; }
+	[Property, ClientEditable, Title( "Zero when inactive" )] public bool DefaultToZero { get; set; } = true;
 	[Property, ClientEditable] public float Scale { get; set; } = 1f;
 	public float Enable { get; set; } = 1f;
 	public SWOutput X { get; set; } = new SWOutput();
@@ -251,8 +277,8 @@ public sealed class SWEyePod : SWSeatControl
 		var reference = Absolute ? _origin : _last;
 		float x = Axis(angle.yaw-reference.yaw,LimitX);
 		float y = Axis(angle.pitch-reference.pitch,LimitY);
-		Send( X, !valid ? 0f : XMin < XMax ? SWMath.Limit(x,XMin,XMax) : x );
-		Send( Y, !valid ? 0f : YMin < YMax ? SWMath.Limit(y,YMin,YMax) : y );
+		Send( X, !valid ? (DefaultToZero ? 0f : X.Value) : XMin < XMax ? SWMath.Limit(x,XMin,XMax) : x );
+		Send( Y, !valid ? (DefaultToZero ? 0f : Y.Value) : YMin < YMax ? SWMath.Limit(y,YMin,YMax) : y );
 		_previous = valid ? driver : null;
 		_last = angle;
 		return valid ? 1f : 0f;
@@ -295,17 +321,19 @@ public sealed class SWExit : SWSeatControl
 	[Property, ClientEditable] public float MaxDistance { get; set; } = 1000f;
 	List<SWExitOverride> _exits = new List<SWExitOverride>();
 	int _used;
+	bool _localPosition, _localFacing;
+	HashSet<BaseChair> _seats = new HashSet<BaseChair>();
 
 	void AddExit( BaseChair chair )
 	{
-		if ( !chair.IsValid() || !CanChange(chair.GameObject) ) return;
+		if ( !chair.IsValid() || !CanChange(chair.GameObject) || !_seats.Add(chair) ) return;
 		var point = !Position.IsValid() ? WorldPosition + WorldRotation.Up * 4f :
-			Local ? chair.WorldTransform.PointToWorld(Position.Sample) : Position.Sample;
+			(Local || _localPosition) ? chair.WorldTransform.PointToWorld(Position.Sample) : Position.Sample;
 		if ( MaxDistance > 0 && (point-chair.WorldPosition).Length > MaxDistance ) return;
 		var angle = SWVectorSource.Read(Facing);
 		var rotation = Rotation.From(angle.x,angle.y,angle.z);
 		if ( _used >= _exits.Count ) _exits.Add(new SWExitOverride());
-		_exits[_used].Apply(chair,point,!Facing.IsValid() ? WorldRotation : Local ? chair.WorldRotation*rotation : rotation);
+		_exits[_used].Apply(chair,point,!Facing.IsValid() ? WorldRotation : (Local || _localFacing) ? chair.WorldRotation*rotation : rotation);
 		_used++;
 	}
 	void Trim( int count )
@@ -319,11 +347,13 @@ public sealed class SWExit : SWSeatControl
 	public override float Evaluate( float dt )
 	{
 		_used = 0;
+		_seats.Clear();
 		if ( Enable > 0 )
 		{
-			if ( !LinkedObject.IsValid() ) AddExit(Chair);
-			else foreach ( var item in DirectLinks )
-				if ( item.IsValid() ) AddExit(item.GetComponentInParent<BaseChair>() ?? item.GetComponentInChildren<BaseChair>());
+			var list = WiredSeats;
+			if ( list == null && !Seat.IsValid() && LinkedObject.IsValid() ) list = DirectLinks;
+			if ( list == null ) AddExit( Chair );
+			else foreach ( var item in list ) AddExit( FindChair( item ) );
 		}
 		Trim(_used);
 		return _used > 0 ? 1f : 0f;
@@ -333,8 +363,10 @@ public sealed class SWExit : SWSeatControl
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Enable" ) ) Enable = p.Value;
-		if ( p.Link( "Angle", SWLink.Vector ) ) Facing = p.Source as SWVectorSource;
-		if ( p.Link( "Position", SWLink.Vector ) ) Position = p.Source as SWVectorSource;
+		if ( p.Link( "Angle", SWLink.Vector ) ) { Facing = p.Source as SWVectorSource; _localFacing = false; }
+		if ( p.Link( "Local Angle", SWLink.Vector ) ) { Facing = p.Source as SWVectorSource; _localFacing = true; }
+		if ( p.Link( "Position", SWLink.Vector ) ) { Position = p.Source as SWVectorSource; _localPosition = false; }
+		if ( p.Link( "Local Position", SWLink.Vector ) ) { Position = p.Source as SWVectorSource; _localPosition = true; }
 	}
 }
 
@@ -433,12 +465,78 @@ public sealed class SWCameraControl : SWVectorSource
 	[Property, ClientEditable] public bool ClientZoom { get; set; }
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public bool AutoUnclip { get; set; }
+	[Property, ClientEditable, Title( "Use parent-local coordinates" )] public bool ParentLocal { get; set; }
+	[Sync( SyncFlags.FromHost )] public float Distance { get; set; }
+	[Sync( SyncFlags.FromHost )] public float MaxDistance { get; set; } = 16000f;
+	SWVectorSource _direction;
+	SWDevice _parent, _filter;
+	bool _unroll;
+	[Sync( SyncFlags.FromHost )] public bool Infrared { get; set; }
+	ColorAdjustments _thermal;
+	HighlightOutline _heat;
+	List<GameObject> _warm = new List<GameObject>();
+	float _rescan;
+
+	// Only the current viewer gets the post effect. Own our components so
+	// switching cameras never overwrites a map's colour grading.
+	void ClearInfrared()
+	{
+		if ( _thermal.IsValid() ) _thermal.Destroy();
+		if ( _heat.IsValid() ) _heat.Destroy();
+		_thermal = null;
+		_heat = null;
+		_warm.Clear();
+	}
+	void UpdateInfrared( CameraComponent camera )
+	{
+		if ( !Infrared || !camera.IsValid() ) { ClearInfrared(); return; }
+		if ( !_thermal.IsValid() || _thermal.GameObject != camera.GameObject || !_heat.IsValid() )
+		{
+			ClearInfrared();
+			_thermal = camera.GameObject.AddComponent<ColorAdjustments>(false);
+			_thermal.Flags |= ComponentFlags.NotNetworked | ComponentFlags.Hidden | ComponentFlags.NotSaved;
+			_thermal.Saturation = 0f;
+			_thermal.Contrast = 1.25f;
+			_thermal.Enabled = true;
+			_heat = ObjectHighlight.Create( GameObject );
+			_rescan = 0f;
+		}
+		if ( Time.Now < _rescan ) return;
+		_rescan = Time.Now + 0.25f;
+		_warm.Clear();
+		foreach ( var player in Scene.GetAllComponents<Player>() )
+			if ( player.Active ) _warm.Add( player.GameObject );
+		foreach ( var npc in Scene.GetAllComponents<BaseNpc>() )
+			if ( npc.Active ) _warm.Add( npc.GameObject );
+		foreach ( var prop in Scene.GetAllComponents<Prop>() )
+		{
+			if ( _warm.Count >= 128 ) break;
+			if ( prop.Active && !prop.IsStatic ) _warm.Add( prop.GameObject );
+		}
+		ObjectHighlight.Show( _heat, _warm, new HighlightStyle( Color.White, Color.Transparent ) );
+		_heat.InsideColor = new Color( 1f, 1f, 1f, 0.7f );
+		_heat.InsideObscuredColor = Color.Transparent;
+	}
+	protected override void OnDisabled()
+	{
+		ClearInfrared();
+		base.OnDisabled();
+	}
+	Vector3 _camPosition, _camDirection, _camAngles;
+	public override Vector3 PositionAt( int slot ) => slot == 1 ? _camPosition : slot == 2 ? _camDirection : _camAngles;
 	Vector3 _offset;
 	float _zoom;
 	protected override void OnPreRender()
 	{
-		if ( Scene != Game.ActiveScene || !SWViewers.Local(Viewers) ) return;
+		if ( Scene != Game.ActiveScene || !SWViewers.Local(Viewers) )
+		{
+			_zoom = 0f;
+			_offset = Vector3.Zero;
+			ClearInfrared();
+			return;
+		}
 		var camera = Scene.Camera;
+		UpdateInfrared( camera );
 		if ( !camera.IsValid() ) return;
 		if ( ClientMovement )
 		{
@@ -446,13 +544,13 @@ public sealed class SWCameraControl : SWVectorSource
 			_offset.y -= Input.MouseDelta.x*0.1f;
 		}
 		else _offset = Vector3.Zero;
-		if ( ClientZoom ) _zoom = SWMath.Limit(_zoom - Input.MouseWheel.y*12f,-2048,2048);
+		if ( ClientZoom ) _zoom = SWMath.Limit(_zoom - Input.MouseWheel.y*12f,0f,MathF.Max(0f,MaxDistance-Distance));
 		else _zoom = 0;
 		var rotation = ViewRotation * Rotation.From(_offset.x,_offset.y,0);
-		var goal = ViewPosition - rotation.Forward * _zoom;
+		var goal = ViewPosition - rotation.Forward * (Distance + _zoom);
 		if ( AutoUnclip )
 		{
-			var ray = Scene.Trace.FromTo(WorldPosition,goal).Radius(4f).IgnoreGameObjectHierarchy(GameObject).Run();
+			var ray = Scene.Trace.FromTo(ViewPosition,goal).Radius(4f).IgnoreGameObjectHierarchy(GameObject).Run();
 			if ( ray.Hit && !ray.StartedSolid ) goal = ray.EndPosition;
 		}
 		camera.WorldPosition = goal;
@@ -472,17 +570,47 @@ public sealed class SWCameraControl : SWVectorSource
 	public SWVectorSource Angle { get; set; }
 	public SWOutput On { get; set; } = new SWOutput();
 
+	void ClearView()
+	{
+		Viewers = "";
+		_camPosition = _camDirection = _camAngles = Vector3.Zero;
+		SetTrace( null, Vector3.Zero, Vector3.Zero, 0f );
+		Send( On, 0f );
+	}
 	public override Vector3 Calculate( float dt )
 	{
 		bool enabled = Activated > 0f && Camera.IsValid() && CanChange( Camera.GameObject );
 		var camera = enabled ? Camera.GetComponent<CameraEntity>() : null;
 		bool direct = Activated > 0f && (PlayerView || _viewers.Linked || LinkedObject.IsValid());
 		if ( !direct ) Viewers = "";
-		if ( !direct && !camera.IsValid() ) { Send( On, 0f ); return Vector3.Zero; }
+		if ( !direct && !camera.IsValid() ) { ClearView(); return Vector3.Zero; }
 		var position = Position.IsValid() ? SWVectorSource.Read( Position ) : new Vector3( PosX, PosY, PosZ );
 		var angle = Angle.IsValid() ? SWVectorSource.Read( Angle ) : new Vector3( Pitch, Yaw, Roll );
-		if ( !(position.Length < 100000f) ) { Viewers = ""; Send( On, 0f ); return Vector3.Zero; }
-		var view = new Transform( position, Rotation.From( angle.x, angle.y, angle.z ) );
+		var direction = Read( _direction );
+		var rotation = direction.Length > 0.001f ? Rotation.LookAt( direction ) : Rotation.From( angle.x, angle.y, angle.z );
+		var parent = Resolve( _parent );
+		if ( ParentLocal && parent.IsValid() )
+		{
+			position = parent.WorldTransform.PointToWorld( position );
+			rotation = parent.WorldRotation * rotation;
+		}
+		if ( _unroll )
+		{
+			var a = rotation.Angles();
+			rotation = Rotation.From( a.pitch, a.yaw, 0f );
+		}
+		var lens = position - rotation.Forward * Distance;
+		if ( !(lens.Length < 100000f) ) { ClearView(); return Vector3.Zero; }
+		if ( AutoUnclip && Distance != 0f )
+		{
+			var sweep = Scene.Trace.FromTo( position, lens ).Radius(4f).IgnoreGameObjectHierarchy(GameObject).Run();
+			if ( sweep.Hit && !sweep.StartedSolid ) lens = sweep.EndPosition;
+		}
+		var view = new Transform( lens, rotation );
+		_camPosition = lens;
+		_camDirection = view.Forward;
+		var angles = rotation.Angles();
+		_camAngles = new Vector3( angles.pitch, angles.yaw, angles.roll );
 		if ( direct )
 		{
 			ViewPosition = position;
@@ -497,20 +625,35 @@ public sealed class SWCameraControl : SWVectorSource
 			camera.AlignView( view );
 		}
 		Send( On, 1f );
-		return Scene.Trace.FromTo( position, position + view.Forward * 8192f ).IgnoreGameObjectHierarchy( camera.IsValid() ? camera.GameObject : GameObject ).Run().EndPosition;
+		var ray = Scene.Trace.FromTo( lens, lens + view.Forward * 65536f ).IgnoreGameObjectHierarchy( GameObject );
+		if ( camera.IsValid() ) ray = ray.IgnoreGameObjectHierarchy( camera.GameObject );
+		if ( parent.IsValid() ) ray = ray.IgnoreGameObjectHierarchy( parent );
+		var ignored = _filter.IsValid() && _filter.Active ? _filter.Entities : null;
+		if ( ignored != null )
+			foreach ( var item in ignored )
+				if ( item.IsValid() ) ray = ray.IgnoreGameObjectHierarchy( item );
+		var trace = ray.Run();
+		SetTrace( trace.Hit ? trace.GameObject : null, trace.EndPosition, trace.Normal, trace.Distance );
+		return trace.EndPosition;
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
-		Viewers = "";
-		Send( On, 0f );
+		ClearView();
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		_viewers.Ports( p );
+		_viewers.Ports( p, "Vehicles" );
+		if ( p.Number( "Distance" ) ) Distance = SWMath.Limit( p.Value, -65536f, 65536f );
+		if ( p.Number( "MaxDistance" ) ) MaxDistance = Wired("MaxDistance") ? SWMath.Limit( p.Value, 0f, 65536f ) : 16000f;
+		if ( p.Number( "FLIR" ) ) Infrared = p.Value != 0f;
+		if ( p.Number( "UnRoll" ) ) _unroll = p.Value != 0f;
+		if ( p.Link( "Direction", SWLink.Vector ) ) _direction = p.Source as SWVectorSource;
+		if ( p.Link( "Parent", SWLink.Entity ) ) _parent = p.Source as SWDevice;
+		if ( p.Link( "FilterEntities", SWLink.EntityList ) ) _filter = p.Source as SWDevice;
 		if ( p.Number( "Activated" ) ) Activated = p.Value;
 		if ( p.Number( "X" ) ) PosX = p.Value;
 		if ( p.Number( "Y" ) ) PosY = p.Value;
@@ -524,6 +667,10 @@ public sealed class SWCameraControl : SWVectorSource
 		if ( p.Link( "Angle", SWLink.Vector ) ) Angle = p.Source as SWVectorSource;
 		p.Output( "On", On );
 		p.Reference( "HitPos" );
+		p.Reference( "CamPos", SWLink.Vector, 1 );
+		p.Reference( "CamDir", SWLink.Vector, 2 );
+		p.Reference( "CamAng", SWLink.Angle, 3 );
+		p.Reference( "Trace", SWLink.Ranger );
 	}
 }
 

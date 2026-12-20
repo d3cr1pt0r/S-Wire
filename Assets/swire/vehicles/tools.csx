@@ -30,6 +30,7 @@ public sealed class SWPlaceEyepod : SWPlacement
 	[Property] public bool FreezePitch { get; set; }
 	[Property] public bool FreezeYaw { get; set; }
 	[Property] public bool Absolute { get; set; }
+	[Property, Title( "Zero when inactive" )] public bool DefaultToZero { get; set; } = true;
 	[Property] public float Scale { get; set; } = 1f;
 	[Property] public float XMin { get; set; }
 	[Property] public float XMax { get; set; }
@@ -88,6 +89,7 @@ public sealed class SWPlaceCam : SWPlacement
 	[Property] public bool ClientMovement { get; set; }
 	[Property] public bool ClientZoom { get; set; }
 	[Property] public bool AutoUnclip { get; set; }
+	[Property, Title( "Use parent-local coordinates" )] public bool ParentLocal { get; set; }
 	public override string Settings() => WriteConfiguration<SWCameraControl>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCameraControl>();
 }

@@ -35,6 +35,18 @@ void SWTestCatalog( SWChecks t )
 			foreach ( var path in paths.Keys )
 			{
 				gun.SetToolMode( paths[path] );
+				if ( gun.GetCurrentMode() is SWPlaceWheel wheel )
+				{
+					t.Check( wheel.AssetPath == path && !string.IsNullOrWhiteSpace( wheel.Description ), path + " native placement mode" );
+					var prefab = GameObject.Clone( path );
+					var native = prefab.GetComponent<WheelEntity>();
+					t.Check( native.IsValid() && prefab.GetComponentInChildren<WheelJoint>().IsValid(), path + " native wheel with joint" );
+					t.Check( !string.IsNullOrEmpty( SWCatalog.HelpFor( prefab ) ), path + " wheel help" );
+					SWCheckPorts( t, SWPorts.For( native ).Inputs, path, false );
+					prefab.Destroy();
+					count++;
+					continue;
+				}
 				var mode = gun.GetCurrentMode() as SWPlacement;
 				t.Check( mode != null && mode.AssetPath == path, path + " placement mode" );
 				t.Check( mode != null && !string.IsNullOrWhiteSpace( mode.Description ), path + " tool instructions" );

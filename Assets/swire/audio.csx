@@ -1,27 +1,55 @@
 [Icon( "volume_up" ), Title( "Wire Sound Emitter" )]
-public sealed class SWSound : SWDevice
+public sealed class SWSound : SWMemoryEndpoint
 {
-	// Migrate the old sample and optional path into a single picker. Never
-	// restore an old fallback after the player clears the selected sound.
-	[Property, Hide] public SoundEvent Sample
-	{
-		get => null;
-		set { if ( value != null && string.IsNullOrEmpty(_legacyPath) ) SelectedSound = value.ResourcePath; }
-	}
-	string _legacyPath;
-	[Property, Hide] public string SoundPath
-	{
-		get => null;
-		set { if ( !string.IsNullOrWhiteSpace(value) ) SelectedSound = _legacyPath = value; }
-	}
 	[Property, ClientEditable, Range( 0, 1 )] public float Gain { get; set; } = 0.5f;
-	[Property, ClientEditable] public bool RelativeInputs { get; set; }
+	[Property, ClientEditable] public bool RelativeInputs { get; set; } = true;
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public bool Repeat { get; set; }
-	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "sound", Popup = true ), Title( "Sound" ), Description( "Select a sound to preview it. Clear to silence the emitter." )] public string SelectedSound { get; set; } = "sounds/flashlight/flashlight-on.sound";
+	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "sound", Popup = true ), Title( "Sound" ), Description( "Select a sound to preview it. Clear to silence the emitter." )] public string SelectedSound { get; set; } = "swire/tones/square.sound";
 	[Property, ClientEditable, Range(0.25f,4f)] public float Pitch { get; set; } = 1f;
 	[Sync( SyncFlags.FromHost )] public string EventPath { get; set; } = "";
 	SWTextSource _sampleName;
+	static readonly string[] Tones = "square saw triangle sine".Split(' ');
+	int _tone = -1;
+	[Sync( SyncFlags.FromHost )] public float SoundLevel { get; set; } = 80f;
+	SWOutput _duration = new SWOutput(), _property = new SWOutput();
+	string _metadata;
+	SoundEvent _event;
+	List<float> _properties = new List<float>();
+	public override List<float> NumericArray => _properties;
+	void SelectTone( float value )
+	{
+		int index = (int)value - 1;
+		_tone = index >= 0 && index < Tones.Length ? index : 0;
+	}
+	public override float Read( float address )
+	{
+		if ( address < 0f ) return 0f;
+		switch ( (int)address )
+		{
+			case 0: return Playing ? 1f : 0f;
+			case 1: return Volume * 0.01f;
+			case 2: return PitchRelative * 0.01f;
+			case 3: return _duration.Value;
+			case 6: return SoundLevel;
+		}
+		return 0f;
+	}
+	public override bool WriteCell( float address, float value )
+	{
+		if ( !(address >= 0f && address < 7f) || !float.IsFinite(value) ) return false;
+		switch ( (int)address )
+		{
+			case 0: A(value); break;
+			case 1: Volume = value * 100f; break;
+			case 2: PitchRelative = value * 100f; break;
+			case 3: SelectTone(value); break;
+			case 4: if ( value != 0f ) Play(); break;
+			case 5: if ( value != 0f ) Stop(); break;
+			case 6: SoundLevel = SWMath.Limit(value,0f,140f); break;
+		}
+		return true;
+	}
 	string _lastPath;
 	public float Volume { get; set; } = 100f;
 	public float PitchRelative { get; set; } = 100f;
@@ -48,9 +76,32 @@ public sealed class SWSound : SWDevice
 
 	protected override void Step( float dt )
 	{
-		EventPath = SWMedia.SoundPath( _sampleName.IsValid() ? _sampleName.Text : SelectedSound );
-		Level = SWMath.Limit( SWMath.Clean( Gain * Volume * (RelativeInputs && Wired( "Volume" ) ? 1f : 0.01f) ), 0f, 1f );
-		Speed = SWMath.Limit( SWMath.Clean( Pitch * PitchRelative * (RelativeInputs && Wired( "PitchRelative" ) ? 1f : 0.01f) ), 0.25f, 4f );
+		string path = _sampleName.IsValid() ? _sampleName.Text : _tone < 0 ? SelectedSound : "swire/tones/" + Tones[_tone] + ".sound";
+		EventPath = SWMedia.SoundPath( path );
+		Level = SWMath.Limit( SWMath.Clean( Gain * Volume * 0.01f ), 0f, 1f );
+		Speed = SWMath.Limit( SWMath.Clean( Pitch * PitchRelative * 0.01f ), 0.25f, 4f );
+		if ( _metadata != EventPath )
+		{
+			_metadata = EventPath;
+			_event = EventPath.Length == 0 ? null : GameResource.Load<SoundEvent>( EventPath );
+		}
+		float seconds = 0f;
+		_properties.Clear();
+		if ( _event != null )
+		{
+			if ( EventPath.StartsWith("swire/tones/") ) seconds = 1f;
+			else if ( _event.Sounds != null && _event.Sounds.Count > 0 )
+			{
+				var file = _event.Sounds[0];
+				if ( file != null && file.IsLoaded ) seconds = file.Duration;
+			}
+			_properties.Add( Level );
+			_properties.Add( Speed );
+			_properties.Add( SoundLevel );
+			_properties.Add( seconds );
+		}
+		Send( _duration, seconds );
+		Send( _property, _event != null ? 1f : 0f );
 	}
 
 	protected override void OnUpdate()
@@ -73,6 +124,7 @@ public sealed class SWSound : SWDevice
 		_sound.Position = WorldPosition;
 		_sound.Volume = Level;
 		_sound.Pitch = Speed;
+		_sound.Distance = SWMath.Limit( 1500f * MathF.Pow( 2f, (SoundLevel - 80f) / 10f ), 1f, 32768f );
 	}
 
 	void Quiet()
@@ -81,6 +133,12 @@ public sealed class SWSound : SWDevice
 		_sound = null;
 	}
 
+	protected override void ReleaseOutputs()
+	{
+		Send( _duration, 0f );
+		Send( _property, 0f );
+		_properties.Clear();
+	}
 	protected override void OnDisabled()
 	{
 		Quiet();
@@ -91,11 +149,20 @@ public sealed class SWSound : SWDevice
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
+		p.Reference( "Memory" );
+		p.Reference( "Properties", SWLink.Array, 1 );
+		p.Output( "Duration", _duration );
+		p.Output( "Property Sound", _property );
+		if ( p.Number( "Sample" ) )
+		{
+			if ( Wired("Sample") ) SelectTone( p.Value );
+			else _tone = -1;
+		}
+		if ( p.Number( "Level" ) ) SoundLevel = Wired("Level") ? SWMath.Limit(p.Value,0f,140f) : 80f;
 		if ( p.Link("SampleName",SWLink.Text) ) _sampleName = p.Source as SWTextSource;
 		if ( p.Number( "Repeat" ) ) Repeat = p.Value > 0f;
-		if ( p.Number( "Volume" ) ) Volume = p.Value;
-		if ( p.Number( "PitchRelative" ) ) PitchRelative = p.Value;
+		if ( p.Number( "Volume" ) ) Volume = Wired("Volume") ? p.Value * (RelativeInputs ? 100f : 1f) : 100f;
+		if ( p.Number( "PitchRelative" ) ) PitchRelative = Wired("PitchRelative") ? p.Value * (RelativeInputs ? 100f : 1f) : 100f;
 		if ( p.Pulse( "Play" ) ) Play();
 		if ( p.Pulse( "Stop" ) ) Stop();
 		if ( p.Pulse( "Toggle" ) ) Toggle();

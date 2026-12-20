@@ -118,6 +118,9 @@ void CheckDevices( SWChecks t )
 			socket.GetComponent<Rigidbody>().MotionEnabled = false;
 			socket.WorldRotation = Rotation.LookAt( Vector3.Up, Vector3.Left );
 			var plug = GameObject.Clone( "swire/connectors/dataplug.prefab" ).GetComponent<SWDataPlug>();
+			// Exercise pull-to-release inside a deliberately wide capture radius.
+			socket.WeldOnPlug = false;
+			plug.JoinDistance = socket.JoinDistance = 28f;
 			plug.WorldPosition = socket.Seat + Vector3.Left * 8f;
 			var body = plug.GetComponent<Rigidbody>();
 			body.Gravity = false;

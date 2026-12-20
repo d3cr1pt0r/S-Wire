@@ -12,6 +12,7 @@ void CheckWorld( SWChecks t )
 			disk.GetComponent<Rigidbody>().MotionEnabled = false;
 			disk.WorldPosition = Vector3.Up * 50f;
 			var color = new GameObject().AddComponent<SWColorer>();
+			color.OutputColour = true;
 			color.Fire = 1f;
 			color.Red = 51f;
 			t.Near( color.Evaluate( 0.02f ), 1f, "colorer sees prop" );
@@ -83,6 +84,7 @@ void CheckWorld( SWChecks t )
 			var trail = new GameObject().AddComponent<SWTrail>();
 			trail.Set = 1f;
 			var fx = new GameObject().AddComponent<SWEffects>();
+			fx.Delay = 0.5f;
 			fx.On = 1f;
 			fx.Effect = 1f;
 			var timer = new GameObject().AddComponent<SWTimedPop>();

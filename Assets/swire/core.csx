@@ -58,19 +58,6 @@ public class SWDevice : Component
 		var box = GetComponent<BoxCollider>(true);
 		box.Scale = size;
 		box.Center = _body.Center;
-		if ( this is SWWheel )
-		{
-			var shape = GetComponent<ModelCollider>(true);
-			var mesh = _body.Case.Model;
-			bool useMesh = !_body.Box && mesh.Physics != null && mesh.Physics.Parts.Count > 0;
-			if ( useMesh )
-			{
-				if ( !shape.IsValid() ) shape = GameObject.AddComponent<ModelCollider>(false);
-				shape.Model = mesh;
-			}
-			if ( shape.IsValid() ) shape.Enabled = useMesh;
-			box.Enabled = !useMesh;
-		}
 		OnHousingChanged( box );
 		AnimateBody( _body, 1f );
 	}
@@ -120,6 +107,8 @@ public class SWDevice : Component
 	public bool AcceptLink( GameObject obj )
 	{
 		if ( !obj.IsValid() || obj == GameObject || obj.Scene != Scene || obj.GetComponentInParent<Player>().IsValid() ) return false;
+		if ( this is SWWaypoint ) return obj.GetComponentInParent<SWWaypoint>().IsValid() && obj.GetComponentInParent<SWWaypoint>() != this;
+		if ( this is SWBeacon ) return obj.GetComponentInParent<SWLocator>().IsValid() || obj.GetComponentInParent<SWFinder>().IsValid();
 		if ( this is SWRenderScreen ) return obj.GetComponentInParent<CameraFeed>().IsValid();
 		if ( this is SWCameraControl || this is SWGraphicsHud || this is SWHudIndicator || this is SWSeatControl || this is SWTextEntry )
 			return obj.GetComponentInParent<BaseChair>().IsValid() || obj.GetComponentInChildren<BaseChair>().IsValid();
@@ -143,8 +132,29 @@ public class SWDevice : Component
 		return true;
 	}
 	public virtual GameObject Marked => Support;
+	// Shared by Ranger, the laser receiver and turret. A miss also replaces
+	// the previous sample, independently of any latched HitEntity output.
+	public GameObject TraceEntity { get; private set; }
+	public Vector3 TracePosition { get; private set; }
+	public Vector3 TraceNormal { get; private set; }
+	public float TraceDistance { get; private set; }
+	protected void SetTrace( GameObject entity, Vector3 position, Vector3 normal, float distance )
+	{
+		TraceEntity = entity;
+		TracePosition = position;
+		TraceNormal = normal;
+		TraceDistance = distance;
+	}
 	public virtual List<GameObject> Entities => null;
 	public virtual GameObject EntityAt( int slot ) => Marked;
+	public virtual List<float> NumericArray => null;
+	// s&box identifies objects with GUIDs. Keep numeric wire handles exactly
+	// representable in a float. Use object references for identity and permissions.
+	public static int EntityNumber( GameObject obj )
+	{
+		if ( !obj.IsValid() ) return 0;
+		return 1 + (obj.Id.GetHashCode() & 0x00ffffff);
+	}
 	public virtual Vector3 PositionAt( int slot )
 	{
 		var obj = EntityAt( slot );

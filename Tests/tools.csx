@@ -84,10 +84,10 @@ void CheckTools( SWChecks t )
 			tool.Cycle( -1 );
 			tool.OnControl();
 			var panel = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire port list" );
-			t.Check( SWPortVisible( panel, "H10", "current" ), "last of 81 relay inputs visible" );
+			t.Check( SWPortVisible( panel, "10H", "current" ), "last of 81 relay inputs visible" );
 			matrixRelay.Throws = 3;
 			tool.OnControl();
-			t.Check( tool.SelectedPort == "Switch" && !SWPortVisible( panel, "H10", "current" ), "relay layout refresh without aiming away" );
+			t.Check( tool.SelectedPort == "Switch" && !SWPortVisible( panel, "10H", "current" ), "relay layout refresh without aiming away" );
 			matrixRelay.WorldPosition = Vector3.Left * 5000f;
 			var screen = GameObject.Clone( "swire/outputs/screen.prefab" ).GetComponent<SWScreen>();
 			screen.WorldPosition = aim.Position + aim.Forward * 100f - Vector3.Up * 1.5f;
@@ -135,11 +135,11 @@ void CheckTools( SWChecks t )
 			t.Check( tool.Stage == SWStage.Output && tool.SelectedPort == "X", "multiple output selector" );
 			SWPress( tool, "attack2" );
 			t.Check( tool.SelectedPort == "Y", "cycle output" );
-			t.Check( SWPortVisible( hud, "Y", "current" ) && SWPortVisible( hud, "Position", "blocked" ), "output compatibility and highlight" );
+			t.Check( SWPortVisible( hud, "Y", "current" ) && SWPortVisible( hud, "Vector", "blocked" ), "output compatibility and highlight" );
 			SWPress( tool, "attack1" );
 			gps.Y.Emit( gps, 16f );
 			t.Near( screen.A, 16f, "selected output reaches input" );
-			tool.ConnectRequest( gps, "Position", Vector3.Zero, screen, "A", Vector3.Zero, new GameObject[0], new Vector3[0], 1f, Color.White );
+			tool.ConnectRequest( gps, "Vector", Vector3.Zero, screen, "A", Vector3.Zero, new GameObject[0], new Vector3[0], 1f, Color.White );
 			t.Near( screen.A, 16f, "incompatible replacement preserves wire" );
 			var gate = GameObject.Clone( "swire/gates/gate.prefab" ).GetComponent<SWGate>();
 			gate.WorldPosition = screen.WorldPosition + Vector3.Up * 100f;
@@ -154,7 +154,7 @@ void CheckTools( SWChecks t )
 			SWCable.Connect( value, "Out", screen, "A" );
 			t.Check( gps.Y.Connections.Count == 0 && screen.A == 49f, "replace only previous driver" );
 			var vec = new GameObject().AddComponent<SWVectorGate>();
-			SWCable.Connect( gps, "Position", vec, "A" );
+			SWCable.Connect( gps, "Vector", vec, "A" );
 			t.Check( vec.A == gps, "typed link" );
 			SWCable.Unlink( vec, "A" );
 			t.Check( vec.A == null, "typed unlink" );
@@ -251,6 +251,7 @@ void CheckTools( SWChecks t )
 			t.Check( receiver.ActiveSignal.Value == 1f && (sample - button.WorldPosition).Length < 12f, "pointer tool traces to owned receiver" );
 			var entry = new GameObject().AddComponent<SWTextEntry>();
 			entry.WorldPosition = button.WorldPosition;
+			entry.DisableUse = false;
 			var inbox = new GameObject().AddComponent<SWTextReceiver>();
 			t.Check( entry.GetComponent<SWTypingAdapter>().Press( press ), "use opens text entry" );
 			var window = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire text field" );
@@ -283,7 +284,7 @@ void CheckTools( SWChecks t )
 			SWSendLevel( entry, "Prompt", 1f );
 			scene.GameTick(0.04);
 			t.Check( entry.Marked == player.GameObject, "wired owner prompt" );
-			SWSendLevel( entry, "Block", 1f );
+			SWSendLevel( entry, "Block Input", 1f );
 			scene.GameTick(0.04);
 			t.Check( !entry.Marked.IsValid() && !entry.Press(press), "block clears and refuses input" );
 			var controls = new GameObject().AddComponent<SWInteractiveProp>();

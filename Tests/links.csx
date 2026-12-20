@@ -14,7 +14,7 @@ void CheckLinks( SWChecks t )
 			relay.Throws = 10;
 			relay.NormalPosition = 10;
 			input.Value = 19f;
-			SWCable.Connect( input, "Out", relay, "H10" );
+			SWCable.Connect( input, "Out", relay, "10H" );
 			SWCable.Connect( relay, "H", target, "A" );
 			scene.GameTick( 0.05 );
 			t.Near( target.A, 19f, "relay normal position H10" );
@@ -24,7 +24,7 @@ void CheckLinks( SWChecks t )
 			SWCable.Unlink( relay, "Switch" );
 			relay.Poles = 1;
 			scene.GameTick( 0.05 );
-			t.Check( target.A == 0f && SWPorts.Find( relay, "H10", false ) == null, "resize relay" );
+			t.Check( target.A == 0f && SWPorts.Find( relay, "10H", false ) == null, "resize relay" );
 			relay.Poles = 8;
 			scene.GameTick( 0.05 );
 			t.Near( target.A, 19f, "restore wired relay" );
@@ -32,12 +32,11 @@ void CheckLinks( SWChecks t )
 			var listener = new GameObject().AddComponent<SWRadio>();
 			sender.Signals = listener.Signals = 32;
 			sender.Channel = listener.Channel = 59;
-			sender.Transmit = true;
-			SWCable.Connect( input, "Out", sender, "In32" );
+			SWCable.Connect( input, "Out", sender, "32" );
 			SWCable.Connect( listener, "32", target, "B" );
 			scene.GameTick( 0.05 );
 			t.Near( target.B, 19f, "radio signal 32" );
-			sender.Secure = false;
+			listener.Secure = true;
 			scene.GameTick( 0.05 );
 			t.Near( target.B, 0f, "public and private radio isolation" );
 			var lamp = GameObject.Clone( "entities/sents/lights/spotlight.prefab" ).GetComponent<SpotLightEntity>();
@@ -71,7 +70,7 @@ void CheckLinks( SWChecks t )
 			var gps = obj.AddComponent<SWGps>();
 			var ranger = obj.AddComponent<SWRanger>();
 			var vec = obj.AddComponent<SWVectorGate>();
-			SWCable.Connect( gps, "Position", vec, "A" );
+			SWCable.Connect( gps, "Vector", vec, "A" );
 			obj.WorldPosition = new Vector3( 0, 0, 10 );
 			gps.Store();
 
@@ -88,10 +87,9 @@ void CheckLinks( SWChecks t )
 
 			var tx = new GameObject().AddComponent<SWRadio>();
 			var rx = obj.AddComponent<SWRadio>();
-			tx.Transmit = true;
-			tx.InA = 42f;
+			SWSendLevel( tx, "1", 42f );
 			var display = obj.AddComponent<SWScreen>();
-			SWCable.Connect( rx, "A", display, "A" );
+			SWCable.Connect( rx, "1", display, "A" );
 			var temporary = new GameObject().AddComponent<SWValue>();
 			temporary.Value = 23f;
 			SWCable.Connect( temporary, "Out", display, "B" );
@@ -125,7 +123,9 @@ void CheckLinks( SWChecks t )
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
 			t.Near( gps.Sample.z, 10f, "GPS position" );
 			t.Near( vec.Sample.z, 10f, "GPS to vector" );
-			t.Near( ranger.Sample.z, 1034f, "ranger miss" );
+			t.Near( ranger.Sample.z, 0f, "ranger miss" );
+			ranger.ZeroOnMiss = false;
+			t.Check( ranger.Calculate(0f) == Vector3.Zero && ranger.Dist.Value == 1500f, "full distance miss keeps zero hit position" );
 			t.Near( reader.Reading, 22f, "write port to read port" );
 			t.Near( display.A, 42f, "radio received" );
 			t.Near( display.B, 23f, "second driver" );
@@ -168,7 +168,7 @@ void CheckLinks( SWChecks t )
 			lcd.CharAddress = 16f; lcd.Character = 65f;
 			lcd.Clk( 1f ); lcd.Clk( 0f );
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
-			t.Near( display.A, 0f, "lost transmitter releases receiver" );
+			t.Near( display.A, 42f, "channel retains last value while receiver remains" );
 			t.Check( SWCable.At( display, "B" ) == null && display.B == 0f, "deleted source removes wire and clears input" );
 			t.Near( reader.Reading, 0f, "disconnect memory" );
 			t.Near( vec.Sample.z, 0f, "disconnect vector" );

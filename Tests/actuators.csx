@@ -108,66 +108,7 @@ void CheckActuators( SWChecks t )
 			}
 			custom.GameObject.Destroy();
 			target.Destroy();
-			gun.SetToolMode("SWPlaceWheel");
-			var wheelTool = gun.GetMode<SWPlaceWheel>();
-			panel.Target = wheelTool;
-			panel.Rebuild();
-			tiles = panel.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tile")).ToList();
-			t.Check( tiles.Count == 4, "four wheel choices" );
 			var drive = new GameObject().AddComponent<SWValue>();
-			drive.Value = 1;
-			for ( int i=0; i<tiles.Count; i++ )
-			{
-				tiles[i].Choose();
-				var wheel = wheelTool.Build(support,Transform.Zero,wheelTool.Attach,true,wheelTool.Settings()).GetComponent<SWWheel>();
-				var body = wheel.GetComponent<Rigidbody>();
-				body.Gravity = false;
-				t.Check( wheel.Axle.Body == support && !wheel.GetComponent<FixedJoint>().IsValid() && wheel.BodyId==407+i, "mounted wheel " + i );
-				SWCable.Connect( drive,"Out",wheel,"A" );
-				var initial = wheel.WorldPosition;
-				for ( int n=0; n<100; n++ ) scene.GameTick(0.02);
-				float spin = body.AngularVelocity.Dot(wheel.Axis);
-				t.Check( spin > 0.1f && (initial-wheel.WorldPosition).Length < 1f, "wheel spins on axle " + i + " speed " + spin );
-				wheel.Touch(0,0,true);
-				body.AngularVelocity = Vector3.Zero;
-				for ( int n=0; n<40; n++ ) scene.GameTick(0.02);
-				t.Check( body.AngularVelocity.Dot(wheel.Axis) < -0.1f, "Use reverses wheel " + i );
-				SWSendLevel(wheel,"SpeedMod",-100);
-				SWSendLevel(wheel,"Break",100);
-				wheel.Evaluate(0.02f);
-				t.Near(body.AngularVelocity.Length,0,"percentage brake");
-				wheel.GameObject.Destroy();
-				scene.GameTick(0.02);
-			}
-			var map = new GameObject();
-			map.Tags.Add( "world" );
-			map.WorldPosition = Vector3.Left*300;
-			map.AddComponent<BoxCollider>().Scale = Vector3.One*4;
-			wheelTool.Housing = 407;
-			wheelTool.ForwardValue = 15f;
-			wheelTool.StopValue = -4f;
-			wheelTool.BackValue = 2f;
-			wheelTool.SpinAxis = SWSpinAxis.Z;
-			var fixedWheel = wheelTool.Build( map, new Transform(map.WorldPosition,Rotation.Identity), true, true, wheelTool.Settings() ).GetComponent<SWWheel>();
-			var fixedBody = fixedWheel.GetComponent<Rigidbody>();
-			fixedBody.Gravity = false;
-			drive.Value = 15f;
-			SWCable.Connect( drive, "Out", fixedWheel, "A" );
-			SWSendLevel( fixedWheel, "SpeedMod", -100f );
-			for ( int i=0; i<10; i++ ) scene.GameTick(0.02);
-			t.Near( fixedBody.AngularVelocity.Length, 0, "minus one hundred percent speed modifier stops drive" );
-			SWSendLevel( fixedWheel, "SpeedMod", 0f );
-			for ( int i=0; i<40; i++ ) scene.GameTick(0.02);
-			t.Check( fixedBody.AngularVelocity.z > 0.1f && fixedWheel.Axle.Body == map, "wheel on map with Z axle and custom start" );
-			drive.Value = -4;
-			for ( int i=0; i<3; i++ ) scene.GameTick(0.02);
-			t.Near( fixedWheel.Evaluate(0.02f), 0, "custom stop releases wheel" );
-			wheelTool.SpinAxis = SWSpinAxis.X;
-			wheelTool.Build( fixedWheel.GameObject, Transform.Zero, true, false, wheelTool.Settings() );
-			drive.Value = 2;
-			for ( int i=0; i<40; i++ ) scene.GameTick(0.02);
-			t.Check( fixedBody.AngularVelocity.x < -0.1f && fixedWheel.Axle.Body == map, "wheel update remounts on X axle and keeps A" );
-			fixedWheel.GameObject.Destroy();
 			gun.SetToolMode("SWPlaceButton");
 			var buttonTool = gun.GetMode<SWPlaceButton>();
 			for ( int id=427; id<=428; id++ )

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/waypoint.prefab",
   "Title": "Wire Waypoint",
-  "Description": "Link the following waypoint to Next. A Beacon Sensor advances within Radius.",
+  "Description": "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority.",
   "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0

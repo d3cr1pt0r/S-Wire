@@ -416,7 +416,7 @@ public sealed class SWHudIndicator : SWNumber
 {
 	public override string DeviceName => "HUD Indicator";
 	[Property, ClientEditable] public SWGaugeStyle Style { get; set; }
-	[Property, ClientEditable] public bool ShowOwner { get; set; } = true;
+	[Property, ClientEditable] public bool ShowOwner { get; set; }
 	[Property, ClientEditable] public bool AllowGuests { get; set; } = true;
 	[Sync( SyncFlags.FromHost )] public string Occupants { get; set; } = "";
 	SWViewers _viewers = new SWViewers();
@@ -431,16 +431,16 @@ public sealed class SWHudIndicator : SWNumber
 		use.Device = this;
 		return use;
 	}
-	[Property, ClientEditable, Title( "HUD X" )] public int HudX { get; set; } = -1;
-	[Property, ClientEditable, Title( "HUD Y" )] public int HudY { get; set; } = -1;
+	[Property, ClientEditable, Title( "HUD X" )] public int HudX { get; set; } = 22;
+	[Property, ClientEditable, Title( "HUD Y" )] public int HudY { get; set; } = 200;
 	[Property, ClientEditable] public Color LowColour { get; set; } = Color.Red;
 	[Property, ClientEditable] public Color HighColour { get; set; } = Color.Green;
-	[Property, ClientEditable] public float StartAngle { get; set; } = 180f;
+	[Property, ClientEditable] public float StartAngle { get; set; }
 	int _x, _y;
 	float _start;
 	[Property, ClientEditable] public int Slot { get; set; }
 	[Property, ClientEditable] public float Low { get; set; }
-	[Property, ClientEditable] public float High { get; set; } = 100f;
+	[Property, ClientEditable] public float High { get; set; } = 1f;
 	public float A { get; set; }
 	public float HideHUD { get; set; }
 
@@ -540,6 +540,7 @@ public sealed class SWLaserReceiver : SWVectorSource
 	public void Point( Vector3 position ) { Point( position, Vector3.Zero, null, (position - WorldPosition).Length ); }
 	public void Point( Vector3 position, Vector3 normal, GameObject hit, float distance )
 	{
+		SetTrace( hit, position, normal, distance );
 		_point = position;
 		_normal = normal;
 		_hit = hit;
@@ -551,7 +552,11 @@ public sealed class SWLaserReceiver : SWVectorSource
 		_life -= dt;
 		Send( ActiveSignal, _life > 0f ? 1f : 0f );
 		Send( Distance, _life > 0f ? _distance : 0f );
-		if ( _life <= 0f ) _hit = null;
+		if ( _life <= 0f )
+		{
+			_hit = null;
+			SetTrace( null, Vector3.Zero, Vector3.Zero, 0f );
+		}
 		return _point;
 	}
 
@@ -560,6 +565,7 @@ public sealed class SWLaserReceiver : SWVectorSource
 		base.ReleaseOutputs();
 		_life = 0f;
 		_hit = null;
+		SetTrace( null, Vector3.Zero, Vector3.Zero, 0f );
 		Send( ActiveSignal, 0f );
 		Send( Distance, 0f );
 	}
@@ -568,6 +574,7 @@ public sealed class SWLaserReceiver : SWVectorSource
 	{
 		base.DefinePorts( p );
 		p.Output( "Active", ActiveSignal );
+		p.Reference( "RangerData", SWLink.Ranger );
 		p.Output( "Distance", Distance );
 		p.Reference( "Pos" );
 		p.Reference( "Normal", SWLink.Vector, 1 );

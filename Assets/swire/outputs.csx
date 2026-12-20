@@ -45,8 +45,8 @@ public sealed class SWScreen : SWDevice
 public sealed class SWIndicator : SWDevice
 {
 	[Property, Hide] public ModelRenderer Lens { get; set; }
-	[Property, ClientEditable] public Color Low { get; set; } = new Color( 0.08f, 0.1f, 0.15f );
-	[Property, ClientEditable] public Color High { get; set; } = new Color( 0.12f, 1f, 0.48f );
+	[Property, ClientEditable] public Color Low { get; set; } = Color.Red;
+	[Property, ClientEditable] public Color High { get; set; } = Color.Green;
 	[Property, ClientEditable] public float OffValue { get; set; }
 	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
 	public float A { get; set; }
@@ -89,6 +89,16 @@ public sealed class SWPixel : SWDevice
 	{
 		base.DefinePorts( p );
 		if ( p.Link("Color", SWLink.Vector) ) _color = p.Source as SWVectorSource;
+		// Decimal RGB has three 24-step colour digits and a three-digit
+		// grey component. PackedRGB is the independent 24-bit format.
+		if ( p.Number("RGB") )
+		{
+			float digits = MathF.Floor( p.Value / 1000f );
+			float grey = p.Value - digits * 1000f;
+			Red = grey + 24f * (MathF.Floor( digits / 100f ) % 10f);
+			Green = grey + 24f * (MathF.Floor( digits / 10f ) % 10f);
+			Blue = grey + 24f * (digits % 10f);
+		}
 		if ( p.Number("PackedRGB") )
 		{
 			int value = (int)MathF.Floor(p.Value);
@@ -290,7 +300,7 @@ public class SWLight : SWDevice
 {
 	public override string DeviceName => "Light";
 	[Property, ClientEditable] public Color Colour { get; set; } = Color.White;
-	[Property, ClientEditable] public float Brightness { get; set; } = 3f;
+	[Property, ClientEditable] public float Brightness { get; set; } = 4f;
 	[Property, ClientEditable] public float Distance { get; set; } = 1024f;
 	[Property, ClientEditable] public bool StartOn { get; set; } = true;
 	[Sync( SyncFlags.FromHost )] public Color Beam { get; set; }
@@ -304,6 +314,7 @@ public class SWLight : SWDevice
 	protected override void OnHousingChanged( BoxCollider box ) { _mountHeight = box.Scale.z; }
 	PointLight _light;
 	SpotLight _spot;
+	string _lastCookie;
 	GameObject _source;
 	protected override void Step( float dt )
 	{
@@ -314,7 +325,11 @@ public class SWLight : SWDevice
 		if ( _rgb.IsValid() || Wired("Blue") ) c.b = SWMath.Limit(v.z/255f,0,1);
 		Beam = (_switched ? _on : StartOn) ? c * SWMath.Limit(Wired("Brightness") ? _brightness : Brightness,0,100) : Color.Black;
 		Radius = SWMath.Limit(Wired("Distance") ? _distance : Distance,1,8192);
-		if ( this is SWLamp lamp ) Cone = SWMath.Limit(Wired("FOV") || Wired("Angle") ? _angle : lamp.FOV,2,180) * 0.5f;
+		if ( this is SWLamp lamp )
+		{
+			Cone = SWMath.Limit(Wired("FOV") || Wired("Angle") ? _angle : lamp.FOV,2,180) * 0.5f;
+			lamp.SelectTexture();
+		}
 	}
 	protected override void OnUpdate()
 	{
@@ -333,6 +348,12 @@ public class SWLight : SWDevice
 		_source.Enabled = Beam != Color.Black;
 		if ( _spot.IsValid() )
 		{
+			var lamp = this as SWLamp;
+			if ( lamp.IsValid() && _lastCookie != lamp.CookiePath )
+			{
+				_lastCookie = lamp.CookiePath;
+				_spot.Cookie = string.IsNullOrEmpty(_lastCookie) ? null : Texture.Load(_lastCookie);
+			}
 			_spot.LightColor = Beam;
 			_spot.Radius = Radius;
 			_spot.ConeOuter = Cone;
@@ -340,7 +361,7 @@ public class SWLight : SWDevice
 		}
 		else if ( _light.IsValid() ) { _light.LightColor = Beam; _light.Radius = Radius; }
 	}
-	protected override void OnDisabled() { if ( _source.IsValid() ) _source.Destroy(); base.OnDisabled(); }
+	protected override void OnDisabled() { if ( _source.IsValid() ) _source.Destroy(); _lastCookie = null; base.OnDisabled(); }
 	protected override void DefinePorts( SWPorts p )
 	{
 		if ( p.Number("Red") ) _channels.x = p.Value;
@@ -360,5 +381,19 @@ public class SWLight : SWDevice
 public sealed class SWLamp : SWLight
 {
 	public override string DeviceName => "Lamp";
+	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "vtex", Popup = true ), Title( "Projected texture" )] public string ProjectedTexture { get; set; } = "";
+	[Sync( SyncFlags.FromHost )] public string CookiePath { get; set; } = "";
+	SWTextSource _texture;
+
+	public void SelectTexture()
+	{
+		string path = (_texture.IsValid() && _texture.Active ? _texture.Text : ProjectedTexture) ?? "";
+		CookiePath = path.Length < 200 && !path.Contains("..") && !path.Contains(":") && path.EndsWith(".vtex",StringComparison.OrdinalIgnoreCase) ? path : "";
+	}
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Link( "Texture", SWLink.Text ) ) _texture = p.Source as SWTextSource;
+	}
 	[Property, ClientEditable, Range(2,180)] public float FOV { get; set; } = 90f;
 }

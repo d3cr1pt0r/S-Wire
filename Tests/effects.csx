@@ -68,7 +68,7 @@ void CheckFxEmitter( SWChecks t )
 			SWCable.Unlink( fx, "Effect" );
 			fx.Evaluate( 1f );
 			t.Check( fx.ParticlePath == "particles/fire.prefab" && fx.EffectDef == tool.EffectDef, "disconnect restores picker" );
-			t.Near( fx.Evaluate( 0.1f ), 0f, "respect FX delay" );
+			t.Near( fx.Evaluate( 0.01f ), 0f, "respect FX delay" );
 			fx.EffectDef = "swire/inputs/value.prefab";
 			fx.Evaluate( 1f );
 			t.Check( fx.ParticlePath == "entities/particles/fx_sparks.prefab", "reject a raw prefab as an effect" );

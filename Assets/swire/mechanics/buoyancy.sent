@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/buoyancy.prefab",
   "Title": "Wire Buoyancy",
-  "Description": "Mount on a prop or link an Entity. Percent controls how much gravity to counteract while in water.",
+  "Description": "Mount on a prop or right-click to link bodies. Percent is a ratio from -10 to 10. Use 1 for normal buoyancy or raise it for extra lift.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

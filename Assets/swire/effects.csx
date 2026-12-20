@@ -268,7 +268,7 @@ public sealed class SWEffects : SWBurst
 	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "semit", AllowPackages = true ), Title( "#tool.setting.effect" )] public string EffectDef { get; set; } = "entities/particles/sparks.semit";
 	public float On { get; set; }
 	public float Effect { get; set; }
-	[Property, ClientEditable] public float Delay { get; set; } = 0.5f;
+	[Property, ClientEditable] public float Delay { get; set; } = 0.07f;
 	public SWVectorSource Direction { get; set; }
 
 	float _next;
@@ -295,7 +295,7 @@ public sealed class SWEffects : SWBurst
 		_next -= dt;
 		if ( On <= 0f ) { _next = 0f; return 0f; }
 		if ( _next > 0f ) return 0f;
-		_next = SWMath.Limit( Delay, 0.15f, 60f );
+		_next = SWMath.Limit( Delay, 0.05f, 20f );
 		var effect = SelectedEffect();
 		var dir = SWVectorSource.Read( Direction );
 		var aim = dir.Length > 0.001f ? Rotation.LookAt( dir.Normal ) : WorldRotation * Rotation.From( -90, 0, 0 );

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/effects/explosive.prefab",
   "Title": "Wire Explosive",
-  "Description": "Set Detonate to the trigger value to start a delayed blast. Choose a reload time or remove after use.",
+  "Description": "Set Detonate to the trigger value or damage the charge to zero health. Pulse ResetHealth to repair it. Delay and reload time are in seconds.",
   "Category": "Wire/Physics",
   "__references": [],
   "__version": 0

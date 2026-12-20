@@ -21,6 +21,7 @@ void CheckWorkshopControls( SWChecks t )
 			var pixel = new GameObject().AddComponent<SWPixel>();
 			var light = GameObject.Clone( "swire/outputs/light.prefab" ).GetComponent<SWLight>();
 			light.Brightness = 1f;
+			light.StartOn = true;
 			var display = new GameObject().AddComponent<SWTextScreen>();
 			var number = new GameObject().AddComponent<SWPixel>();
 			SWCable.Connect( values, "Value1", pixel, "Color" );
@@ -60,18 +61,18 @@ void CheckWorkshopControls( SWChecks t )
 			var a = new GameObject().AddComponent<SWRadio>();
 			var b = new GameObject().AddComponent<SWRadio>();
 			var c = new GameObject().AddComponent<SWRadio>();
-			SWSendLevel( a, "A", 13 );
-			SWSendLevel( b, "InB", 24 );
+			SWSendLevel( a, "1", 13 );
+			SWSendLevel( b, "2", 24 );
 			scene.GameTick( 0.04 );
-			t.Near( SWPorts.Find( a, "B", true ).Port.Value, 24f, "simultaneous radio reception" );
-			t.Near( SWPorts.Find( b, "A", true ).Port.Value, 13f, "simultaneous radio transmission" );
-			SWSendLevel( c, "A", 17 );
+			t.Near( SWPorts.Find( a, "2", true ).Port.Value, 24f, "simultaneous radio reception" );
+			t.Near( SWPorts.Find( b, "1", true ).Port.Value, 13f, "simultaneous radio transmission" );
+			SWSendLevel( c, "1", 17 );
 			scene.GameTick( 0.04 );
-			t.Near( SWPorts.Find( b, "A", true ).Port.Value, 17f, "new sender wins per signal" );
-			t.Near( SWPorts.Find( a, "B", true ).Port.Value, 24f, "other line preserved" );
-			SWSendLevel( c, "A", 0 );
+			t.Near( SWPorts.Find( b, "1", true ).Port.Value, 17f, "new sender wins per signal" );
+			t.Near( SWPorts.Find( a, "2", true ).Port.Value, 24f, "other line preserved" );
+			SWSendLevel( c, "1", 0 );
 			scene.GameTick( 0.04 );
-			t.Near( SWPorts.Find( b, "A", true ).Port.Value, 0f, "radio handles a zero update" );
+			t.Near( SWPorts.Find( b, "1", true ).Port.Value, 0f, "radio handles a zero update" );
 
 			var jet = GameObject.Clone( "swire/physics/thruster.prefab" ).GetComponent<SWThruster>();
 			jet.WorldPosition = Vector3.Left*500;
@@ -106,6 +107,7 @@ void CheckWorkshopControls( SWChecks t )
 
 			var plug = RamProp( Vector3.Left*300, true ).AddComponent<SWDataPlug>();
 			var socket = RamProp( Vector3.Left*300, false ).AddComponent<SWDataSocket>();
+			plug.WorldPosition = socket.Seat;
 			socket.WeldOnPlug = true;
 			socket.WeldStrength = 750f;
 			plug.Evaluate( 0.02f );
@@ -231,10 +233,9 @@ void CheckPickerControls( SWChecks t )
 			scene.GameTick(0.04);
 			t.Check( sound.EventPath == "", "clear sound picker" );
 
-			sound.Sample = GameResource.Load<SoundEvent>(SWModel.GunSound(400,""));
-			sound.SoundPath = SWModel.GunSound(401,"");
+			sound.SelectedSound = SWModel.GunSound(401,"");
 			soundTool.Copy(sound);
-			t.Check( soundTool.SelectedSound == SWModel.GunSound(401,""), "old sound override migrates to the picker" );
+			t.Check( soundTool.SelectedSound == SWModel.GunSound(401,""), "copy updates the sound picker" );
 
 			var filterTool = new GameObject().AddComponent<SWPlaceTargetFinder>();
 			var filters = panel.AddChild<UISheet>();
@@ -244,6 +245,8 @@ void CheckPickerControls( SWChecks t )
 			t.Check( !filters.Descendants.OfType<ResourceSelectControl>().Single().IsWideMode, "target finder model filter picker" );
 			var prop = RamProp(Vector3.Forward*120f,false);
 			prop.AddComponent<ModelRenderer>().Model = SWModel.Stock(400);
+			filterTool.Props = true;
+			filterTool.ScanInterval = 0.15f;
 			filterTool.PropModels = SWModel.Stock(400).ResourcePath;
 			var finder = filterTool.Build(support,Transform.Zero,true,true,filterTool.Settings()).GetComponent<SWFinder>();
 			for ( int i=0; i<10; i++ ) scene.GameTick(0.02);

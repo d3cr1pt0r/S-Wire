@@ -44,16 +44,16 @@ public sealed class SWPlaceHudindicator : SWPlacement
 	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWGaugeStyle Style { get; set; }
-	[Property] public bool ShowOwner { get; set; } = true;
+	[Property] public bool ShowOwner { get; set; }
 	[Property] public bool AllowGuests { get; set; } = true;
-	[Property, Title( "HUD X" )] public int HudX { get; set; } = -1;
-	[Property, Title( "HUD Y" )] public int HudY { get; set; } = -1;
+	[Property, Title( "HUD X" )] public int HudX { get; set; } = 22;
+	[Property, Title( "HUD Y" )] public int HudY { get; set; } = 200;
 	[Property] public Color LowColour { get; set; } = Color.Red;
 	[Property] public Color HighColour { get; set; } = Color.Green;
-	[Property] public float StartAngle { get; set; } = 180f;
+	[Property] public float StartAngle { get; set; }
 	[Property] public int Slot { get; set; }
 	[Property] public float Low { get; set; }
-	[Property] public float High { get; set; } = 100f;
+	[Property] public float High { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWHudIndicator>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHudIndicator>();
 }
@@ -122,7 +122,7 @@ public sealed class SWPlaceRtCamera : SWPlacement
 	[Property, Range(64,1024)] public int ResolutionHeight { get; set; } = 256;
 	[Property] public bool HDR { get; set; }
 	[Property, Range(1,60)] public float MaxFPS { get; set; } = 15f;
-	[Property] public float FieldOfView { get; set; } = 75f;
+	[Property] public float FieldOfView { get; set; } = 80f;
 	public override string Settings() => WriteConfiguration<SWRenderCamera>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRenderCamera>();
 }

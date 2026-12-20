@@ -116,7 +116,7 @@ void CheckBreen( SWChecks t )
 			var port=new GameObject().AddComponent<SWDataPort>();
 			t.Check(chip.Upload(docs.Template("Port bridge")),"port upload");
 			SWCable.Connect(port,"Memory",chip,"Port");
-			SWCable.Connect(value,"Out",port,"In0");
+			SWCable.Connect(value,"Out",port,"Port0");
 			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
 			t.Near(port.Port1.Value,24,"bridge writes port 1");
 			var store=new GameObject().AddComponent<SWDataStore>();

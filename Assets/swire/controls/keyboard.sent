@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/keyboard.prefab",
   "Title": "Wire Keyboard",
-  "Description": "Use to type into a dedicated field. String updates live. Key gives the last character code. Enter submits.",
+  "Description": "Use to type into a dedicated field. Output updates live. Memory gives the last character code. Enter submits. Hold Kick to lock the keyboard.",
   "Category": "Wire/Input, Output/Keyboard Interaction",
   "__references": [],
   "__version": 0

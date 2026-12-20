@@ -1,0 +1,210 @@
+	public override bool UseSnapGrid => true;
+	[Property, Sandbox.UI.ResourceSelect( Extension = "wdef", AllowPackages = true ), Title( "Wheel" )] public string Definition { get; set; } = "entities/wheel/basic.wdef";
+	[Property, Range( 0, 1 ), Group( "Behavior" )] public float Speed { get; set; } = 0.5f;
+	[Property, Range( 0, 1 ), Group( "Behavior" )] public float Power { get; set; } = 0.5f;
+	[Property, Group( "Behavior" )] public bool Reversed { get; set; }
+	[Property, Group( "Inputs" )] public ClientInput Forward { get; set; }
+	[Property, Group( "Inputs" )] public ClientInput Reverse { get; set; }
+	[Property, Group( "Inputs" )] public ClientInput Brake { get; set; }
+	[Property, Group( "Inputs" )] public ClientInput TurnLeft { get; set; }
+	[Property, Group( "Inputs" )] public ClientInput TurnRight { get; set; }
+	[Property, Group( "Wire" ), Title( "Label" )] public string Caption { get; set; } = "";
+	// WIRE_SETTINGS
+
+	bool _alternate;
+	WheelEntity _hovered;
+	HighlightOutline _outline;
+	Material _arrow;
+	public override string Description => "Left click places or updates a wheel. Shift places another. Right click changes the suspension axis or copies a wheel. Reload reverses. A: Go selects drive. B: Break and C: SpeedMod are percentages.";
+	public override string PrimaryAction => !DistinctValues ? "Choose different forward, reverse and stop values" : _hovered.IsValid() ? "#tool.hint.update_settings" : "#tool.hint.wheeltool.place";
+	public override string SecondaryAction => _hovered.IsValid() ? "#tool.hint.copy_settings" : "#tool.hint.wheeltool.toggle_axis";
+	public override string ReloadAction => "#tool.hint.wheeltool.toggle_direction";
+	bool DistinctValues => ForwardValue != BackValue && ForwardValue != StopValue && BackValue != StopValue;
+
+	WheelEntity FindWheel( GameObject obj ) => obj.IsValid() ? obj.GetComponentInParent<WheelEntity>( true ) : null;
+	static readonly string[] IgnoreCollision = new string[] { "collision" };
+	public override IEnumerable<string> TraceIgnoreTags => IgnoreCollision;
+	protected override SceneTraceResult RunSelectionTrace( SceneTrace trace )
+	{
+		var hit = trace.Run();
+		if ( hit.Hit && hit.HasTag( "constraint" ) && !FindWheel( hit.GameObject ).IsValid() )
+			return trace.WithoutTags( "constraint", "collision" ).Run();
+		return hit;
+	}
+	protected override bool ShouldDisplaySnapGrid( GameObject go ) =>
+		(Input.Down( "run" ) || !FindWheel( go ).IsValid()) && base.ShouldDisplaySnapGrid( go );
+
+	// WheelTool is sealed. Mirror its selection filters and use one bounds
+	// calculation for both preview and the host call to WheelTool.SpawnWheel.
+	public Transform Placement( ToolMode.SelectionPoint point, Scene prefab, bool alternate )
+	{
+		var hit = point.WorldTransform();
+		var tx = new Transform( hit.Position + hit.Rotation.Forward * (prefab.GetBounds().Size.y * 0.5f) );
+		tx.Rotation = Rotation.LookAt( hit.Rotation.Forward, hit.Rotation * (alternate ? Vector3.Up : Vector3.Right) ) * new Angles( 0, 90, 0 );
+		tx.Scale = prefab.LocalScale;
+		return tx;
+	}
+
+	public void Copy( WheelEntity wheel )
+	{
+		var wire = wheel.GetComponent<SWWheel>();
+		if ( wire.IsValid() )
+		{
+			Definition = wire.Definition;
+			CopyConfiguration( wire );
+		}
+		else
+		{
+			var path = wheel.GameObject.PrefabInstanceSource;
+			if ( !string.IsNullOrEmpty( path ) ) Definition = path.Replace( ".prefab", ".wdef" );
+		}
+		CopyConfiguration( wheel );
+	}
+
+	public override void OnControl()
+	{
+		var point = TraceSelect();
+		bool force = Input.Down( "run" );
+		var target = force ? null : FindWheel( point.GameObject );
+		if ( target != _hovered || (target.IsValid() && !_outline.IsValid()) )
+		{
+			_hovered = target;
+			if ( target.IsValid() )
+			{
+				if ( !_outline.IsValid() ) _outline = ObjectHighlight.Create( GameObject );
+				ObjectHighlight.Show( _outline, target.GameObject, HighlightStyle.Hovered );
+			}
+			else if ( _outline.IsValid() ) ObjectHighlight.Hide( _outline );
+		}
+
+		if ( string.IsNullOrEmpty( Definition ) ) Definition = "entities/wheel/basic.wdef";
+		if ( Input.Pressed( "reload" ) ) Reversed = !Reversed;
+		if ( Input.Pressed( "attack2" ) )
+		{
+			if ( target.IsValid() )
+			{
+				Copy( target );
+				ShootEffects( point );
+			}
+			else _alternate = !_alternate;
+		}
+		IsValidState = point.IsValid() && DistinctValues;
+		if ( !point.IsValid() ) return;
+		if ( target.IsValid() ) target.DrawDirection();
+		else
+		{
+			var def = GameResource.Load<WheelDefinition>( Definition );
+			if ( def == null || def.Prefab == null ) return;
+			var prefab = def.Prefab.GetScene();
+			if ( !prefab.IsValid() ) return;
+			var tx = Placement( point, prefab, _alternate );
+			DebugOverlay.GameObject( prefab, transform: tx, castShadows: true, color: Color.White.WithAlpha( 0.9f ) );
+			var size = prefab.GetBounds().Size;
+			var axis = tx.Rotation.Right;
+			float spin = Reversed ? -1f : 1f;
+			var arrow = new Transform( tx.Position + axis * 0.5f );
+			arrow.Rotation = Rotation.FromAxis( axis, Time.Now * 90f * spin ) * Rotation.LookAt( point.WorldTransform().Rotation.Up, axis );
+			arrow.Scale = new Vector3( -spin, 1f, 1f ) * (MathF.Max( size.x, size.z ) * 0.01f * tx.Scale.x);
+			if ( _arrow == null ) _arrow = Material.Load( "materials/game/wheel_dir.vmat" );
+			DebugOverlay.Model( Model.Plane, transform: arrow, overlay: true, materialOveride: _arrow );
+		}
+		if ( !Input.Pressed( "attack1" ) ) return;
+		if ( !DistinctValues )
+		{
+			Notices.AddNotice( "info", "Choose different forward, reverse and stop values.", 3f );
+			return;
+		}
+		Place( point, force );
+		ShootEffects( point );
+	}
+
+	protected override void OnDisabled()
+	{
+		base.OnDisabled();
+		if ( _outline.IsValid() ) _outline.Destroy();
+		_outline = null;
+		_hovered = null;
+	}
+
+	public void Place( ToolMode.SelectionPoint point, bool force )
+	{
+		if ( !DistinctValues ) return;
+		PlaceRequest( point.GameObject, point.LocalTransform, _alternate, force, Definition, WriteConfiguration<WheelEntity>(),
+			new Vector3( ForwardValue, BackValue, StopValue ), new Vector3( Torque, Friction, ForceLimit ), DisableCollision, Caption );
+	}
+
+	// SpawnWheel reports both creations and edits synchronously on the host.
+	// Capture only this toolgun's successful action, never a scene-wide search.
+	WheelTool _placing;
+	GameObject _existing;
+	GameObject _result;
+	public void OnToolAction( IToolActionEvents.ActionData data ) {}
+	public void OnPostToolAction( IToolActionEvents.PostActionData data )
+	{
+		if ( _placing == null || data.Tool != _placing ) return;
+		_result = _existing.IsValid() ? _existing : data.CreatedObjects?.FirstOrDefault();
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void PlaceRequest( GameObject support, Transform local, bool alternate, bool force, string path, string settings,
+		Vector3 values, Vector3 axle, bool noCollide, string caption )
+	{
+		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !support.IsValid() || support.Scene != Scene ) return;
+		if ( !CanTarget( support ) || support.GetComponentInParent<Player>() != null || _placing != null ) return;
+		if ( string.IsNullOrEmpty( path ) || path.Length > 512 || (caption != null && caption.Length > 1024) || settings == null || settings.Length > 16384 ) return;
+		if ( !float.IsFinite( values.Length ) || !float.IsFinite( axle.Length ) || values.x == values.y || values.y == values.z || values.z == values.x ) return;
+		if ( MathF.Abs( values.x ) > 10 || MathF.Abs( values.y ) > 10 || MathF.Abs( values.z ) > 10 ) return;
+		var point = new ToolMode.SelectionPoint { GameObject = support, LocalTransform = local };
+		var hit = point.WorldTransform();
+		if ( !((hit.Position - Player.EyeTransform.Position).Length <= 4096f) || !float.IsFinite( hit.Rotation.Forward.Length ) ) return;
+		var native = Toolgun.GetMode<WheelTool>();
+		var def = GameResource.Load<WheelDefinition>( path );
+		if ( !native.IsValid() || def == null || def.Prefab == null ) return;
+		var prefab = def.Prefab.GetScene();
+		if ( !prefab.IsValid() ) return;
+		var target = force ? null : FindWheel( support );
+		try
+		{
+			_existing = target.IsValid() ? target.GameObject : null;
+			_placing = native;
+			native.SpawnWheel( point, def, Placement( point, prefab, alternate ), settings, force );
+			if ( !_result.IsValid() ) return;
+			var wire = _result.GetComponent<SWWheel>();
+			if ( !wire.IsValid() )
+			{
+				wire = _result.AddComponent<SWWheel>();
+				if ( !target.IsValid() ) wire.Definition = path;
+				else if ( !string.IsNullOrEmpty( _result.PrefabInstanceSource ) )
+					wire.Definition = _result.PrefabInstanceSource.Replace( ".prefab", ".wdef" );
+				// Keep the same cable objects, bends and sources when upgrading
+				// an existing Sandbox wheel to the richer Wire port list.
+				if ( target.IsValid() )
+				{
+					foreach ( var cable in _result.GetComponents<SWCable>() )
+					{
+						if ( cable.Target != target ) continue;
+						bool enabled = cable.Enabled;
+						cable.Enabled = false;
+						cable.Target = wire;
+						cable.Enabled = enabled;
+					}
+				}
+			}
+			wire.Caption = caption;
+			wire.ForwardValue = values.x;
+			wire.BackValue = values.y;
+			wire.StopValue = values.z;
+			wire.Torque = SWMath.Limit( axle.x, 10f, 10000f );
+			wire.Friction = SWMath.Limit( axle.y, 0f, 50f );
+			wire.ForceLimit = SWMath.Limit( axle.z, 0f, 50000f );
+			wire.DisableCollision = noCollide;
+			wire.ConfigureAxle();
+			_result.Network.Refresh();
+		}
+		finally
+		{
+			_placing = null;
+			_existing = null;
+			_result = null;
+		}
+	}

@@ -73,12 +73,12 @@ public sealed class SWPlaceRom : SWPlacement
 {
 	public override string AssetPath => "swire/memory/rom.prefab";
 	public override string ToolId => "SWPlaceRom";
-	public override string Description => "Enter space or comma separated numbers in Values. Read from address zero. Size gives the cell count.";
+	public override string Description => "Enter numbers from address zero or connect an array to Data. Wire zero to AllowWrite to protect the contents. Pulse Clear to erase.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, TextArea, Description( "Separate numbers with spaces, commas or line breaks." )] public string Values { get; set; } = "0 1 2 3 4 5 6 7";
+	[Property, TextArea, Description( "Separate numbers with spaces, commas or line breaks." )] public string Values { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWRom>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRom>();
 }
@@ -140,7 +140,7 @@ public sealed class SWPlaceArray : SWPlacement
 	public override string Name => "Wire Gate";
 	public override bool IsGate => true;
 	public override string Settings() => WriteConfiguration<SWArray>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDupeDrive>() != null ? null : obj.GetComponent<SWArray>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWArrayChannel>() != null || obj.GetComponent<SWDupeDrive>() != null ? null : obj.GetComponent<SWArray>();
 }
 
 [HiddenToolMode]
@@ -149,7 +149,7 @@ public sealed class SWPlaceDhdd : SWPlacement
 {
 	public override string AssetPath => "swire/memory/dhdd.prefab";
 	public override string ToolId => "SWPlaceDhdd";
-	public override string Description => "Capture an Array into saved device storage. Enable AllowWrite and pulse Store to snapshot the data.";
+	public override string Description => "Capture an Array into saved device storage. Pulse Store to take another snapshot. Wire zero to AllowWrite to lock it.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;
@@ -207,6 +207,21 @@ public sealed class SWPlaceCdDisk : SWPlacement
 }
 
 [HiddenToolMode]
+[Title( "Wire Optical Disk Lock" ), Group( "Wire / Memory" ), Icon( "memory" )]
+public sealed class SWPlaceCdLock : SWPlacement
+{
+	public override string AssetPath => "swire/memory/cd_lock.prefab";
+	public override string ToolId => "SWPlaceCdLock";
+	public override string Description => "Bring a loose Optical Disk within 16 units to seat it. Raise Disable to release. Locked and DiskEntity report the attached disk.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 38;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	public override string Settings() => WriteConfiguration<SWDiskLock>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDiskLock>();
+}
+
+[HiddenToolMode]
 [Title( "Wire Optical Head" ), Group( "Wire / Memory" ), Icon( "memory" )]
 public sealed class SWPlaceCdRay : SWPlacement
 {
@@ -218,6 +233,8 @@ public sealed class SWPlaceCdRay : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	[Property] public float Range { get; set; } = 64f;
+	[Property] public bool DefaultZero { get; set; }
 	public override string Settings() => WriteConfiguration<SWDiskHead>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDiskHead>();
 }

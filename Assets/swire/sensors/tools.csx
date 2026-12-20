@@ -6,7 +6,7 @@ public sealed class SWPlaceGps : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/gps.prefab";
 	public override string ToolId => "SWPlaceGps";
-	public override string Description => "World position and up to 256 waypoints. Pulse Store, Next or Remove Position.";
+	public override string Description => "World position and up to 256 waypoints. Pulse Store/Save Pos, Next or Remove Save Position.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 308;
@@ -26,7 +26,7 @@ public sealed class SWPlaceGyro : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 314;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public bool Signed { get; set; } = true;
+	[Property] public bool Signed { get; set; }
 	public override string Settings() => WriteConfiguration<SWGyroscope>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGyroscope>();
 }
@@ -69,12 +69,13 @@ public sealed class SWPlaceWaypoint : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/waypoint.prefab";
 	public override string ToolId => "SWPlaceWaypoint";
-	public override string Description => "Link the following waypoint to Next. A Beacon Sensor advances within Radius.";
+	public override string Description => "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 308;
+	[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public float Radius { get; set; } = 32f;
+	[Property, Range( 1, 2000 )] public float Radius { get; set; } = 150f;
 	public override string Settings() => WriteConfiguration<SWWaypoint>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWaypoint>();
 }
@@ -93,7 +94,7 @@ public sealed class SWPlaceTrigger : SWPlacement
 	[Property] public SWTriggerFilter Filter { get; set; }
 	[Property] public bool SameOwner { get; set; }
 	[Property] public Vector3 Dimensions { get; set; } = new Vector3( 64, 64, 64 );
-	[Property] public Vector3 LocalOffset { get; set; } = new Vector3( 0, 0, 32 );
+	[Property] public Vector3 LocalOffset { get; set; }
 	public override string Settings() => WriteConfiguration<SWTrigger>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTrigger>();
 }
@@ -104,11 +105,12 @@ public sealed class SWPlaceBeacon : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/beacon.prefab";
 	public override string ToolId => "SWPlaceBeacon";
-	public override string Description => "Connect Target to a position or a finder channel such as 2_Pos. Read distance, bearing, elevation, direction and target velocity.";
+	public override string Description => "Right-click the sensor and a beacon to link. Or wire Target to a position or finder channel such as 2. Local axes are right, forward and up.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 300;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Title( "Find nearest locator when unlinked" )] public bool AutoFind { get; set; }
 	[Property] public bool LocalAxes { get; set; }
 	[Property] public bool NormalizeDirection { get; set; }
 	[Property] public bool NormalizeVelocity { get; set; }
@@ -123,16 +125,19 @@ public sealed class SWPlaceRanger : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/ranger.prefab";
 	public override string ToolId => "SWPlaceRanger";
-	public override string Description => "Aim the face or wire a direction or target position. Read hit position, distance, normal, entity and velocity. Ignore an entity or a list.";
+	public override string Description => "Aim the face or wire a direction or target position. Read Pos, Dist, HitNormal, Entity and Vel. Enable extra motion, colour or ID outputs as needed.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 300;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Distance { get; set; } = 1024f;
-	[Property] public bool ZeroOnMiss { get; set; }
+	[Property] public float Distance { get; set; } = 1500f;
+	[Property] public bool ZeroOnMiss { get; set; } = true;
 	[Property] public bool IgnoreWorld { get; set; }
 	[Property] public bool TraceWater { get; set; }
+	[Property, Title( "Velocity and angle components" )] public bool OutputMotion { get; set; }
+	[Property, Title( "Hit colour" )] public bool OutputColour { get; set; }
+	[Property, Title( "Entity and player IDs" )] public bool OutputIds { get; set; }
 	public override string Settings() => WriteConfiguration<SWRanger>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRanger>();
 }

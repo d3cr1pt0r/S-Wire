@@ -33,7 +33,7 @@ public sealed class SWDish : SWNumber
 	}
 }
 
-// In0..7 are the outgoing bank. Port0..7 hold the most recently received values.
+// Each of A through H has independent transmit and receive registers.
 [Icon( "sync_alt" ), Title( "Wire Data Transferer" )]
 public sealed class SWTransfer : SWDataPort
 {
@@ -41,8 +41,8 @@ public sealed class SWTransfer : SWDataPort
 	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	protected override bool LaserEnabled => ShowLaser;
 
-	[Property, ClientEditable] public float Distance { get; set; } = 1024f;
-	[Property, ClientEditable] public bool DefaultZero { get; set; } = true;
+	[Property, ClientEditable] public float Distance { get; set; } = 25000f;
+	[Property, ClientEditable] public bool DefaultZero { get; set; }
 	[Property, ClientEditable] public bool IgnoreZero { get; set; }
 	public float Range { get; set; }
 	public float StoreEnabled { get; set; }
@@ -66,7 +66,7 @@ public sealed class SWTransfer : SWDataPort
 
 	bool TraceBank()
 	{
-		float distance = SWMath.Limit( Range > 0f ? Range : Distance, 0f, 32000f );
+		float distance = SWMath.Limit( Wired( "Range" ) || Range > 0f ? Range : Distance, 0f, 65536f );
 		var end = WorldPosition + WorldRotation.Up * distance;
 		var trace = Scene.Trace.FromTo( WorldPosition, end ).IgnoreGameObjectHierarchy( GameObject ).Run();
 		AimHit( trace.EndPosition );
@@ -123,7 +123,8 @@ public sealed class SWDataRate : SWMemory
 {
 	public SWMemoryEndpoint Source { get; set; }
 	[Property, ClientEditable] public float Interval { get; set; } = 0.25f;
-	[Property, ClientEditable, Range( 0, 1 )] public float Smooth { get; set; } = 1f;
+	[Property, ClientEditable, Range( 0, 1 )] public float Smooth { get; set; } = 0.95f;
+	float _intervalInput, _smoothInput;
 	public SWOutput WireRate { get; set; } = new SWOutput();
 	public SWOutput MemoryRate { get; set; } = new SWOutput();
 	int _signals;
@@ -153,9 +154,9 @@ public sealed class SWDataRate : SWMemory
 	public override float Evaluate( float dt )
 	{
 		_elapsed += dt;
-		if ( _elapsed >= SWMath.Limit( Interval, 0.05f, 60f ) )
+		if ( _elapsed >= SWMath.Limit( Wired( "Interval" ) ? _intervalInput : Interval, 0.1f, 2f ) )
 		{
-			float weight = SWMath.Limit( Smooth, 0f, 1f );
+			float weight = 1f - SWMath.Limit( Wired( "Smooth" ) ? _smoothInput : Smooth, 0f, 1f );
 			_wire += weight * (_signals / _elapsed - _wire);
 			_memory += weight * (_accesses / _elapsed - _memory);
 			_accesses = 0;
@@ -180,8 +181,11 @@ public sealed class SWDataRate : SWMemory
 		base.DefinePorts( p );
 		p.Reference( "Memory" );
 		if ( p.Link( "Source", SWLink.Bank ) ) Source = p.Source as SWMemoryEndpoint;
-		p.Output( "WireRate", WireRate );
-		p.Output( "MemoryRate", MemoryRate );
+		if ( p.Number( "Interval" ) ) _intervalInput = p.Value;
+		if ( p.Number( "Smooth" ) ) _smoothInput = p.Value;
+		p.Output( "Wire_DataRate", WireRate );
+		p.Output( "HiSpeed_DataRate", MemoryRate );
+		p.Output( "Output", Out );
 		if ( p.Number( "Input" ) ) Input( p.Value );
 	}
 }

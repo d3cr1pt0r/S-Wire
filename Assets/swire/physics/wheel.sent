@@ -1,7 +1,7 @@
 {
-  "Prefab": "swire/physics/wheel.prefab",
+  "Prefab": "entities/wheel/basic.prefab",
   "Title": "Wire Wheel",
-  "Description": "",
+  "Description": "Pick a wheel and click a surface. Right click changes the suspension axis or copies a wheel. Reload reverses. Shift places another. A: Go selects forward, reverse or stop. B: Break and C: SpeedMod are percentages.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

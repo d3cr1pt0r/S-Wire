@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/textentry.prefab",
   "Title": "Wire Text Entry",
-  "Description": "Use or pulse Prompt near the owner to open the field. Block closes it. User and InUse identify active editing.",
+  "Description": "Pulse Prompt near the owner or link a vehicle to prompt its driver. Clear Disable Use to open by hand. Block Input closes the field.",
   "Category": "Wire/Input, Output/Keyboard Interaction",
   "__references": [],
   "__version": 0

@@ -28,8 +28,8 @@ public sealed class SWPlaceIndicator : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 328;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public Color Low { get; set; } = new Color( 0.08f, 0.1f, 0.15f );
-	[Property] public Color High { get; set; } = new Color( 0.12f, 1f, 0.48f );
+	[Property] public Color Low { get; set; } = Color.Red;
+	[Property] public Color High { get; set; } = Color.Green;
 	[Property] public float OffValue { get; set; }
 	[Property] public float OnValue { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWIndicator>();
@@ -42,7 +42,7 @@ public sealed class SWPlacePixel : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/pixel.prefab";
 	public override string ToolId => "SWPlacePixel";
-	public override string Description => "Drive Red, Green and Blue from zero to 255.";
+	public override string Description => "Drive Red, Green and Blue from zero to 255. RGB uses three colour digits and three grey digits. PackedRGB accepts a 24-bit colour.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 326;
@@ -144,15 +144,15 @@ public sealed class SWPlaceSound : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/sound.prefab";
 	public override string ToolId => "SWPlaceSound";
-	public override string Description => "Pick a sound to preview it. Pulse Play, Stop or Toggle. Set Volume and PitchRelative as percentages or enable Relative Inputs to use 1 for 100 percent.";
+	public override string Description => "Pick a sound, then pulse Play, Stop or Toggle. Sample selects square, saw, triangle or sine (1–4). Relative Inputs uses 1 for full volume and normal pitch.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 320;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range( 0, 1 )] public float Gain { get; set; } = 0.5f;
-	[Property] public bool RelativeInputs { get; set; }
+	[Property] public bool RelativeInputs { get; set; } = true;
 	[Property] public bool Repeat { get; set; }
-	[Property, Sandbox.UI.ResourceSelect( Extension = "sound", Popup = true ), Title( "Sound" ), Description( "Select a sound to preview it. Clear to silence the emitter." )] public string SelectedSound { get; set; } = "sounds/flashlight/flashlight-on.sound";
+	[Property, Sandbox.UI.ResourceSelect( Extension = "sound", Popup = true ), Title( "Sound" ), Description( "Select a sound to preview it. Clear to silence the emitter." )] public string SelectedSound { get; set; } = "swire/tones/square.sound";
 	[Property, Range(0.25f,4f)] public float Pitch { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWSound>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSound>();
@@ -170,9 +170,10 @@ public sealed class SWPlaceLamp : SWPlacement
 	public override int DefaultHousing => 416;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public Color Colour { get; set; } = Color.White;
-	[Property] public float Brightness { get; set; } = 3f;
+	[Property] public float Brightness { get; set; } = 4f;
 	[Property] public float Distance { get; set; } = 1024f;
 	[Property] public bool StartOn { get; set; } = true;
+	[Property, Sandbox.UI.ResourceSelect( Extension = "vtex", Popup = true ), Title( "Projected texture" )] public string ProjectedTexture { get; set; } = "";
 	[Property, Range(2,180)] public float FOV { get; set; } = 90f;
 	public override string Settings() => WriteConfiguration<SWLamp>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLamp>();
@@ -189,10 +190,10 @@ public sealed class SWPlaceLight : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 421;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public Color Colour { get; set; } = Color.White;
-	[Property] public float Brightness { get; set; } = 3f;
-	[Property] public float Distance { get; set; } = 1024f;
-	[Property] public bool StartOn { get; set; } = true;
+	[Property] public Color Colour { get; set; } = Color.Black;
+	[Property] public float Brightness { get; set; } = 2f;
+	[Property] public float Distance { get; set; } = 256f;
+	[Property] public bool StartOn { get; set; }
 	public override string Settings() => WriteConfiguration<SWLight>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLamp>() != null ? null : obj.GetComponent<SWLight>();
 }

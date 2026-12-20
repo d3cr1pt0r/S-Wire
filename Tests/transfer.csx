@@ -21,12 +21,14 @@ void CheckTransfer( SWChecks t )
 			dish.Receiver = rx;
 			meter.Source = store;
 			meter.Interval = 0.5f;
+			meter.Smooth = 0f;
+			rx.DefaultZero = true;
 			var display = new GameObject().AddComponent<SWScreen>();
 			var rate = new GameObject().AddComponent<SWScreen>();
-			SWCable.Connect( sender, "Port7", display, "A" );
-			SWCable.Connect( rx, "Port7", display, "B" );
-			SWCable.Connect( meter, "MemoryRate", rate, "A" );
-			SWCable.Connect( meter, "WireRate", rate, "B" );
+			SWCable.Connect( sender, "H", display, "A" );
+			SWCable.Connect( rx, "H", display, "B" );
+			SWCable.Connect( meter, "HiSpeed_DataRate", rate, "A" );
+			SWCable.Connect( meter, "Wire_DataRate", rate, "B" );
 			sender.In7 = 23f;
 			sender.StoreEnabled = 1f;
 			for ( int i = 0; i < 20; i++ ) scene.GameTick( 0.02 );

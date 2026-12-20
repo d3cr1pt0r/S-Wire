@@ -112,22 +112,21 @@ public class SWDataPort : SWMemoryEndpoint
 	{
 		base.DefinePorts( p );
 		p.Reference( "Memory" );
-		if ( p.Number( "In0" ) ) In0 = p.Value;
-		if ( p.Number( "In1" ) ) In1 = p.Value;
-		if ( p.Number( "In2" ) ) In2 = p.Value;
-		if ( p.Number( "In3" ) ) In3 = p.Value;
-		if ( p.Number( "In4" ) ) In4 = p.Value;
-		if ( p.Number( "In5" ) ) In5 = p.Value;
-		if ( p.Number( "In6" ) ) In6 = p.Value;
-		if ( p.Number( "In7" ) ) In7 = p.Value;
-		p.Output( "Port0", Port0 );
-		p.Output( "Port1", Port1 );
-		p.Output( "Port2", Port2 );
-		p.Output( "Port3", Port3 );
-		p.Output( "Port4", Port4 );
-		p.Output( "Port5", Port5 );
-		p.Output( "Port6", Port6 );
-		p.Output( "Port7", Port7 );
+		if ( Line( p, 0, Port0 ) ) In0 = p.Value;
+		if ( Line( p, 1, Port1 ) ) In1 = p.Value;
+		if ( Line( p, 2, Port2 ) ) In2 = p.Value;
+		if ( Line( p, 3, Port3 ) ) In3 = p.Value;
+		if ( Line( p, 4, Port4 ) ) In4 = p.Value;
+		if ( Line( p, 5, Port5 ) ) In5 = p.Value;
+		if ( Line( p, 6, Port6 ) ) In6 = p.Value;
+		if ( Line( p, 7, Port7 ) ) In7 = p.Value;
+	}
+
+	bool Line( SWPorts p, int index, SWOutput output )
+	{
+		string name = this is SWTransfer ? "ABCDEFGH".Substring( index, 1 ) : "Port" + index;
+		p.Output( name, output );
+		return p.Number( name );
 	}
 }
 
@@ -143,11 +142,11 @@ public sealed class SWRelay : SWDevice
 
 	public override string DeviceName => "Relay";
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public int Poles { get; set; } = 2;
+	[Property, ClientEditable] public int Poles { get; set; } = 1;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public int Throws { get; set; } = 4;
+	[Property, ClientEditable] public int Throws { get; set; } = 2;
 	[Property, ClientEditable] public int NormalPosition { get; set; }
-	[Property, ClientEditable] public bool Toggle { get; set; }
+	[Property, ClientEditable] public bool Toggle { get; set; } = true;
 	[Property, ClientEditable] public ClientInput Key1 { get; set; }
 	[Property, ClientEditable] public ClientInput Key2 { get; set; }
 	[Property, ClientEditable] public ClientInput Key3 { get; set; }
@@ -190,12 +189,16 @@ public sealed class SWRelay : SWDevice
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Switch" ) ) { Switch = p.Value; return; }
+		if ( p.Number( "Switch" ) ) { if ( MathF.Abs( p.Value ) <= Positions ) Switch = p.Value; return; }
 		if ( !p.Registering ) { _values[p.Index] = p.Value; return; }
-		// Fixed stride preserves A1, B1 etc. when either dimension is edited.
-		for ( int j = 0; j < Positions; j++ )
-			for ( int i = 0; i < Lines; i++ )
-				p.Indexed( "ABCDEFGH".Substring( i, 1 ) + (j+1), j*8+i );
+		// Keep the storage stride independent of the selected dimensions.
+		for ( int i = 0; i < Lines; i++ )
+			for ( int j = 0; j < Positions; j++ )
+			{
+				string pole = "ABCDEFGH".Substring( i, 1 );
+				string name = (j+1) + pole;
+				p.Indexed( name, j*8+i );
+			}
 		for ( int i = 0; i < Lines; i++ )
 		{
 			if ( _outputs[i] == null ) _outputs[i] = new SWOutput();

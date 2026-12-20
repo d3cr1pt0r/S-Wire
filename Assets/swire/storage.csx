@@ -71,18 +71,50 @@ public class SWArray : SWMemoryEndpoint
 	}
 }
 
+// Adapt small typed lists to an ordinary one-based numeric array. Like a
+// vector channel, the cable owns the snapshot and destroys it on disconnect.
+public sealed class SWArrayChannel : SWArray
+{
+	public SWDevice Device;
+	public override bool Writable => false;
+	protected override void Step( float dt ) {}
+	public bool Refresh()
+	{
+		var list = Device.IsValid() && Device.Active ? Device.NumericArray : null;
+		int count = list == null ? 0 : Math.Min( list.Count, Limit );
+		bool changed = Used != count;
+		for ( int i = 0; i < count; i++ )
+		{
+			if ( Cells[i] != list[i] ) changed = true;
+			Cells[i] = list[i];
+		}
+		Used = count;
+		return changed;
+	}
+}
+
 [Icon( "memory" ), Title( "Wire Dupe Drive" )]
 public sealed class SWDupeDrive : SWArray
 {
 	public override string DeviceName => "Dupe Drive";
-	public float AllowWrite { get; set; }
+	public float AllowWrite { get; set; } = 1f;
+	[Property, Hide] public float CellZero { get; set; }
+	[Property, Hide] public bool HasZero { get; set; }
 	public SWArray Data { get; set; }
 	public SWOutput Size { get; set; } = new SWOutput();
 
 	[Property, Hide] public List<float> Saved { get; set; } = new List<float>();
-	public override bool Writable => AllowWrite > 0f;
+	public override bool Writable => AllowWrite >= 1f;
+	public override float Read( float address ) => address >= 0f && address < 1f ? CellZero : base.Read( address );
 	public override bool WriteCell( float address, float value )
 	{
+		if ( !Writable ) return false;
+		if ( address >= 0f && address < 1f )
+		{
+			CellZero = SWMath.Clean( value );
+			HasZero = true;
+			return true;
+		}
 		if ( !base.WriteCell( address, value ) ) return false;
 		int i = (int)address - 1;
 		while ( Saved.Count <= i ) Saved.Add( 0f );
@@ -93,6 +125,8 @@ public sealed class SWDupeDrive : SWArray
 	{
 		if ( !Writable ) return;
 		base.Clear();
+		CellZero = 0f;
+		HasZero = false;
 		Saved.Clear();
 	}
 	protected override void OnStart()
@@ -108,7 +142,7 @@ public sealed class SWDupeDrive : SWArray
 	}
 	public override float Evaluate( float dt )
 	{
-		Send( Size, Limit );
+		Send( Size, CountUsed > 0 ? CountUsed + 1 : HasZero ? 1 : 0 );
 		return base.Evaluate( dt );
 	}
 
@@ -123,7 +157,7 @@ public sealed class SWDupeDrive : SWArray
 		base.DefinePorts( p );
 		if ( p.Number( "AllowWrite" ) ) AllowWrite = p.Value;
 		if ( p.Pulse( "Store" ) ) Store();
-		if ( p.Link( "Data", SWLink.Array ) ) Data = p.Source as SWArray;
+		if ( p.Link( "Data", SWLink.Array ) ) { Data = p.Source as SWArray; Store(); }
 		p.Output( "Size", Size );
 	}
 }
@@ -225,6 +259,7 @@ public sealed class SWDrive : SWMemoryEndpoint
 		if ( p.Number( "AddrWrite" ) ) AddrWrite = p.Value;
 		if ( p.Number( "Data" ) ) Data = p.Value;
 		if ( p.Number( "Clk" ) ) Clk = p.Value;
+		p.Output( "Data", Out );
 		p.Output( "Capacity", Size );
 		p.Output( "DriveID", Identifier );
 		p.Reference( "Memory" );
@@ -300,6 +335,7 @@ public sealed class SWExtendedBus : SWMemory
 public sealed class SWDisk : SWMemoryEndpoint
 {
 	public override string DeviceName => "Optical Disk";
+	public SWDiskLock Dock { get; set; }
 
 	float[] _data = new float[1024];
 	public int AddressAt( Vector3 point )
@@ -335,7 +371,10 @@ public sealed class SWDiskHead : SWNumber
 	public float Read { get; set; } = 1f;
 	public float Write { get; set; }
 	public float Value { get; set; }
-	public float Range { get; set; } = 256f;
+	[Property, ClientEditable] public float Range { get; set; } = 64f;
+	[Property, ClientEditable] public bool DefaultZero { get; set; }
+	float _range;
+	SWOutput _localSector = new SWOutput(), _stack = new SWOutput();
 	public SWOutput Sector { get; set; } = new SWOutput();
 	public SWOutput Track { get; set; } = new SWOutput();
 	public SWOutput Address { get; set; } = new SWOutput();
@@ -343,14 +382,19 @@ public sealed class SWDiskHead : SWNumber
 
 	public override float Evaluate( float dt )
 	{
-		var hit = TraceUp( Range );
+		var hit = TraceUp( Wired("Range") ? _range : Range );
 		var disk = hit.GameObject.IsValid() ? hit.GameObject.GetComponentInParent<SWDisk>() : null;
 		int n = disk.IsValid() ? disk.AddressAt( hit.EndPosition ) : -1;
+		if ( n < 0 && !DefaultZero ) return Data.Value;
+		// One stack and one numeric cell per sector in the S&Wire disk.
+		n = Math.Max(0, n);
 		Send( Address, n );
-		Send( Track, n < 0 ? -1 : n / 64 );
-		Send( Sector, n % 64 );
-		if ( n >= 0 && Write > 0f && disk.AcceptsWriteFrom( this ) ) disk.WriteCell( n, Value );
-		float data = n >= 0 && Read > 0f ? disk.Read( n ) : 0f;
+		Send( Track, n / 64 );
+		Send( Sector, n );
+		Send( _localSector, n % 64 );
+		Send( _stack, 0f );
+		if ( disk.IsValid() && Write > 0f && disk.AcceptsWriteFrom( this ) ) disk.WriteCell( n, Value );
+		float data = disk.IsValid() && Read > 0f ? disk.Read( n ) : 0f;
 		Send( Data, data );
 		return data;
 	}
@@ -359,6 +403,8 @@ public sealed class SWDiskHead : SWNumber
 	{
 		base.ReleaseOutputs();
 		Send( Sector, 0f );
+		Send( _localSector, 0f );
+		Send( _stack, 0f );
 		Send( Track, 0f );
 		Send( Address, 0f );
 		Send( Data, 0f );
@@ -370,10 +416,77 @@ public sealed class SWDiskHead : SWNumber
 		if ( p.Number( "Read" ) ) Read = p.Value;
 		if ( p.Number( "Write" ) ) Write = p.Value;
 		if ( p.Number( "Value" ) ) Value = p.Value;
-		if ( p.Number( "Range" ) ) Range = p.Value;
+		if ( p.Number( "Range" ) ) _range = p.Value;
+		p.Output( "LocalSector", _localSector );
+		p.Output( "Stack", _stack );
 		p.Output( "Sector", Sector );
 		p.Output( "Track", Track );
 		p.Output( "Address", Address );
 		p.Output( "Data", Data );
+	}
+}
+
+[Icon( "album" ), Title( "Wire Optical Disk Lock" )]
+public sealed class SWDiskLock : SWNumber
+{
+	public override string DeviceName => "Disk Lock";
+	SWDisk _disk;
+	FixedJoint _joint;
+	float _scan = 0.25f;
+	bool _disabled;
+	public override GameObject Marked => _disk.IsValid() && _joint.IsValid() ? _disk.GameObject : null;
+
+	void ReleaseDisk()
+	{
+		if ( _joint.IsValid() ) _joint.Destroy();
+		if ( _disk.IsValid() && _disk.Dock == this ) _disk.Dock = null;
+		_disk = null;
+		_joint = null;
+		_scan = 2f;
+	}
+	public override float Evaluate( float dt )
+	{
+		if ( _disk != null || _joint != null )
+		{
+			if ( !_disabled && _disk.IsValid() && _disk.Active && _joint.IsValid() && CanChange( _disk.GameObject ) ) return 1f;
+			ReleaseDisk();
+		}
+		_scan -= dt;
+		if ( _disabled || _scan > 0f ) return 0f;
+		_scan = 1f;
+		foreach ( var disk in Scene.GetAllComponents<SWDisk>() )
+		{
+			if ( !disk.Active || disk.Dock.IsValid() || (disk.WorldPosition - WorldPosition).Length > 16f ) continue;
+			var body = disk.GetComponent<Rigidbody>();
+			if ( !body.IsValid() || !body.MotionEnabled || body.IsProxy || !CanChange( disk.GameObject ) ) continue;
+			if ( disk.GetComponent<FixedJoint>().IsValid() ) continue;
+			disk.WorldRotation = WorldRotation;
+			disk.WorldPosition = WorldPosition;
+			_joint = disk.GameObject.AddComponent<FixedJoint>(false);
+			_joint.Body = GameObject;
+			_joint.EnableCollision = false;
+			_joint.BreakForce = 5000f;
+			_joint.Enabled = true;
+			_disk = disk;
+			disk.Dock = this;
+			return 1f;
+		}
+		return 0f;
+	}
+	protected override void ReleaseOutputs()
+	{
+		ReleaseDisk();
+		base.ReleaseOutputs();
+	}
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Disable" ) )
+		{
+			_disabled = p.Value >= 1f;
+			if ( _disabled && _disk.IsValid() ) ReleaseDisk();
+		}
+		p.Output( "Locked", Out );
+		p.Reference( "DiskEntity", SWLink.Entity );
 	}
 }

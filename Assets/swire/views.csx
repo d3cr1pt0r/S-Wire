@@ -28,10 +28,10 @@ public sealed class SWViewers
 	{
 		return Connection.Local != null && !string.IsNullOrEmpty(ids) && ids.Contains( "|" + Connection.Local.Id.ToString() + "|" );
 	}
-	public void Ports( SWPorts p )
+	public void Ports( SWPorts p, string listName = "Seats" )
 	{
 		if ( p.Link( "Seat", SWLink.Entity ) ) Seat = p.Source as SWDevice;
-		if ( p.Link( "Seats", SWLink.EntityList ) ) Seats = p.Source as SWDevice;
+		if ( p.Link( listName, SWLink.EntityList ) ) Seats = p.Source as SWDevice;
 	}
 }
 
@@ -142,7 +142,7 @@ public sealed class SWRenderCamera : SWDevice
 		_expires = Time.Now + 1f;
 		return _target;
 	}
-	[Property, ClientEditable] public float FieldOfView { get; set; } = 75f;
+	[Property, ClientEditable] public float FieldOfView { get; set; } = 80f;
 	[Property, Hide] public CameraFeed Feed { get; set; }
 	[Sync( SyncFlags.FromHost )] public float LensFov { get; set; } = 75f;
 	[Sync( SyncFlags.FromHost )] public bool Live { get; set; } = true;

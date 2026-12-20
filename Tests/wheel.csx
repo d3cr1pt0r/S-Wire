@@ -1,0 +1,233 @@
+void CheckWheel( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var direct = GameObject.Clone( "entities/wheel/basic.prefab" );
+			t.Check( direct.GetComponent<WheelEntity>().IsValid() && direct.GetComponentInChildren<WheelJoint>().IsValid(), "Wire Wheel uses the Sandbox wheel body and joint" );
+			t.Check( SWPorts.Find( direct.GetComponent<WheelEntity>(), "Forward", false ) != null, "direct wheel exposes Sandbox wire inputs" );
+			direct.Destroy();
+			new GameObject().AddComponent<CameraComponent>();
+			var player = GameObject.Clone( "prefabs/engine/player.prefab" );
+			player.NetworkSpawn( true, Connection.Local );
+			var gun = new GameObject().AddComponent<Toolgun>();
+			gun.GameObject.Parent = player;
+			gun.CreateToolComponents();
+			gun.SetToolMode( "SWPlaceWheel" );
+			var tool = gun.GetMode<SWPlaceWheel>();
+			var support = RamProp( new Vector3( 200, 30, 200 ), false );
+			support.WorldRotation = new Angles( 20, 45, 10 );
+			var wall = new ToolMode.SelectionPoint { GameObject = support, LocalTransform = new Transform( Vector3.Forward * 8f, Rotation.Identity ) };
+			scene.GameTick( 0.02 );
+			// Saved tool preferences should not change the default checks.
+			var defaults = new SWPlaceWheel();
+			t.Check( defaults.Definition == "entities/wheel/basic.wdef" && defaults.Speed == 0.5f && defaults.Power == 0.5f && !defaults.Reversed, "Sandbox wheel defaults" );
+			t.Check( defaults.ForwardValue == 1 && defaults.BackValue == -1 && defaults.StopValue == 0 &&
+				defaults.Torque == 3000 && defaults.Friction == 1 && defaults.ForceLimit == 0 && defaults.DisableCollision, "Wiremod wheel defaults" );
+			var sheet = new GameObject().AddComponent<ScreenPanel>().GetPanel().AddChild<UISheet>();
+			sheet.Target = Game.TypeLibrary.GetSerializedObject( tool ).Where( p => UISheet.PropertiesAndButtons( p ) ).ToList();
+			sheet.Rebuild();
+			t.Check( sheet.Descendants.OfType<ResourceSelectControl>().Count() == 1 && tool.UseSnapGrid, "wheel definition picker and snap grid" );
+			tool.OnControl();
+			tool.ForwardValue = tool.StopValue = 2;
+			tool.Place( wall, false );
+			t.Check( !scene.GetAllComponents<WheelEntity>().Any(), "duplicate selectors refuse placement" );
+			tool.ForwardValue = 3;
+			tool.BackValue = -4;
+			tool.Speed = 0.25f;
+			tool.Power = 0.75f;
+			tool.Torque = 3000;
+			tool.DisableCollision = true;
+			tool.ForceLimit = 0;
+			tool.Friction = 0;
+			tool.Reversed = false;
+			tool.Forward = new ClientInput { Source = InputSource.Creator, Action = "jump" };
+			tool.TurnRight = new ClientInput { Source = InputSource.Driver, Action = "right" };
+
+			int tested = 0;
+			foreach ( var file in FileSystem.Mounted.FindFile( "entities/wheel", "*.wdef", true ) )
+			{
+				tool.Definition = "entities/wheel/" + file;
+				var prefab = GameResource.Load<WheelDefinition>( tool.Definition ).Prefab.GetScene();
+				var hit = wall.WorldTransform();
+				var expected = hit.Position + hit.Rotation.Forward * (prefab.GetBounds().Size.y * 0.5f);
+				var preview = tool.Placement( wall, prefab, false );
+				var other = tool.Placement( wall, prefab, true );
+				t.Check( (preview.Position - expected).Length < 0.001f && (other.Position - expected).Length < 0.001f && MathF.Abs( preview.Rotation.Up.Dot( other.Rotation.Up ) ) < 0.001f, "suspension axis " + file );
+				tool.Place( wall, false );
+				var native = scene.GetAllComponents<WheelEntity>().FirstOrDefault();
+				t.Check( native.IsValid(), "spawn " + file );
+				if ( !native.IsValid() ) continue;
+				var wire = native.GetComponent<SWWheel>();
+				var axle = native.GetComponentInChildren<WheelJoint>();
+				t.Check( wire.IsValid() && wire.Definition == tool.Definition && axle.IsValid() && axle.Body == support, "native attachment " + file );
+				t.Check( !native.GetComponentInChildren<HingeJoint>().IsValid() && !native.GetComponent<FixedJoint>().IsValid(), "no extra joints " + file );
+				t.Check( (native.WorldPosition - expected).Length < 0.001f && native.WorldRotation.Right.Dot( hit.Rotation.Forward ) > 0.999f && native.WorldScale == prefab.LocalScale, "surface and scale " + file );
+				t.Check( native.Forward.UsesCreator && native.Forward.Action == "jump" && native.TurnRight.Source == InputSource.Driver && native.TurnRight.Action == "right", "native key bindings " + file );
+				native.GameObject.Destroy();
+				scene.GameTick( 0.02 );
+				tested++;
+			}
+			t.Check( tested >= 33, "Sandbox wheel library tested " + tested );
+
+			tool.Definition = "entities/wheel/basic.wdef";
+			tool.Place( wall, false );
+			var wheel = scene.GetAllComponents<SWWheel>().Single();
+			var original = wheel.GetComponent<WheelEntity>();
+			SWCheckPorts( t, wheel.Pins().Inputs, "Wire Wheel", false );
+			SWCheckPorts( t, wheel.Pins().Outputs, "Wire Wheel", true );
+			var joint = wheel.GetComponentInChildren<WheelJoint>();
+			var body = wheel.GetComponent<Rigidbody>();
+			t.Check( !joint.EnableCollision && joint.BreakForce == 0f && joint.EnableSuspension, "Sandbox suspension defaults" );
+			original.ForwardSignal( 0.5f );
+			original.TurnLeftSignal( 0.5f );
+			wheel.Evaluate( 0.02f );
+			t.Near( joint.SpinMotorSpeed, -250, "unwired native drive" );
+			t.Near( joint.TargetSteeringAngle, -15, "unwired native steering" );
+			var value = new GameObject().AddComponent<SWValue>();
+			value.Value = 3;
+			var cable = SWCable.Connect( value, "Out", wheel, "A: Go" );
+			for ( int i=0; i<35; i++ ) scene.GameTick( 0.02 );
+			t.Check( body.AngularVelocity.Length > 0.1f && joint.SpinSpeed < -1f, "actual wheel spins on the native axle" );
+			t.Near( joint.SpinMotorSpeed, -500, "forward with native speed" );
+			t.Near( joint.MaxSpinTorque, 150000, "native power at Wiremod default torque" );
+			// A driver or creator supplies a fresh steering input before each fixed update.
+			original.TurnLeftSignal( 0.5f );
+			wheel.Evaluate( 0.02f );
+			t.Near( joint.TargetSteeringAngle, -15, "wire drive preserves native steering" );
+			value.Value = 7;
+			for ( int i=0; i<3; i++ ) scene.GameTick( 0.02 );
+			t.Near( wheel.Evaluate( 0.02f ), 1, "unrecognized command preserves drive" );
+			wheel.Contact( wheel.WorldPosition, true );
+			wheel.Contact( wheel.WorldPosition, true );
+			wheel.Contact( wheel.WorldPosition, false );
+			t.Near( wheel.Evaluate( 0.02f ), -1, "Use reverses once per press" );
+			t.Near( joint.SpinMotorSpeed, 500, "native reversed direction" );
+			for ( int i=0; i<35; i++ ) scene.GameTick( 0.02 );
+			t.Check( joint.SpinSpeed > 1, "wheel reverses in motion" );
+			SWSendLevel( wheel, "C: SpeedMod", 50 );
+			wheel.Evaluate( 0.02f );
+			wheel.Evaluate( 0.02f );
+			t.Near( joint.MaxSpinTorque, 225000, "signed torque change does not compound" );
+			SWSendLevel( wheel, "C: SpeedMod", -100 );
+			wheel.Evaluate( 0.02f );
+			t.Check( !joint.EnableSpinMotor, "minus one hundred cuts drive" );
+			SWSendLevel( wheel, "C: SpeedMod", -150 );
+			wheel.Evaluate( 0.02f );
+			t.Near( joint.SpinMotorSpeed, -500, "negative drive scale" );
+			t.Near( joint.MaxSpinTorque, 75000, "negative scale has positive torque limit" );
+			SWSendLevel( wheel, "C: SpeedMod", 0 );
+			SWSendLevel( wheel, "B: Break", 50 );
+			wheel.Evaluate( 0.02f );
+			t.Near( joint.MaxSpinTorque, 187500, "half Sandbox brake torque" );
+			t.Near( joint.SpinMotorSpeed, 0, "brake overrides drive" );
+			SWSendLevel( wheel, "B: Break", 100 );
+			for ( int i=0; i<25; i++ ) scene.GameTick( 0.02 );
+			t.Check( MathF.Abs( joint.SpinSpeed ) < 1f, "brake stops spin" );
+			SWSendLevel( wheel, "B: Break", 0 );
+			var turn = new GameObject().AddComponent<SWValue>();
+			turn.Value = 0.75f;
+			SWCable.Connect( turn, "Out", wheel, "TurnRight" );
+			value.Value = -4;
+			for ( int i=0; i<3; i++ ) scene.GameTick( 0.02 );
+			t.Near( joint.TargetSteeringAngle, 22.5f, "steering alongside drive" );
+			t.Near( joint.SpinMotorSpeed, -500, "custom reverse command" );
+			var mounted = new ToolMode.SelectionPoint { GameObject = wheel.GameObject, LocalTransform = Transform.Zero };
+			tool.Definition = "entities/wheel/bike.wdef";
+			tool.Torque = 1500;
+			tool.ForceLimit = 45000;
+			tool.DisableCollision = false;
+			tool.Friction = 12;
+			tool.Caption = "Front";
+			tool.Place( mounted, false );
+			t.Check( scene.GetAllComponents<SWWheel>().Count() == 1 && wheel.GetComponentInChildren<WheelJoint>() == joint &&
+				SWCable.At( wheel, "A: Go" ) == cable, "settings keep the original wheel, wires and suspension" );
+			t.Check( joint.EnableCollision && joint.BreakForce == 45000 && wheel.Friction == 12, "axle settings on original joint" );
+			wheel.Evaluate( 0.02f );
+			t.Near( joint.MaxSpinTorque, 75000, "configured torque scales native power" );
+			value.Value = 2;
+			for ( int i=0; i<3; i++ ) scene.GameTick( 0.02 );
+			t.Near( joint.SpinMotorSpeed, 0, "custom stop" );
+			t.Near( joint.MaxSpinTorque, 12, "coasting friction" );
+			tool.Speed = 0.8f;
+			tool.ForwardValue = 9;
+			tool.Copy( original );
+			t.Check( tool.Definition == "entities/wheel/basic.wdef" && tool.Caption == "Front" && tool.Speed == 0.25f && tool.ForwardValue == 3 && tool.Torque == 1500, "copy reflects actual model and both control sets" );
+			SWCable.Unlink( wheel, "A: Go" );
+			SWCable.Unlink( wheel, "TurnRight" );
+			wheel.Evaluate( 0.02f );
+			t.Check( !joint.EnableSpinMotor && joint.TargetSteeringAngle == 0, "disconnect releases controls" );
+			SWSendLevel( wheel, "A: Go", 3 );
+			t.Near( wheel.Evaluate( 0.02f ), 1, "direct input drives without a cable" );
+			SWSendLevel( wheel, "A: Go", 2 );
+			t.Near( wheel.Evaluate( 0.02f ), 0, "direct input stop" );
+			support.Destroy();
+			for ( int i=0; i<3; i++ ) scene.GameTick( 0.02 );
+			t.Check( !wheel.IsValid(), "removing support cleans up wheel" );
+
+			var map = new GameObject();
+			map.Tags.Add( "world" );
+			map.WorldPosition = new Vector3( 0, 0, 400 );
+			map.AddComponent<BoxCollider>().Scale = Vector3.One * 8;
+			var floor = new ToolMode.SelectionPoint { GameObject = map, LocalTransform = new Transform( Vector3.Up * 4f, Rotation.LookAt( Vector3.Up ) ) };
+			tool.ForceLimit = 0;
+			tool.DisableCollision = true;
+			tool.Friction = 1;
+			tool.Torque = 3000;
+			tool.ForwardValue = 1;
+			tool.BackValue = -1;
+			tool.StopValue = 0;
+			tool.Speed = tool.Power = 0.5f;
+			tool.Caption = "";
+			tool.Forward = new ClientInput();
+			tool.TurnRight = new ClientInput();
+			tool.Place( floor, false );
+			var grounded = scene.GetAllComponents<SWWheel>().Single();
+			t.Check( grounded.GetComponentInChildren<WheelJoint>().Body == map && grounded.WorldRotation.Right.Dot( Vector3.Up ) > 0.999f, "floor placement" );
+			tool.Place( new ToolMode.SelectionPoint { GameObject = grounded.GameObject, LocalTransform = Transform.Zero }, true );
+			t.Check( scene.GetAllComponents<SWWheel>().Count() == 2, "Shift places another wheel" );
+
+			var stock = GameObject.Clone( "entities/wheel/bike.prefab" );
+			stock.WorldPosition = Vector3.Left * 250;
+			var existing = stock.GetComponent<WheelEntity>();
+			stock.GetComponentInChildren<WheelJoint>().Body = map;
+			value.Value = 1;
+			var before = SWCable.Connect( value, "Out", existing, "Forward" );
+			tool.Copy( existing );
+			t.Check( tool.Definition == "entities/wheel/bike.wdef", "copy from Sandbox wheel" );
+			tool.Place( new ToolMode.SelectionPoint { GameObject = stock, LocalTransform = Transform.Zero }, false );
+			var upgraded = stock.GetComponent<SWWheel>();
+			t.Check( upgraded.IsValid() && SWCable.At( upgraded, "Forward" ) == before && upgraded.Wired( "Forward" ), "upgrade in place keeps native cable" );
+			var speed = new GameObject().AddComponent<SWValue>();
+			speed.Value = 0.8f;
+			var oldSpeed = existing.Speed;
+			SWCable.Connect( speed, "Out", upgraded, "Speed" );
+			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
+			t.Near( existing.Speed, 0.8f, "native wire speed" );
+			SWCable.Unlink( upgraded, "Speed" );
+			t.Near( existing.Speed, oldSpeed, "unplugging restores native speed" );
+			var previousPower = existing.Power;
+			SWCable.Connect( speed, "Out", upgraded, "Torque" );
+			upgraded.Evaluate( 0.02f );
+			t.Near( existing.Power, 0.8f, "native wire power" );
+			SWCable.Unlink( upgraded, "Torque" );
+			t.Near( existing.Power, previousPower, "unplugging restores native power" );
+			tool.Definition = defaults.Definition;
+			tool.Caption = "Duplicate";
+			tool.Reversed = true;
+			tool.Torque = 1600;
+			tool.Place( floor, false );
+			var source = scene.GetAllComponents<SWWheel>().First( w => w.Caption == "Duplicate" );
+			var copy = source.GameObject.Clone();
+			var controller = copy.GetComponent<SWWheel>();
+			t.Check( controller.Definition == defaults.Definition && controller.Torque == 1600 && controller.Caption == "Duplicate" &&
+				copy.GetComponent<WheelEntity>().Reversed && copy.GetComponentInChildren<WheelJoint>().Body == controller.Support, "cloning keeps both settings and the native joint" );
+			tool.Caption = "";
+			tool.Reversed = defaults.Reversed;
+			tool.Torque = defaults.Torque;
+		}
+	}
+	finally { scene.Destroy(); }
+}

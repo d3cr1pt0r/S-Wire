@@ -10,7 +10,7 @@ public class SWConstraint : SWNumber
 	public SWDevice Target { get; set; }
 	public float Strength { get; set; }
 	public float NoCollide { get; set; } = 1f;
-	[Property, ClientEditable] public float Reach { get; set; } = 128f;
+	[Property, ClientEditable] public float Reach { get; set; } = 100f;
 	[Property, Hide] public Joint Link { get; set; }
 	int _mode;
 	public override GameObject Marked => Link.IsValid() ? Link.Body : null;
@@ -125,7 +125,7 @@ public sealed class SWGrabber : SWConstraint
 {
 	public override string DeviceName => "Grabber";
 	public float Grab { get; set; }
-	[Property, ClientEditable, Title( "No grab gravity" )] public bool SuspendGravity { get; set; }
+	[Property, ClientEditable, Title( "No grab gravity" )] public bool SuspendGravity { get; set; } = true;
 	SWRestriction _gravity;
 	bool _holding;
 	bool _broken;
@@ -155,7 +155,7 @@ public sealed class SWGrabber : SWConstraint
 		base.DefinePorts( p );
 		if ( p.Number( "Grab" ) ) Grab = p.Value;
 		p.Output( "Holding", Holding );
-		p.Reference( "Grabbed", SWLink.Entity );
+		p.Reference( "Grabbed Entity", SWLink.Entity );
 	}
 }
 
@@ -748,7 +748,7 @@ public sealed class SWForcer : SWNumber
 	public float Force { get; set; }
 	public float OffsetForce { get; set; }
 	public float Velocity { get; set; }
-	[Property, ClientEditable, Title( "Beam length" )] public float Length { get; set; } = 256f;
+	[Property, ClientEditable, Title( "Beam length" )] public float Length { get; set; } = 100f;
 
 	GameObject _hit;
 	public override GameObject Marked => _hit;
@@ -790,7 +790,7 @@ public sealed class SWForcer : SWNumber
 public sealed class SWBuoyancy : SWNumber
 {
 	public override string DeviceName => "Buoyancy";
-	[Property, ClientEditable] public float Percent { get; set; } = 100f;
+	[Property, ClientEditable, Title( "Buoyancy ratio" ), Range( -10, 10 ), Description( "1 keeps normal buoyancy. Raise it for extra lift or use negative values to sink." )] public float Percent { get; set; } = 1f;
 	public SWDevice Entity { get; set; }
 
 	public override float Evaluate( float dt )
@@ -802,15 +802,18 @@ public sealed class SWBuoyancy : SWNumber
 	}
 	float Lift( Rigidbody body )
 	{
-		if ( !body.IsValid() || body.IsProxy || WaterBody.Find( Scene, body.WorldPosition ) == null ) return 0f;
-		body.ApplyForce( -Scene.PhysicsWorld.Gravity * body.Mass * SWMath.Limit( Percent * 0.01f, -2f, 5f ) );
+		float depth;
+		if ( !body.IsValid() || body.IsProxy || !SWWater.Sample( Scene, body.WorldPosition, out depth ) ) return 0f;
+		// Sandbox already applies buoyancy and drag. At ratio 1 leave both alone.
+		float extra = SWMath.Limit( Percent, -10f, 10f ) - 1f;
+		if ( extra != 0f ) body.ApplyForce( -Scene.PhysicsWorld.Gravity * body.Mass * extra );
 		return 1f;
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Percent" ) ) Percent = p.Value;
+		if ( p.Number( "Percent" ) ) Percent = SWMath.Limit( p.Value, -10f, 10f );
 		if ( p.Link( "Entity", SWLink.Entity ) ) Entity = p.Source as SWDevice;
 	}
 }
@@ -866,6 +869,14 @@ public sealed class SWTeleporter : SWNumber
 {
 	public override string DeviceName => "Teleporter";
 	[Property, ClientEditable] public bool Sounds { get; set; } = true;
+	[Property, ClientEditable] public bool Effects { get; set; } = true;
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void JumpEffects( Vector3 start, Vector3 end )
+	{
+		var facing = (end - start).Length > 0.01f ? Rotation.LookAt( end - start ) : Rotation.Identity;
+		Sandbox.GameObject.Clone( "entities/particles/fx_sparks.prefab", new Transform( start, facing ) );
+		Sandbox.GameObject.Clone( "entities/particles/fx_sparks.prefab", new Transform( end, facing ) );
+	}
 	float _sound;
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	public void JumpSounds( Vector3 start, Vector3 end )
@@ -944,6 +955,7 @@ public sealed class SWTeleporter : SWNumber
 			group[i].AngularVelocity = MoveAssembly ? spins[i] : Vector3.Zero;
 		}
 		if ( Wired("Sound") ? _sound > 0 : Sounds ) JumpSounds(origin,point);
+		if ( Effects ) JumpEffects( origin, point );
 		_wait = 0.25f;
 		return 1f;
 	}
@@ -956,8 +968,8 @@ public sealed class SWTeleporter : SWNumber
 		if ( p.Number( "Z" ) ) Z = p.Value;
 		if ( p.Number("Sound") ) _sound = p.Value;
 		if ( p.Pulse( "Jump" ) ) Jump();
-		if ( p.Link( "Position", SWLink.Vector ) ) Position = p.Source as SWVectorSource;
-		if ( p.Link( "Angle", SWLink.Vector ) ) Angle = p.Source as SWVectorSource;
+		if ( p.Link( "TargetPos", SWLink.Vector ) ) Position = p.Source as SWVectorSource;
+		if ( p.Link( "TargetAngle", SWLink.Vector ) ) Angle = p.Source as SWVectorSource;
 		if ( p.Link( "Entity", SWLink.Entity ) ) Entity = p.Source as SWDevice;
 	}
 }

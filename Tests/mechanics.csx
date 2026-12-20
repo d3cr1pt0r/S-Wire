@@ -78,7 +78,7 @@ void CheckMechanics( SWChecks t )
 			var marker = new GameObject().AddComponent<SWMarker>();
 			marker.Support = prop;
 			var list = new GameObject().AddComponent<SWMarkerList>();
-			SWCable.Connect( marker, "Entity", list, "Source" );
+			SWCable.Connect( marker, "Entity", list, "Entity" );
 			list.Add();
 			list.Add();
 			t.Check( list.Items.Count == 1 && list.Marked == prop, "marker list de-duplicates" );
@@ -86,6 +86,8 @@ void CheckMechanics( SWChecks t )
 			SWCable.Connect( list, "Entity", gate, "Entity" );
 			t.Near( gate.Calculate( 0.02f ).z, 40f, "entity probe by marker" );
 			var finder = new GameObject().AddComponent<SWFinder>();
+			finder.Props = true;
+			finder.ScanInterval = 0.15f;
 			finder.Shape = SWFindShape.Cone;
 			finder.Calculate( 0.2f );
 			t.Check( finder.Marked == prop, "find in cone" );

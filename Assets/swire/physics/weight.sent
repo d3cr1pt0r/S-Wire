@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/physics/weight.prefab",
   "Title": "Wire Weight",
-  "Description": "Adjust mass in kilograms on this module or a linked Entity. Zero uses the configured default.",
+  "Description": "Adjust mass in kilograms on this module or a linked Entity. Positive Weight sets the mass. Zero leaves it unchanged.",
   "Category": "Wire/Physics",
   "__references": [],
   "__version": 0

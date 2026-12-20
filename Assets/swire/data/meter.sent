@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/data/meter.prefab",
   "Title": "Wire Data Rate",
-  "Description": "Pass Input to Out. Measure signal changes and addressed transactions per second.",
+  "Description": "Pass Input to Output. Set Smooth to zero for raw rates. Measure signal changes and addressed transactions per second.",
   "Category": "Wire/Advanced",
   "__references": [],
   "__version": 0

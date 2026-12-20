@@ -15,7 +15,7 @@ public sealed class SWGps : SWVectorSource
 	{
 		if ( _positions.Count >= 256 ) return;
 		_positions.Add( WorldPosition );
-		_index = _positions.Count - 1;
+		if ( _positions.Count > 1 ) _index++;
 	}
 
 	public void Next()
@@ -52,22 +52,22 @@ public sealed class SWGps : SWVectorSource
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		p.Reference( "Position" );
+		p.Reference( "Vector", SWLink.Vector );
 		p.Reference( "Recall Vector", SWLink.Vector, 1 );
-		p.Output( "RecallX", RecallX );
-		p.Output( "RecallY", RecallY );
-		p.Output( "RecallZ", RecallZ );
-		p.Output( "CurrentMemory", CurrentMemory );
-		if ( p.Pulse( "Store" ) ) Store();
+		p.Output( "Recall X", RecallX );
+		p.Output( "Recall Y", RecallY );
+		p.Output( "Recall Z", RecallZ );
+		p.Output( "Current Memory", CurrentMemory );
+		if ( p.Pulse( "Store/Save Pos" ) ) Store();
 		if ( p.Pulse( "Next" ) ) Next();
-		if ( p.Pulse( "RemovePosition" ) ) RemovePosition();
+		if ( p.Pulse( "Remove Save Position" ) ) RemovePosition();
 	}
 }
 
 [Icon( "explore" ), Title( "Wire Gyroscope" )]
 public sealed class SWGyroscope : SWVectorSource
 {
-	[Property, ClientEditable] public bool Signed { get; set; } = true;
+	[Property, ClientEditable] public bool Signed { get; set; }
 	public override string DeviceName => "Gyroscope";
 	float Degrees( float value )
 	{
@@ -83,7 +83,7 @@ public sealed class SWGyroscope : SWVectorSource
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		p.Reference( "Angles", SWLink.Angle );
+		p.Reference( "Angle", SWLink.Angle );
 		p.Output( "Pitch", X );
 		p.Output( "Yaw", Y );
 		p.Output( "Roll", Z );
@@ -99,15 +99,27 @@ public sealed class SWSpeedometer : SWVectorSource
 	public SWOutput Speed { get; set; } = new SWOutput();
 	public SWOutput MPH { get; set; } = new SWOutput();
 	public SWOutput KPH { get; set; } = new SWOutput();
+	public SWOutput AngularPitch { get; set; } = new SWOutput();
+	public SWOutput AngularYaw { get; set; } = new SWOutput();
+	public SWOutput AngularRoll { get; set; } = new SWOutput();
 	public override string DeviceName => "Speed";
+	void SendAngular( Vector3 local )
+	{
+		Send( AngularPitch, local.y );
+		Send( AngularYaw, local.z );
+		Send( AngularRoll, local.x );
+	}
 	public override Vector3 Calculate( float dt )
 	{
 		float speed = Body.Velocity.Length;
 		Send( Speed, speed );
-		Send( MPH, speed * 3600f / 63360f );
-		Send( KPH, speed * 0.09144f );
-		var v = Angular ? Body.AngularVelocity : Body.Velocity;
-		return LocalAxes ? WorldRotation.Inverse * v : v;
+		// Original Wiremod uses three quarters of an inch per velocity unit.
+		Send( MPH, speed * 3600f / 63360f * 0.75f );
+		Send( KPH, speed * 0.09144f * 0.75f );
+		SendAngular( Angular ? WorldRotation.Inverse * Body.AngularVelocity * (180f / MathF.PI) : Vector3.Zero );
+		if ( !LocalAxes ) return Body.Velocity;
+		var v = WorldRotation.Inverse * Body.Velocity;
+		return new Vector3( -v.y, v.x, v.z );
 	}
 
 	protected override void ReleaseOutputs()
@@ -116,6 +128,7 @@ public sealed class SWSpeedometer : SWVectorSource
 		Send( Speed, 0f );
 		Send( MPH, 0f );
 		Send( KPH, 0f );
+		SendAngular( Vector3.Zero );
 	}
 
 	protected override void DefinePorts( SWPorts p )
@@ -125,13 +138,26 @@ public sealed class SWSpeedometer : SWVectorSource
 		p.Output( "Out", Speed );
 		p.Output( "MPH", MPH );
 		p.Output( "KPH", KPH );
+		p.Output( "AngVel_P", AngularPitch );
+		p.Output( "AngVel_Y", AngularYaw );
+		p.Output( "AngVel_R", AngularRoll );
 	}
 }
 
 [Icon( "radar" ), Title( "Wire Beacon Sensor" )]
 public sealed class SWBeacon : SWVectorSource
 {
-	public SWVectorSource Target { get; set; }
+	SWVectorSource _wiredTarget;
+	public SWVectorSource Target
+	{
+		get
+		{
+			if ( _wiredTarget.IsValid() ) return _wiredTarget;
+			return LinkedObject.IsValid() ? LinkedObject.GetComponentInParent<SWVectorSource>() : null;
+		}
+		set => _wiredTarget = value;
+	}
+	[Property, ClientEditable, Title( "Find nearest locator when unlinked" )] public bool AutoFind { get; set; }
 	[Property, ClientEditable] public bool LocalAxes { get; set; }
 	[Property, ClientEditable] public bool NormalizeDirection { get; set; }
 	[Property, ClientEditable] public bool NormalizeVelocity { get; set; }
@@ -183,7 +209,7 @@ public sealed class SWBeacon : SWVectorSource
 				if ( valid ) point = marker ? tracked.WorldPosition : Target.Sample;
 			}
 		}
-		if ( !Target.IsValid() )
+		if ( AutoFind && !Target.IsValid() )
 		{
 			_scan -= dt;
 			if ( _scan <= 0 )
@@ -225,15 +251,16 @@ public sealed class SWBeacon : SWVectorSource
 		Axes( 6, NormalizeVelocity ? velocity.Normal : velocity );
 		var local = WorldRotation.Inverse * offset;
 		float deg = 180f / MathF.PI;
-		Send( Bearing, MathF.Atan2( local.y, local.x ) * deg );
+		Send( Bearing, -MathF.Atan2( local.y, local.x ) * deg );
 		Send( Elevation, MathF.Atan2( local.z, MathF.Sqrt( local.x * local.x + local.y * local.y ) ) * deg );
-		return LocalAxes ? local : offset;
+		return LocalAxes ? new Vector3( -local.y, local.x, local.z ) : offset;
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
 		foreach ( var axis in _axes ) Send( axis, 0f );
+		Send( _found, 0f );
 		Send( Bearing, 0f );
 		Send( Elevation, 0f );
 	}
@@ -243,7 +270,7 @@ public sealed class SWBeacon : SWVectorSource
 		base.DefinePorts( p );
 		p.Reference( "Offset" );
 		p.Output("Found",_found);
-		if ( p.Link( "Target", SWLink.Vector ) ) Target = p.Source as SWVectorSource;
+		if ( p.Link( "Target", SWLink.Vector, true ) ) Target = p.Source as SWVectorSource;
 		p.Output( "Distance", Magnitude );
 		if ( p.Registering )
 		{
@@ -267,8 +294,23 @@ public sealed class SWRanger : SWVectorSource
 	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	protected override bool LaserEnabled => ShowLaser;
 
-	[Property, ClientEditable] public float Distance { get; set; } = 1024f;
-	[Property, ClientEditable] public bool ZeroOnMiss { get; set; }
+	[Property, ClientEditable] public float Distance { get; set; } = 1500f;
+	[Property, ClientEditable] public bool ZeroOnMiss { get; set; } = true;
+	public int SelectValue { get; set; } = 1;
+	public SWOutput ValueOut { get; set; } = new SWOutput();
+	public SWOutput ValueCount { get; set; } = new SWOutput();
+	void SampleOutputs( GameObject obj )
+	{
+		var device = obj.IsValid() ? obj.GetComponentInParent<SWDevice>() : null;
+		float selected = 0f;
+		int count = 0;
+		if ( device.IsValid() && device.Active && device != this )
+			foreach ( var output in device.Pins().Outputs )
+				if ( !output.Reference && output.Port != null && ++count == SelectValue )
+					selected = output.Port.Value;
+		Send( ValueOut, selected );
+		Send( ValueCount, SelectValue > count ? 0f : count );
+	}
 	[Property, ClientEditable] public bool IgnoreWorld { get; set; }
 	[Property, ClientEditable] public bool TraceWater { get; set; }
 	public SWDevice Ignore { get; set; }
@@ -280,7 +322,49 @@ public sealed class SWRanger : SWVectorSource
 	Vector3 _normal;
 	Vector3 _velocity;
 	Vector3 _angles;
-	public override Vector3 PositionAt( int slot ) => slot == 1 ? _normal : slot == 2 ? _velocity : _angles;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Velocity and angle components" )] public bool OutputMotion { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Hit colour" )] public bool OutputColour { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Entity and player IDs" )] public bool OutputIds { get; set; }
+	protected override int Layout => (OutputMotion ? 1 : 0) | (OutputColour ? 2 : 0) | (OutputIds ? 4 : 0);
+	Vector3 _colour;
+	public string HitSteamId { get; private set; } = "";
+	static readonly string[] DetailNames = { "Vel X", "Vel Y", "Vel Z", "Ang Pitch", "Ang Yaw", "Ang Roll", "Col R", "Col G", "Col B", "Col A", "EntID", "UniqueID" };
+	SWOutput[] _details = new SWOutput[12];
+	public override Vector3 PositionAt( int slot ) => slot == 1 ? _normal : slot == 2 ? _velocity : slot == 4 ? _colour : _angles;
+
+	void ReportDetails()
+	{
+		if ( OutputMotion )
+		{
+			Send( _details[0], _velocity.x );
+			Send( _details[1], _velocity.y );
+			Send( _details[2], _velocity.z );
+			Send( _details[3], _angles.x );
+			Send( _details[4], _angles.y );
+			Send( _details[5], _angles.z );
+		}
+		if ( OutputColour )
+		{
+			var model = HitObject.IsValid() ? HitObject.GetComponentInChildren<ModelRenderer>() : null;
+			var c = model.IsValid() ? model.Tint : Color.White;
+			_colour = new Vector3( c.r, c.g, c.b ) * 255f;
+			Send( _details[6], _colour.x );
+			Send( _details[7], _colour.y );
+			Send( _details[8], _colour.z );
+			Send( _details[9], c.a * 255f );
+		}
+		if ( OutputIds )
+		{
+			var player = HitObject.IsValid() ? HitObject.GetComponentInParent<Player>() : null;
+			var owner = player.IsValid() ? player.Network.Owner : null;
+			HitSteamId = owner == null ? "" : owner.SteamId.ToString();
+			Send( _details[10], EntityNumber( player.IsValid() ? player.GameObject : HitObject ) );
+			Send( _details[11], owner == null ? 0 : 1 + (owner.Id.GetHashCode() & 0x00ffffff) );
+		}
+	}
 	public SWVectorSource Direction { get; set; }
 	public float Range { get; set; }
 	public SWOutput Hit { get; set; } = new SWOutput();
@@ -293,9 +377,10 @@ public sealed class SWRanger : SWVectorSource
 
 	public override Vector3 Calculate( float dt )
 	{
-		float max = SWMath.Limit( Range > 0f ? Range : Distance, 0f, 32768f );
-		var axis = AimTarget.IsValid() ? Read( AimTarget ) - WorldPosition : Read( Direction );
-		if ( axis.Length < 0.001f ) axis = WorldRotation.Up + WorldRotation.Forward * SkewX + WorldRotation.Right * SkewY;
+		float max = SWMath.Limit( Wired( "Length" ) ? Range : Distance, 0f, 65536f );
+		var target = Read( AimTarget );
+		var axis = target != Vector3.Zero ? target - WorldPosition : Read( Direction );
+		if ( axis.Length < 0.001f ) axis = WorldRotation.Up + WorldRotation.Right * SkewX + WorldRotation.Forward * SkewY;
 		var end = WorldPosition + axis.Normal * max;
 		var ray = Scene.Trace.FromTo( WorldPosition, end ).IgnoreGameObjectHierarchy( GameObject );
 		if ( IgnoreWorld ) ray = ray.IgnoreStatic();
@@ -314,6 +399,8 @@ public sealed class SWRanger : SWVectorSource
 		AimHit( trace.EndPosition );
 		HitObject = trace.Hit ? trace.GameObject : null;
 		_normal = trace.Hit ? trace.Normal : Vector3.Zero;
+		SetTrace( HitObject, trace.EndPosition, _normal, trace.Distance );
+		SampleOutputs( HitObject );
 		var body = HitObject.IsValid() ? HitObject.GetComponentInParent<Rigidbody>() : null;
 		_velocity = body.IsValid() ? body.Velocity : Vector3.Zero;
 		_angles = Vector3.Zero;
@@ -322,18 +409,24 @@ public sealed class SWRanger : SWVectorSource
 			var angles = HitObject.WorldRotation.Angles();
 			_angles = new Vector3( angles.pitch, angles.yaw, angles.roll );
 		}
+		ReportDetails();
 		Send( Hit, trace.Hit ? 1f : 0f );
 		Send( Dist, trace.Hit ? trace.Distance : (ZeroOnMiss ? 0f : max) );
 		Send( NormalX, trace.Hit ? trace.Normal.x : 0f );
 		Send( NormalY, trace.Hit ? trace.Normal.y : 0f );
 		Send( NormalZ, trace.Hit ? trace.Normal.z : 0f );
-		return trace.Hit ? trace.EndPosition : (ZeroOnMiss ? Vector3.Zero : end);
+		return trace.Hit ? trace.EndPosition : Vector3.Zero;
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
 		HitObject = null;
+		_normal = _velocity = _angles = _colour = Vector3.Zero;
+		HitSteamId = "";
+		foreach ( var output in _details ) Send( output, 0f );
+		SetTrace( null, Vector3.Zero, Vector3.Zero, 0f );
+		SampleOutputs( null );
 		Send( Hit, 0f );
 		Send( Dist, 0f );
 		Send( NormalX, 0f );
@@ -343,24 +436,39 @@ public sealed class SWRanger : SWVectorSource
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		p.Reference( "Hit position" );
+		p.Output( "Pos X", X );
+		p.Output( "Pos Y", Y );
+		p.Output( "Pos Z", Z );
+		p.Reference( "Pos", SWLink.Vector );
 		p.Reference( "Entity", SWLink.Entity );
-		p.Reference( "Normal", SWLink.Vector, 1 );
-		p.Reference( "Velocity", SWLink.Vector, 2 );
-		p.Reference( "Angles", SWLink.Angle, 3 );
-		if ( p.Link( "Ignore", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
-		if ( p.Link( "IgnoreList", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
+		p.Reference( "HitNormal", SWLink.Vector, 1 );
+		p.Reference( "Vel", SWLink.Vector, 2 );
+		p.Reference( "Ang", SWLink.Angle, 3 );
+		if ( p.Link( "Ignore Entity", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
+		if ( p.Link( "Ignore", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
 		if ( p.Link( "Target", SWLink.Vector ) ) AimTarget = p.Source as SWVectorSource;
 		if ( p.Number( "X" ) ) SkewX = p.Value;
 		if ( p.Number( "Y" ) ) SkewY = p.Value;
 		if ( p.Link( "Direction", SWLink.Vector ) ) Direction = p.Source as SWVectorSource;
-		if ( p.Number( "Range" ) ) Range = p.Value;
+		if ( p.Number( "Length" ) ) Range = p.Value;
+		if ( p.Number( "SelectValue" ) ) SelectValue = (int)p.Value;
+		p.Reference( "RangerData", SWLink.Ranger );
+		p.Output( "Val", ValueOut );
+		p.Output( "ValSize", ValueCount );
 		p.Output( "Hit", Hit );
 		p.Output( "Dist", Dist );
-		p.Output( "NormalX", NormalX );
-		p.Output( "NormalY", NormalY );
-		p.Output( "NormalZ", NormalZ );
+		p.Output( "HitNormal X", NormalX );
+		p.Output( "HitNormal Y", NormalY );
+		p.Output( "HitNormal Z", NormalZ );
+		if ( !p.Registering ) return;
+		for ( int i = 0; i < _details.Length; i++ )
+		{
+			if ( !(i < 6 ? OutputMotion : i < 10 ? OutputColour : OutputIds) ) continue;
+			if ( _details[i] == null ) _details[i] = new SWOutput();
+			p.Output( DetailNames[i], _details[i] );
+		}
+		if ( OutputColour ) p.Reference( "Col RGB", SWLink.Vector, 4 );
+		if ( OutputIds ) p.Reference( "SteamID", SWLink.Text, 5 );
 	}
 }
 
@@ -370,7 +478,7 @@ public enum SWProbe { Position, Velocity, AngularVelocity, Angles, Forward, Righ
 public sealed class SWEntityProbe : SWVectorSource
 {
 	public SWDevice Marker { get; set; }
-	public SWRanger Ranger { get; set; }
+	public SWDevice Ranger { get; set; }
 	[Property, ClientEditable] public SWProbe Operation { get; set; }
 	public SWOutput Mass { get; set; } = new SWOutput();
 	public SWOutput Valid { get; set; } = new SWOutput();
@@ -379,7 +487,7 @@ public sealed class SWEntityProbe : SWVectorSource
 
 	public override Vector3 Calculate( float dt )
 	{
-		var obj = Ranger == null || !Ranger.Active ? null : Ranger.HitObject;
+		var obj = Ranger == null || !Ranger.Active ? null : Ranger.TraceEntity;
 		if ( Marker.IsValid() ) obj = Resolve( Marker );
 		if ( obj == null || obj.IsDestroyed )
 		{
@@ -415,7 +523,7 @@ public sealed class SWEntityProbe : SWVectorSource
 	{
 		base.DefinePorts( p );
 		p.Reference( "Vector" );
-		if ( p.Link( "Ranger", SWLink.Ranger ) ) Ranger = p.Source as SWRanger;
+		if ( p.Link( "Ranger", SWLink.Ranger ) ) Ranger = p.Source as SWDevice;
 		if ( p.Link( "Entity", SWLink.Entity ) ) Marker = p.Source as SWDevice;
 		p.Output( "Mass", Mass );
 		p.Output( "Valid", Valid );
@@ -456,8 +564,13 @@ public class SWLocator : SWVectorSource
 [Icon( "flag" ), Title( "Wire Waypoint" )]
 public sealed class SWWaypoint : SWLocator
 {
-	public SWWaypoint Next { get; set; }
-	[Property, ClientEditable] public float Radius { get; set; } = 32f;
+	SWWaypoint _next;
+	public SWWaypoint Next
+	{
+		get => _next.IsValid() ? _next : LinkedObject.IsValid() ? LinkedObject.GetComponentInParent<SWWaypoint>() : null;
+		set => _next = value;
+	}
+	[Property, ClientEditable, Range( 1, 2000 )] public float Radius { get; set; } = 150f;
 	public override string DeviceName => "Waypoint";
 	List<GameObject> _route = new List<GameObject>();
 	public override List<GameObject> Entities
@@ -500,7 +613,7 @@ public sealed class SWTrigger : SWNumber
 	public override GameObject EntityAt( int slot ) => slot == 1 ? _lastIn : _lastOut;
 	public override GameObject Marked => Index >= 1f && Index < _members.Count + 1 ? _members[(int)Index - 1] : null;
 	[Property, ClientEditable] public Vector3 Dimensions { get; set; } = new Vector3( 64, 64, 64 );
-	[Property, ClientEditable] public Vector3 LocalOffset { get; set; } = new Vector3( 0, 0, 32 );
+	[Property, ClientEditable] public Vector3 LocalOffset { get; set; }
 	public SWVectorSource Size { get; set; }
 	public SWVectorSource Offset { get; set; }
 	public SWOutput Entered { get; set; } = new SWOutput();
@@ -512,7 +625,13 @@ public sealed class SWTrigger : SWNumber
 	float Extent( float n ) => SWMath.Limit( MathF.Abs( SWMath.Clean( n ) ) * 0.5f, 0.1f, 500f );
 	void Include( GameObject obj, bool same )
 	{
-		if ( !obj.IsValid() || obj == GameObject.Root || (same && !SharesOwner( obj )) || !_hits.Add( obj ) ) return;
+		if ( !obj.IsValid() || obj == GameObject.Root || _hits.Contains( obj ) ) return;
+		if ( same )
+		{
+			var player = obj.GetComponent<Player>();
+			if ( player.IsValid() ? player.Network.Owner != SpawnOwner() : !SharesOwner( obj ) ) return;
+		}
+		_hits.Add( obj );
 		_members.Add( obj );
 		if ( !_inside.Contains( obj ) ) { _lastIn = obj; Entered.Emit( this ); }
 	}
@@ -528,7 +647,7 @@ public sealed class SWTrigger : SWNumber
 		_hits.Clear();
 		_members.Clear();
 		var filter = Wired( "Filter" ) ? (SWTriggerFilter)Math.Clamp( (int)_filter, 0, 2 ) : Filter;
-		bool same = Wired( "OwnerOnly" ) ? _owner > 0f : SameOwner;
+		bool same = Wired( "Owneronly" ) ? _owner > 0f : SameOwner;
 		var bounds = new BBox( center - half, center + half );
 		if ( filter != SWTriggerFilter.NonPlayers )
 			foreach ( var player in Scene.GetAllComponents<Player>() )
@@ -569,12 +688,12 @@ public sealed class SWTrigger : SWNumber
 		p.Reference( "Entity", SWLink.Entity );
 		if ( p.Link( "Offset", SWLink.Vector ) ) Offset = p.Source as SWVectorSource;
 		if ( p.Number( "Filter" ) ) _filter = p.Value;
-		if ( p.Number( "OwnerOnly" ) ) _owner = p.Value;
+		if ( p.Number( "Owneronly" ) ) _owner = p.Value;
 		p.Output( "EntCount", Out );
 		p.Reference( "Entities", SWLink.EntityList );
-		p.Reference( "EnteredEntity", SWLink.Entity, 1 );
-		p.Reference( "ExitedEntity", SWLink.Entity, 2 );
-		p.Output( "Entered", Entered );
-		p.Output( "Exited", Exited );
+		p.Reference( "Entered", SWLink.Entity, 1 );
+		p.Reference( "Exited", SWLink.Entity, 2 );
+		p.Output( "Enter Pulse", Entered );
+		p.Output( "Exit Pulse", Exited );
 	}
 }

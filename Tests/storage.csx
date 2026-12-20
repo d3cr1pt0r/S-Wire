@@ -38,6 +38,7 @@ void CheckStorage( SWChecks t )
 			var disk = GameObject.Clone( "swire/memory/cd_disk.prefab" ).GetComponent<SWDisk>();
 			disk.WorldPosition = Vector3.Up * 90f;
 			var head = new GameObject().AddComponent<SWDiskHead>();
+			head.Range = 100f;
 			head.Write = 1f;
 			head.Value = 9f;
 			t.Near( head.Evaluate( 0.02f ), 9f, "optical read back" );

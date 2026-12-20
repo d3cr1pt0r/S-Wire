@@ -100,7 +100,8 @@ public sealed class SWCable : Component
 		if ( pin == null || !pin.Compatible( output, Source ) ) return;
 		_input = pin;
 		if ( Target is SWDevice device ) device.WireChanged( pin.Name, true );
-		if ( output.Reference )
+		// Numbered finder outputs drive a normal flag or a Beacon Sensor by channel.
+		if ( output.Reference || pin.BeaconInput && output.Slot > 0 && Source is SWFinder )
 		{
 			// A cable owns its indexed view. Save the original device and port name
 			// so copies reconnect to their own channel, never a transient helper.
@@ -110,7 +111,14 @@ public sealed class SWCable : Component
 				var view = new GameObject( true, "Wire channel" );
 				view.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
 				view.NetworkMode = NetworkMode.Never;
-				if ( output.Kind == SWLink.Text )
+				if ( output.Kind == SWLink.Array )
+				{
+					var array = view.AddComponent<SWArrayChannel>();
+					array.Device = owner;
+					array.Refresh();
+					_channel = array;
+				}
+				else if ( output.Kind == SWLink.Text )
 				{
 					var text = view.AddComponent<SWTextChannel>();
 					text.Device = owner;
@@ -159,6 +167,8 @@ public sealed class SWCable : Component
 			return;
 		}
 		if ( _input == null ) Bind();
+		if ( _channel is SWArrayChannel array && array.Refresh() )
+			_delivery.Deliver( Target, _input, 0f, false, array );
 		var button = Source as ButtonEntity;
 		if ( button != null ) Deliver( button.Active && button.IsPressed ? 1f : 0f );
 		else if ( Source is HoverballEntity ball )

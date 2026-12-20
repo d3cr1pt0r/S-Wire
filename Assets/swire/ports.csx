@@ -10,6 +10,7 @@ public sealed class SWPin
 	public bool Reference;
 	public Component Provider;
 	public int Slot;
+	public bool BeaconInput;
 
 	public string Label( Component source ) => source is SWConstants bank ? bank.Label( Name ) : Name;
 
@@ -17,6 +18,7 @@ public sealed class SWPin
 	{
 		if ( output == null || !source.IsValid() ) return false;
 		if ( Kind == SWLink.Number ) return !output.Reference;
+		if ( BeaconInput && source is SWFinder && output.Slot > 0 && !output.Reference ) return true;
 		if ( !output.Reference ) return false;
 		if ( Kind == SWLink.Wire ) return source is SWMemory || source is SWGraphics || output.Kind == SWLink.Wire;
 		if ( Kind == SWLink.Vector && output.Kind == SWLink.Angle ) return true;
@@ -109,6 +111,7 @@ public sealed class SWPorts
 	CameraFeed _oldFeed;
 	CameraFeed _feed;
 
+	public bool Releasing => _releasing;
 	float Setting( float current, float next )
 	{
 		if ( _releasing ) return _written && current == _applied ? _before : current;
@@ -152,15 +155,20 @@ public sealed class SWPorts
 
 	public bool Number( string name ) => Link( name, SWLink.Number );
 	public bool Pulse( string name ) => Number( name ) && _pressed;
-	public bool Link( string name, SWLink kind )
+	public bool Link( string name, SWLink kind, bool beaconInput = false )
 	{
 		if ( _input != null ) return _input.Name == name && _input.Kind == kind;
-		Add( Inputs, name ).Kind = kind;
+		var pin = Add( Inputs, name );
+		pin.Kind = kind;
+		pin.BeaconInput = beaconInput;
 		return false;
 	}
-	public void Output( string name, SWOutput port )
+	public void Output( string name, SWOutput port, int slot = 0 )
 	{
-		if ( _input == null ) Add( Outputs, name ).Port = port;
+		if ( _input != null ) return;
+		var pin = Add( Outputs, name );
+		pin.Port = port;
+		pin.Slot = slot;
 	}
 	public void Reference( string name, SWLink kind = SWLink.Number, int slot = 0 )
 	{
@@ -187,6 +195,14 @@ public sealed class SWPorts
 		var device = chip as SWDevice;
 		if ( device != null ) return device.Pins();
 		return Native( chip, new SWPorts() );
+	}
+
+	// Use the same absolute settings and disconnect behavior before and
+	// after the Wire Wheel tool adds a controller to a Sandbox wheel.
+	public void WheelSettings( WheelEntity wheel )
+	{
+		if ( Number( "Speed" ) && Changed && wheel.IsValid() ) wheel.Speed = Setting( wheel.Speed, SWMath.Limit( Value, 0f, 1f ) );
+		if ( Number( "Torque" ) && Changed && wheel.IsValid() ) wheel.Power = Setting( wheel.Power, SWMath.Limit( Value, 0f, 1f ) );
 	}
 
 	static SWPorts Native( Component chip, SWPorts p )
@@ -256,8 +272,7 @@ public sealed class SWPorts
 		}
 		else if ( wheel != null )
 		{
-			if ( p.Number( "Speed" ) && p.Changed ) wheel.Speed = p.Setting( wheel.Speed, SWMath.Limit( p.Value, 0f, 1f ) );
-			if ( p.Number( "Torque" ) && p.Changed ) wheel.Power = p.Setting( wheel.Power, SWMath.Limit( p.Value, 0f, 1f ) );
+			p.WheelSettings( wheel );
 			if ( p.Number( "Forward" ) ) wheel.ForwardSignal( p.Value );
 			if ( p.Number( "Reverse" ) ) wheel.ReverseSignal( p.Value );
 			if ( p.Number( "Brake" ) ) wheel.BrakeSignal( p.Value > 0f );

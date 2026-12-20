@@ -154,11 +154,12 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		_ghost.Draw( start, start, _corners, _positions, new Color( 0.1f, 0.92f, 0.74f ), 0.32f );
 	}
 
-	bool CanLink => this is SWPlaceEyepod || this is SWPlacePod || this is SWPlaceTextentry || this is SWPlaceCam ||
+	bool CanLink => this is SWPlaceWaypoint || this is SWPlaceBeacon || this is SWPlaceEyepod || this is SWPlacePod || this is SWPlaceTextentry || this is SWPlaceCam ||
 		this is SWPlaceEgpHud || this is SWPlaceHoloemitter || this is SWPlaceHudindicator || this is SWPlaceRtScreen ||
 		this is SWPlaceBuoyancy || this is SWPlaceClutch || this is SWPlaceDetonator || this is SWPlaceExitPoint ||
 		this is SWPlaceFreezer || this is SWPlaceVehicle || this is SWPlaceMarkerList || this is SWPlaceDamageDetector || this is SWPlaceEmarker;
 	SWDevice _linking;
+	SWWaypoint _previousWaypoint;
 	GameObject _pairStart;
 
 	bool AllowedLink( GameObject obj )
@@ -205,7 +206,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			LinkRequest(existing,null,null,true);
 			return true;
 		}
-		if ( !Input.Pressed("attack2") ) return false;
+		if ( !Input.Pressed("attack2") && !(_linking is SWWaypoint && Input.Pressed("attack1")) ) return false;
 		if ( !_linking.IsValid() )
 		{
 			if ( !existing.IsValid() ) return false;
@@ -262,7 +263,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		_linking = this is SWPlaceClutch ? existing : null;
 		_pairStart = null;
 		bool world = hit.IsWorld || !obj.GetComponentInParent<Rigidbody>().IsValid();
-		PlaceRequest( obj, hit.LocalTransform, (Angle + 360) % 360, Attach && (!world || MountToWorld), force, Settings() );
+		PlaceRequest( obj, hit.LocalTransform, (Angle + 360) % 360, Attach && (!world || MountToWorld), force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink );
 		ShootEffects( hit );
 	}
 
@@ -286,7 +287,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	static Transform SeatModel( Transform tx, int id, Vector3 center, Vector3 size )
 	{
-		if ( id >= 400 && id <= 410 )
+		if ( id >= 400 && id <= 406 )
 			tx.Position -= tx.Rotation.Up * (center.z - size.z*0.5f);
 		return tx;
 	}
@@ -300,7 +301,6 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			ApplyConfiguration( existing, settings );
 			if ( previous != existing.BodyId ) existing.CustomModel = "";
 			existing.RefreshBody();
-			if ( existing is SWWheel oldWheel && oldWheel.Axle.IsValid() ) oldWheel.Mount(oldWheel.Axle.Body);
 			return existing.GameObject;
 		}
 
@@ -314,15 +314,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			if ( !IsWorldObject( support ) ) device.Support = support;
 			ApplyConfiguration( device, settings );
 			device.RefreshBody();
-			if ( device.BodyId >= 400 && device.BodyId <= 410 )
+			if ( device.BodyId >= 400 && device.BodyId <= 406 )
 			{
 				var box = device.GetComponent<BoxCollider>(true);
 				obj.WorldTransform = SeatModel( tx, device.BodyId, box.Center, box.Scale );
-			}
-			if ( device is SWWheel wheel )
-			{
-				if ( attach ) wheel.Mount( support );
-				return obj;
 			}
 		}
 		if ( attach )
@@ -349,7 +344,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings )
+	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings, bool autoLink )
 	{
 		// Paired controllers require validation of both attachment points.
 		if ( this is SWPlaceHydraulic || this is SWPlaceMotor ) return;
@@ -369,6 +364,12 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		else
 		{
 			if ( !spawn.Publish( obj ) ) return;
+			if ( this is SWPlaceWaypoint )
+			{
+				if ( autoLink && _previousWaypoint.IsValid() && AllowedLink(_previousWaypoint.GameObject) && _previousWaypoint.ToggleLink(obj) )
+					_previousWaypoint.GameObject.Network.Refresh();
+				_previousWaypoint = obj.GetComponent<SWWaypoint>();
+			}
 			Track( obj );
 			if ( this is SWPlaceClutch ) SelectClutch(obj);
 			AddUndoObject( obj, Name );

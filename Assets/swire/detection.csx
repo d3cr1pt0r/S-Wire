@@ -2,10 +2,10 @@
 public sealed class SWMarker : SWVectorSource
 {
 	public override string DeviceName => "Entity Marker";
-	public SWRanger Ranger { get; set; }
+	public SWDevice Ranger { get; set; }
 	public SWOutput Valid { get; set; } = new SWOutput();
 
-	public override GameObject Marked => Ranger.IsValid() ? Ranger.HitObject : LinkedOrSupport;
+	public override GameObject Marked => Ranger.IsValid() ? Ranger.TraceEntity : LinkedOrSupport;
 	public override Vector3 Calculate( float dt )
 	{
 		var obj = Marked;
@@ -22,7 +22,7 @@ public sealed class SWMarker : SWVectorSource
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Link( "Ranger", SWLink.Ranger ) ) Ranger = p.Source as SWRanger;
+		if ( p.Link( "Ranger", SWLink.Ranger ) ) Ranger = p.Source as SWDevice;
 		p.Output( "Valid", Valid );
 		p.Reference( "Entity", SWLink.Entity );
 		p.Reference( "Position" );
@@ -65,15 +65,14 @@ public sealed class SWMarkerList : SWVectorSource
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Index" ) ) Index = p.Value;
-		if ( p.Pulse( "Add" ) ) Add();
-		if ( p.Pulse( "Remove" ) ) Remove();
-		if ( p.Pulse( "Clear" ) ) Clear();
-		if ( p.Link( "Source", SWLink.Entity ) ) Source = p.Source as SWDevice;
+		if ( p.Number( "Add Entity" ) && p.Changed && p.Value != 0f ) Add();
+		if ( p.Number( "Remove Entity" ) && p.Changed && p.Value != 0f ) Items.Remove( Resolve( Source ) );
+		if ( p.Number( "Clear Entities" ) && p.Changed ) Clear();
+		if ( p.Link( "Entity", SWLink.Entity ) ) Source = p.Source as SWDevice;
 		p.Output( "Nr", Count );
 		p.Reference( "Entities", SWLink.EntityList );
 		if ( p.Registering )
 			for ( int i = 1; i <= 10; i++ ) p.Reference( "Entity" + i, SWLink.Entity, i );
-		p.Output( "Count", Count );
 		p.Reference( "Entity", SWLink.Entity );
 		p.Reference( "Position" );
 	}
@@ -91,17 +90,18 @@ public sealed class SWFinder : SWVectorSource
 	protected override Vector3 BeamOrigin => WorldTransform.PointToWorld( ConeOrigin );
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public SWFindShape Shape { get; set; }
-	[Property, ClientEditable] public float Radius { get; set; } = 512f;
-	[Property, ClientEditable] public float MinRange { get; set; }
+	[Property, ClientEditable] public float Radius { get; set; } = 1000f;
+	[Property, ClientEditable] public float MinRange { get; set; } = 1f;
 	[Property, ClientEditable] public float ConeDegrees { get; set; } = 45f;
 	[Property, ClientEditable] public Vector3 Dimensions { get; set; } = new Vector3( 256f, 256f, 256f );
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable, Range( 1, 10 )] public int MaxTargets { get; set; } = 1;
-	[Property, ClientEditable, Range( 0, 128 )] public int MaxCandidates { get; set; }
-	[Property, ClientEditable, Range( 0.1f, 5f )] public float ScanInterval { get; set; } = 0.15f;
+	[Property, ClientEditable, Range( 0, 30 ), Title( "Alternate targets" ), Description( "Extra nearby targets available for cycling. Set to 0 for all within the scan limit." )] public int MaxCandidates { get; set; } = 1;
+	[Property, ClientEditable, Range( 0.1f, 5f )] public float ScanInterval { get; set; } = 1f;
 	[Property, ClientEditable] public bool Players { get; set; }
-	[Property, ClientEditable] public bool NPCs { get; set; }
-	[Property, ClientEditable] public bool Props { get; set; } = true;
+	[Property, ClientEditable] public bool NPCs { get; set; } = true;
+	[Property, ClientEditable, Title( "RPG rockets" )] public bool Rockets { get; set; }
+	[Property, ClientEditable] public bool Props { get; set; }
 	[Property, ClientEditable] public bool Vehicles { get; set; }
 	[Property, ClientEditable] public bool Locators { get; set; }
 	[Property, ClientEditable] public bool Hoverballs { get; set; }
@@ -118,8 +118,8 @@ public sealed class SWFinder : SWVectorSource
 	[Property, ClientEditable] public bool CaseSensitive { get; set; }
 	[Property, ClientEditable] public bool CheckPlayerColor { get; set; }
 	[Property, ClientEditable] public Color PlayerColor { get; set; } = Color.White;
-	[Property, ClientEditable] public bool ExcludePlayerColor { get; set; }
-	[Property, ClientEditable] public bool HighlightTargets { get; set; }
+	[Property, ClientEditable] public bool ExcludePlayerColor { get; set; } = true;
+	[Property, ClientEditable] public bool HighlightTargets { get; set; } = true;
 
 	public float Hold { get; set; }
 	public SWDevice Ignore { get; set; }
@@ -193,7 +193,9 @@ public sealed class SWFinder : SWVectorSource
 		if ( npc.IsValid() ) return NPCs && Matches( obj.Name, NpcNames );
 		if ( obj.GetComponent<FourWheelVehicle>().IsValid() || obj.GetComponent<BaseChair>().IsValid() ) return Vehicles;
 		if ( obj.GetComponent<SWLocator>().IsValid() ) return Locators || WireDevices;
+		if ( obj.GetComponent<RpgProjectile>().IsValid() ) return Rockets;
 		if ( obj.GetComponent<HoverballEntity>().IsValid() ) return Hoverballs;
+		if ( obj.GetComponent<SWHover>().IsValid() ) return Hoverballs || WireDevices;
 		if ( obj.GetComponent<ThrusterEntity>().IsValid() ) return Thrusters;
 		if ( obj.GetComponent<SWThrust>().IsValid() ) return Thrusters || WireDevices;
 		if ( obj.GetComponent<SWDevice>().IsValid() ) return WireDevices;
@@ -247,12 +249,13 @@ public sealed class SWFinder : SWVectorSource
 		_ignoredItems = IgnoreList.IsValid() && IgnoreList.Active ? IgnoreList.Entities : null;
 		_half = Shape == SWFindShape.Box ? new Vector3( SWMath.Limit( Dimensions.x, 1f, 20000f ), SWMath.Limit( Dimensions.y, 1f, 20000f ), SWMath.Limit( Dimensions.z, 1f, 20000f ) ) * 0.5f : Vector3.One * radius;
 		_minDot = MathF.Cos( SWMath.Limit( ConeDegrees, 0f, 180f ) * MathF.PI / 180f );
-		_limit = MaxCandidates <= 0 ? 128 : Math.Clamp( MaxCandidates, Channels, 128 );
+		_limit = MaxCandidates <= 0 ? 128 : Channels + Math.Clamp( MaxCandidates, Channels, 30 );
 		_found.Clear();
 		_distances.Clear();
 		_seen.Clear();
 		// Characters need not have root rigidbodies or a collider in the query.
 		if ( Players ) foreach ( var player in Scene.GetAllComponents<Player>() ) Consider( player.GameObject );
+		if ( Rockets ) foreach ( var rocket in Scene.GetAllComponents<RpgProjectile>() ) Consider( rocket.GameObject );
 		if ( NPCs ) foreach ( var npc in Scene.GetAllComponents<BaseNpc>() ) Consider( npc.GameObject );
 		foreach ( var item in Scene.FindInPhysics( new BBox( center - _half, center + _half ) ) )
 			if ( item.IsValid() ) Consider( item.Root );
@@ -312,6 +315,7 @@ public sealed class SWFinder : SWVectorSource
 			for ( int i = Channels; i < _previous; i++ )
 			{
 				_selected[i] = null;
+				_held[i] = false;
 				_cycled[i] = false;
 				Send( _valid[i], 0f );
 				Highlights.Remove( i );
@@ -320,7 +324,7 @@ public sealed class SWFinder : SWVectorSource
 			_scan = 0f;
 		}
 		_scan -= dt;
-		if ( _scan <= 0f && (Hold <= 0f || !Marked.IsValid()) )
+		if ( _scan <= 0f && Hold <= 0f )
 		{
 			_scan = SWMath.Limit( ScanInterval, 0.1f, 5f );
 			Find( center, radius );
@@ -362,8 +366,8 @@ public sealed class SWFinder : SWVectorSource
 		base.DefinePorts( p );
 		if ( p.Number( "Hold" ) ) Hold = p.Value;
 		if ( p.Pulse( "Next" ) ) Next();
-		if ( p.Link( "Ignore", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
-		if ( p.Link( "IgnoreList", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
+		if ( p.Link( "Ignore Entity", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
+		if ( p.Link( "Ignore", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
 		if ( p.Link( "Origin", SWLink.Vector ) ) Origin = p.Source as SWVectorSource;
 		p.Output( "Count", Count );
 		p.Output( "Valid", Valid );
@@ -389,7 +393,7 @@ public sealed class SWFinder : SWVectorSource
 		{
 			string id = (i+1).ToString();
 			if ( _valid[i] == null ) _valid[i] = new SWOutput();
-			p.Output( id, _valid[i] );
+			p.Output( id, _valid[i], i+1 );
 			p.Reference( id + "_Ent", SWLink.Entity, i+1 );
 			p.Reference( id + "_Pos", SWLink.Vector, i+1 );
 			p.Indexed( id + "-NextTarget", i*2 );
@@ -550,12 +554,69 @@ public sealed class SWFriends : SWNumber
 {
 	public override string DeviceName => "Friends List";
 	[Property, ClientEditable, Description( "Enter player names separated by commas." )] public string Names { get; set; } = "";
-	[Property, ClientEditable] public bool IncludeFriends { get; set; } = true;
 	public float Index { get; set; } = 1f;
 	public SWOutput Connected { get; set; } = new SWOutput();
 
 	List<GameObject> _players = new List<GameObject>();
-	float _next;
+	float _next, _pulse;
+	SWOutput _checked = new SWOutput(), _total = new SWOutput();
+	public override List<GameObject> Entities => _players;
+	SWDevice _entity, _any, _all;
+	SWTextSource _steam;
+	GameObject _lastPlayer;
+	string _lastSteam;
+	float _id;
+	bool _checkId;
+	List<GameObject> _lastAny = new List<GameObject>();
+	List<GameObject> _lastAll = new List<GameObject>();
+
+	void Result( bool match )
+	{
+		_pulse = 0.1f;
+		Send( _checked, match ? 1f : -1f );
+	}
+	void CheckList( SWDevice source, List<GameObject> last, bool all )
+	{
+		var list = source.IsValid() && source.Active ? source.Entities : null;
+		if ( list == null ) { last.Clear(); return; }
+		bool changed = last.Count != list.Count;
+		for ( int i = 0; !changed && i < list.Count; i++ ) changed = last[i] != list[i];
+		if ( !changed ) return;
+		last.Clear();
+		int checkedCount = 0, matched = 0;
+		foreach ( var obj in list )
+		{
+			last.Add( obj );
+			if ( !obj.IsValid() ) continue;
+			var player = obj.GetComponentInParent<Player>();
+			if ( !player.IsValid() ) continue;
+			checkedCount++;
+			if ( _players.Contains( player.GameObject ) ) matched++;
+		}
+		if ( checkedCount > 0 ) Result( all ? matched == checkedCount : matched > 0 );
+	}
+	void CheckInputs( float dt )
+	{
+		_pulse -= dt;
+		if ( _pulse <= 0f && _checked.Value != 0f ) Send( _checked, 0f );
+		var obj = Resolve( _entity );
+		if ( obj != _lastPlayer )
+		{
+			_lastPlayer = obj;
+			var player = obj.IsValid() ? obj.GetComponentInParent<Player>() : null;
+			if ( player.IsValid() ) Result( _players.Contains( player.GameObject ) );
+		}
+		string steam = _steam.IsValid() && _steam.Active ? _steam.Text : "";
+		if ( _checkId || steam != _lastSteam && !string.IsNullOrEmpty(steam) )
+			foreach ( var player in Scene.GetAllComponents<Player>() )
+				if ( _checkId && EntityNumber( player.GameObject ) == _id ||
+					steam != _lastSteam && player.Network.Owner != null && player.Network.Owner.SteamId.ToString() == steam )
+					Result( _players.Contains( player.GameObject ) );
+		_checkId = false;
+		_lastSteam = steam;
+		CheckList( _any, _lastAny, false );
+		CheckList( _all, _lastAll, true );
+	}
 	public override GameObject Marked => Index >= 1f && Index < _players.Count + 1 ? _players[(int)Index - 1] : null;
 	public override float Evaluate( float dt )
 	{
@@ -564,16 +625,18 @@ public sealed class SWFriends : SWNumber
 		{
 			_next = 1f;
 			_players.Clear();
-			var names = SWText.Clip( Names, 512 ).ToLower().Split( ',' );
+			var names = new HashSet<string>();
+			foreach ( var entry in SWText.Clip( Names, 512 ).ToLower().Split( ',' ) )
+				if ( entry.Trim().Length > 0 ) names.Add( entry.Trim() );
+			Send( _total, names.Count );
 			foreach ( var player in Scene.GetAllComponents<Player>() )
 			{
 				var owner = player.Network.Owner;
 				if ( owner == null ) continue;
-				bool match = IncludeFriends && owner.FriendInfo.IsFriend;
-				foreach ( var name in names ) if ( name.Trim() == owner.Name.ToLower() ) match = true;
-				if ( match ) _players.Add( player.GameObject );
+				if ( names.Contains( owner.Name.ToLower() ) ) _players.Add( player.GameObject );
 			}
 		}
+		CheckInputs( dt );
 		Send( Connected, Marked.IsValid() ? 1f : 0f );
 		return _players.Count;
 	}
@@ -582,12 +645,29 @@ public sealed class SWFriends : SWNumber
 	{
 		base.ReleaseOutputs();
 		Send( Connected, 0f );
+		Send( _checked, 0f );
+		Send( _total, 0f );
+		_players.Clear();
+		_lastAny.Clear();
+		_lastAll.Clear();
+		_lastPlayer = null;
+		_lastSteam = null;
+		_next = 0f;
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Index" ) ) Index = p.Value;
+		if ( p.Link( "CheckEntity", SWLink.Entity ) ) { _entity = p.Source as SWDevice; _lastPlayer = null; }
+		if ( p.Link( "CheckSteamID", SWLink.Text ) ) { _steam = p.Source as SWTextSource; _lastSteam = null; }
+		if ( p.Number( "CheckEntityID" ) && p.Changed ) { _id = p.Value; _checkId = true; }
+		if ( p.Link( "Any", SWLink.EntityList ) ) { _any = p.Source as SWDevice; _lastAny.Clear(); }
+		if ( p.Link( "All", SWLink.EntityList ) ) { _all = p.Source as SWDevice; _lastAll.Clear(); }
+		p.Reference( "Friends", SWLink.EntityList );
+		p.Output( "AmountTotal", _total );
+		p.Output( "AmountConnected", Out );
+		p.Output( "Checked", _checked );
 		p.Output( "Connected", Connected );
 		p.Reference( "Player", SWLink.Entity );
 	}

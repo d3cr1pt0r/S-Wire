@@ -1,5 +1,7 @@
 # S&Wire parity review
 
+For the latest results and current port names see the [component comparison](ComponentParity.md). This earlier review records the baseline.
+
 **Awaiting review · 20 December 2026** · [Wiremod d2535e0](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce) · S&Wire working tree based on fdc0af2, including pending Graphics Screen and E2 work.
 
 This is the proposed scope for approval. Each tool name opens the upstream placement code. The adjacent link opens the entity logic. The S&Wire column summarizes [our current inventory](Coverage.md). The last column lists checks to run and differences to resolve. None of the rows has passed a full comparison yet.

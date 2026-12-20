@@ -2,7 +2,7 @@
 public class SWConnector : SWMemory
 {
 	[Property, ClientEditable] public int Channel { get; set; }
-	[Property, ClientEditable] public float JoinDistance { get; set; } = 28f;
+	[Property, ClientEditable] public float JoinDistance { get; set; } = 5f;
 	public virtual int Mode => 0;
 	public virtual bool Plug => false;
 	public SWConnector Peer { get; set; }
@@ -11,6 +11,9 @@ public class SWConnector : SWMemory
 	public float[] Input = new float[8];
 	public SWOutput[] Lines = new SWOutput[8];
 	public float Eject { get; set; }
+	public SWArray InputArray { get; set; }
+	List<float> _received = new List<float>();
+	public override List<float> NumericArray => _received;
 	float _scan;
 	bool _linked;
 	const float PullDistance = 4f;
@@ -146,6 +149,12 @@ public class SWConnector : SWMemory
 		bool paired = Peer.IsValid() && Peer.Active && (Mode == 1 || Peer.Peer == this) && Eject <= 0f;
 		if ( paired || _linked )
 			for ( int i = 0; i < Count; i++ ) Send( Lines[i], paired ? Peer.Input[i] : 0f );
+		_received.Clear();
+		if ( Mode == 0 && paired && Peer.InputArray.IsValid() && Peer.InputArray.Active )
+		{
+			var source = Peer.InputArray;
+			for ( int i=1; i<=source.CountUsed; i++ ) _received.Add( source.Read(i) );
+		}
 		_linked = paired;
 		Send( Connected, paired ? 1f : 0f );
 		return paired ? 1f : 0f;
@@ -154,6 +163,7 @@ public class SWConnector : SWMemory
 	protected override void ReleaseOutputs()
 	{
 		Unpair();
+		_received.Clear();
 		Send( Connected, 0f );
 		for ( int i = 0; i < Count; i++ ) Send( Lines[i], 0f );
 		base.ReleaseOutputs();
@@ -179,6 +189,11 @@ public class SWConnector : SWMemory
 				}
 				Unpair();
 			}
+		}
+		if ( Mode == 0 )
+		{
+			if ( p.Link( "In", SWLink.Array ) ) InputArray = p.Source as SWArray;
+			p.Reference( "Out", SWLink.Array, 1 );
 		}
 		if ( Mode == 2 )
 		{
@@ -207,7 +222,7 @@ public sealed class SWPlug : SWConnector
 public sealed class SWSocketDevice : SWConnector
 {
 	public override string DeviceName => "Socket";
-	[Property, ClientEditable] public float BreakForce { get; set; }
+	[Property, ClientEditable] public float BreakForce { get; set; } = 5000f;
 }
 
 [Icon( "memory" ), Title( "Wire Two-way Radio" )]
@@ -231,8 +246,8 @@ public sealed class SWDataPlug : SWConnector
 public sealed class SWDataSocket : SWConnector
 {
 	public override string DeviceName => "Data Socket";
-	[Property, ClientEditable] public bool WeldOnPlug { get; set; }
-	[Property, ClientEditable] public float WeldStrength { get; set; }
+	[Property, ClientEditable] public bool WeldOnPlug { get; set; } = true;
+	[Property, ClientEditable] public float WeldStrength { get; set; } = 5000f;
 
 	public override int Mode => 2;
 }
