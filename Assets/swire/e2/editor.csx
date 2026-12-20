@@ -11,7 +11,7 @@ public sealed class SW2Entry : Sandbox.UI.TextEntry
 	public SW2Editor Owner;
 	protected override void OnEscape( Sandbox.UI.PanelEvent e )
 	{
-		if ( Owner == null || !Owner.Visible ) { base.OnEscape(e); return; }
+		if ( Owner == null || !Owner.Visible || SpawnMenuHost.IsOpen ) { base.OnEscape(e); return; }
 		e.StopPropagation();
 		Owner.Escape();
 	}
@@ -84,7 +84,7 @@ public sealed class SW2Editor : SW2Documents
 	}
 	void Focus( SW2Entry field )
 	{
-		if ( !Transient && field.IsValid() ) field.Focus();
+		if ( !Transient && !SpawnMenuHost.IsOpen && field.IsValid() ) field.Focus();
 	}
 	public void Open( SWPlaceExpression2 tool )
 	{
@@ -110,6 +110,10 @@ public sealed class SW2Editor : SW2Documents
 		var host = screen.GetPanel();
 		host.StyleSheet.AddInline( Sheet, "swire/e2/editor" );
 		_root = Row(host,"sw2");
+		// Clicks on non-editable children fall back to this panel. Escape can
+		// still close the editor after a toolbar click without a global shortcut.
+		_root.AcceptsFocus = true;
+		_root.FocusOnClick = true;
 		var bar = Row(_root,"bar");
 		Label(bar,"E2","logo");
 		_target = Label(bar,"Expression 2","expand heading");
@@ -188,6 +192,7 @@ public sealed class SW2Editor : SW2Documents
 	{
 		foreach ( var entry in new SW2Entry[] { Code,_find,_replace,_name,_query } )
 			if ( entry.IsValid() ) entry.Blur();
+		if ( _root.IsValid() ) _root.Blur();
 		if ( _window.IsValid() ) _window.Destroy();
 		_window = null;
 		if ( _tool.IsValid() ) _tool.Closed();
@@ -218,7 +223,7 @@ public sealed class SW2Editor : SW2Documents
 		foreach ( var tab in Tabs )
 		{
 			if ( tab.Target != chip || tab.Revision != revision ) continue;
-			Switch(tab);
+			Switch(tab, false);
 			Message(tab.Code == source ? "Connected" : "Resumed your local edits");
 			return;
 		}
@@ -226,7 +231,7 @@ public sealed class SW2Editor : SW2Documents
 		if ( doc == null ) { Message(Notice); return; }
 		doc.Target = chip;
 		doc.Revision = revision;
-		Switch(doc);
+		Switch(doc, false);
 		Message("Editing a live chip   ·   Upload to apply changes");
 	}
 	public void Uploaded( SW2Chip chip, int revision )
@@ -318,7 +323,8 @@ public sealed class SW2Editor : SW2Documents
 		if ( doc == null ) { Message(Notice); return; }
 		Switch(doc);
 	}
-	void Switch( SW2Document doc )
+	// A delayed reply from the host must not pull focus back from another UI.
+	void Switch( SW2Document doc, bool focus = true )
 	{
 		if ( _completing ) Browse(0);
 		Active = doc;
@@ -332,7 +338,7 @@ public sealed class SW2Editor : SW2Documents
 		Code.ScrollOffset = Vector2.Zero;
 		_inspector.Text = doc.Target.IsValid() ? "Connecting…" : "Right-click a chip to inspect its ports, state and output.";
 		TabBar();
-		Focus(Code);
+		if ( focus ) Focus(Code);
 		Validate();
 		_backup = 1;
 	}
@@ -352,8 +358,8 @@ public sealed class SW2Editor : SW2Documents
 	public void Tick( float dt )
 	{
 		if ( !Visible ) return;
-		// Toolbar and background clicks can leave no text entry focused.
-		if ( Input.EscapePressed ) { Escape(); return; }
+		if ( Input.EscapePressed && !SpawnMenuHost.IsOpen && (_root.HasFocus || Code.HasFocus ||
+			_name.HasFocus || _find.HasFocus || _replace.HasFocus || _query.HasFocus) ) { Escape(); return; }
 		Sync();
 		if ( _expiry > 0 && (_expiry -= dt) <= 0 ) _confirm = "";
 		if ( _validate > 0 && (_validate -= dt) <= 0 ) Validate();
@@ -533,7 +539,7 @@ public sealed class SW2Editor : SW2Documents
 	}
 	public void Escape()
 	{
-		if ( !Visible ) return;
+		if ( !Visible || SpawnMenuHost.IsOpen ) return;
 		Input.EscapePressed = false;
 		if ( _completing ) Browse(0);
 		else if ( !_search.HasClass("hidden") ) { _search.AddClass("hidden"); Focus(Code); }
@@ -541,7 +547,7 @@ public sealed class SW2Editor : SW2Documents
 	}
 	public bool Shortcut( SW2Entry field, string button, bool ctrl )
 	{
-		if ( !Visible ) return false;
+		if ( !Visible || SpawnMenuHost.IsOpen || field.Owner != this ) return false;
 		button = button.ToLower();
 		if ( button == "escape" ) Escape();
 		else if ( ctrl && button == "s" ) FileAction("Save");

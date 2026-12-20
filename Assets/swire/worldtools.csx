@@ -42,9 +42,14 @@ public sealed class SWBalloon : SWNumber
 			if ( (int)BalloonType == 1 ) type = "heart";
 			if ( (int)BalloonType == 2 ) type = "star";
 			float length = SWMath.Limit( Length, 20f, 1024f );
-			Balloon = Sandbox.GameObject.Clone( "entities/balloon/" + type + ".prefab" );
-			if ( !Balloon.IsValid() ) { _request = false; return 0f; }
-			Balloon.WorldPosition = WorldPosition + WorldRotation.Up * length;
+			_request = false;
+			string path = "entities/balloon/" + type + ".prefab";
+			var pos = WorldPosition + WorldRotation.Up * length;
+			var spawn = SWSpawn.Begin( Scene, SpawnOwner(), path, new Transform( pos, Rotation.Identity ) );
+			if ( spawn == null ) return 0f;
+			Balloon = Sandbox.GameObject.Clone( path );
+			if ( !Balloon.IsValid() ) return 0f;
+			Balloon.WorldPosition = pos;
 			_entity = Balloon.GetComponent<BalloonEntity>();
 			_lift = _entity.LiftReferenceMass;
 			if ( Weld )
@@ -67,7 +72,8 @@ public sealed class SWBalloon : SWNumber
 				line.Width = 0.3f;
 				line.Color = Color.White;
 			}
-			SpawnOwned( Balloon );
+			Balloon.Tags.Add( "removable" );
+			if ( !spawn.Publish( Balloon ) ) { Balloon = null; return 0f; }
 		}
 		_request = false;
 		if ( Balloon.IsValid() )
@@ -162,9 +168,9 @@ public sealed class SWSpawner : SWNumber
 			box.Scale = source.Model.Bounds.Size;
 			obj.AddComponent<Rigidbody>();
 		}
-		SpawnOwned( obj );
-		_copies.Add( obj );
 		_wait = SWMath.Limit( Cooldown, 0.25f, 60f );
+		obj.Tags.Add( "removable" );
+		if ( SWSpawn.PublishGenerated( obj, SpawnOwner(), source.Model.ResourcePath ) ) _copies.Add( obj );
 		return _copies.Count;
 	}
 	protected override void ReleaseOutputs()
@@ -329,12 +335,7 @@ public sealed class SWPainter : SWNumber
 		_paint = false;
 		var hit = TraceUp( Length );
 		if ( !hit.GameObject.IsValid() || (!ToolMode.IsWorldObject( hit.GameObject ) && !CanChange( hit.GameObject )) ) return _marks.Count;
-		if ( _marks.Count >= 32 )
-		{
-			if ( _marks[0].IsValid() ) _marks[0].Destroy();
-			_marks.RemoveAt( 0 );
-		}
-		var obj = new GameObject( true, "Wire stamp" );
+		var obj = new GameObject( false, "Wire stamp" );
 		obj.WorldPosition = hit.EndPosition + hit.Normal * 0.08f;
 		obj.WorldRotation = Rotation.LookAt( hit.Normal );
 		obj.WorldScale = new Vector3( 0.002f, 1f, 1f ) * (SWMath.Limit( Size, 0.5f, 32f ) / 50f);
@@ -349,7 +350,13 @@ public sealed class SWPainter : SWNumber
 			label.Text = SWText.Clip( Decal.Text, 10 );
 			label.Scale = 0.08f;
 		}
-		SpawnOwned( obj );
+		obj.Tags.Add( "removable" );
+		if ( !SWSpawn.PublishGenerated( obj, SpawnOwner(), "models/dev/box.vmdl" ) ) return _marks.Count;
+		if ( _marks.Count >= 32 )
+		{
+			if ( _marks[0].IsValid() ) _marks[0].Destroy();
+			_marks.RemoveAt( 0 );
+		}
 		_marks.Add( obj );
 		return _marks.Count;
 	}

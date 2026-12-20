@@ -1,3 +1,14 @@
+// Prefer source over cached editor prefabs. Workshop only ships compiled ones.
+GameObject SWTestPrefab( string path )
+{
+	var text = FileSystem.Mounted.ReadAllText( path );
+	if ( text == null ) return GameObject.Clone( path );
+	var source = Json.ParseToJsonObject( text );
+	var obj = new GameObject();
+	obj.Deserialize( source["RootObject"].AsObject() );
+	return obj;
+}
+
 void SWCheckPorts( SWChecks t, List<SWPin> pins, string path, bool output )
 {
 	var names = new HashSet<string>();
@@ -27,6 +38,9 @@ void SWTestCatalog( SWChecks t )
 				var mode = gun.GetCurrentMode() as SWPlacement;
 				t.Check( mode != null && mode.AssetPath == path, path + " placement mode" );
 				t.Check( mode != null && !string.IsNullOrWhiteSpace( mode.Description ), path + " tool instructions" );
+				var spawn = SWSpawn.Begin( scene, Connection.Local, path, Transform.Zero );
+				t.Check( spawn != null && spawn.IsReady && spawn.Data == path && spawn.Prefab.GetComponent<Rigidbody>( true ).IsValid(),
+					path + " is inspectable by Sandbox spawn listeners" );
 				var go = mode == null ? null : mode.CloneDevice();
 				t.Check( go != null, path + " clone" );
 				if ( go == null ) continue;

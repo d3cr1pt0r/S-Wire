@@ -19,6 +19,7 @@ public enum SWStage { Input, Source, Output }
 [Title( "Wiring Tool" ), Group( "Wire" ), Icon( "cable" )]
 public sealed class SWWiringTool : ToolMode
 {
+	[Property, Title( "Scroll to cycle ports" )] public bool ScrollPorts { get; set; } = true;
 	[Property, Title( "Cable color" )] public Color Tint { get; set; } = new Color( 0.1f, 0.65f, 1f );
 	[Property, Range( 0.1f, 3f ), Title( "Cable width" )] public float Width { get; set; } = 0.45f;
 	public SWStage Stage { get; private set; }
@@ -47,7 +48,7 @@ public sealed class SWWiringTool : ToolMode
 	public override string Description => _info;
 	protected override string ToolgunScreenText => _screen;
 	public override string PrimaryAction => Stage == SWStage.Input ? "Select input" : (Stage == SWStage.Source ? "Choose source" : "Connect output");
-	public override string SecondaryAction => Stage == SWStage.Source ? "Add bend" : "Next port or scroll";
+	public override string SecondaryAction => Stage == SWStage.Source ? "Add bend" : ScrollPorts ? "Next port or scroll" : "Next port";
 	public override string ReloadAction => Stage == SWStage.Input && _selected.Count == 0 ? "Unlink" : "Cancel";
 	public override string MenuAction => Stage == SWStage.Source && BendCount > 0 ? "Undo bend" : null;
 
@@ -302,9 +303,11 @@ public sealed class SWWiringTool : ToolMode
 		_hud.Update( Scene.Camera, Stage, _inputs, _index, _outputs, output, _selected );
 	}
 
+	[Property, Title( "Shift + F switches tools" )] public bool QuickSwitch { get; set; } = true;
 	public override void OnControl()
 	{
-		if ( Input.Down("run") && Input.Pressed("Flashlight") )
+		if ( SpawnMenuHost.IsOpen ) return;
+		if ( QuickSwitch && Input.Down("run") && Input.Pressed("Flashlight") )
 		{
 			Input.Clear("Flashlight");
 			GetComponent<Toolgun>().SetToolMode("SWDebugger");
@@ -334,7 +337,7 @@ public sealed class SWWiringTool : ToolMode
 			return;
 		}
 		float wheel = Input.MouseWheel.y;
-		if ( wheel != 0f && (Stage == SWStage.Output || (Stage == SWStage.Input && Receiver != null)) )
+		if ( ScrollPorts && wheel != 0f && (Stage == SWStage.Output || (Stage == SWStage.Input && Receiver != null)) )
 		{
 			Cycle( wheel < 0f ? 1 : -1 );
 			Sandbox.Inventory.ConsumeMouseWheel();

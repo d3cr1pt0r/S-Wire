@@ -398,8 +398,15 @@ public sealed class SWFinder : SWVectorSource
 }
 
 [Icon( "memory" ), Title( "Wire Damage Detector" )]
-public sealed class SWDamage : SWTextSource, Component.IDamageable.IEvents
+public sealed class SWDamage : SWTextSource
 {
+	protected override Component CreateAdapter()
+	{
+		var adapter = GameObject.AddComponent<SWDamageAdapter>( false );
+		adapter.Device = this;
+		return adapter;
+	}
+
 	public override string DeviceName => "Damage Detector";
 	public float On { get; set; } = 1f;
 	public SWDevice Entity { get; set; }

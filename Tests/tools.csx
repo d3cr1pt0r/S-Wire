@@ -31,6 +31,28 @@ bool SWPortVisible( ScreenPanel screen, string text, string rowState )
 	return false;
 }
 
+public sealed class SWTestSpawnListener : Component, Global.ISpawnEvents
+{
+	public bool Deny;
+	public int Before;
+	public int After;
+	public GameObject Created;
+	public GameObject Prefab;
+	public Connection Owner;
+	public void OnSpawn( Global.ISpawnEvents.SpawnData e )
+	{
+		Before++;
+		Prefab = e.Spawner.Prefab;
+		Owner = e.Player;
+		if ( Deny ) e.Cancelled = true;
+	}
+	public void OnPostSpawn( Global.ISpawnEvents.PostSpawnData e )
+	{
+		After++;
+		Created = e.Objects.First();
+	}
+}
+
 void CheckTools( SWChecks t )
 {
 	var scene = new Scene();
@@ -139,6 +161,15 @@ void CheckTools( SWChecks t )
 
 			gun.SetToolMode( "SWPlaceGate" );
 			t.Check( !SWPortVisible( hud, "Outputs", "" ), "hide port list on switch" );
+			var listener = new GameObject().AddComponent<SWTestSpawnListener>();
+			listener.Deny = true;
+			gun.SetToolMode( "SWPlaceLight" );
+			SWPress( gun.GetMode<SWPlaceLight>(), "attack1" );
+			t.Check( listener.Before == 1 && listener.After == 0 && listener.Owner == Connection.Local &&
+				listener.Prefab.GetComponent<PointLightEntity>( true ).IsValid() &&
+				!scene.GetAllComponents<PointLightEntity>().Any(), "spawn listener can block a native light before placement" );
+			listener.Deny = false;
+			gun.SetToolMode( "SWPlaceGate" );
 			var placer = gun.GetMode<SWPlaceGate>();
 			placer.Operation = SWBinaryOp.Multiply;
 			SWPress( placer, "reload" );
@@ -154,6 +185,7 @@ void CheckTools( SWChecks t )
 			SWPress( placer, "attack1" );
 			t.Check( placed.Operation == SWBinaryOp.Divide && scene.GetAllComponents<SWGate>().Count() == 2, "update in place" );
 
+			t.Check( listener.Before == 2 && listener.After == 1 && listener.Created == placed.GameObject, "one spawn event pair for new gate and none for update" );
 			var keep = SWCable.Connect(value,"Out",placed,"A");
 			placer.Housing = 25;
 			Input.SetAction("run",true);
@@ -163,7 +195,14 @@ void CheckTools( SWChecks t )
 			t.Check(!scene.GetAllComponents<ScreenPanel>().Any(x=>x.GameObject.Name=="Wire models"),"no model overlay");
 			gun.SetToolMode("SWWiringTool");
 			Input.SetAction("run",true);
-			try { SWPress(tool,"Flashlight"); }
+			tool.QuickSwitch = false;
+			try
+			{
+				SWPress(tool,"Flashlight");
+				t.Check( gun.GetCurrentMode() == tool, "opt out of Shift + F" );
+				tool.QuickSwitch = true;
+				SWPress(tool,"Flashlight");
+			}
 			finally { Input.SetAction("run",false); }
 			var debug = gun.GetMode<SWDebugger>();
 			t.Check(gun.GetCurrentMode()==debug,"wiring shortcut switches to debugger");
@@ -192,7 +231,7 @@ void CheckTools( SWChecks t )
 			var button = GameObject.Clone( "swire/controls/dynamic_button.prefab" ).GetComponent<SWDynamicButton>();
 			button.WorldPosition = aim.Position + aim.Forward * 35f - button.GetComponent<BoxCollider>().Center;
 			var press = new Component.IPressable.Event( player, null );
-			var interactive = button as Component.IPressable;
+			var interactive = button.GetComponent<SWInteractiveAdapter>() as Component.IPressable;
 			t.Check( interactive.Press( press ) && button.Held, "use button through player eye ray" );
 			interactive.Release( press );
 			t.Check( !button.Held, "release through pressable interface" );
@@ -206,7 +245,7 @@ void CheckTools( SWChecks t )
 			var entry = new GameObject().AddComponent<SWTextEntry>();
 			entry.WorldPosition = button.WorldPosition;
 			var inbox = new GameObject().AddComponent<SWTextReceiver>();
-			t.Check( entry.Press( press ), "use opens text entry" );
+			t.Check( entry.GetComponent<SWTypingAdapter>().Press( press ), "use opens text entry" );
 			var window = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire text field" );
 			if ( window.IsValid() )
 			{

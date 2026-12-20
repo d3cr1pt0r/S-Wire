@@ -1,21 +1,3 @@
-// Only prevent entry into vacant seats. Never trap an occupant or enable a seat
-// which another device had already disabled.
-public sealed class SWSeatLock
-{
-	BaseChair _locked;
-	public void Update( BaseChair chair, bool requested )
-	{
-		if ( _locked.IsValid() && (!requested || chair != _locked) )
-		{
-			_locked.Enabled = true;
-			_locked = null;
-		}
-		if ( !requested || !chair.IsValid() || !chair.Enabled || chair.IsOccupied ) return;
-		_locked = chair;
-		chair.Enabled = false;
-	}
-}
-
 public class SWSeatControl : SWNumber
 {
 	public SWDevice Seat { get; set; }
@@ -57,7 +39,7 @@ public sealed class SWPod : SWSeatControl
 	public SWOutput Yaw { get; set; } = new SWOutput();
 	public SWOutput Speed { get; set; } = new SWOutput();
 
-	SWSeatLock _lock = new SWSeatLock();
+	SWRestriction _lock;
 	public float Lock { get; set; }
 	bool _eject;
 	string[] _actions = new string[] { "jump", "run", "duck", "attack1", "attack2", "reload", "use", "flashlight" };
@@ -80,7 +62,7 @@ public sealed class SWPod : SWSeatControl
 			driver = null;
 		}
 		_eject = false;
-		_lock.Update( chair, Lock > 0f );
+		_lock = SWRestriction.Update( _lock, Lock > 0f ? chair : null, SWRestrictionKind.Seat );
 		bool active = driver.IsValid();
 		var owner = active ? driver.Network.Owner : null;
 		var move = active ? chair.WorldRotation.Inverse * driver.WishVelocity : Vector3.Zero;
@@ -117,7 +99,7 @@ public sealed class SWPod : SWSeatControl
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
-		_lock.Update( null, false );
+		_lock = SWRestriction.Update( _lock, null, SWRestrictionKind.Seat );
 		_eject = false;
 		_hit = null;
 		_aim = _direction = Vector3.Zero;
@@ -280,7 +262,7 @@ public sealed class SWExit : SWSeatControl
 public sealed class SWVehicle : SWNumber
 {
 	public override string DeviceName => "Vehicle Controller";
-	SWSeatLock _lock = new SWSeatLock();
+	SWRestriction _lock;
 	public float Lock { get; set; }
 	public float Engine { get; set; }
 	public float Throttle { get; set; }
@@ -323,7 +305,7 @@ public sealed class SWVehicle : SWNumber
 	{
 		var obj = Marked;
 		var car = CanChange( obj ) ? obj.GetComponentInParent<FourWheelVehicle>() : null;
-		_lock.Update( car.IsValid() && CanChange( car.GameObject ) ? car.Seat : null, Lock > 0f );
+		_lock = SWRestriction.Update( _lock, Lock > 0f && car.IsValid() && CanChange( car.GameObject ) ? car.Seat : null, SWRestrictionKind.Seat );
 		if ( !car.IsValid() ) { Send( Speed, 0f ); Send( Gear, 0f ); return 0f; }
 		if ( Engine > 0f && CanChange( car.GameObject ) ) Drive( car );
 		Send( Speed, car.Speed );
@@ -334,7 +316,7 @@ public sealed class SWVehicle : SWNumber
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
-		_lock.Update( null, false );
+		_lock = SWRestriction.Update( _lock, null, SWRestrictionKind.Seat );
 		Send( Speed, 0f );
 		Send( Gear, 0f );
 	}

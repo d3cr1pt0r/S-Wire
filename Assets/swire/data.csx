@@ -132,8 +132,15 @@ public class SWDataPort : SWMemoryEndpoint
 }
 
 [Icon( "alt_route" ), Title( "Wire Relay" )]
-public sealed class SWRelay : SWDevice, IPlayerControllable
+public sealed class SWRelay : SWDevice
 {
+	protected override Component CreateAdapter()
+	{
+		var adapter = GameObject.AddComponent<SWRelayAdapter>( false );
+		adapter.Device = this;
+		return adapter;
+	}
+
 	public override string DeviceName => "Relay";
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public int Poles { get; set; } = 2;

@@ -96,10 +96,16 @@ void CheckWorld( SWChecks t )
 			t.Check( balloon.Balloon.IsValid() && balloon.Balloon.GetComponent<SpringJoint>().Body == balloon.GameObject, "deploy tethered balloon" );
 			t.Check( fx.Sequence == 1 && timer.Sequence == 1, "effects fire once" );
 			t.Check( scene.GetAllComponents<TrailRenderer>().Count() >= 2, "trails created locally" );
+			var listener = new GameObject().AddComponent<SWTestSpawnListener>();
+			listener.Deny = true;
 			var spawner = new GameObject().AddComponent<SWSpawner>();
 			spawner.Support = balloon.Balloon;
 			spawner.Spawn();
-			t.Near( spawner.Evaluate( 0.02f ), 1f, "spawn marked model" );
+			t.Check( spawner.Evaluate( 0.02f ) == 0 && !spawner.Marked.IsValid() && listener.Before == 1 && listener.After == 0, "denied copy leaves no spawned object" );
+			listener.Deny = false;
+			spawner.Spawn();
+			t.Near( spawner.Evaluate( 61f ), 1f, "spawn marked model" );
+			t.Check( listener.After == 1 && listener.Created == spawner.Marked && listener.Created.Active, "successful copy reports the active prop" );
 			spawner.Spawn();
 			t.Near( spawner.Evaluate( 0.02f ), 1f, "spawn cooldown" );
 			spawner.Undo();

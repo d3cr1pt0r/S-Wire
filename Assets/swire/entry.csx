@@ -1,6 +1,13 @@
 // A focused entry accepts only text deliberately entered at this device.
-public class SWTyping : SWTextSource, Component.IPressable
+public class SWTyping : SWTextSource
 {
+	protected override Component CreateAdapter()
+	{
+		var adapter = GameObject.AddComponent<SWTypingAdapter>( false );
+		adapter.Device = this;
+		return adapter;
+	}
+
 	[Property, ClientEditable] public int Channel { get; set; }
 	[Property, ClientEditable] public float HoldSeconds { get; set; }
 	public SWOutput Clk = new SWOutput();
@@ -10,7 +17,6 @@ public class SWTyping : SWTextSource, Component.IPressable
 	Sandbox.UI.TextEntry _field;
 	Player _author;
 	string _previous;
-	bool _focused;
 	float _focusWait;
 	float _hold;
 	bool _send;
@@ -19,7 +25,7 @@ public class SWTyping : SWTextSource, Component.IPressable
 	public bool Press( Component.IPressable.Event e )
 	{
 		var player = e.Source.GetComponentInParent<Player>();
-		if ( !player.IsValid() || player.IsProxy || _window.IsValid() ) return false;
+		if ( !player.IsValid() || player.IsProxy || _window.IsValid() || SpawnMenuHost.IsOpen ) return false;
 		_author = player;
 		_window = new GameObject( true, "Wire text field" );
 		_window.NetworkMode = NetworkMode.Never;
@@ -35,14 +41,16 @@ public class SWTyping : SWTextSource, Component.IPressable
 		_field.Multiline = false;
 		_field.AddEventListener( "onsubmit", () => Submit() );
 		_field.AcceptsFocus = true;
-		_focused = false;
+		// Request focus once, on explicit use. Detached editor scenes have no
+		// UI event pump and must leave the application's focus alone.
 		_focusWait = 0.5f;
-		_field.Focus();
+		if ( Game.IsPlaying ) _field.Focus();
 		_previous = "";
 		return true;
 	}
 	void Close()
 	{
+		if ( _field.IsValid() ) _field.Blur();
 		if ( _window.IsValid() ) _window.Destroy();
 		_window = null;
 		_field = null;
@@ -82,10 +90,8 @@ public class SWTyping : SWTextSource, Component.IPressable
 		{
 			_focusWait -= Time.Delta;
 			if ( _focusWait <= 0f ) Close();
-			else if ( !_focused ) _field.Focus();
 			return;
 		}
-		_focused = true;
 		_focusWait = 0.1f;
 		if ( Live && _field.Text != _previous ) { _previous = _field.Text; Enter( _author, _previous, false ); }
 	}

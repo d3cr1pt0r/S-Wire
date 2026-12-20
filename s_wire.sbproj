@@ -16,7 +16,7 @@
     "EnableMcpCommunication": true
   },
   "Metadata": {
-    "StartupScene": "scenes/testing_scene.scene",
+    "StartupScene": "scenes/swire_testing.scene",
     "ParentPackage": "facepunch.sandbox",
     "WorkshopTags": [],
     "WorkshopId": 3857630523

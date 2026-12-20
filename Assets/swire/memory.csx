@@ -256,8 +256,15 @@ public sealed class SWReadPort : SWNumber
 }
 
 [Icon( "keyboard" ), Title( "Wire Input" )]
-public class SWInput : SWNumber, IPlayerControllable
+public class SWInput : SWNumber
 {
+	protected override Component CreateAdapter()
+	{
+		var adapter = GameObject.AddComponent<SWInputAdapter>( false );
+		adapter.Device = this;
+		return adapter;
+	}
+
 	[Property, ClientEditable] public ClientInput Positive { get; set; }
 	[Property, ClientEditable] public ClientInput Negative { get; set; }
 	[Property, ClientEditable] public float Scale { get; set; } = 1f;

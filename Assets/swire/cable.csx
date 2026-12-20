@@ -161,7 +161,9 @@ public sealed class SWCable : Component
 	{
 		if ( device is SWDevice chip && chip.BodyId != 0 )
 		{
-			var size = chip.GetComponent<BoxCollider>().Scale;
+			var box = chip.GetComponent<BoxCollider>();
+			if ( !box.IsValid() ) return device.WorldTransform.PointToWorld( local );
+			var size = box.Scale;
 			local.x = Math.Clamp(local.x,-size.x*0.49f,size.x*0.49f);
 			local.y = Math.Clamp(local.y,-size.y*0.49f,size.y*0.49f);
 			local.z = Math.Clamp(local.z,0f,size.z);
@@ -194,7 +196,7 @@ public sealed class SWCable : Component
 		if ( _input != null && Target.IsValid() )
 		{
 			if ( Target is SWDevice device ) device.WireChanged( _input.Name, false );
-			_delivery.Deliver( Target, _input, 0f, false, null );
+			_delivery.Release( Target, _input );
 		}
 		if ( _channel.IsValid() ) _channel.GameObject.Destroy();
 		_channel = null;

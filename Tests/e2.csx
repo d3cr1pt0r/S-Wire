@@ -86,6 +86,21 @@ void CheckExpression2( SWChecks t )
 			chip.Upload(SW2Chip.Example);
 			scene.GameTick(0.02);
 			t.Check(!holo.IsValid(),"E2 cleanup on replacement");
+			var listener = new GameObject().AddComponent<SWTestSpawnListener>();
+			listener.Deny = true;
+			string spawn = "[Output] Entity P; void OnStart(){ P=propSpawn(\"cube\",vec(0),ang(0,0,0),1); }";
+			chip.CreateDelay = 0f;
+			t.Check( chip.Upload(spawn), "E2 spawn program" );
+			scene.GameTick(0.02);
+			t.Check( listener.Before == 1 && listener.After == 0 && !chip.Machine.Fields[0].Object.IsValid(), "E2 observes spawn cancellation" );
+			listener.Deny = false;
+			chip.CreateDelay = 0f;
+			chip.Upload(spawn);
+			scene.GameTick(0.02);
+			var spawned = chip.Machine.Fields[0].Object;
+			t.Check( listener.After == 1 && listener.Created == spawned && spawned.IsValid() && spawned.GetComponent<Prop>().IsValid() &&
+				spawned.GetComponent<ModelRenderer>().IsValid() && !spawned.GetComponent<Rigidbody>().MotionEnabled, "E2 creates a frozen Sandbox prop" );
+			listener.Enabled = false;
 			t.Check(chip.Upload("[Output] float Out; void OnStart(){ Out=sqrt(comp(-4,0)).imag()+matrix().setRow(1,1,2,3).row(1).z+lerp(vec(0),vec(4),0.25).x; }"),"E2 algebra program");
 			scene.GameTick(0.02);
 			t.Near(chip.Machine.Fields[0].N,6,"E2 complex root, matrix setter and vector interpolation");
@@ -213,14 +228,16 @@ void CheckExpression2Tool( SWChecks t )
 			SWPress(tool,"attack2");
 			t.Check(ui.Visible && tool.AbsorbMouseInput,"E2 secondary opens editor");
 			ui.Code.Text = "[Output] float Out; void OnTick(){ Out=55; }";
-			// Transient editors never focus an entry. Exercise the game-level Escape path.
+			// A detached editor owns no keyboard focus. Only a routed event belongs to it.
 			bool previousEscape = Input.EscapePressed;
 			try
 			{
 				Input.EscapePressed = true;
 				ui.Tick(0.02f);
+				t.Check(ui.Visible && Input.EscapePressed, "unfocused E2 leaves Escape for the foreground UI");
+				ui.Shortcut(ui.Code,"escape",false);
 				t.Check(!ui.Visible && !tool.AbsorbMouseInput && !Input.EscapePressed,
-					"E2 Escape without focus releases controls and consumes the key");
+					"E2 consumes an Escape routed to its own entry");
 			}
 			finally { Input.EscapePressed = previousEscape; }
 			for ( int i=0; i<16; i++ ) scene.GameTick(0.02);

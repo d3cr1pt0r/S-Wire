@@ -67,16 +67,12 @@ void CheckModels( SWChecks t )
 			tool.Housing = 0;
 			tool.Copy(button);
 			t.Check(tool.Housing == 231 && tool.ButtonModel == SWButtonModel.SwitchRocker,"copy selected model");
-			// A hotloaded editor can still have old prefab resources in its cache.
-			// Exercise current source independently of the cached clone.
-			var source = Json.ParseToJsonObject(FileSystem.Mounted.ReadAllText("swire/gates/gate.prefab"));
-			var fresh = new GameObject();
-			fresh.Deserialize(source["RootObject"].AsObject());
+			var fresh = SWTestPrefab( "swire/gates/gate.prefab" );
 			var freshGate = fresh.GetComponent<SWGate>();
-			t.Check(freshGate.DefaultHousing == 43 && !freshGate.Display.IsValid(),"current source gate uses a board");
+			t.Check(freshGate.DefaultHousing == 43 && !freshGate.Display.IsValid(),"gate prefab uses a board");
 			freshGate.Housing = 21;
 			freshGate.RefreshBody();
-			t.Check(fresh.GetComponent<BoxCollider>().Scale == SWModel.Size(21),"nano dimensions from source prefab");
+			t.Check(fresh.GetComponent<BoxCollider>().Scale == SWModel.Size(21),"nano dimensions from gate prefab");
 			button.Contact(button.WorldPosition,false);
 			scene.GameTick(0.04);
 			t.Check(button.Pressed.Value == 0 && gate.A == 0,"button release after replacement");
@@ -113,6 +109,7 @@ void CheckModels( SWChecks t )
 				var mesh = housing.Case.Model;
 				var size = SWModel.Size(id);
 				t.Check( mesh.IsValid() && !mesh.IsError && size.x > 0 && size.y > 0 && size.z > 0, "equipment geometry " + id );
+				if ( id < 332 ) t.Check( mesh.Name.StartsWith("models/swire/"), "private equipment path " + id );
 				string prefix = id < 332 ? "materials/wiremod/" : "models/sbox/";
 				t.Check( mesh.Materials.Any() && mesh.Materials.All( m => m.IsValid() && m.Name.StartsWith(prefix) ), "equipment materials " + id );
 				housing.Destroy();

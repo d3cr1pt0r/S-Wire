@@ -1,5 +1,6 @@
 """Check source assets and optionally run a disposable script in the open editor."""
 import argparse
+import filecmp
 import json
 from pathlib import Path
 import re
@@ -15,6 +16,31 @@ ASSETS = ROOT / "Assets"
 WIRE = ASSETS / "swire"
 TESTS = ROOT / "Tests"
 DIGITAL_ASSETS = ("swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader")
+STARTUP_SCENE = "scenes/swire_testing.scene"
+
+
+def check_overlap(root, other):
+    """Compare mount paths and public script names without running another addon's code."""
+    def files(folder):
+        if not folder.is_dir():
+            raise FileNotFoundError(folder)
+        return {p.relative_to(folder).as_posix().casefold(): p for p in folder.rglob("*")
+                if p.is_file() and p.name != "metadata.json" and not p.name.endswith((".meta", "_d"))}
+
+    def types(paths):
+        declaration = re.compile(r"^(?:(?:public|sealed|abstract|static|partial|internal)\s+)*"
+                                 r"(?:class|enum|struct|interface|record)\s+(\w+)", re.M)
+        return {name.casefold() for key, path in paths.items() if key.endswith(".csx")
+                for name in declaration.findall(path.read_text(encoding="utf-8-sig"))}
+
+    ours, theirs = files(root), files(other)
+    shared = ours.keys() & theirs.keys()
+    conflicts = {key for key in shared if key.endswith(".csx") or
+                 not filecmp.cmp(ours[key], theirs[key], shallow=False)}
+    names = types(ours) & types(theirs)
+    if conflicts or names:
+        raise ValueError(f"Possible conflicts with {other}: paths {sorted(conflicts)}, types {sorted(names)}")
+    print(f"Compared with {other}: {len(shared)} identical shared assets, no shared script paths or type names")
 
 def check_ui(assets):
     for script, selector in (("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports")):
@@ -43,8 +69,8 @@ def check_model_sources():
         sources.add(ASSETS / image[1])
     # Equipment IDs are persisted on props. Keep the picker in import order.
     source = (WIRE / "models.csx").read_text()
-    paths = re.search(r'string\[\] paths = "([^"]+)"', source)[1].split("|")
-    if [p for p in paths if p.startswith("models/wiremod/")] != ["models/wiremod/" + name for name in MODELS]:
+    paths = re.search(r'string\[\] equipmentPaths = "([^"]+)"', source)[1].split("|")
+    if [p for p in paths if p.startswith("models/swire/")] != ["models/swire/" + name for name in MODELS]:
         raise ValueError("Imported device models differ from the equipment picker")
     for name, data in resources(ASSETS):
         if not data:
@@ -54,6 +80,10 @@ def check_model_sources():
 
 def check_workshop(item):
     check_ui(item)
+    if not (item / (STARTUP_SCENE + "_c")).is_file() or (item / "scenes/testing_scene.scene_c").exists():
+        raise ValueError("Check the Workshop test scene path")
+    if (item / "models/wiremod").exists():
+        raise ValueError("Workshop still contains the old shared model paths")
     # Compare source scripts only. Workshop compiles prefabs and spawn entries.
     expected = {p.relative_to(ASSETS) for p in WIRE.rglob("*.csx")}
     installed = {p.relative_to(item) for p in (item / "swire").rglob("*.csx")}
@@ -78,8 +108,14 @@ def check_workshop(item):
 def check_files(game):
     subprocess.run([sys.executable, ROOT / "Tools/build_devices.py", "--check"], check=True)
     check_ui(ASSETS)
+    scene = json.loads((ROOT / "s_wire.sbproj").read_text())["Metadata"]["StartupScene"]
+    if scene != STARTUP_SCENE or any((ASSETS / "scenes").glob("testing_scene.scene*")):
+        raise ValueError("Keep the Sandbox template scene out of the addon mount")
+    if (ASSETS / "models/wiremod").exists():
+        raise ValueError("Remove stale shared model paths before packaging")
     ids = set()
     sources = [p for p in WIRE.rglob("*") if p.suffix in {".prefab", ".sent", ".csx"}]
+    sources.append(ASSETS / scene)
     sources.extend(ASSETS / source for source in DIGITAL_ASSETS)
     sources.extend(check_model_sources())
     for path in sources:
@@ -233,9 +269,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--editor", type=Path, help="sbox installation with this project open and Play stopped")
     parser.add_argument("--workshop", type=Path, help="installed Workshop item folder to compare with the current source")
+    parser.add_argument("--against", type=Path, action="append", default=[],
+                        help="compare mounted paths and script types against another addon's asset or Workshop folder")
     args = parser.parse_args()
     paths = check_files(args.editor)
     if args.workshop:
         check_workshop(args.workshop)
+    for other in args.against:
+        check_overlap(args.workshop or ASSETS, other)
     if args.editor:
         run_editor(args.editor, paths)

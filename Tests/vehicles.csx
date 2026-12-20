@@ -6,6 +6,7 @@ void CheckVehicles( SWChecks t )
 	{
 		using ( scene.Push() )
 		{
+			new GameObject().AddComponent<CameraComponent>();
 			var seat = new GameObject().AddComponent<BaseChair>();
 			var point = new GameObject().AddComponent<SWExit>();
 			var before = seat.ExitPoints;
@@ -46,6 +47,35 @@ void CheckVehicles( SWChecks t )
 			t.Near( a.GetComponent<CameraEntity>().Fov, 56f, "set camera angle" );
 			selector.Enabled = false;
 			t.Check( monitor.Display == null, "detach video switch" );
+			monitor.Display = b;
+			SWCable.Connect( a, "Video", monitor, "Display" );
+			t.Check( monitor.Display == a, "wire selects feed" );
+			SWCable.Unlink( monitor, "Display" );
+			t.Check( monitor.Display == b, "unlink restores previous feed" );
+			monitor.Display = null;
+			SWCable.Connect( a, "Video", monitor, "Display" );
+			monitor.Display = b;
+			SWCable.Unlink( monitor, "Display" );
+			t.Check( monitor.Display == b, "unlink preserves outside feed" );
+			selector.Enabled = true;
+			selector.Select = 0f;
+			selector.Evaluate( 0.02f );
+			monitor.Display = b;
+			selector.Evaluate( 0.02f );
+			selector.Enabled = false;
+			t.Check( monitor.Display == b, "unchanged switch leaves outside feed alone" );
+			monitor.Display = null;
+			SWCable.Connect( a, "Video", monitor, "Display" );
+			SWCable.Connect( b, "Video", monitor, "Display" );
+			t.Check( monitor.Display == b, "replacement takes over the feed" );
+			SWCable.Unlink( monitor, "Display" );
+			t.Check( monitor.Display == null, "replacement restores the pre-wire feed" );
+			monitor.Display = b;
+			var temporary = GameObject.Clone( "entities/camera/camera_entity.prefab" ).GetComponent<CameraFeed>();
+			SWCable.Connect( temporary, "Video", monitor, "Display" );
+			temporary.GameObject.Destroy();
+			scene.GameTick( 0.04 );
+			t.Check( monitor.Display == b && !SWCable.At( monitor, "Display" ).IsValid(), "deleted camera restores previous feed" );
 			var driver = GameObject.Clone( "prefabs/engine/player.prefab" ).GetComponent<Player>();
 			driver.GameObject.NetworkSpawn( true, Connection.Local );
 			var pod = new GameObject().AddComponent<SWPod>();
@@ -71,9 +101,20 @@ void CheckVehicles( SWChecks t )
 			pod.Lock = 1f;
 			t.Near( pod.Evaluate( 0.02f ), 0f, "seat vacated" );
 			t.Check( !seat.IsOccupied && !seat.Enabled && pod.PositionAt( 1 ) == Vector3.Zero, "lock vacant seat and clear aim" );
+			var other = new GameObject().AddComponent<SWPod>();
+			other.Support = seat.GameObject;
+			other.Lock = 1f;
+			other.Evaluate( 0.02f );
 			pod.Lock = 0f;
 			pod.Evaluate( 0.02f );
-			t.Check( seat.Enabled, "unlock seat" );
+			t.Check( !seat.Enabled, "second controller still holds seat" );
+			other.Enabled = false;
+			t.Check( seat.Enabled, "last controller unlocks seat" );
+			seat.Enabled = false;
+			pod.Lock = 1f;
+			pod.Evaluate( 0.02f );
+			pod.Enabled = false;
+			t.Check( !seat.Enabled, "leave previously disabled seat alone" );
 		}
 	}
 	finally { scene.Destroy(); }

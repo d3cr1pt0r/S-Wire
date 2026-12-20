@@ -10,7 +10,7 @@ To rebuild, run `python3 Tools/import_wire_models.py /path/to/wire-master.zip` w
 
 ## Device models
 
-The supplied local copy of [Wiremod Port, Workshop item 3856907985](https://steamcommunity.com/sharedfiles/filedetails/?id=3856907985) provides 32 compiled device models and 91 referenced materials and textures. These include work from the Jaanus, Beer, Bull, Cheeze, Fasteroid and Killa-X collections. The files retain their original bytes and resource paths under `Assets/models/wiremod` and `Assets/materials/wiremod`. S&Wire uses its own scripts. Run only one of these addons at a time.
+The supplied local copy of [Wiremod Port, Workshop item 3856907985](https://steamcommunity.com/sharedfiles/filedetails/?id=3856907985) provides 32 compiled device models and 91 referenced materials and textures. These include work from the Jaanus, Beer, Bull, Cheeze, Fasteroid and Killa-X collections. The files retain their original bytes. S&Wire loads the models from `Assets/models/swire` to keep model and thumbnail paths separate. Their compiled references still require `Assets/materials/wiremod`. Check that shared files remain identical with `python3 Tools/check.py --against /path/to/steamapps/workshop/content/590830/3856907985` before updating either set of assets.
 
 Run `python3 Tools/import_device_models.py /path/to/steamapps/workshop/content/590830/3856907985` to repeat the import. The importer follows compiled resource references from an explicit list of models. The original Wiremod archive license above describes the archive. Redistribution rights for the compiled Workshop resources have not been independently verified.
 

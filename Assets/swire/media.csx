@@ -343,8 +343,9 @@ public sealed class SWVideoSwitch : SWNumber
 	public override GameObject Marked => _tv.IsValid() ? _tv.GameObject : null;
 	void Restore()
 	{
-		if ( _tv.IsValid() && _tv.Display == _current ) { _tv.Display = _previous; _tv.GameObject.Network.Refresh(); }
+		if ( _tv.IsValid() && _tv.Display == _current ) { _tv.Display = _previous.IsValid() ? _previous : null; _tv.GameObject.Network.Refresh(); }
 		_tv = null;
+		_previous = null;
 		_current = null;
 	}
 	public override float Evaluate( float dt )
@@ -353,11 +354,17 @@ public sealed class SWVideoSwitch : SWNumber
 		var tv = CanChange( obj ) ? obj.GetComponentInParent<TVEntity>() : null;
 		if ( _tv != tv ) Restore();
 		if ( !tv.IsValid() ) { Send( Resolution, 0f ); return 0f; }
-		if ( !_tv.IsValid() ) { _tv = tv; _previous = tv.Display; }
-		_current = Select > 0f ? B : A;
-		if ( _tv.Display != _current ) { _tv.Display = _current; _tv.GameObject.Network.Refresh(); }
-		Send( Resolution, _current.IsValid() && _current.RenderTexture != null ? _current.RenderTexture.Width : 0f );
-		return _current.IsValid() ? 1f : 0f;
+		var next = Select > 0f ? B : A;
+		if ( !_tv.IsValid() || next != _current )
+		{
+			if ( !_tv.IsValid() || tv.Display != _current ) _previous = tv.Display;
+			_tv = tv;
+			_current = next;
+			if ( tv.Display != next ) { tv.Display = next; tv.GameObject.Network.Refresh(); }
+		}
+		var feed = tv.Display;
+		Send( Resolution, feed.IsValid() && feed.RenderTexture != null ? feed.RenderTexture.Width : 0f );
+		return feed.IsValid() ? 1f : 0f;
 	}
 	protected override void ReleaseOutputs() { Restore(); Send( Resolution, 0f ); base.ReleaseOutputs(); }
 

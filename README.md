@@ -1,8 +1,8 @@
 # S&Wire
 
-S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) for the s&box **Sandbox** game. Open [s_wire.sbproj](s_wire.sbproj) in the s&box editor. The existing project already targets `facepunch.sandbox` and starts in `scenes/testing_scene.scene`.
+S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) for the s&box **Sandbox** game. Open [s_wire.sbproj](s_wire.sbproj) in the s&box editor. The existing project already targets `facepunch.sandbox` and starts in `scenes/swire_testing.scene`.
 
-**Disable Wiremod Port (Workshop item 3856907985) before starting Sandbox with S&Wire.** Their scripts conflict. S&Wire includes the device assets it needs. Restart Sandbox after changing the active addons.
+**Using Wiremod Port too?** This revision passed editor checks with Wiremod Port (Workshop item 3856907985). Their tools and wiring systems remain separate. Earlier S&Wire builds can still prevent both addons from loading. If the console reports an inaccessible interface on `SWDevice`, disable the older S&Wire copy and restart Sandbox. Use one copy of S&Wire at a time.
 
 The 116 spawn entries include 109 addon prefabs and seven references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
@@ -50,7 +50,7 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 | Shift + left-click | Pick several inputs, up to 16. Release Shift to choose their source. |
 | Alt + left-click | Select all inputs up to the limit. On the source, connect matching names or a single compatible output automatically. |
 
-Each input takes one source. Choosing a new compatible source replaces the previous connection. One output can feed many inputs. The Wiring Tool settings control cable color and width. Cables and their loose ends are drawn in the world. S&Wire supplies its own ports and signal delivery. Older Pips connections need to be rewired. Sandbox’s own tools and built-in devices retain their native features.
+Each input takes one source. Choosing a new compatible source replaces the previous connection. One output can feed many inputs. The Wiring Tool settings control cable color and width. Turn off **Scroll to cycle ports** to leave the wheel available to other tools. You can also disable **Shift + F switches tools** in the Wiring Tool and Debugging Tool settings. Cables and their loose ends are drawn in the world. S&Wire supplies its own ports and signal delivery. Older Pips connections need to be rewired. Sandbox’s own tools and built-in devices retain their native features.
 
 ![Counting Board showing a clock, lit indicator, counter and total in the s&box editor](Docs/counting-board.png)
 
@@ -58,7 +58,7 @@ Each input takes one source. Choosing a new compatible source replaces the previ
 
 The **Devices** page adds 37 equipment models, including the Ranger, Grabber, Forcer, gyroscopes and speakers. Tools with a dedicated housing open on **Suggested**. Keypads, tablets, screens and the lever have their own working surfaces.
 
-Select one device in the context menu and expand **How to use**. Turn off **Show laser** to hide an aiming beam. Ray tools stop the beam at the hit point. Target Finder shows the centerline of its cone to the search radius. A linked constraint uses its marker instead of tracing.
+Select one device in the context menu, open the **S&Wire** tab and expand **How to use**. Turn off **Show laser** to hide an aiming beam. Ray tools stop the beam at the hit point. Target Finder shows the centerline of its cone to the search radius. A linked constraint uses its marker instead of tracing.
 
 Open **Q → S&Wire → Input, Output → Button**. Select a thumbnail above the button settings. The tabs group normal, small and classic buttons and switches. Scroll inside the grid to see more. Hover for names. The M, N and S badges mark Mini, Nano and Small variants. **Input, Output → Dynamic Button**, chips and gates use the same inline grid.
 
@@ -232,6 +232,14 @@ The host retains up to 128 objects. Clients draw the ordered frame on a 512 × 5
 
 ![The Dial example rendered by the s&box editor](Docs/dial.png)
 
+## Addon compatibility
+
+- Placement goes through Sandbox tool and spawn events. Server limits and other addons can reject a new device, prop, balloon, paint stamp or E2 object. Updating an existing device only sends tool events. Automated spawns in multiplayer require an owner.
+- Unplugging a drive signal releases it. Unplugging a persistent native setting such as light brightness or a TV feed restores its previous value if it still matches the wire’s last write. Another tool can change it while the wire’s input stays steady. A new signal can take control again.
+- S&Wire keeps help within its own tab. Text entry requests focus once on Use. The E2 editor handles Escape while its controls have focus. If a different window has focus, click back in E2 or use **Close**.
+
+For script authors, look up press and control interfaces on the device’s game object. Local components forward these callbacks to the saved device. Keeping the interfaces on direct `Component` subclasses avoids a Breen load failure when unrelated scripts share the batch. The listeners are recreated on enable, including for clones and loaded prefabs.
+
 ## Development and verification
 
 [Assets/swire](Assets/swire) contains the editor-loaded `.csx` scripts, `.prefab` files, `.sent` spawn entries and metadata. No extra Lua installation or standalone game project is needed. Edit device behavior in the scripts. Change generated tool modes, presets, geometry and spawn descriptions in [Tools/build_devices.py](Tools/build_devices.py) before regenerating. Preserve each asset's `.meta` alongside its source. Keep the imported compiled device resources and Digital Screen shader. The remaining compiled files and `.sbox` are editor outputs.
@@ -252,9 +260,17 @@ python3 Tools/check.py --editor "/path/to/steamapps/common/sbox"
 
 # After Steam downloads the update, check the installed scripts, models and screen assets
 python3 Tools/check.py --workshop "/path/to/steamapps/workshop/content/590830/3857630523"
+
+# Check the updated package for shared paths and script names with another addon
+items="/path/to/steamapps/workshop/content/590830"
+python3 Tools/check.py --workshop "$items/3857630523" --against "$items/3856907985"
 ```
 
-The Digital Screen uses [its own shader](Assets/shaders/swire_digital.shader). Include `shaders/swire_digital.shader_c`, `swire/outputs/digital_screen.vmat_c` and the compiled assets under `models/wiremod` and `materials/wiremod` when packaging. Review the [asset credits and distribution notes](ThirdParty/Wiremod-models.md) before publishing. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge.
+The Digital Screen uses [its own shader](Assets/shaders/swire_digital.shader). Include `shaders/swire_digital.shader_c`, `swire/outputs/digital_screen.vmat_c` and the compiled assets under `models/swire` and `materials/wiremod` when packaging. Review the [asset credits and distribution notes](ThirdParty/Wiremod-models.md) before publishing. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge.
+
+The `--against` check compares file paths and scans script declarations without executing the other addon. It flags shared script paths, shared type names and different files at the same path. Without `--workshop` it compares the local Assets tree, which can include editor-generated textures absent from a package. The 91 shared Wiremod Port materials and textures matched in the tested packages. Repeat the check after updating either package.
+
+For a release check, start a fresh Sandbox host with both addons and join from a second client. Try holding a button, using a driver input, submitting text and editing E2. Give the joining player a light limit of one. Place a light with each tool in turn and check that the second placement is refused, undo frees the slot and an update leaves the count unchanged. Check focus and Escape with another addon's text field open over E2.
 
 The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. Open the editor, click the toolbar to move focus away from the code field, press Escape and check that movement and the spawn menu work. Then aim the Wiring Tool at a Wire Screen to check the input list.
 

@@ -57,8 +57,15 @@ public sealed class SW2Message
 }
 
 [Icon( "code" ), Title( "Wire Expression 2" )]
-public sealed class SW2Chip : SWDevice, Component.IPressable, IPlayerControllable
+public sealed class SW2Chip : SWDevice
 {
+	protected override Component CreateAdapter()
+	{
+		var adapter = GameObject.AddComponent<SW2ChipAdapter>( false );
+		adapter.Device = this;
+		return adapter;
+	}
+
 	public const string Example = "// A and B <- Value.Out. Out -> Screen.A.\n[Input] float A;\n[Input] float B;\n[Output] float Out;\n\nvoid OnTick()\n{\n    Out = A + B;\n}\n";
 	[Sync( SyncFlags.FromHost )] public string Schema { get; private set; } = "InA InB OnOut ";
 	[Sync( SyncFlags.FromHost )] public string Status { get; private set; } = "Expression 2";

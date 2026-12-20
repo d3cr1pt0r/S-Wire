@@ -238,13 +238,14 @@ public sealed class SW2Effects
 			var made = new GameObject( false,prop ? "Wire prop" : "Wire hologram" );
 			made.Flags = GameObjectFlags.NotSaved;
 			made.WorldPosition = pos;
-			var model = made.AddComponent<ModelRenderer>();
-			model.Model = Model.Load(path);
+			var mesh = Model.Load(path);
 			if ( prop )
 			{
-				_props.Add(made);
+				// Sandbox counts props by component, including on the pre-spawn
+				// candidate. The two allowed dev meshes have no physics hull.
+				made.AddComponent<Prop>().Model = mesh;
 				made.WorldRotation = SW2Math.Rot(args[2]);
-				made.AddComponent<BoxCollider>().Scale = model.Model.Bounds.Size;
+				made.AddComponent<BoxCollider>().Scale = mesh.Bounds.Size;
 				var body = made.AddComponent<Rigidbody>();
 				body.MotionEnabled = args[3].N == 0f;
 				body.EnableImpactDamage = false;
@@ -252,15 +253,15 @@ public sealed class SW2Effects
 			}
 			else
 			{
-				_holo[i] = made;
+				var model = made.AddComponent<ModelRenderer>();
+				model.Model = mesh;
 				if ( sig.Args.Length >= 3 ) made.WorldScale = args[2].V.Clamp(0.01f,20f);
 				if ( sig.Args.Length >= 4 ) made.WorldRotation = SW2Math.Rot(args[3]);
 				if ( sig.Args.Length >= 5 ) model.Tint = Tint(args[4].V,args[4].Kind=="4" ? Math.Clamp(args[4].N/255f,0f,1f) : 1f);
 			}
-			var owner = World.Creator();
-			if ( owner != null ) Ownable.Set(made,owner);
-			made.Enabled = true;
-			made.NetworkSpawn( true,null );
+			if ( !SWSpawn.PublishGenerated( made, World.Creator(), path ) ) return SW2Value.Entity(null);
+			if ( prop ) _props.Add(made);
+			else _holo[i] = made;
 			return SW2Value.Entity(made);
 		}
 		if ( !obj.IsValid() || !World.Writable(obj) ) return SW2Value.Zero( sig.Result );

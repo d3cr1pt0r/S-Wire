@@ -68,13 +68,14 @@ public sealed class SWWeight : SWNumber
 		var body = Entity == null ? Body : ControlledBody( Entity );
 		if ( body != _modified ) Restore();
 		if ( !body.IsValid() || body.IsProxy ) return 0f;
-		if ( _modified == null )
+		float next = SWMath.Limit( SWMath.Clean( Mass > 0f ? Mass : DefaultMass ), 0.1f, 10000f );
+		if ( _modified == null || next != _applied )
 		{
+			if ( _modified == null || body.MassOverride != _applied ) _original = body.MassOverride;
 			_modified = body;
-			_original = body.MassOverride;
+			_applied = next;
+			body.MassOverride = next;
 		}
-		_applied = SWMath.Limit( SWMath.Clean( Mass > 0f ? Mass : DefaultMass ), 0.1f, 10000f );
-		if ( body.MassOverride != _applied ) body.MassOverride = _applied;
 		return body.Mass;
 	}
 
@@ -98,52 +99,29 @@ public sealed class SWFreezer : SWDevice
 {
 	[RequireComponent] public Rigidbody Body { get; set; }
 	public SWDevice Entity { get; set; }
-	Rigidbody _frozen;
+	SWRestriction _frozen;
+	SWRestriction _ghost;
 	bool _on;
-	public override string DeviceName => "Freezer";
-	Rigidbody _ghost;
-	List<PhysicsShape> _solids = new List<PhysicsShape>();
 	float _disable;
-	void RestoreCollisions()
-	{
-		if ( _ghost.IsValid() && !_ghost.IsProxy )
-			foreach ( var shape in _solids ) if ( shape.IsValid() ) shape.EnableSolidCollisions = true;
-		_solids.Clear();
-		_ghost = null;
-	}
+	public override string DeviceName => "Freezer";
+
 	protected override void ReleaseOutputs()
 	{
 		Freeze( 0f );
-		RestoreCollisions();
+		_ghost = SWRestriction.Update( _ghost, null, SWRestrictionKind.Collisions );
 	}
 	protected override void Step( float dt )
 	{
 		if ( _on ) Freeze( 1f );
 		var body = _disable <= 0f ? null : Entity == null ? Body : ControlledBody( Entity );
-		if ( _ghost == body ) return;
-		RestoreCollisions();
-		if ( !body.IsValid() || body.IsProxy || !body.PhysicsBody.IsValid() ) return;
-		_ghost = body;
-		foreach ( var shape in body.PhysicsBody.Shapes )
-		{
-			if ( !shape.EnableSolidCollisions ) continue;
-			_solids.Add( shape );
-			shape.EnableSolidCollisions = false;
-		}
+		_ghost = SWRestriction.Update( _ghost, body, SWRestrictionKind.Collisions );
 	}
 
 	public void Freeze( float value )
 	{
 		_on = value > 0f;
 		var body = !_on ? null : Entity == null ? Body : ControlledBody( Entity );
-		if ( _frozen.IsValid() && body != _frozen )
-		{
-			if ( !_frozen.IsProxy ) _frozen.MotionEnabled = true;
-			_frozen = null;
-		}
-		if ( !body.IsValid() || body.IsProxy || !body.MotionEnabled ) return;
-		body.MotionEnabled = false;
-		_frozen = body;
+		_frozen = SWRestriction.Update( _frozen, body, SWRestrictionKind.Motion );
 	}
 
 	protected override void DefinePorts( SWPorts p )

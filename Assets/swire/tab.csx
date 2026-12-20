@@ -194,40 +194,6 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 
 public sealed class SWHelp : Sandbox.UI.Panel
 {
-	// Sandbox switches to the native inspector when the player selects a prop.
-	// Keep the same disclosure there, scoped to this selection and UI lifetime.
-	static readonly RealTimeUntil[] _poll = new RealTimeUntil[1];
-	public static void UpdateInspector()
-	{
-		if ( !_poll[0] ) return;
-		_poll[0] = 0.12f;
-		var context = SpawnMenuHost.GetActiveMode() as ContextMenuHost;
-		if ( context == null || context.Inspector == null ) return;
-		var inspector = context.Descendants.OfType<GameObjectInspector>().FirstOrDefault();
-		if ( inspector == null || inspector.Parent is SWTab || inspector.Parent.HasClass("swdetails") ) return;
-		var body = inspector.Children.FirstOrDefault( p => p.HasClass( "body" ) );
-		if ( body == null ) return;
-		var selected = context.Inspector.Selected;
-		var target = selected.Count == 1 ? selected.First() : null;
-		Attach( body, target );
-	}
-	GameObject _target;
-	public static void Attach( Sandbox.UI.Panel body, GameObject target )
-	{
-		var help = body.Children.OfType<SWHelp>().FirstOrDefault();
-		if ( help != null )
-		{
-			if ( target.IsValid() && help._target == target ) return;
-			help.Delete( true );
-		}
-		string message = SWCatalog.HelpFor( target );
-		if ( message == "" ) return;
-		help = body.AddChild<SWHelp>();
-		help._target = target;
-		help.Bind( message );
-		body.SetChildIndex( help, 0 );
-	}
-
 	Sandbox.UI.Label _header;
 	Sandbox.UI.Label _text;
 	bool _open;

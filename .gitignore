@@ -23,7 +23,7 @@ code/Properties/*
 Exports/
 
 # Imported, already compiled device housings from Wiremod Port
-!Assets/models/wiremod/**/*.vmdl_c
+!Assets/models/swire/**/*.vmdl_c
 !Assets/materials/wiremod/**/*.vmat_c
 !Assets/materials/wiremod/**/*.vtex_c
 

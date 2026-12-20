@@ -87,7 +87,7 @@ public sealed class SWPorts
 
 	public void Deliver( Component target, SWPin input, float value, bool pressed, Component source )
 	{
-		Changed = _input != input || Value != value;
+		Changed = _input != input || Value != value || (_releasing && _written);
 		_input = input;
 		_pressed = pressed;
 		Value = value;
@@ -97,6 +97,56 @@ public sealed class SWPorts
 		else if ( device != null ) device.Route( this );
 		else Native( target, this );
 		Source = null;
+	}
+
+	// A cable controls one setting. Remember only that channel, so releasing
+	// e.g. Red cannot roll back someone else's change to Green.
+	bool _releasing;
+	bool _written;
+	float _before;
+	float _applied;
+	CameraFeed _oldFeed;
+	CameraFeed _feed;
+
+	float Setting( float current, float next )
+	{
+		if ( _releasing ) return _written && current == _applied ? _before : current;
+		if ( !_written || current != _applied ) _before = current;
+		_written = true;
+		_applied = next;
+		return next;
+	}
+	bool Switch( bool current ) => Setting( current ? 1f : 0f, Value > 0f ? 1f : 0f ) > 0f;
+
+	void Display( TVEntity tv )
+	{
+		if ( _releasing )
+		{
+			if ( !_written || tv.Display != _feed ) return;
+			tv.Display = _oldFeed.IsValid() ? _oldFeed : null;
+			// A deleted source has no tool request to refresh the TV.
+			if ( !_feed.IsValid() ) tv.GameObject.Network.Refresh();
+		}
+		else
+		{
+			_oldFeed = tv.Display;
+			_feed = Source as CameraFeed;
+			_written = true;
+			tv.Display = _feed;
+		}
+	}
+
+	// Drive signals and S&Wire inputs still receive their neutral level.
+	public void Release( Component target, SWPin input )
+	{
+		if ( _input == null ) return;
+		_releasing = true;
+		Deliver( target, input, 0f, false, null );
+		_releasing = false;
+		_input = null;
+		_written = false;
+		_oldFeed = null;
+		_feed = null;
 	}
 
 	public bool Number( string name ) => Link( name, SWLink.Number );
@@ -150,47 +200,47 @@ public sealed class SWPorts
 		else if ( chip is CameraFeed ) p.Reference( "Video" );
 		else if ( tv != null )
 		{
-			if ( p.Link( "Display", SWLink.Video ) ) tv.Display = p.Source as CameraFeed;
-			if ( p.Number( "On" ) ) tv.On = p.Value > 0f;
+			if ( p.Link( "Display", SWLink.Video ) ) p.Display( tv );
+			if ( p.Number( "On" ) && p.Changed ) tv.On = p.Switch( tv.On );
 		}
 		else if ( bulb != null )
 		{
-			if ( p.Number( "On" ) ) bulb.On = p.Value > 0f;
-			if ( p.Number( "Red" ) && p.Changed ) bulb.Color = bulb.Color.WithRed( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
-			if ( p.Number( "Green" ) && p.Changed ) bulb.Color = bulb.Color.WithGreen( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
-			if ( p.Number( "Blue" ) && p.Changed ) bulb.Color = bulb.Color.WithBlue( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
-			if ( p.Number( "Brightness" ) && p.Changed ) bulb.Brightness = SWMath.Limit( p.Value, 0f, 50f );
-			if ( p.Number( "Distance" ) && p.Changed ) bulb.Radius = SWMath.Limit( p.Value, 0f, 10000f );
+			if ( p.Number( "On" ) && p.Changed ) bulb.On = p.Switch( bulb.On );
+			if ( p.Number( "Red" ) && p.Changed ) bulb.Color = bulb.Color.WithRed( p.Setting( bulb.Color.r, SWMath.Limit( p.Value / 255f, 0f, 1f ) ) );
+			if ( p.Number( "Green" ) && p.Changed ) bulb.Color = bulb.Color.WithGreen( p.Setting( bulb.Color.g, SWMath.Limit( p.Value / 255f, 0f, 1f ) ) );
+			if ( p.Number( "Blue" ) && p.Changed ) bulb.Color = bulb.Color.WithBlue( p.Setting( bulb.Color.b, SWMath.Limit( p.Value / 255f, 0f, 1f ) ) );
+			if ( p.Number( "Brightness" ) && p.Changed ) bulb.Brightness = p.Setting( bulb.Brightness, SWMath.Limit( p.Value, 0f, 50f ) );
+			if ( p.Number( "Distance" ) && p.Changed ) bulb.Radius = p.Setting( bulb.Radius, SWMath.Limit( p.Value, 0f, 10000f ) );
 			if ( p.Number( "Trigger" ) ) bulb.ToggleSignal( p.Value > 0f );
 			if ( p.Pulse( "TurnOn" ) ) bulb.TurnOnSignal();
 			if ( p.Pulse( "TurnOff" ) ) bulb.TurnOffSignal();
 		}
 		else if ( spot != null )
 		{
-			if ( p.Number( "On" ) ) spot.On = p.Value > 0f;
-			if ( p.Number( "Red" ) && p.Changed ) spot.Color = spot.Color.WithRed( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
-			if ( p.Number( "Green" ) && p.Changed ) spot.Color = spot.Color.WithGreen( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
-			if ( p.Number( "Blue" ) && p.Changed ) spot.Color = spot.Color.WithBlue( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
-			if ( p.Number( "Brightness" ) && p.Changed ) spot.Brightness = SWMath.Limit( p.Value, 0f, 50f );
-			if ( p.Number( "Distance" ) && p.Changed ) spot.Radius = SWMath.Limit( p.Value, 0f, 10000f );
-			if ( p.Number( "Angle" ) && p.Changed ) spot.Angle = SWMath.Limit( p.Value, 0f, 90f );
+			if ( p.Number( "On" ) && p.Changed ) spot.On = p.Switch( spot.On );
+			if ( p.Number( "Red" ) && p.Changed ) spot.Color = spot.Color.WithRed( p.Setting( spot.Color.r, SWMath.Limit( p.Value / 255f, 0f, 1f ) ) );
+			if ( p.Number( "Green" ) && p.Changed ) spot.Color = spot.Color.WithGreen( p.Setting( spot.Color.g, SWMath.Limit( p.Value / 255f, 0f, 1f ) ) );
+			if ( p.Number( "Blue" ) && p.Changed ) spot.Color = spot.Color.WithBlue( p.Setting( spot.Color.b, SWMath.Limit( p.Value / 255f, 0f, 1f ) ) );
+			if ( p.Number( "Brightness" ) && p.Changed ) spot.Brightness = p.Setting( spot.Brightness, SWMath.Limit( p.Value, 0f, 50f ) );
+			if ( p.Number( "Distance" ) && p.Changed ) spot.Radius = p.Setting( spot.Radius, SWMath.Limit( p.Value, 0f, 10000f ) );
+			if ( p.Number( "Angle" ) && p.Changed ) spot.Angle = p.Setting( spot.Angle, SWMath.Limit( p.Value, 0f, 90f ) );
 			if ( p.Pulse( "Toggle" ) ) spot.ToggleSignal();
 			if ( p.Pulse( "TurnOn" ) ) spot.TurnOnSignal();
 			if ( p.Pulse( "TurnOff" ) ) spot.TurnOffSignal();
 		}
 		else if ( jet != null )
 		{
-			if ( p.Number( "Power" ) && p.Changed ) jet.Power = SWMath.Limit( p.Value, 0f, 4f );
+			if ( p.Number( "Power" ) && p.Changed ) jet.Power = p.Setting( jet.Power, SWMath.Limit( p.Value, 0f, 4f ) );
 			if ( p.Number( "Mul" ) ) jet.ActivateSignal( SWMath.Limit( p.Value, -1f, 1f ) );
 			if ( p.Number( "Activate" ) ) jet.ActivateSignal( p.Value );
 			if ( p.Number( "Reverse" ) ) jet.ReverseSignal( p.Value );
 		}
 		else if ( ball != null )
 		{
-			if ( p.Number( "On" ) && ball.IsEnabled != (p.Value > 0f) ) ball.ToggleSignal();
-			if ( p.Number( "Speed" ) && p.Changed ) ball.Speed = SWMath.Limit( p.Value, 0f, 20f );
-			if ( p.Number( "Resistance" ) && p.Changed ) ball.AirResistance = SWMath.Limit( p.Value, 0f, 10f );
-			if ( p.Number( "TargetZ" ) )
+			if ( p.Number( "On" ) && p.Changed && ball.IsEnabled != p.Switch( ball.IsEnabled ) ) ball.ToggleSignal();
+			if ( p.Number( "Speed" ) && p.Changed ) ball.Speed = p.Setting( ball.Speed, SWMath.Limit( p.Value, 0f, 20f ) );
+			if ( p.Number( "Resistance" ) && p.Changed ) ball.AirResistance = p.Setting( ball.AirResistance, SWMath.Limit( p.Value, 0f, 10f ) );
+			if ( p.Number( "TargetZ" ) && !p._releasing )
 			{
 				// Move through Sandbox's speed-limited control instead of writing its private target.
 				float step = Time.Delta * Time.Delta * 5000f * ball.Speed;
@@ -205,8 +255,8 @@ public sealed class SWPorts
 		}
 		else if ( wheel != null )
 		{
-			if ( p.Number( "Speed" ) && p.Changed ) wheel.Speed = SWMath.Limit( p.Value, 0f, 1f );
-			if ( p.Number( "Torque" ) && p.Changed ) wheel.Power = SWMath.Limit( p.Value, 0f, 1f );
+			if ( p.Number( "Speed" ) && p.Changed ) wheel.Speed = p.Setting( wheel.Speed, SWMath.Limit( p.Value, 0f, 1f ) );
+			if ( p.Number( "Torque" ) && p.Changed ) wheel.Power = p.Setting( wheel.Power, SWMath.Limit( p.Value, 0f, 1f ) );
 			if ( p.Number( "Forward" ) ) wheel.ForwardSignal( p.Value );
 			if ( p.Number( "Reverse" ) ) wheel.ReverseSignal( p.Value );
 			if ( p.Number( "Brake" ) ) wheel.BrakeSignal( p.Value > 0f );

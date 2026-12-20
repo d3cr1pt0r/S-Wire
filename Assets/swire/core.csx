@@ -169,25 +169,32 @@ public class SWDevice : Component
 		return hit;
 	}
 
-	protected void SpawnOwned( GameObject obj )
+	protected Connection SpawnOwner()
 	{
-		obj.Tags.Add( "removable" );
 		var own = GetComponentInParent<Ownable>();
-		if ( own != null && own.Owner != null ) Ownable.Set( obj, own.Owner );
-		obj.NetworkSpawn( true, null );
+		return own.IsValid() ? own.Owner : null;
 	}
 	public string SignalDisplayName => SWText.Clip( string.IsNullOrWhiteSpace( Caption ) ? DeviceName : Caption, 40 );
+
+	// Each peer creates exactly one local listener for this enabled device.
+	Component _adapter;
+	protected virtual Component CreateAdapter() => null;
 
 	// World tools can query the renderer immediately after cloning, before the first tick.
 	protected override void OnEnabled()
 	{
+		if ( !_adapter.IsValid() ) _adapter = CreateAdapter();
+		if ( _adapter.IsValid() )
+		{
+			_adapter.Flags |= ComponentFlags.NotNetworked | ComponentFlags.NotSaved | ComponentFlags.NotCloned | ComponentFlags.Hidden;
+			_adapter.Enabled = true;
+		}
 		if ( GetComponent<BoxCollider>().IsValid() ) RefreshBody();
 	}
 
 	protected override void OnFixedUpdate()
 	{
 		if ( !_ready || Housing != _lastHousing ) RefreshBody();
-		if ( SpawnMenuHost.IsOpen ) SWHelp.UpdateInspector();
 		if ( Networking.IsHost ) Step( Time.Delta );
 		if ( LaserEnabled || _laser != null || BeamOffset != Vector3.Zero ) UpdateLaser( Time.Delta );
 		if ( _body != null && DefaultHousing >= 100 && DefaultHousing < 300 ) AnimateBody( _body, Time.Delta );
@@ -195,6 +202,12 @@ public class SWDevice : Component
 
 	protected override void OnDisabled()
 	{
+		if ( _adapter.IsValid() )
+		{
+			_adapter.Enabled = false;
+			_adapter.Destroy();
+		}
+		_adapter = null;
 		if ( _body != null ) _body.Destroy();
 		_body = null;
 		if ( _laser != null ) { _laser.Clear(); _laser = null; }

@@ -127,12 +127,14 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		var program = Validate(source);
 		if ( program == null || !FireToolAction(ToolInput.Primary,false) ) return;
 		var tx = Placement(aim.Position,aim.Forward,Player.EyeTransform.Forward,angle);
+		var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, tx );
+		if ( spawn == null ) { Reply(null,"Error","Placement denied",0); return; }
 		var obj = Build( support,tx,attach,true,settings );
 		if ( !obj.IsValid() ) return;
 		SetOwner(obj);
 		var chip = obj.GetComponent<SW2Chip>();
 		chip.Install(program,source,true);
-		obj.NetworkSpawn(true,null);
+		if ( !spawn.Publish( obj ) ) return;
 		Track(obj);
 		AddUndoObject(obj,Name);
 		FirePostToolAction(ToolInput.Primary);

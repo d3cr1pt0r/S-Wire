@@ -220,13 +220,14 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		bool update = !force && Match( support ) != null;
 		if ( !FireToolAction( ToolInput.Primary, update ) ) return;
 		var placement = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
+		var spawn = update ? null : SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, placement );
+		if ( !update && spawn == null ) return;
 		var obj = Build( support, placement, attach, force, settings );
 		if ( !obj.IsValid() ) return;
 		if ( update ) obj.Network.Refresh();
 		else
 		{
-			SetOwner( obj );
-			obj.NetworkSpawn( true, null );
+			if ( !spawn.Publish( obj ) ) return;
 			Track( obj );
 			AddUndoObject( obj, Name );
 		}

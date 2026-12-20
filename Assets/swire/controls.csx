@@ -1,6 +1,13 @@
 // Use coordinates are computed from the player's eye ray and the oriented chip face.
-public class SWInteractive : SWTextSource, Component.IPressable
+public class SWInteractive : SWTextSource
 {
+	protected override Component CreateAdapter()
+	{
+		var adapter = GameObject.AddComponent<SWInteractiveAdapter>( false );
+		adapter.Device = this;
+		return adapter;
+	}
+
 	public bool Held { get; private set; }
 	public bool Looking => _look > 0f;
 	public float CursorX { get; private set; }

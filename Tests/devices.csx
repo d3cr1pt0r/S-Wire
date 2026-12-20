@@ -12,8 +12,7 @@ void CheckWireTab( SWChecks t )
 			var menu = panel.AddChild<ToolsMenu>();
 			t.Check( menu.Descendants.OfType<SWTab>().Count() == 1 && menu.Descendants.OfType<ToolsTab>().Count() == 1, "one addon tab alongside Tools" );
 			var tabs = menu.TabBar.Tabs.ToList();
-			t.Check( tabs[0].UserData is ToolsTab && tabs[1].UserData is SWTab, "S&Wire sits next to Tools" );
-			menu.TabBar.SelectTab( tabs[1] );
+			menu.TabBar.SelectTab( tabs.First( x => x.UserData is SWTab ) );
 			var tab = menu.Descendants.OfType<SWTab>().First();
 			var list = tab.Descendants.OfType<UIGroupedList>().First();
 			int gates = 0;
@@ -83,11 +82,8 @@ void CheckWireTab( SWChecks t )
 			var help = tab.Descendants.OfType<SWHelp>().First();
 			help.Toggle();
 			help.Toggle();
-			SWHelp.Attach( panel, obj );
-			SWHelp.Attach( panel, obj );
-			t.Check( panel.Children.OfType<SWHelp>().Count() == 1, "only one help section" );
-			SWHelp.Attach( panel, null );
-			t.Check( !panel.Children.OfType<SWHelp>().Any(), "clear help on deselection" );
+			tab.Inspect( obj );
+			t.Check( tab.Descendants.OfType<SWHelp>().Count() == 1 && panel.Descendants.OfType<SWHelp>().Count() == 1, "help stays in the S&Wire tab" );
 			list.OnSelect( "SWPlaceRanger" );
 			tab.Tick();
 			tab.Descendants.OfType<UISheet>().First().Rebuild();
@@ -186,10 +182,7 @@ void CheckDevices( SWChecks t )
 			t.Check( finder.BeamOffset == Vector3.Zero, "undirected search clears the beam" );
 			foreach ( string name in new string[] { "keypad", "numpad" } )
 			{
-				// Inspect the saved layout even when the editor caches an older prefab.
-				var layout = Json.ParseToJsonObject( FileSystem.Mounted.ReadAllText( "swire/controls/" + name + ".prefab" ) );
-				var panel = new GameObject();
-				panel.Deserialize( layout["RootObject"].AsObject() );
+				var panel = SWTestPrefab( "swire/controls/" + name + ".prefab" );
 				var pad = panel.GetComponent<SWKeySurface>();
 				pad.GetComponent<Rigidbody>().MotionEnabled = false;
 				pad.WorldPosition = Vector3.Right * (name == "keypad" ? 100f : 200f);

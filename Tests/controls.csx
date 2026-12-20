@@ -1,3 +1,9 @@
+// An escaped character in an unrelated computed property used to make Breen
+// reject SWDevice while preparing a combined addon batch. Keep the escape.
+public sealed class SWTestOtherScript
+{
+	public char Letter => '\u0041';
+}
 
 void CheckControls( SWChecks t )
 {
@@ -6,6 +12,7 @@ void CheckControls( SWChecks t )
 	{
 		using ( scene.Push() )
 		{
+			t.Check( new SWTestOtherScript().Letter == 'A', "combined script batch with escaped character" );
 			var dual = new GameObject().AddComponent<SWDualInput>();
 			dual.PositiveValue = 15f; dual.NegativeValue = 3f; dual.OffValue = 4f;
 			t.Check( dual.Level( 1f ) == 15f && dual.Level( -1f ) == 3f && dual.Evaluate( 0.02f ) == 4f, "dual values" );
@@ -19,7 +26,24 @@ void CheckControls( SWChecks t )
 			values.Evaluate( 0.02f );
 			t.Check( values.H.Value == 19f && values.Text == "Wire", "value bank" );
 			var button = new GameObject().AddComponent<SWDynamicButton>();
-			t.Check( button is Component.IPressable, "dynamic button registered" );
+			var listener = button.GameObject.GetComponent<SWInteractiveAdapter>();
+			t.Check( listener.IsValid() && listener.Device == button, "dynamic button registered" );
+			button.Enabled = false;
+			t.Check( !listener.IsValid() || !listener.Active, "disabled button drops its listener" );
+			button.Enabled = true;
+			t.Check( button.GameObject.GetComponents<SWInteractiveAdapter>().Count( x => x.Active ) == 1, "one listener after re-enable" );
+			var copy = button.GameObject.Clone();
+			t.Check( copy.GetComponents<SWInteractiveAdapter>().Count() == 1 && copy.GetComponent<SWInteractiveAdapter>().Device == copy.GetComponent<SWDynamicButton>(), "clone has its own listener" );
+			var input = dual.GameObject.GetComponent<SWInputAdapter>() as IPlayerControllable;
+			t.Check( !input.HasCreatorInput, "unbound controller" );
+			dual.Positive = new ClientInput { Source = InputSource.Creator, Action = "jump" };
+			t.Check( input.HasCreatorInput, "adapter follows creator binding" );
+			dual.Positive = new ClientInput { Source = InputSource.Driver, Action = "jump" };
+			t.Check( !input.HasCreatorInput, "adapter follows driver binding" );
+			var relay = new GameObject().AddComponent<SWRelay>();
+			t.Check( relay.GetComponent<SWRelayAdapter>().Device == relay, "relay controls bound" );
+			var chip = new GameObject().AddComponent<SW2Chip>();
+			t.Check( chip.GetComponent<SW2ChipAdapter>().Device == chip, "chip use and controls bound" );
 			button.Contact( Vector3.Zero, true );
 			t.Near( button.Evaluate( 0.02f ), 1f, "hold button" );
 			button.Contact( Vector3.Zero, false );

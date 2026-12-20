@@ -94,9 +94,11 @@ public sealed class SWDebugger : ToolMode
 	SWDebugHud _hud;
 	List<Component> _pins = new List<Component>();
 	float _nextRead;
+	[Property, Title( "Shift + F switches tools" )] public bool QuickSwitch { get; set; } = true;
 	public override void OnControl()
 	{
-		if ( Input.Down("run") && Input.Pressed("Flashlight") )
+		if ( SpawnMenuHost.IsOpen ) return;
+		if ( QuickSwitch && Input.Down("run") && Input.Pressed("Flashlight") )
 		{
 			Input.Clear("Flashlight");
 			GetComponent<Toolgun>().SetToolMode("SWWiringTool");
