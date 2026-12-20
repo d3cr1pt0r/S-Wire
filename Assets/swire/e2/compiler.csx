@@ -11,6 +11,31 @@ public sealed class SW2Compiler
 	public int ErrorLine;
 	public string Schema = "";
 	public SW2Api Api;
+	public Sandbox.Script Executable;
+
+	// Host only. Check binding before retiring the previous working chip.
+	public bool Bind()
+	{
+		if ( Error != "" || Code.Count == 0 ) return false;
+		if ( Executable != null ) return true;
+		try
+		{
+			var candidate = Game.Scripting.CreateScript( SW2Breen.Generate(this) );
+			candidate.SetArgument("e",new SW2Runtime());
+			if ( !candidate.Compile() )
+			{
+				Error = "Breen compilation failed: "+candidate.LastError;
+				return false;
+			}
+			Executable = candidate;
+			return true;
+		}
+		catch ( Exception ex )
+		{
+			Error = "Breen unavailable: "+SWText.Clip(ex.Message,200);
+			return false;
+		}
+	}
 	int _pos;
 	int _depth;
 	int _ports;
@@ -40,6 +65,7 @@ public sealed class SW2Compiler
 			case "Entity": return "e";
 			case "Wirelink": case "Memory": case "Graphics": return "w";
 			case "Ranger": return "h";
+			case "EgpObject": return "o";
 			case "Array": return "r";
 			case "Table": return "t";
 			case "void": return "-";
@@ -161,6 +187,34 @@ public sealed class SW2Compiler
 		foreach ( var field in Fields ) if ( field.Name == name ) return field;
 		return null;
 	}
+	int _bufferCells;
+	int BufferSize( string type )
+	{
+		Need("=");
+		Need("new");
+		Need(type);
+		Need("[");
+		int size = 1;
+		do
+		{
+			int n;
+			if ( !int.TryParse(Next(),out n) || n<1 || n>262144/size )
+			{
+				Fail("Expected a positive constant buffer size up to 262144");
+				return 0;
+			}
+			size *= n;
+		} while ( Take("*") );
+		Need("]");
+		return size;
+	}
+	string BufferKind( string type )
+	{
+		Need("]");
+		if ( type!="int" && type!="float" ) Fail("Only int[] and float[] are supported");
+		return type=="int" ? "i" : "f";
+	}
+
 	void Declaration()
 	{
 		string mode = "Local";
@@ -173,10 +227,16 @@ public sealed class SW2Compiler
 		string type = Name();
 		string kind = Kind( type );
 		if ( kind == "" ) { Fail( "Unknown type " + type ); return; }
+		bool buffer = Take("[");
+		if ( buffer )
+		{
+			kind = BufferKind(type);
+			if ( mode=="Input" || mode=="Output" ) Fail("Buffers must be local to the chip");
+		}
 		string name = Name();
 		if ( Lookup( name ) != null || Methods.ContainsKey( name ) || name == "Wirelink" || name == "Fault" || name == "Restart" || name == "Pause" ) Fail( "Duplicate or reserved name " + name );
 		if ( Error != "" ) return;
-		if ( Take( "(" ) )
+		if ( !buffer && Take( "(" ) )
 		{
 			if ( mode != "Local" || Methods.Count >= 64 ) { Fail( "Invalid method declaration" ); return; }
 			var f = new SW2Function();
@@ -211,8 +271,18 @@ public sealed class SW2Compiler
 		field.Mode = mode;
 		field.Slot = Fields.Count;
 		field.Initial = SW2Value.Zero( kind );
+		if ( buffer )
+		{
+			field.Capacity = BufferSize(type);
+			_bufferCells += field.Capacity;
+			if ( _bufferCells>262144 ) Fail("Persistent buffer limit");
+			Fields.Add(field);
+			Need(";");
+			return;
+		}
 		if ( mode == "Input" || mode == "Output" )
 		{
+			if ( kind=="o" ) Fail("EGP objects are local handles");
 			if ( ++_ports > 48 ) Fail( "48 port limit" );
 			if ( type == "Graphics" && mode == "Output" ) Fail( "Use Wirelink for graphics outputs" );
 			Schema += (mode == "Input" ? "I" : "O") + (type == "Graphics" ? "g" : kind) + name + " ";
@@ -369,7 +439,7 @@ public sealed class SW2Compiler
 			{
 				string index = Expr( 0 );
 				Need( "]" );
-				if ( k != "r" && k != "t" && k != "s" && k != "w" ) Fail( "Not indexable" );
+				if ( !"rtswif".Contains(k) ) Fail( "Not indexable" );
 				if ( index != "n" && !(k == "t" && index == "s") ) Fail( "Invalid index" );
 				Emit( "read" );
 				k = k == "s" ? "s" : "n";
@@ -414,9 +484,20 @@ public sealed class SW2Compiler
 	}
 	void Simple()
 	{
-		if ( (Kind( Word ) != "" || Word == "var") && Peek != "." && Peek != "(" )
+		if ( Lookup(Word)==null && (Kind( Word ) != "" || Word == "var") && Peek != "." && Peek != "(" )
 		{
-			string kind = Kind( Next() );
+			string type = Next();
+			string kind = Kind(type);
+			if ( Take("[") )
+			{
+				kind = BufferKind(type);
+				string buffer = Name();
+				int size = BufferSize(type);
+				if ( size>65536 ) Fail("Temporary buffer limit");
+				Emit("buffer",size).Literal = SW2Value.Zero(kind);
+				Emit("store",Local(buffer,kind).Slot);
+				return;
+			}
 			string name = Name();
 			if ( Take( "=" ) )
 			{
@@ -444,13 +525,14 @@ public sealed class SW2Compiler
 		{
 			Emit( "load", sym.Slot );
 			string index = Expr( 0 );
-			if ( (index != "n" && !(index == "s" && sym.Kind == "t")) || !"rtw".Contains( sym.Kind ) ) Fail( "Invalid index" );
+			if ( (index != "n" && !(index == "s" && sym.Kind == "t")) || !"rtwif".Contains( sym.Kind ) ) Fail( "Invalid index" );
 			Need( "]" );
 			Need( "=" );
 			if ( Expr( 0 ) != "n" ) Fail( "Expected number" );
 			Emit( "write" );
 			return;
 		}
+		if ( sym.Kind=="i" || sym.Kind=="f" ) { Fail("Fixed buffer cannot be replaced"); return; }
 		string op = Next();
 		string result = "";
 		if ( op == "=" ) result = Expr( 0 );
@@ -576,7 +658,7 @@ public sealed class SW2Compiler
 			string args = "";
 			switch ( f.Name )
 			{
-				case "OnStart": case "OnTick": case "OnInterval": case "OnStop": break;
+				case "OnEgpQueue": case "OnStart": case "OnTick": case "OnInterval": case "OnStop": break;
 				case "OnDataSignal": case "OnInput": case "OnTimer": case "OnKey": args = "s"; break;
 				case "OnPlayerDamage": case "OnLand": args = "en"; break;
 				case "OnJump": case "OnSpawn": case "OnDeath": case "OnRemote": case "OnTouch": args = "e"; break;

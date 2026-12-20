@@ -169,12 +169,12 @@ concat(t:snn),argument match,"concat(Table, string, float, float)"
 concmd(s),absent,
 conj(c),argument match,conj(Complex)
 conj(q),argument match,conj(Quaternion)
-containsPoint(xeo:xv2),absent,
+containsPoint(xeo:xv2),argument match,"containsPoint(EgpObject, Vector2)"
 convar(s),absent,
 convarnum(s),absent,
 convertUnit(ssn),argument match,"convertUnit(string, string, float)"
 copy(t:),argument match,copy(Table)
-copyFrom(xeo:xeo),absent,
+copyFrom(xeo:xeo),argument match,"copyFrom(EgpObject, EgpObject)"
 cos(c),argument match,cos(Complex)
 cos(n),argument match,cos(float)
 cosh(c),argument match,cosh(Complex)
@@ -232,7 +232,7 @@ dot(q:q),argument match,"dot(Quaternion, Quaternion)"
 dot(v:v),argument match,"dot(Vector3, Vector3)"
 dot(xv2:xv2),argument match,"dot(Vector2, Vector2)"
 dot(xv4:xv4),argument match,"dot(Vector4, Vector4)"
-draw(xeo:),absent,
+draw(xeo:),argument match,draw(EgpObject)
 driver(e:),argument match,driver(Entity)
 dsClearGroups(),argument match,dsClearGroups()
 dsClk(),argument match,dsClk()
@@ -253,76 +253,76 @@ e(),argument match,e()
 effect(),absent,
 effectCanPlay(),absent,
 effectCanPlay(s),absent,
-egp3DTracker(xwl:nv),absent,
-egp3DTracker(xwl:nvn),absent,
-egpAlign(xwl:nn),absent,
-egpAlign(xwl:nnn),absent,
+egp3DTracker(xwl:nv),argument match,"egp3DTracker(Wirelink, float, Vector3)"
+egp3DTracker(xwl:nvn),argument match,"egp3DTracker(Wirelink, float, Vector3, float)"
+egpAlign(xwl:nn),argument match,"egpAlign(Wirelink, float, float)"
+egpAlign(xwl:nnn),argument match,"egpAlign(Wirelink, float, float, float)"
 egpAlpha(xwl:nn),argument match,"egpAlpha(Wirelink, float, float)"
 egpAngle(xwl:nn),argument match,"egpAngle(Wirelink, float, float)"
-egpAngle(xwl:nxv2xv2n),name only,
+egpAngle(xwl:nxv2xv2n),argument match,"egpAngle(Wirelink, float, Vector2, Vector2, float)"
 egpBox(xwl:nxv2xv2),argument match,"egpBox(Wirelink, float, Vector2, Vector2)"
 egpBoxOutline(xwl:nxv2xv2),argument match,"egpBoxOutline(Wirelink, float, Vector2, Vector2)"
-egpCanSendUmsg(),absent,
+egpCanSendUmsg(),argument match,egpCanSendUmsg()
 egpCircle(xwl:nxv2xv2),argument match,"egpCircle(Wirelink, float, Vector2, Vector2)"
 egpCircleOutline(xwl:nxv2xv2),argument match,"egpCircleOutline(Wirelink, float, Vector2, Vector2)"
 egpClear(xwl:),argument match,egpClear(Wirelink)
-egpClearQueue(),absent,
+egpClearQueue(),argument match,egpClearQueue()
 egpColor(xwl:nnnnn),argument match,"egpColor(Wirelink, float, float, float, float, float)"
 egpColor(xwl:nv),argument match,"egpColor(Wirelink, float, Vector3)"
 egpColor(xwl:nxv4),argument match,"egpColor(Wirelink, float, Vector4)"
-egpConnectedUsers(xwl:),absent,
-egpCursor(xwl:e),absent,
-egpDrawTopLeft(xwl:n),absent,
-egpFidelity(xwl:nn),absent,
-egpFiltering(xwl:nn),absent,
-egpFont(xwl:nsn),absent,
-egpGlobalFiltering(xwl:n),absent,
+egpConnectedUsers(xwl:),argument match,egpConnectedUsers(Wirelink)
+egpCursor(xwl:e),argument match,"egpCursor(Wirelink, Entity)"
+egpDrawTopLeft(xwl:n),argument match,"egpDrawTopLeft(Wirelink, float)"
+egpFidelity(xwl:nn),argument match,"egpFidelity(Wirelink, float, float)"
+egpFiltering(xwl:nn),argument match,"egpFiltering(Wirelink, float, float)"
+egpFont(xwl:nsn),argument match,"egpFont(Wirelink, float, string, float)"
+egpGlobalFiltering(xwl:n),argument match,"egpGlobalFiltering(Wirelink, float)"
 egpHasObject(xwl:n),argument match,"egpHasObject(Wirelink, float)"
-egpHasObject(xwl:xeo),name only,
-egpHudEnable(xwl:n),absent,
-egpHudToggle(xwl:),absent,
+egpHasObject(xwl:xeo),argument match,"egpHasObject(Wirelink, EgpObject)"
+egpHudEnable(xwl:n),argument match,"egpHudEnable(Wirelink, float)"
+egpHudToggle(xwl:),argument match,egpHudToggle(Wirelink)
 egpLine(xwl:nxv2xv2),argument match,"egpLine(Wirelink, float, Vector2, Vector2)"
-egpLineStrip(xwl:n...),absent,
-egpLineStrip(xwl:nr),absent,
-egpLoadFrame(xwl:n),absent,
-egpLoadFrame(xwl:s),absent,
-egpMaterial(xwl:ns),absent,
-egpMaterialFromScreen(xwl:ne),absent,
+egpLineStrip(xwl:n...),name only,
+egpLineStrip(xwl:nr),argument match,"egpLineStrip(Wirelink, float, Array)"
+egpLoadFrame(xwl:n),argument match,"egpLoadFrame(Wirelink, float)"
+egpLoadFrame(xwl:s),argument match,"egpLoadFrame(Wirelink, string)"
+egpMaterial(xwl:ns),argument match,"egpMaterial(Wirelink, float, string)"
+egpMaterialFromScreen(xwl:ne),argument match,"egpMaterialFromScreen(Wirelink, float, Entity)"
 egpMaxObjects(),argument match,egpMaxObjects()
-egpMaxUmsgPerSecond(),absent,
+egpMaxUmsgPerSecond(),argument match,egpMaxUmsgPerSecond()
 egpNumObjects(xwl:),argument match,egpNumObjects(Wirelink)
-egpObjectContainsPoint(xwl:nxv2),absent,
-egpObjectIndexes(xwl:),absent,
-egpObjectTypes(xwl:),absent,
+egpObjectContainsPoint(xwl:nxv2),argument match,"egpObjectContainsPoint(Wirelink, float, Vector2)"
+egpObjectIndexes(xwl:),argument match,egpObjectIndexes(Wirelink)
+egpObjectTypes(xwl:),argument match,egpObjectTypes(Wirelink)
 egpOrder(xwl:nn),argument match,"egpOrder(Wirelink, float, float)"
 egpOrderAbove(xwl:nn),argument match,"egpOrderAbove(Wirelink, float, float)"
 egpOrderBelow(xwl:nn),argument match,"egpOrderBelow(Wirelink, float, float)"
-egpParent(xwl:ne),absent,
-egpParent(xwl:nn),absent,
-egpParent(xwl:xeoxeo),absent,
-egpParentToCursor(xwl:n),absent,
-egpPoly(xwl:n...),absent,
-egpPoly(xwl:nr),absent,
-egpPolyOutline(xwl:n...),absent,
-egpPolyOutline(xwl:nr),absent,
+egpParent(xwl:ne),argument match,"egpParent(Wirelink, float, Entity)"
+egpParent(xwl:nn),argument match,"egpParent(Wirelink, float, float)"
+egpParent(xwl:xeoxeo),argument match,"egpParent(Wirelink, EgpObject, EgpObject)"
+egpParentToCursor(xwl:n),argument match,"egpParentToCursor(Wirelink, float)"
+egpPoly(xwl:n...),name only,
+egpPoly(xwl:nr),argument match,"egpPoly(Wirelink, float, Array)"
+egpPolyOutline(xwl:n...),name only,
+egpPolyOutline(xwl:nr),argument match,"egpPolyOutline(Wirelink, float, Array)"
 egpPos(xwl:n),argument match,"egpPos(Wirelink, float)"
 egpPos(xwl:nv),argument match,"egpPos(Wirelink, float, Vector3)"
-egpQueue(),absent,
-egpQueueClk(),absent,
-egpQueueClk(e),absent,
-egpQueueClk(xwl),absent,
-egpQueueClkPly(e),absent,
-egpQueuePlayer(),absent,
-egpQueueScreen(),absent,
-egpQueueScreenWirelink(),absent,
+egpQueue(),argument match,egpQueue()
+egpQueueClk(),argument match,egpQueueClk()
+egpQueueClk(e),argument match,egpQueueClk(Entity)
+egpQueueClk(xwl),argument match,egpQueueClk(Wirelink)
+egpQueueClkPly(e),argument match,egpQueueClkPly(Entity)
+egpQueuePlayer(),argument match,egpQueuePlayer()
+egpQueueScreen(),argument match,egpQueueScreen()
+egpQueueScreenWirelink(),argument match,egpQueueScreenWirelink()
 egpRadius(xwl:nn),argument match,"egpRadius(Wirelink, float, float)"
-egpResolution(xwl:xv2xv2),absent,
+egpResolution(xwl:xv2xv2),argument match,"egpResolution(Wirelink, Vector2, Vector2)"
 egpRoundedBox(xwl:nxv2xv2),argument match,"egpRoundedBox(Wirelink, float, Vector2, Vector2)"
 egpRoundedBoxOutline(xwl:nxv2xv2),argument match,"egpRoundedBoxOutline(Wirelink, float, Vector2, Vector2)"
-egpRunOnQueue(xwl:n),absent,
-egpSaveFrame(xwl:n),absent,
-egpSaveFrame(xwl:s),absent,
-egpScale(xwl:xv2xv2),absent,
+egpRunOnQueue(xwl:n),argument match,"egpRunOnQueue(Wirelink, float)"
+egpSaveFrame(xwl:n),argument match,"egpSaveFrame(Wirelink, float)"
+egpSaveFrame(xwl:s),argument match,"egpSaveFrame(Wirelink, string)"
+egpScale(xwl:xv2xv2),argument match,"egpScale(Wirelink, Vector2, Vector2)"
 egpScrH(e),argument match,egpScrH(Entity)
 egpScrSize(e),argument match,egpScrSize(Entity)
 egpScrW(e),argument match,egpScrW(Entity)
@@ -330,14 +330,14 @@ egpSetText(xwl:ns),argument match,"egpSetText(Wirelink, float, string)"
 egpSize(xwl:n),argument match,"egpSize(Wirelink, float)"
 egpSize(xwl:nn),argument match,"egpSize(Wirelink, float, float)"
 egpText(xwl:nsxv2),argument match,"egpText(Wirelink, float, string, Vector2)"
-egpTextLayout(xwl:nsxv2xv2),absent,
-egpToWorld(xwl:xv2),absent,
-egpTriangle(xwl:nxv2xv2xv2),absent,
-egpTriangleOutline(xwl:nxv2xv2xv2),absent,
-egpUnParent(xwl:n),absent,
-egpWedge(xwl:nxv2xv2),absent,
-egpWedgeOutline(xwl:nxv2xv2),absent,
-egpobject(xwl:n),absent,
+egpTextLayout(xwl:nsxv2xv2),argument match,"egpTextLayout(Wirelink, float, string, Vector2, Vector2)"
+egpToWorld(xwl:xv2),argument match,"egpToWorld(Wirelink, Vector2)"
+egpTriangle(xwl:nxv2xv2xv2),argument match,"egpTriangle(Wirelink, float, Vector2, Vector2, Vector2)"
+egpTriangleOutline(xwl:nxv2xv2xv2),argument match,"egpTriangleOutline(Wirelink, float, Vector2, Vector2, Vector2)"
+egpUnParent(xwl:n),argument match,"egpUnParent(Wirelink, float)"
+egpWedge(xwl:nxv2xv2),argument match,"egpWedge(Wirelink, float, Vector2, Vector2)"
+egpWedgeOutline(xwl:nxv2xv2),argument match,"egpWedgeOutline(Wirelink, float, Vector2, Vector2)"
+egpobject(xwl:n),argument match,"egpObject(Wirelink, float)"
 ejectPod(e:),absent,
 element(m:nn),argument match,"element(Matrix, float, float)"
 element(xm2:nn),name only,
@@ -517,10 +517,10 @@ gTable(sn),absent,
 gTableSafe(n),absent,
 gamemode(),argument match,gamemode()
 getAlpha(e:),argument match,getAlpha(Entity)
-getAlpha(xeo:),name only,
+getAlpha(xeo:),argument match,getAlpha(EgpObject)
 getAmmoType(xdm:),absent,
 getAmount(xdm:),absent,
-getAngle(xeo:),absent,
+getAngle(xeo:),argument match,getAngle(EgpObject)
 getAttacker(xdm:),absent,
 getBloodColor(e:),absent,
 getBodygroupName(e:n),absent,
@@ -530,9 +530,9 @@ getCode(),absent,
 getCodeIncludes(),absent,
 getCollisionGroup(e:),absent,
 getColor(e:),argument match,getColor(Entity)
-getColor(xeo:),name only,
+getColor(xeo:),argument match,getColor(EgpObject)
 getColor4(e:),argument match,getColor4(Entity)
-getColor4(xeo:),name only,
+getColor4(xeo:),argument match,getColor4(EgpObject)
 getConnectedEntities(e:...),name only,
 getConnectedEntities(e:r),name only,
 getConstraints(e:),absent,
@@ -543,7 +543,7 @@ getEffects(e:),absent,
 getExtensionStatus(),absent,
 getExtensionStatus(s),absent,
 getExtensions(),absent,
-getFidelity(xeo:),absent,
+getFidelity(xeo:),argument match,getFidelity(EgpObject)
 getFlexCount(e:),absent,
 getFlexID(e:s),absent,
 getFlexName(e:n),absent,
@@ -555,8 +555,8 @@ getForwardSpeed(xmv:),name only,
 getGravity(e:),absent,
 getGroundEntity(e:),absent,
 getInflictor(xdm:),absent,
-getMaterial(e:),absent,
-getMaterial(xeo:),absent,
+getMaterial(e:),name only,
+getMaterial(xeo:),argument match,getMaterial(EgpObject)
 getMaterialType(e:),absent,
 getMaxAmount(xdm:),absent,
 getMaxSpeed(xmv:),absent,
@@ -572,21 +572,21 @@ getMoveAngles(xmv:),absent,
 getMoveType(e:),absent,
 getName(e:),argument match,getName(Entity)
 getNoDraw(e:),absent,
-getObjectType(xeo:),absent,
-getOrder(xeo:),absent,
+getObjectType(xeo:),argument match,getObjectType(EgpObject)
+getOrder(xeo:),argument match,getOrder(EgpObject)
 getParameterTypes(f:),absent,
 getPlayerColor(e:),absent,
-getPos(xeo:),absent,
-getPosAng(xeo:),absent,
+getPos(xeo:),argument match,getPos(EgpObject)
+getPosAng(xeo:),argument match,getPosAng(EgpObject)
 getPosition(xdm:),absent,
-getRadius(xeo:),absent,
+getRadius(xeo:),argument match,getRadius(EgpObject)
 getRenderFX(e:),absent,
 getRenderMode(e:),absent,
 getReturnType(f:),absent,
 getSideMove(xuc:),absent,
 getSideSpeed(xmv:),name only,
-getSize(xeo:),absent,
-getSizeNum(xeo:),absent,
+getSize(xeo:),argument match,getSize(EgpObject)
+getSizeNum(xeo:),argument match,getSizeNum(EgpObject)
 getSkin(e:),absent,
 getSkinCount(e:),absent,
 getSolid(e:),absent,
@@ -595,15 +595,15 @@ getTimers(),argument match,getTimers()
 getUpMove(xuc:),absent,
 getUpSpeed(xmv:),name only,
 getUserGroup(e:),absent,
-getVertices(xeo:),absent,
+getVertices(xeo:),argument match,getVertices(EgpObject)
 getWeapon(xdm:),absent,
 getWeaponColor(e:),absent,
 giveAmmo(e:ns),absent,
 giveAmmo(e:nsn),absent,
 giveWeapon(e:s),absent,
 giveWeapon(e:sn),absent,
-globalPos(xeo:),absent,
-globalVertices(xeo:),absent,
+globalPos(xeo:),argument match,globalPos(EgpObject)
+globalVertices(xeo:),argument match,globalVertices(EgpObject)
 glonDecode(s),absent,
 glonDecodeTable(s),absent,
 glonEncode(r),absent,
@@ -631,7 +631,7 @@ heading(e:v),argument match,"heading(Entity, Vector3)"
 heading(vav),argument match,"heading(Vector3, Angles, Vector3)"
 health(e:),argument match,health(Entity)
 height(e:),argument match,height(Entity)
-hide(xeo:),absent,
+hide(xeo:),argument match,hide(EgpObject)
 hideChat(n),absent,
 hint(sn),name only,
 hintDriver(e:sn),absent,
@@ -820,7 +820,7 @@ isUnderWater(e:),argument match,isUnderWater(Entity)
 isValid(e:),argument match,isValid(Entity)
 isValidPhysics(e:),argument match,isValidPhysics(Entity)
 isVehicle(e:),argument match,isVehicle(Entity)
-isVisible(xeo:),absent,
+isVisible(xeo:),argument match,isVisible(EgpObject)
 isWeapon(e:),argument match,isWeapon(Entity)
 isWeldedTo(e:),absent,
 isWeldedTo(e:n),absent,
@@ -989,7 +989,7 @@ mod(xv2xv2),argument match,"mod(Vector2, Vector2)"
 mod(xv4n),argument match,"mod(Vector4, float)"
 mod(xv4xv4),argument match,"mod(Vector4, Vector4)"
 model(e:),argument match,model(Entity)
-modify(xeo:t),absent,
+modify(xeo:t),argument match,"modify(EgpObject, Table)"
 modifyChat(s),absent,
 name(e:),argument match,name(Entity)
 ncount(t:),argument match,ncount(Table)
@@ -1028,12 +1028,12 @@ outputs(xwl:),argument match,outputs(Wirelink)
 owner(),argument match,owner()
 owner(e:),argument match,owner(Entity)
 parent(e:),argument match,parent(Entity)
-parent(xeo:),name only,
+parent(xeo:),argument match,parent(EgpObject)
 parentBone(e:),absent,
-parentIndex(xeo:),absent,
-parentTo(xeo:n),absent,
-parentTo(xeo:xeo),absent,
-parentToCursor(xeo:),absent,
+parentIndex(xeo:),argument match,parentIndex(EgpObject)
+parentTo(xeo:n),argument match,"parentTo(EgpObject, float)"
+parentTo(xeo:xeo),argument match,"parentTo(EgpObject, EgpObject)"
+parentToCursor(xeo:),argument match,parentToCursor(EgpObject)
 passenger(e:),absent,
 perf(),argument match,perf()
 perf(n),argument match,perf(float)
@@ -1152,7 +1152,7 @@ remoteUpload(e:s),absent,
 remove(r:n),argument match,"remove(Array, float)"
 remove(t:n),argument match,"remove(Table, float)"
 remove(t:s),argument match,"remove(Table, string)"
-remove(xeo:),name only,
+remove(xeo:),argument match,remove(EgpObject)
 removeAllAmmo(e:),absent,
 removeAmmo(e:ns),absent,
 removeTrails(e:),absent,
@@ -1180,7 +1180,7 @@ rotate(v:nnn),argument match,"rotate(Vector3, float, float, float)"
 rotate(xv2:n),argument match,"rotate(Vector2, float)"
 rotateAroundAxis(a:vn),argument match,"rotateAroundAxis(Angles, Vector3, float)"
 rotateAroundAxis(v:vn),argument match,"rotateAroundAxis(Vector3, Vector3, float)"
-rotateAroundAxis(xeo:xv2xv2n),name only,
+rotateAroundAxis(xeo:xv2xv2n),argument match,"rotateAroundAxis(EgpObject, Vector2, Vector2, float)"
 rotationAngle(q),argument match,rotationAngle(Quaternion)
 rotationAxis(q),argument match,rotationAxis(Quaternion)
 rotationVector(q),argument match,rotationVector(Quaternion)
@@ -1229,12 +1229,12 @@ selectWeapon(e:s),absent,
 selfDestruct(),absent,
 selfDestructAll(),absent,
 sendRemoteEvent(e:t),argument match,"sendRemoteEvent(Entity, Table)"
-setAlign(xeo:n),absent,
-setAlign(xeo:nn),absent,
+setAlign(xeo:n),argument match,"setAlign(EgpObject, float)"
+setAlign(xeo:nn),argument match,"setAlign(EgpObject, float, float)"
 setAlpha(e:n),argument match,"setAlpha(Entity, float)"
-setAlpha(xeo:n),name only,
+setAlpha(xeo:n),argument match,"setAlpha(EgpObject, float)"
 setAmmo(e:ns),absent,
-setAngle(xeo:n),absent,
+setAngle(xeo:n),argument match,"setAngle(EgpObject, float)"
 setAngles(xef:a),name only,
 setAttachment(xef:n),absent,
 setBloodColor(e:n),absent,
@@ -1250,9 +1250,9 @@ setColor(e:vn),argument match,"setColor(Entity, Vector3, float)"
 setColor(e:xv4),argument match,"setColor(Entity, Vector4)"
 setColor(nnn),argument match,"setColor(float, float, float)"
 setColor(xef:n),name only,
-setColor(xeo:nnnn),name only,
-setColor(xeo:v),name only,
-setColor(xeo:xv4),name only,
+setColor(xeo:nnnn),argument match,"setColor(EgpObject, float, float, float, float)"
+setColor(xeo:v),argument match,"setColor(EgpObject, Vector3)"
+setColor(xeo:xv4),argument match,"setColor(EgpObject, Vector4)"
 setColumn(m:nnnn),argument match,"setColumn(Matrix, float, float, float, float)"
 setColumn(m:nv),argument match,"setColumn(Matrix, float, Vector3)"
 setColumn(xm2:nnn),name only,
@@ -1270,34 +1270,34 @@ setElement(xm2:nnn),name only,
 setElement(xm4:nnn),name only,
 setEntIndex(xef:n),absent,
 setEntity(xef:e),name only,
-setFidelity(xeo:n),absent,
-setFiltering(xeo:n),absent,
+setFidelity(xeo:n),argument match,"setFidelity(EgpObject, float)"
+setFiltering(xeo:n),argument match,"setFiltering(EgpObject, float)"
 setFlags(xef:n),absent,
-setFont(xeo:s),absent,
-setFont(xeo:sn),absent,
+setFont(xeo:s),argument match,"setFont(EgpObject, string)"
+setFont(xeo:sn),argument match,"setFont(EgpObject, string, float)"
 setHitBox(xef:n),absent,
 setMagnitude(xef:n),absent,
 setMass(b:n),name only,
 setMass(e:n),argument match,"setMass(Entity, float)"
 setMass(n),argument match,setMass(float)
-setMaterial(e:s),absent,
-setMaterial(xeo:s),absent,
-setMaterialFromScreen(xeo:e),absent,
+setMaterial(e:s),name only,
+setMaterial(xeo:s),argument match,"setMaterial(EgpObject, string)"
+setMaterialFromScreen(xeo:e),argument match,"setMaterialFromScreen(EgpObject, Entity)"
 setMaterialIndex(xef:n),absent,
 setName(e:s),name only,
 setName(s),argument match,setName(string)
 setNormal(xef:v),absent,
-setOrder(xeo:n),absent,
-setOrderAbove(xeo:xeo),absent,
-setOrderBelow(xeo:xeo),absent,
+setOrder(xeo:n),argument match,"setOrder(EgpObject, float)"
+setOrderAbove(xeo:xeo),argument match,"setOrderAbove(EgpObject, EgpObject)"
+setOrderBelow(xeo:xeo),argument match,"setOrderBelow(EgpObject, EgpObject)"
 setOrigin(xef:v),absent,
 setOverlayText(s),argument match,setOverlayText(string)
 setPitch(a:n),argument match,"setPitch(Angles, float)"
-setPos(xeo:nn),name only,
-setPos(xeo:nnn),name only,
-setPos(xeo:nnnn),name only,
-setPos(xeo:v),name only,
-setPos(xeo:xv2),name only,
+setPos(xeo:nn),argument match,"setPos(EgpObject, float, float)"
+setPos(xeo:nnn),argument match,"setPos(EgpObject, float, float, float)"
+setPos(xeo:nnnn),argument match,"setPos(EgpObject, float, float, float, float)"
+setPos(xeo:v),argument match,"setPos(EgpObject, Vector3)"
+setPos(xeo:xv2),argument match,"setPos(EgpObject, Vector2)"
 setRadius(xef:n),absent,
 setRadius(xeo:n),absent,
 setRenderFX(e:n),absent,
@@ -1310,14 +1310,14 @@ setRow(xm2:nxv2),name only,
 setRow(xm4:nnnnn),name only,
 setRow(xm4:nxv4),name only,
 setScale(xef:n),absent,
-setSize(xeo:n),absent,
-setSize(xeo:nn),absent,
-setSize(xeo:xv2),absent,
+setSize(xeo:n),argument match,"setSize(EgpObject, float)"
+setSize(xeo:nn),argument match,"setSize(EgpObject, float, float)"
+setSize(xeo:xv2),argument match,"setSize(EgpObject, Vector2)"
 setSkin(e:n),absent,
 setStart(xef:v),absent,
 setSurfaceProp(xef:n),absent,
-setText(xeo:s),absent,
-setText(xeo:ssn),absent,
+setText(xeo:s),argument match,"setText(EgpObject, string)"
+setText(xeo:ssn),argument match,"setText(EgpObject, string, string, float)"
 setTrails(e:nnns),absent,
 setTrails(e:nnnsvn),absent,
 setTrails(e:nnnsvnnn),absent,
@@ -1535,8 +1535,8 @@ toString(t),argument match,toString(Table)
 toString(t:),argument match,toString(Table)
 toString(v),argument match,toString(Vector3)
 toString(v:),argument match,toString(Vector3)
-toString(xeo),name only,
-toString(xeo:),name only,
+toString(xeo),argument match,toString(EgpObject)
+toString(xeo:),argument match,toString(EgpObject)
 toString(xv2),argument match,toString(Vector2)
 toString(xv2:),argument match,toString(Vector2)
 toString(xv4),argument match,toString(Vector4)
@@ -1563,8 +1563,8 @@ totalCpuUsage(e:),absent,
 trace(m),argument match,trace(Matrix)
 trace(xm2),name only,
 trace(xm4),name only,
-trackerParent(xeo:),absent,
-trackerParent(xeo:e),absent,
+trackerParent(xeo:),argument match,trackerParent(EgpObject)
+trackerParent(xeo:e),argument match,"trackerParent(EgpObject, Entity)"
 trailsCount(),absent,
 trailsLeft(),absent,
 trailsMax(),absent,
@@ -1581,7 +1581,7 @@ typeidsArray(t:),argument match,typeidsArray(Table)
 typeidsTable(t:),absent,
 unicodeLength(s:),argument match,unicodeLength(string)
 unicodeLength(s:nn),name only,
-unparent(xeo:),absent,
+unparent(xeo:),argument match,unparent(EgpObject)
 unset(r:n),argument match,"unset(Array, float)"
 unset(t:n),argument match,"unset(Table, float)"
 unset(t:s),argument match,"unset(Table, string)"

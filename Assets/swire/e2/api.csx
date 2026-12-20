@@ -6,6 +6,7 @@ public sealed class SW2Signature
 	public string Args;
 	public string Result;
 	public string Group;
+	public string GraphicsOp;
 	public int Cost;
 	public string Label()
 	{
@@ -18,7 +19,7 @@ public sealed class SW2Signature
 
 public sealed class SW2Api
 {
-	const int Version = 11;
+	const int Version = 14;
 	int _version;
 	static readonly List<SW2Api> Libraries = new List<SW2Api>();
 	public Dictionary<string, SW2Signature> Entries = new Dictionary<string, SW2Signature>();
@@ -27,6 +28,9 @@ public sealed class SW2Api
 		switch ( k )
 		{
 			case "n": return "float";
+			case "o": return "EgpObject";
+			case "i": return "int[]";
+			case "f": return "float[]";
 			case "v": return "Vector3";
 			case "2": return "Vector2";
 			case "4": return "Vector4";
@@ -65,6 +69,12 @@ public sealed class SW2Api
 			sig.Cost = cost;
 			Entries.Add( name.ToLower() + ":" + args, sig );
 		}
+	}
+	// Object receivers share the screen dispatcher and its ownership checks.
+	void ObjectMethod( string name, string args, string op, string result )
+	{
+		Add(name,"o"+args,result,"Graphics",op=="Modify"?128:16);
+		Resolve(name,"o"+args).GraphicsOp="egp"+op;
 	}
 	public static SW2Api Library()
 	{
@@ -359,7 +369,6 @@ public sealed class SW2Api
 		Add( "holoCreate", "nvva4", "e", "Spawn", 200 );
 		Add( "holoCreate", "nvva4s", "e", "Spawn", 200 );
 		Add( "pos", "h", "v", "Trace" );
-		Add( "egpPos", "wnv", "-", "Graphics", 8 );
 		Add( "findToTable", "", "t", "Find", 32 );
 		Add( "signalClk", "", "n", "Signal" );
 		Add( "findUpdateRate", "", "n", "Find" );
@@ -492,6 +501,12 @@ public sealed class SW2Api
 		Add( "readCell", "wn", "n", "Wire", 4 );
 		Add( "writeCell", "wnn", "n", "Wire", 8 );
 		Add( "readArray", "wnn", "r", "Wire", 32 );
+		Add( "length", "i", "n", "Buffers" );
+		Add( "length", "f", "n", "Buffers" );
+		Add( "randomize", "inn", "-", "Buffers", 16 );
+		Add( "writePixels", "wi", "n", "Wire", 64 );
+		Add( "writeArray", "wni", "n", "Wire", 32 );
+		Add( "writeArray", "wnf", "n", "Wire", 32 );
 		Add( "writeArray", "wnr", "n", "Wire", 32 );
 		Add( "readString", "wn", "s", "Wire", 32 );
 		Add( "writeString writeUnicodeString", "wns", "n", "Wire", 32 );
@@ -501,26 +516,127 @@ public sealed class SW2Api
 		Add( "writeInput", "wsn", "n", "Wire", 12 );
 		Add( "createWire", "eses", "n", "Wire", 150 );
 		Add( "deleteWire", "es", "n", "Wire", 80 );
-		Add( "egpBox egpBoxOutline egpLine egpCircle egpCircleOutline", "wn22", "-", "Graphics", 8 );
-		Add( "egpRoundedBox egpRoundedBoxOutline", "wn22", "-", "Graphics", 8 );
-		Add( "egpText", "wns2", "-", "Graphics", 12 );
-		Add( "egpSetText", "wns", "-", "Graphics", 8 );
-		Add( "egpAlpha egpRadius egpOrder egpAngle egpSize egpOrderAbove egpOrderBelow", "wnn", "-", "Graphics", 8 );
-		Add( "egpAlpha egpRadius egpOrder egpAngle", "wn", "n", "Graphics" );
-		Add( "egpSize egpPos", "wn", "2", "Graphics" );
-		Add( "egpColor", "wn", "v", "Graphics" );
-		Add( "egpColor", "wn4", "-", "Graphics", 8 );
-		Add( "egpColor", "wnnnn", "-", "Graphics", 8 );
-		Add( "egpColor", "wnnnnn", "-", "Graphics", 8 );
-		Add( "egpScrW egpScrH", "e", "n", "Graphics" );
-		Add( "egpScrSize", "e", "2", "Graphics" );
-		Add( "egpColor", "wnv", "-", "Graphics", 8 );
-		Add( "egpSize egpPos", "wn2", "-", "Graphics", 8 );
-		Add( "egpRemove", "wn", "-", "Graphics" );
-		Add( "egpClear", "w", "-", "Graphics", 12 );
-		Add( "egpHasObject", "wn", "n", "Graphics" );
-		Add( "egpMaxObjects egpScrW egpScrH", "", "n", "Graphics" );
-		Add( "egpNumObjects", "w", "n", "Graphics" );
+		Add("egpBox egpBoxOutline egpLine egpCircle egpCircleOutline egpRoundedBox egpRoundedBoxOutline egpWedge egpWedgeOutline","wn22","o","Graphics",8);
+		Add("egpTriangle egpTriangleOutline","wn222","o","Graphics",10);
+		Add("egp3DTracker","wnv","o","Graphics",12);
+		Add("egp3DTracker","wnvn","o","Graphics",12);
+		Add("egpText","wns2","o","Graphics",12);
+		Add("egpTextLayout","wns22","o","Graphics",16);
+		Add("egpObject","wn","o","Graphics");
+		Add("egpCopy","wnn","o","Graphics",32);
+		Add("egpPoly egpPolyOutline egpLineStrip","wnr","o","Graphics",12);
+		Add("egpAddVertices","wnr","-","Graphics",12);
+		string points="";
+		for ( int i=1; i<=10; i++ )
+		{
+			points+="2";
+			if ( i>=2 ) ObjectMethod("setVertices",points,"SetVertices","-");
+			Add("array",points,"r","Collections");
+			if ( i>=2 ) Add("egpLineStrip","wn"+points,"o","Graphics",8+i);
+			if ( i>=3 ) Add("egpPoly egpPolyOutline","wn"+points,"o","Graphics",8+i);
+		}
+		Add("egpSetText egpFont egpMaterial","wns","-","Graphics",8);
+		Add("egpFont","wnsn","-","Graphics",8);
+		Add("egpMaterialFromScreen egpParent","wne","-","Graphics",12);
+		Add("egpAlign","wnnn","-","Graphics",8);
+		Add("egpAngle","wn22n","-","Graphics",8);
+		Add("egpAlpha egpRadius egpOrder egpAngle egpSize egpOrderAbove egpOrderBelow egpFidelity egpParent egpAlign egpFiltering","wnn","-","Graphics",8);
+		Add("egpAlpha egpRadius egpOrder egpAngle egpSizeNum egpFidelity egpParent egpHasObject","wn","n","Graphics");
+		Add("egpTrackerParent","wn","e","Graphics");
+		Add("egpMaterial egpObjectType","wn","s","Graphics");
+		Add("egpObjectIndexes egpObjectTypes egpConnectedUsers","w","r","Graphics",32);
+		Add("egpVertices egpGlobalVertices","wn","r","Graphics",32);
+		Add("egpObjectContainsPoint","wn2","n","Graphics",16);
+		Add("egpSize egpPos","wn","2","Graphics");
+		Add("egpColor egpGlobalPos","wn","v","Graphics");
+		Add("egpColor4","wn","4","Graphics");
+		Add("egpColor","wn4","-","Graphics",8);
+		Add("egpColor","wnnnn","-","Graphics",8);
+		Add("egpColor","wnnnnn","-","Graphics",8);
+		Add("egpColor egpPos","wnv","-","Graphics",8);
+		Add("egpSize egpPos","wn2","-","Graphics",8);
+		Add("egpRemove egpUnParent egpParentToCursor egpDrawTopLeft egpGlobalFiltering egpHudEnable egpRunOnQueue","wn","-","Graphics",8);
+		Add("egpClear egpHudToggle","w","-","Graphics",16);
+		Add("egpSaveFrame egpLoadFrame","ws","-","Graphics",96);
+		Add("egpSaveFrame egpLoadFrame","wn","-","Graphics",96);
+		Add("egpResolution egpScale","w22","-","Graphics",8);
+		Add("egpOrigin egpSize","w","2","Graphics");
+		Add("egpCursor","we","2","Graphics",12);
+		Add("egpToWorld","w2","v","Graphics",8);
+		Add("egpScrW egpScrH","e","n","Graphics");
+		Add("egpScrSize","e","2","Graphics");
+		Add("egpScrSize","","2","Graphics");
+		Add("egpNumObjects","w","n","Graphics");
+		Add("egpMaxObjects egpScrW egpScrH egpMaxUmsgPerSecond egpBytesLeft egpCanSendUmsg egpQueue egpClearQueue egpQueueClk","","n","Graphics",4);
+		Add("egpQueueClk","w","n","Graphics");
+		Add("egpQueueClk egpQueueClkPly","e","n","Graphics");
+		Add("egpQueueScreen egpQueuePlayer","","e","Graphics");
+		Add("egpQueueScreenWirelink","","w","Graphics");
+		Add("egpHasObject","wo","n","Graphics");
+		Add("egpRemove","wo","-","Graphics",8);
+		Add("egpCopy","wno","o","Graphics",32);
+		Add("noEgpObject","","o","Graphics");
+		ObjectMethod("setOrder","n","Order","-");
+		ObjectMethod("getOrder","","Order","n");
+		ObjectMethod("setOrderAbove","o","OrderAbove","-");
+		ObjectMethod("setOrderBelow","o","OrderBelow","-");
+		ObjectMethod("setText","s","SetText","-");
+		ObjectMethod("setText","ssn","SetText","-");
+		ObjectMethod("setAlign","n","Align","-");
+		ObjectMethod("setAlign","nn","Align","-");
+		ObjectMethod("setFiltering","n","Filtering","-");
+		ObjectMethod("setFont","s","Font","-");
+		ObjectMethod("setFont","sn","Font","-");
+		ObjectMethod("setPos","v","Pos","-");
+		ObjectMethod("setSize","2","Size","-");
+		ObjectMethod("setSize","nn","Size","-");
+		ObjectMethod("setSize","n","Size","-");
+		ObjectMethod("setPos","2","Pos","-");
+		ObjectMethod("setPos","nn","Pos","-");
+		ObjectMethod("setPos","nnnn","Pos","-");
+		ObjectMethod("setAngle","n","Angle","-");
+		ObjectMethod("setPos","nnn","Pos","-");
+		ObjectMethod("rotateAroundAxis","22n","Angle","-");
+		ObjectMethod("setVertices","r","SetVertices","-");
+		ObjectMethod("setColor","4","Color","-");
+		ObjectMethod("setColor","v","Color","-");
+		ObjectMethod("setColor","nnnn","Color","-");
+		ObjectMethod("setAlpha","n","Alpha","-");
+		ObjectMethod("setMaterial","s","Material","-");
+		ObjectMethod("setMaterialFromScreen","e","MaterialFromScreen","-");
+		ObjectMethod("setFidelity","n","Fidelity","-");
+		ObjectMethod("getFidelity","","Fidelity","n");
+		ObjectMethod("parentTo","o","Parent","-");
+		ObjectMethod("parentTo","n","Parent","-");
+		ObjectMethod("trackerParent","e","Parent","-");
+		ObjectMethod("trackerParent","","TrackerParent","e");
+		ObjectMethod("parentToCursor","","ParentToCursor","-");
+		ObjectMethod("unparent","","UnParent","-");
+		ObjectMethod("parentIndex","","Parent","n");
+		ObjectMethod("parent","","ParentObject","o");
+		ObjectMethod("remove","","Remove","-");
+		ObjectMethod("draw","","Draw","-");
+		ObjectMethod("hide","","Hide","-");
+		ObjectMethod("isVisible","","Visible","n");
+		ObjectMethod("globalPos","","GlobalPos","v");
+		ObjectMethod("globalVertices","","GlobalVertices","r");
+		ObjectMethod("getPos","","Pos","2");
+		ObjectMethod("getPosAng","","PosAng","v");
+		ObjectMethod("getSize","","Size","2");
+		ObjectMethod("getSizeNum","","SizeNum","n");
+		ObjectMethod("getColor4","","Color4","4");
+		ObjectMethod("getColor","","Color","v");
+		ObjectMethod("getAlpha","","Alpha","n");
+		ObjectMethod("getAngle","","Angle","n");
+		ObjectMethod("getMaterial","","Material","s");
+		ObjectMethod("getRadius","","Radius","n");
+		ObjectMethod("getVertices","","Vertices","r");
+		ObjectMethod("getObjectType","","ObjectType","s");
+		ObjectMethod("copyFrom","o","Copy","-");
+		ObjectMethod("containsPoint","2","ObjectContainsPoint","n");
+		ObjectMethod("toString","","String","s");
+		ObjectMethod("modify","t","Modify","o");
+		Add("egpParent","woo","-","Graphics",8);
 		foreach ( var type in "n s v 2 4 a q c m r t w h e".Split(' ') )
 		{
 			string suffix = type == "n" ? "Number" : (type == "v" ? "Vector" : TypeName(type));

@@ -1,6 +1,6 @@
 # Expression 2 for S&Wire
 
-**Wire Expression 2** runs player programs on the host using a custom C# subset. Use the [API reference](Expression2-API.md) to check a call or the [Wiremod comparison](Expression2-Wiremod.csv) to look up an upstream help entry. For a working gauge, try the [Dial example](../README.md#drawing-on-a-graphics-screen).
+**Wire Expression 2** runs player programs on the host using a constrained C# subset compiled to [Breen](https://sbox.game/dev/doc/code/scripting/). Use the [API reference](Expression2-API.md) to check a call or the [Wiremod comparison](Expression2-Wiremod.csv) to look up an upstream help entry. For a working gauge, try the [Dial example](../README.md#drawing-on-a-graphics-screen).
 
 ## Build a circuit
 
@@ -68,6 +68,50 @@ Other types are `string`, `Vector2`, `Vector3`, `Vector4`, `Angles`, `Complex`, 
 - Array and string brackets are zero-based. Table brackets use a string key or the decimal representation of an integer. Bracket reads of collections return numbers. Use `GetString`, `GetVector`, `GetEntity` and similar typed functions for other values. Collections are flat. Array growth is contiguous. EGP IDs, `FindResult`, matrix rows and the legacy string `Sub` use one-based indices.
 - `Wirelink` brackets access numeric memory. Chips expose cells 0 through 255. Linked legacy devices use their own address conventions. `ReadCell` and `WriteCell` also work. Wiring and world mutations require host permission.
 
+### Fixed buffers and Wirelink examples
+
+Declare `int[] pixels = new int[256 * 256];` at file scope for reusable storage. Local declarations allocate on execution. Use positive integer literals or products for sizes. Fixed buffers hold up to 262,144 cells across fields and 65,536 temporary cells per host step. Use `pixels.Length` and zero-based subscripts. Out-of-range access faults the chip. Fixed buffers are internal state. Use `Array` for wired collections.
+
+Open **Examples → RGB noise**. Set a Digital Screen to 256 × 256 with RGB enabled. Connect the chip’s `Screen` input to the screen’s `Memory` output.
+
+```csharp
+// Screen <- 256 x 256 Digital Screen.Memory (RGB on).
+[Input] Wirelink Screen;
+[Output] float Frames;
+int[] pixels = new int[256 * 256];
+
+void OnStart()
+{
+    Interval(100);
+}
+
+void OnInterval()
+{
+    if (!Screen.IsValid()) return;
+    if (Screen[1048573] != 256 || Screen[1048572] != 256) return;
+    Screen[1048569] = 2;
+    pixels.Randomize(0, 16777215);
+    Frames += Screen.WritePixels(pixels);
+}
+```
+
+`WritePixels` accepts one complete row-major frame in packed RGB mode 2 per publication interval. Each value is 0xRRGGBB. It returns 1 for an accepted frame and 0 on rejection. Ordinary frames are limited to 65,536 pixels. Above 1,024 pixels the display sends changed blocks with a 512 KiB/s allowance for encoded data per screen. If a submission would exceed that allowance, the previous image stays intact. Retry on a later interval. An untouched full-range randomized buffer can use the screen’s full 512 × 512 capacity. The host retains the cells and sends a seed for clients to reconstruct the image. Edits to the screen then send changed tiles. `WriteArray` performs individual memory writes and charges per cell. A loop over 65,536 cells will exceed the operation limit.
+
+| Example | Connect chip input to device output | Action |
+| --- | --- | --- |
+| Pixel sweep | Screen ← Digital Screen.Memory | Clear a row and move a single pixel |
+| Console meter | Screen ← Console Screen.Memory | Write characters and colors from Level |
+| RAM history, ROM lookup | Memory ← RAM.Memory or ROM.Memory | Record on a clock edge or read an address |
+| Store vector | Store ← Data Store.Memory | Save three components on a pulse |
+| Array sequence | Bank ← Array Gate.Memory | Load and cycle a one-based sequence |
+| Flash preset | Drive ← Flash Drive.Memory | Save or recall a slot on a private drive ID |
+| Port bridge | Port ← Data Port.Memory | Read channel 0 and write channel 1 |
+| Bus monitor | Bus ← Address Bus.Memory or Extended Bus.Memory | Read a mapped pair of addresses |
+| Disk sector | Disk ← Optical Disk.Memory | Read a sector or pulse Write to overwrite it |
+| Chip mailbox | Peer ← another chip’s Wirelink | Send a string and read the local inbox |
+| EGP monitor | Feed ← Digital Screen.Memory and Display ← Graphics Screen.EGP | Mirror a live source and count publications |
+| Dial and EGP examples | Display ← Graphics Screen.EGP | [Draw, query and animate objects](GraphicsScreen.md) |
+
 ## Events
 
 Declare at least one event. An event returns `void` and may omit its whole parameter list by using empty parentheses. Only the host dispatches events. All events during one fixed step share an operation budget.
@@ -90,6 +134,7 @@ Declare at least one event. An event returns `void` and may omit its whole param
 | `OnDataSignal(string name)` | A queued typed message arrives. Read the payload with `dsGetVector()` or another matching getter. |
 | `OnRemote(Entity sender)` | A remote table arrives. Read it with `dsGetTable()`. |
 | `OnFile(string name, float status)`, `OnFileList(string prefix, float status)` | A chip storage request completes |
+| `OnEgpQueue()` | A screen registered with `Display.egpRunOnQueue(1)` published a batch. Check `egpQueueClk(Display)`. |
 | `OnTick()` | End of each running fixed step unless disabled with `RunOnTick(0)` |
 | `OnStop()` | A healthy running program is replaced, restarted or disabled. Cleanup also runs after faults. |
 
@@ -128,19 +173,19 @@ void OnTick()
 
 ## Execution and world access
 
-- The parser generates typed stack instructions. Limits are 16,384 source characters, 4,096 tokens, 3,072 instructions, 48 declared ports, 96 fields, 64 methods, 12 parameters per method, 24 levels of nesting, 24 nested calls and 2,048 operations per host step. A charged API call may consume multiple operations. Quota exhaustion stops execution and reports a line number. An operation budget does not guarantee a frame time.
+- The host validates the schema and lowers typed instructions into Breen blocks of up to 32 operations. Generated code contains fixed helper calls and instruction offsets. Player identifiers, strings and expressions stay out of the generated source. The host binds the replacement before retiring a working program. Limits are 16,384 source characters, 4,096 tokens, 3,072 instructions, 48 declared ports, 96 fields, 64 methods, 12 parameters per method, 24 levels of nesting, 24 nested calls and 2,048 operations per host step. A charged API call may consume multiple operations. Quota exhaustion stops execution and reports a line number. A loop such as `while (true) {}` consumes operations even with an empty body. The host also measures running steps and defers subsequent chips after 2 ms per owner or 5 ms in the scene for that step. This check occurs between chips. Compilation and an individual expensive call can still cause a hitch.
 - Each string holds up to 1,024 characters. Each array or table holds up to 128 flat entries. Timers are limited to 32. JSON handles flat arrays and objects with strings and numbers. Boolean input maps to numbers. Check `JsonError()`. Nested containers and nulls are unsupported.
 - `FileWrite`, `FileAppend`, `FileLoad` and `FileList` schedule operations in a private store attached to the chip. These are virtual names with up to 16 entries of 1,024 characters each. Check `FileCanWrite` or `FileCanLoad` before queuing. Status 1 means success, −1 means missing and −2 means full. Use `FileRead()` in `OnFile`. The store survives program replacement. Deleting the chip removes its store.
 - Signals, shared variables and remote events are scoped to chips with the same owner. Up to 16 queued messages per chip, 16 data groups and 256 shared variables are supported. Data groups use `dsJoinGroup("team")` then `dsSend("position", "team", Entity().Pos())`. Messages are delivered from a queue. Shared variables live in memory while the group of chips is running.
 - Find queries examine up to 512 rigid bodies and NPCs plus players, return up to 64 objects, have a 0.1 second cooldown and use an 8,192 unit radius limit. Player keys are restricted to creator actions. The finder uses Sandbox names and model paths. Class and player metadata differ from Garry’s Mod.
 - Scripts can apply forces and torque, move, freeze, tint and control gravity on eligible same-owner objects within range. `NpcGoWalk`, `NpcGoRun`, `NpcFace` and `NpcStop` send movement and look requests to eligible NPCs. Actual navigation depends on the NPC schedule and map. Scripts can spawn up to 8 props, 32 holograms, 12 joints and use four sound slots. Spawn models are limited to cube and sphere. The sound allowlist is in [effects.csx](../Assets/swire/e2/effects.csx). Effects and owned spawned objects are cleaned up on replacement, disable or fault.
-- Graphics uses a 512-unit coordinate system on a 256-pixel canvas with 32 retained slots. It supports lines, boxes, rounded boxes, circles, outlines, text, color, size, alpha and order. Box and ellipse rotation uses polygons. Text is centered with a fixed font and a 96-character limit. The screen submits changed frames at most ten times per second.
+- Graphics supports `EgpObject` handles and a [retained 512 × 512 display](GraphicsScreen.md).
 
 ## Compatibility and verification
 
 The tool follows the [Wiremod tool](https://github.com/wiremod/wire/blob/master/lua/wire/stools/expression2.lua) and [editor workflow](https://github.com/wiremod/wire/blob/master/lua/wire/client/text_editor/wire_expression2_editor.lua). The UI uses native s&box panels. The [comparison table](Expression2-Wiremod.csv) records actual name and argument differences against a snapshot of literal help keys. A matching row cannot establish equivalent behavior or full extension coverage.
 
-Missing features include upstream language support, includes and the Lua extension system, collaborative editing, debugger breakpoints, general HTTP and OS file access, server console commands, full chat interception, unrestricted weapon and NPC control, most damage and ragdoll operations, arbitrary models, full sound and particle control, EGP materials, polygons and parenting, and many legacy overloads. Server policies, engine identifiers and units can differ. The editor supports local files and host-owned uploads. It has no remote code execution API for other players' chips.
+Missing features include upstream language support, includes and the Lua extension system, collaborative editing, debugger breakpoints, general HTTP and OS file access, server console commands, full chat interception, unrestricted weapon and NPC control, most damage and ragdoll operations, arbitrary models, full sound and particle control, and many legacy overloads. Server policies, engine identifiers and units can differ. The editor supports local files and host-owned uploads. It has no remote code execution API for other players' chips.
 
 Run `python3 Tools/check.py` for asset checks. With this project open and Play stopped, run `python3 Tools/check.py --editor "/path/to/sbox"` for detached runtime tests. The suite dispatches every registered signature with neutral arguments and checks specific behaviors separately. When a new prefab is mounted but missing from the open editor's resource list, the placement tool clones its source in a temporary scene and logs this path. Packaged games use the registered prefab.
 

@@ -31,20 +31,20 @@ void CheckGuide( SWChecks t )
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
 			float firstAngle = angle.First;
 			string captured = face.Frame;
-			t.Check( chip.Problem == "" && captured.Length == 256 && captured[0] == 'E' && captured[112] == 'D', "dial draws after wiring" );
+			t.Check( chip.Problem == "" && captured.Length>4 && face.Item(1).Type=="Circle" && face.Item(15).Type=="Line", "dial draws after wiring" );
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
-			t.Check( angle.First > firstAngle && face.Frame != captured && face.Frame[0] == 'E', "moving hand, retained face" );
+			t.Check( angle.First > firstAngle && face.Frame != captured && face.Item(1).Type=="Circle", "moving hand, retained face" );
 			face.Clear();
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
 			t.Check( face.HasObject( 1 ) && face.HasObject( 14 ) && face.HasObject( 17 ), "dial redraws after clear" );
 
 			t.Check( chip.Upload( "[Input] Graphics Display; void OnTick(){ Display.egpClear(); Display.egpBox(1,vec2(4,5),vec2(1,2)); Display.egpPos(1,vec2(12,13)); Display.egpColor(1,vec(5,20,30)); }" ), "replace dial" );
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
-			t.Check( face.Frame[0] == 'B' && face.Frame[5] == 'F' && face.Frame[112] == 'A', "replace display program" );
-			t.Check( (int)face.Frame[1] == 1101, "EGP position" );
+			t.Check( face.Item(1).Type=="Box" && face.Item(1).Color.x==5 && !face.HasObject(15), "replace display program" );
+			t.Check( face.Item(1).Pos.x==12, "EGP position" );
 			t.Check( chip.Upload( "[Input] Graphics Display; void OnTick(){ Display.egpRemove(1); }" ), "upload removal" );
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
-			t.Check( face.Frame[0] == 'A', "remove graphic" );
+			t.Check( !face.HasObject(1), "remove graphic" );
 		}
 	}
 	finally { scene.Destroy(); }

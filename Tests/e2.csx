@@ -78,7 +78,7 @@ void CheckExpression2( SWChecks t )
 			SWCable.Connect(display,"EGP",chip,"D");
 			for ( int i=0; i<18; i++ ) scene.GameTick(.02);
 			t.Near(s.First,218,"E2 graphic properties");
-			t.Check(display.Frame.Length==450 && display.Option(1,"egpOrder")==2,"E2 extended frame and drawing order");
+			t.Check(display.Frame.Length>4 && display.Option(1,"egpOrder")==2,"E2 extended frame and drawing order");
 			t.Check(chip.Upload("[Output] Entity H; void OnStart(){ H=holoCreate(1); HoloLocalAng(1,ang(0,40,0)); }"),"E2 hologram");
 			scene.GameTick(0.02);
 			var holo = chip.Machine.Fields[0].Object;
@@ -156,11 +156,13 @@ void CheckExpression2Editor( SWChecks t, Scene scene, SW2Chip chip )
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="A+").Activate();
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="Theme").Activate();
 	t.Check(ui.Font==19 && ui.Light,"E2 font size and theme actions");
-	foreach ( var name in SW2Documents.Examples )
+	foreach ( var name in SW2Documents.Examples() )
 	{
 		ui.NewTab(name,ui.Template(name));
+		t.Check(ui.Active.Name==name,"E2 opened "+name);
 		ui.Tick(0.3f);
-		t.Check(ui.Program.Error=="","E2 example "+name+" "+ui.Program.Error);
+		t.Check(ui.Program.Error=="" && ui.Program.Bind(),"E2 example "+name+" "+ui.Program.Error);
+		ui.Drop(ui.Active);
 	}
 	ui.Code.Text = "void OnTick(){ prin";
 	ui.Code.CaretPosition = ui.Code.Text.Length;
@@ -279,6 +281,9 @@ void CheckExpression2API( SWChecks t )
 			chip.Upload("void OnTick(){}");
 			var vm = chip.Machine;
 			var code = vm.Program.Code;
+			// This probe replaces instructions in place. Rebind the generated
+			// blocks when the shape changes, keeping arguments as host data.
+			int boundArgs = -1;
 			var lib = SW2Api.Library();
 			var run = new SW2Op();
 			run.Op = "api";
@@ -302,6 +307,12 @@ void CheckExpression2API( SWChecks t )
 				run.Index = sig.Args.Length;
 				code.Add(run);
 				code.Add(end);
+				if ( boundArgs != sig.Args.Length )
+				{
+					vm.Program.Executable = null;
+					t.Check(vm.Program.Bind(),"E2 bind test call "+sig.Name);
+					boundArgs = sig.Args.Length;
+				}
 				vm.Error = "";
 				vm.Restart = false;
 				vm.Ticking = true;

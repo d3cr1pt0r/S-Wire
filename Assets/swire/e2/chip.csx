@@ -59,7 +59,7 @@ public sealed class SW2Message
 [Icon( "code" ), Title( "Wire Expression 2" )]
 public sealed class SW2Chip : SWDevice, Component.IPressable, IPlayerControllable
 {
-	public const string Example = "[Input] float A;\n[Input] float B;\n[Output] float Out;\n\nvoid OnTick()\n{\n    Out = A + B;\n}\n";
+	public const string Example = "// A and B <- Value.Out. Out -> Screen.A.\n[Input] float A;\n[Input] float B;\n[Output] float Out;\n\nvoid OnTick()\n{\n    Out = A + B;\n}\n";
 	[Sync( SyncFlags.FromHost )] public string Schema { get; private set; } = "InA InB OnOut ";
 	[Sync( SyncFlags.FromHost )] public string Status { get; private set; } = "Expression 2";
 	[Sync( SyncFlags.FromHost )] public int Revision { get; private set; }
@@ -341,7 +341,7 @@ public sealed class SW2Chip : SWDevice, Component.IPressable, IPlayerControllabl
 	{
 		if ( !Networking.IsHost ) return false;
 		var program = new SW2Compiler();
-		if ( !program.Compile( source ) )
+		if ( !program.Compile( source ) || !program.Bind() )
 		{
 			if ( Machine == null ) { Problem = program.Error; Status = Problem; }
 			return false;
@@ -351,7 +351,7 @@ public sealed class SW2Chip : SWDevice, Component.IPressable, IPlayerControllabl
 	}
 	public void Install( SW2Compiler program, string source, bool save )
 	{
-		if ( !Networking.IsHost || program.Error != "" ) return;
+		if ( !Networking.IsHost || !program.Bind() ) return;
 		var previous = Machine;
 		var oldLinks = previous == null ? null : World.Links;
 		Shutdown();
@@ -373,6 +373,8 @@ public sealed class SW2Chip : SWDevice, Component.IPressable, IPlayerControllabl
 		_restart = false;
 		if ( rebind ) _hold = false;
 		Paused = false;
+		LastMilliseconds=0;
+		DeferredSteps=0;
 		_user = null;
 		_watched = null;
 		_playerPoll = 0f;
@@ -460,6 +462,9 @@ public sealed class SW2Chip : SWDevice, Component.IPressable, IPlayerControllabl
 			if ( !seen.ContainsKey(old) ) Machine.Fire("OnPlayerDisconnect","",SW2Value.Entity(_players[old]));
 		_players = seen;
 	}
+	System.Diagnostics.Stopwatch _time = new System.Diagnostics.Stopwatch();
+	public double LastMilliseconds;
+	public int DeferredSteps;
 	protected override void Step( float dt )
 	{
 		try
@@ -470,10 +475,28 @@ public sealed class SW2Chip : SWDevice, Component.IPressable, IPlayerControllabl
 			World.Update( dt );
 			if ( !Paused && !_hold )
 			{
-				SampleLinks();
-				Machine.Begin( dt );
-				Events( dt );
-				Machine.End();
+				var budget=SW2Budget.Current(Scene);
+				var owner=World.Creator();
+				if ( !budget.Available(owner) )
+				{
+					DeferredSteps++;
+					return;
+				}
+				_time.Restart();
+				try
+				{
+					SampleLinks();
+					Machine.Begin( dt );
+					World.Links.Graphics.Events(Machine);
+					Events( dt );
+					Machine.End();
+				}
+				finally
+				{
+					_time.Stop();
+					LastMilliseconds=_time.Elapsed.TotalMilliseconds;
+					budget.Record(owner,LastMilliseconds);
+				}
 				_restart = Machine.Restart;
 				Problem = Machine.Error;
 				if ( Problem != "" ) { World.Close(); Contacts(false); Listen(null); }

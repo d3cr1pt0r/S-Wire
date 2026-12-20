@@ -255,8 +255,11 @@ public sealed class SW2Editor : SW2Documents
 			Button(_library,key+".cs",()=>OpenFile(key),"item");
 		}
 		Label(_library,"EXAMPLES","heading");
-		foreach ( var item in SW2Documents.Examples )
+		foreach ( var item in SW2Documents.Examples() )
 		{
+			if ( item=="RGB noise" ) Label(_library,"PIXELS AND TEXT","heading");
+			if ( item=="RAM history" ) Label(_library,"WIRELINK MEMORY","heading");
+			if ( item=="EGP compass" ) Label(_library,"GRAPHICS SCREEN","heading");
 			string name = item;
 			Button(_library,name,()=>NewTab(name,Template(name)),"item sample");
 		}

@@ -1,16 +1,16 @@
 # Expression 2 API reference
 
-The [chip language](Expression2.md) exposes 831 names with 1507 registered signatures. Names are case insensitive. A receiver can be written as the first argument, so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base API charge in addition to executing the call instruction. Some operations also charge by work done.
+The [chip language](Expression2.md) exposes 925 names with 1690 registered signatures. Names are case insensitive. A receiver can be written as the first argument, so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base API charge in addition to executing the call instruction. Some operations also charge by work done.
 
 ## Wiremod comparison
 
-The [comparison](Expression2-Wiremod.csv) covers 1677 distinct literal keys in a [Wiremod help](https://github.com/wiremod/wire/blob/master/lua/wire/client/e2descriptions.lua) snapshot. 903 match the name and argument tags, 223 share only a name, and 551 have no entry under that name.
+The [comparison](Expression2-Wiremod.csv) covers 1677 distinct literal keys in a [Wiremod help](https://github.com/wiremod/wire/blob/master/lua/wire/client/e2descriptions.lua) snapshot. 1016 match the name and argument tags, 209 share only a name, and 452 have no entry under that name.
 
 Matching ignores case and treats the receiver as the first argument. It maps the upstream vector2, vector4, wirelink and ranger tags to the local equivalents. Variadic and unmapped tags cannot match a fixed signature. This comparison checks neither return values nor behavior. It excludes dynamically generated help and functions absent from the source snapshot. The in-game API list includes additional C# spellings and overloads.
 
 Regenerate this page and the CSV with Play stopped using `python3 Tools/e2_reference.py --editor "/path/to/sbox"`.
 
-[Algebra](#algebra) · [Bits](#bits) · [Collections](#collections) · [Core](#core) · [DataSignal](#datasignal) · [Entity](#entity) · [Find](#find) · [Graphics](#graphics) · [Math](#math) · [NPC](#npc) · [Physics](#physics) · [Player](#player) · [Server](#server) · [Signal](#signal) · [Sound](#sound) · [Spawn](#spawn) · [Storage](#storage) · [Text](#text) · [Time](#time) · [Trace](#trace) · [Vector](#vector) · [Wire](#wire)
+[Algebra](#algebra) · [Bits](#bits) · [Buffers](#buffers) · [Collections](#collections) · [Core](#core) · [DataSignal](#datasignal) · [Entity](#entity) · [Find](#find) · [Graphics](#graphics) · [Math](#math) · [NPC](#npc) · [Physics](#physics) · [Player](#player) · [Server](#server) · [Signal](#signal) · [Sound](#sound) · [Spawn](#spawn) · [Storage](#storage) · [Text](#text) · [Time](#time) · [Trace](#trace) · [Vector](#vector) · [Wire](#wire)
 
 ## Algebra
 
@@ -134,6 +134,14 @@ Regenerate this page and the CSV with Play stopped using `python3 Tools/e2_refer
 | `bToHex(float, float)` | string | 1 |
 | `bXor(float, float)` | float | 1 |
 
+## Buffers
+
+| Call | Returns | Cost |
+| --- | --- | ---: |
+| `length(float[])` | float | 1 |
+| `length(int[])` | float | 1 |
+| `randomize(int[], float, float)` | void | 16 |
+
 ## Collections
 
 | Call | Returns | Cost |
@@ -163,6 +171,16 @@ Regenerate this page and the CSV with Play stopped using `python3 Tools/e2_refer
 | `array(float, float, float, float, float, float, float, float, float, float)` | Array | 1 |
 | `array(float, float, float, float, float, float, float, float, float, float, float)` | Array | 1 |
 | `array(float, float, float, float, float, float, float, float, float, float, float, float)` | Array | 1 |
+| `array(Vector2)` | Array | 1 |
+| `array(Vector2, Vector2)` | Array | 1 |
+| `array(Vector2, Vector2, Vector2)` | Array | 1 |
+| `array(Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
 | `average(Array)` | float | 5 |
 | `average(Table)` | float | 5 |
 | `clear(Array)` | void | 1 |
@@ -772,46 +790,213 @@ Regenerate this page and the CSV with Play stopped using `python3 Tools/e2_refer
 
 | Call | Returns | Cost |
 | --- | --- | ---: |
+| `containsPoint(EgpObject, Vector2)` | float | 16 |
+| `copyFrom(EgpObject, EgpObject)` | void | 16 |
+| `draw(EgpObject)` | void | 16 |
+| `egp3DTracker(Wirelink, float, Vector3)` | EgpObject | 12 |
+| `egp3DTracker(Wirelink, float, Vector3, float)` | EgpObject | 12 |
+| `egpAddVertices(Wirelink, float, Array)` | void | 12 |
+| `egpAlign(Wirelink, float, float)` | void | 8 |
+| `egpAlign(Wirelink, float, float, float)` | void | 8 |
 | `egpAlpha(Wirelink, float)` | float | 1 |
 | `egpAlpha(Wirelink, float, float)` | void | 8 |
 | `egpAngle(Wirelink, float)` | float | 1 |
 | `egpAngle(Wirelink, float, float)` | void | 8 |
-| `egpBox(Wirelink, float, Vector2, Vector2)` | void | 8 |
-| `egpBoxOutline(Wirelink, float, Vector2, Vector2)` | void | 8 |
-| `egpCircle(Wirelink, float, Vector2, Vector2)` | void | 8 |
-| `egpCircleOutline(Wirelink, float, Vector2, Vector2)` | void | 8 |
-| `egpClear(Wirelink)` | void | 12 |
+| `egpAngle(Wirelink, float, Vector2, Vector2, float)` | void | 8 |
+| `egpBox(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `egpBoxOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `egpBytesLeft()` | float | 4 |
+| `egpCanSendUmsg()` | float | 4 |
+| `egpCircle(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `egpCircleOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `egpClear(Wirelink)` | void | 16 |
+| `egpClearQueue()` | float | 4 |
 | `egpColor(Wirelink, float)` | Vector3 | 1 |
 | `egpColor(Wirelink, float, float, float, float)` | void | 8 |
 | `egpColor(Wirelink, float, float, float, float, float)` | void | 8 |
 | `egpColor(Wirelink, float, Vector3)` | void | 8 |
 | `egpColor(Wirelink, float, Vector4)` | void | 8 |
+| `egpColor4(Wirelink, float)` | Vector4 | 1 |
+| `egpConnectedUsers(Wirelink)` | Array | 32 |
+| `egpCopy(Wirelink, float, EgpObject)` | EgpObject | 32 |
+| `egpCopy(Wirelink, float, float)` | EgpObject | 32 |
+| `egpCursor(Wirelink, Entity)` | Vector2 | 12 |
+| `egpDrawTopLeft(Wirelink, float)` | void | 8 |
+| `egpFidelity(Wirelink, float)` | float | 1 |
+| `egpFidelity(Wirelink, float, float)` | void | 8 |
+| `egpFiltering(Wirelink, float, float)` | void | 8 |
+| `egpFont(Wirelink, float, string)` | void | 8 |
+| `egpFont(Wirelink, float, string, float)` | void | 8 |
+| `egpGlobalFiltering(Wirelink, float)` | void | 8 |
+| `egpGlobalPos(Wirelink, float)` | Vector3 | 1 |
+| `egpGlobalVertices(Wirelink, float)` | Array | 32 |
+| `egpHasObject(Wirelink, EgpObject)` | float | 1 |
 | `egpHasObject(Wirelink, float)` | float | 1 |
-| `egpLine(Wirelink, float, Vector2, Vector2)` | void | 8 |
-| `egpMaxObjects()` | float | 1 |
+| `egpHudEnable(Wirelink, float)` | void | 8 |
+| `egpHudToggle(Wirelink)` | void | 16 |
+| `egpLine(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `egpLineStrip(Wirelink, float, Array)` | EgpObject | 12 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2)` | EgpObject | 10 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 |
+| `egpLoadFrame(Wirelink, float)` | void | 96 |
+| `egpLoadFrame(Wirelink, string)` | void | 96 |
+| `egpMaterial(Wirelink, float)` | string | 1 |
+| `egpMaterial(Wirelink, float, string)` | void | 8 |
+| `egpMaterialFromScreen(Wirelink, float, Entity)` | void | 12 |
+| `egpMaxObjects()` | float | 4 |
+| `egpMaxUmsgPerSecond()` | float | 4 |
 | `egpNumObjects(Wirelink)` | float | 1 |
+| `egpObject(Wirelink, float)` | EgpObject | 1 |
+| `egpObjectContainsPoint(Wirelink, float, Vector2)` | float | 16 |
+| `egpObjectIndexes(Wirelink)` | Array | 32 |
+| `egpObjectType(Wirelink, float)` | string | 1 |
+| `egpObjectTypes(Wirelink)` | Array | 32 |
 | `egpOrder(Wirelink, float)` | float | 1 |
 | `egpOrder(Wirelink, float, float)` | void | 8 |
 | `egpOrderAbove(Wirelink, float, float)` | void | 8 |
 | `egpOrderBelow(Wirelink, float, float)` | void | 8 |
+| `egpOrigin(Wirelink)` | Vector2 | 1 |
+| `egpParent(Wirelink, EgpObject, EgpObject)` | void | 8 |
+| `egpParent(Wirelink, float)` | float | 1 |
+| `egpParent(Wirelink, float, Entity)` | void | 12 |
+| `egpParent(Wirelink, float, float)` | void | 8 |
+| `egpParentToCursor(Wirelink, float)` | void | 8 |
+| `egpPoly(Wirelink, float, Array)` | EgpObject | 12 |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 |
+| `egpPolyOutline(Wirelink, float, Array)` | EgpObject | 12 |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 |
 | `egpPos(Wirelink, float)` | Vector2 | 1 |
 | `egpPos(Wirelink, float, Vector2)` | void | 8 |
 | `egpPos(Wirelink, float, Vector3)` | void | 8 |
+| `egpQueue()` | float | 4 |
+| `egpQueueClk()` | float | 4 |
+| `egpQueueClk(Entity)` | float | 1 |
+| `egpQueueClk(Wirelink)` | float | 1 |
+| `egpQueueClkPly(Entity)` | float | 1 |
+| `egpQueuePlayer()` | Entity | 1 |
+| `egpQueueScreen()` | Entity | 1 |
+| `egpQueueScreenWirelink()` | Wirelink | 1 |
 | `egpRadius(Wirelink, float)` | float | 1 |
 | `egpRadius(Wirelink, float, float)` | void | 8 |
-| `egpRemove(Wirelink, float)` | void | 1 |
-| `egpRoundedBox(Wirelink, float, Vector2, Vector2)` | void | 8 |
-| `egpRoundedBoxOutline(Wirelink, float, Vector2, Vector2)` | void | 8 |
-| `egpScrH()` | float | 1 |
+| `egpRemove(Wirelink, EgpObject)` | void | 8 |
+| `egpRemove(Wirelink, float)` | void | 8 |
+| `egpResolution(Wirelink, Vector2, Vector2)` | void | 8 |
+| `egpRoundedBox(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `egpRoundedBoxOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `egpRunOnQueue(Wirelink, float)` | void | 8 |
+| `egpSaveFrame(Wirelink, float)` | void | 96 |
+| `egpSaveFrame(Wirelink, string)` | void | 96 |
+| `egpScale(Wirelink, Vector2, Vector2)` | void | 8 |
+| `egpScrH()` | float | 4 |
 | `egpScrH(Entity)` | float | 1 |
+| `egpScrSize()` | Vector2 | 1 |
 | `egpScrSize(Entity)` | Vector2 | 1 |
-| `egpScrW()` | float | 1 |
+| `egpScrW()` | float | 4 |
 | `egpScrW(Entity)` | float | 1 |
 | `egpSetText(Wirelink, float, string)` | void | 8 |
+| `egpSize(Wirelink)` | Vector2 | 1 |
 | `egpSize(Wirelink, float)` | Vector2 | 1 |
 | `egpSize(Wirelink, float, float)` | void | 8 |
 | `egpSize(Wirelink, float, Vector2)` | void | 8 |
-| `egpText(Wirelink, float, string, Vector2)` | void | 12 |
+| `egpSizeNum(Wirelink, float)` | float | 1 |
+| `egpText(Wirelink, float, string, Vector2)` | EgpObject | 12 |
+| `egpTextLayout(Wirelink, float, string, Vector2, Vector2)` | EgpObject | 16 |
+| `egpToWorld(Wirelink, Vector2)` | Vector3 | 8 |
+| `egpTrackerParent(Wirelink, float)` | Entity | 1 |
+| `egpTriangle(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 10 |
+| `egpTriangleOutline(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 10 |
+| `egpUnParent(Wirelink, float)` | void | 8 |
+| `egpVertices(Wirelink, float)` | Array | 32 |
+| `egpWedge(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `egpWedgeOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
+| `getAlpha(EgpObject)` | float | 16 |
+| `getAngle(EgpObject)` | float | 16 |
+| `getColor(EgpObject)` | Vector3 | 16 |
+| `getColor4(EgpObject)` | Vector4 | 16 |
+| `getFidelity(EgpObject)` | float | 16 |
+| `getMaterial(EgpObject)` | string | 16 |
+| `getObjectType(EgpObject)` | string | 16 |
+| `getOrder(EgpObject)` | float | 16 |
+| `getPos(EgpObject)` | Vector2 | 16 |
+| `getPosAng(EgpObject)` | Vector3 | 16 |
+| `getRadius(EgpObject)` | float | 16 |
+| `getSize(EgpObject)` | Vector2 | 16 |
+| `getSizeNum(EgpObject)` | float | 16 |
+| `getVertices(EgpObject)` | Array | 16 |
+| `globalPos(EgpObject)` | Vector3 | 16 |
+| `globalVertices(EgpObject)` | Array | 16 |
+| `hide(EgpObject)` | void | 16 |
+| `isVisible(EgpObject)` | float | 16 |
+| `modify(EgpObject, Table)` | EgpObject | 128 |
+| `noEgpObject()` | EgpObject | 1 |
+| `parent(EgpObject)` | EgpObject | 16 |
+| `parentIndex(EgpObject)` | float | 16 |
+| `parentTo(EgpObject, EgpObject)` | void | 16 |
+| `parentTo(EgpObject, float)` | void | 16 |
+| `parentToCursor(EgpObject)` | void | 16 |
+| `remove(EgpObject)` | void | 16 |
+| `rotateAroundAxis(EgpObject, Vector2, Vector2, float)` | void | 16 |
+| `setAlign(EgpObject, float)` | void | 16 |
+| `setAlign(EgpObject, float, float)` | void | 16 |
+| `setAlpha(EgpObject, float)` | void | 16 |
+| `setAngle(EgpObject, float)` | void | 16 |
+| `setColor(EgpObject, float, float, float, float)` | void | 16 |
+| `setColor(EgpObject, Vector3)` | void | 16 |
+| `setColor(EgpObject, Vector4)` | void | 16 |
+| `setFidelity(EgpObject, float)` | void | 16 |
+| `setFiltering(EgpObject, float)` | void | 16 |
+| `setFont(EgpObject, string)` | void | 16 |
+| `setFont(EgpObject, string, float)` | void | 16 |
+| `setMaterial(EgpObject, string)` | void | 16 |
+| `setMaterialFromScreen(EgpObject, Entity)` | void | 16 |
+| `setOrder(EgpObject, float)` | void | 16 |
+| `setOrderAbove(EgpObject, EgpObject)` | void | 16 |
+| `setOrderBelow(EgpObject, EgpObject)` | void | 16 |
+| `setPos(EgpObject, float, float)` | void | 16 |
+| `setPos(EgpObject, float, float, float)` | void | 16 |
+| `setPos(EgpObject, float, float, float, float)` | void | 16 |
+| `setPos(EgpObject, Vector2)` | void | 16 |
+| `setPos(EgpObject, Vector3)` | void | 16 |
+| `setSize(EgpObject, float)` | void | 16 |
+| `setSize(EgpObject, float, float)` | void | 16 |
+| `setSize(EgpObject, Vector2)` | void | 16 |
+| `setText(EgpObject, string)` | void | 16 |
+| `setText(EgpObject, string, string, float)` | void | 16 |
+| `setVertices(EgpObject, Array)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
+| `toString(EgpObject)` | string | 16 |
+| `trackerParent(EgpObject)` | Entity | 16 |
+| `trackerParent(EgpObject, Entity)` | void | 16 |
+| `unparent(EgpObject)` | void | 16 |
 
 ## Math
 
@@ -1624,7 +1809,10 @@ Regenerate this page and the CSV with Play stopped using `python3 Tools/e2_refer
 | `wirelink()` | Wirelink | 1 |
 | `wirelink(Entity)` | Wirelink | 1 |
 | `writeArray(Wirelink, float, Array)` | float | 32 |
+| `writeArray(Wirelink, float, float[])` | float | 32 |
+| `writeArray(Wirelink, float, int[])` | float | 32 |
 | `writeCell(Wirelink, float, float)` | float | 8 |
 | `writeInput(Wirelink, string, float)` | float | 12 |
+| `writePixels(Wirelink, int[])` | float | 64 |
 | `writeString(Wirelink, float, string)` | float | 32 |
 | `writeUnicodeString(Wirelink, float, string)` | float | 32 |

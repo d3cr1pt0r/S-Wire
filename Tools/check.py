@@ -181,6 +181,8 @@ if ( !Game.IsPlaying )
     var t = new SWChecks();
     CheckLogic( t );
     CheckExpression2( t );
+    CheckBreen( t );
+    CheckGraphics( t );
     CheckLinks( t );
     CheckConsoleScreen( t );
     CheckDigitalScreen( t );

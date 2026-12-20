@@ -25,6 +25,26 @@ public sealed class SW2Data
 	public static SW2Value Index( SW2Runtime vm, SW2Value a, SW2Value index, SW2Value write )
 	{
 		int i = (int)index.N;
+		if ( a.Kind=="i" || a.Kind=="f" )
+		{
+			if ( i<0 || i>=a.Length ) { vm.Fail("Buffer index out of bounds"); return SW2Math.N(0); }
+			if ( write!=null )
+			{
+				if ( a.Kind=="i" )
+				{
+					if ( a.Packed )
+					{
+						if ( a.Edited==null ) a.Edited=new HashSet<int>();
+						a.Edited.Add(i);
+						a.NoiseSeed = 0;
+					}
+					a.Integers[i] = (int)write.N;
+				}
+				else a.Numbers[i] = write.N;
+				return write;
+			}
+			return SW2Math.N(a.Kind=="i" ? a.IntegerAt(i) : a.Numbers[i]);
+		}
 		if ( a.Kind == "s" ) return SW2Value.Text( i >= 0 && i < a.S.Length ? a.S.Substring(i,1) : "" );
 		if ( a.Kind == "w" )
 		{

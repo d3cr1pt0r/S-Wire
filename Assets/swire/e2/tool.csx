@@ -114,7 +114,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		if ( _nextUpload > 0 ) { Reply(null,"Error","Wait a moment before uploading again",0); return null; }
 		_nextUpload = 0.35f;
 		var program = new SW2Compiler();
-		if ( program.Compile(source) ) return program;
+		if ( program.Compile(source) && program.Bind() ) return program;
 		Reply(null,"Error",program.Error,0);
 		return null;
 	}
@@ -159,7 +159,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 			if ( _nextInspect > 0 || chip.Machine == null ) return;
 			_nextInspect = 0.3f;
 			var vm = chip.Machine;
-			string output = chip.Status + "\n" + vm.Spent + " / " + vm.Budget + " ops\n";
+			string output = chip.Status + "\nBreen   " + chip.LastMilliseconds.ToString("0.000") + " ms   " + chip.DeferredSteps + " deferred steps\n" + vm.Spent + " / " + vm.Budget + " ops\n";
 			foreach ( var f in vm.Program.Fields )
 			{
 				if ( output.Length > 2400 ) break;

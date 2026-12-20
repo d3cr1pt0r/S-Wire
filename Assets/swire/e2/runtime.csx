@@ -1,4 +1,4 @@
-// An event cannot call back into the interpreter. Host deliveries are latched,
+// An event cannot reenter a running script. Host deliveries are latched,
 // and every event in a fixed step spends from the same counter.
 public class SW2Host
 {
@@ -66,6 +66,7 @@ public sealed class SW2Runtime
 		foreach ( var f in program.Fields )
 		{
 			var value = f.Initial.Items == null ? f.Initial : SW2Value.Zero( f.Kind );
+			if ( f.Capacity>0 ) value = SW2Value.Buffer(f.Kind,f.Capacity);
 			Fields[f.Slot] = value;
 			Previous[f.Slot] = value;
 		}
@@ -102,6 +103,7 @@ public sealed class SW2Runtime
 	}
 	public void Begin( float dt )
 	{
+		_temporary = 0;
 		Delta = dt;
 		Elapsed += dt;
 		_tick++;
@@ -154,84 +156,120 @@ public sealed class SW2Runtime
 		var method = Program.Methods[name];
 		if ( method.Args.Length > 0 ) _locals[0] = arg ?? SW2Value.Text( detail );
 		if ( method.Args.Length > 1 ) _locals[1] = SW2Value.Number( data );
-		Run( method );
+		Pc = method.Entry;
+		_frame = 0;
+		_depth = 0;
+		_top = 0;
+		_localCount = method.Size;
+		var script = Program.Executable;
+		script.SetArgument( "e",this );
+		if ( !script.RunAndReturn<bool>() && Error=="" )
+			Fail("Breen execution failed "+script.LastError);
 	}
-	void Run( SW2Function method )
+
+	public int Pc;
+	int _frame;
+	int _depth;
+	int _top;
+	int _localCount;
+
+	public bool Running() => Pc>=0 && !_exit && Error=="";
+	public bool Block( int start, int end )
 	{
-		int pc = method.Entry;
-		int frame = 0;
-		int depth = 0;
-		int top = 0;
-		int used = method.Size;
-		while ( !_exit && Error == "" )
+		Line = Program.Code[start].Line;
+		if ( !Charge(end-start) ) return false;
+		if ( _top+end-start>_stack.Length ) { Fail("Stack limit"); return false; }
+		Pc = end;
+		return true;
+	}
+	int _temporary;
+	public void Allocate( int at )
+	{
+		var ins = Program.Code[at];
+		_temporary += ins.Index;
+		if ( _temporary>65536 ) { Fail("Temporary buffer limit"); return; }
+		if ( Charge(1+ins.Index/128) ) _stack[_top++] = SW2Value.Buffer(ins.Literal.Kind,ins.Index);
+	}
+	public void Literal( int at ) { _stack[_top++] = Program.Code[at].Literal; }
+	public void Zero( int at ) { _stack[_top++] = SW2Value.Zero(Program.Code[at].Literal.Kind); }
+	public void Load( int at )
+	{
+		int i = Program.Code[at].Index;
+		_stack[_top++] = i>=0 ? Fields[i] : _locals[_frame-1-i];
+	}
+	public void Store( int at )
+	{
+		int i = Program.Code[at].Index;
+		if ( i>=0 ) Fields[i] = _stack[--_top];
+		else _locals[_frame-1-i] = _stack[--_top];
+	}
+	public void Pop() { _top--; }
+	public void Unary( int at )
+	{
+		var a = _stack[_top-1];
+		switch ( Program.Code[at].Op )
 		{
-			var ins = Program.Code[pc++];
-			Line = ins.Line;
-			if ( !Charge( 1 ) ) return;
-			if ( top >= 254 ) { Fail( "Stack limit" ); return; }
-			int i = ins.Index;
-			string op = ins.Op;
-			switch ( op )
-			{
-				case "push": _stack[top++] = ins.Literal; break;
-				case "zero": _stack[top++] = SW2Value.Zero( ins.Literal.Kind ); break;
-				case "load": _stack[top++] = i >= 0 ? Fields[i] : _locals[frame-1-i]; break;
-				case "store":
-					if ( i >= 0 ) Fields[i] = _stack[--top];
-					else _locals[frame-1-i] = _stack[--top];
-					break;
-				case "pop": top--; break;
-				case "neg": _stack[top-1] = SW2Math.Binary( "*",SW2Value.Number(-1),_stack[top-1] ); break;
-				case "!": _stack[top-1] = SW2Math.B( _stack[top-1].N == 0 ); break;
-				case "~": _stack[top-1] = SW2Math.N( ~(int)_stack[top-1].N ); break;
-				case "int": _stack[top-1] = SW2Math.N( (int)_stack[top-1].N ); break;
-				case "bool": _stack[top-1] = SW2Math.B( _stack[top-1].N != 0 ); break;
-				case "if": if ( _stack[--top].N == 0 ) pc = i; break;
-				case "jmp": pc = i; break;
-				case "||": case "&&":
-					bool yes = _stack[--top].N != 0;
-					if ( yes == (op == "||") ) { _stack[top++] = SW2Math.B( yes ); pc = i; }
-					break;
-				case "read": case "write":
-					bool write = op == "write";
-					top -= write ? 3 : 2;
-					var value = SW2Data.Index( this,_stack[top],_stack[top+1],write ? _stack[top+2] : null );
-					if ( !write ) _stack[top++] = value;
-					break;
-				case "api":
-					if ( !Charge( ins.Native.Cost ) ) return;
-					top -= i;
-					for ( int j = 0; j < i; j++ ) _args[j] = _stack[top+j];
-					for ( int j = i; j < 5; j++ ) _args[j] = _zero;
-					var result = Invoke( ins.Native,i );
-					if ( ins.Native.Result != "-" )
-					{
-						if ( result == null || result.Kind != ins.Native.Result ) { Fail( "Invalid result from " + ins.Native.Name ); return; }
-						_stack[top++] = result;
-					}
-					break;
-				case "call":
-					if ( depth >= 24 || used + ins.Function.Size > _locals.Length ) { Fail( "Call depth limit" ); return; }
-					_bases[depth] = frame;
-					_returns[depth++] = pc;
-					frame = used;
-					used += ins.Function.Size;
-					top -= i;
-					for ( int j = 0; j < i; j++ ) _locals[frame+j] = _stack[top+j];
-					pc = ins.Function.Entry;
-					break;
-				case "ret":
-					if ( depth == 0 ) return;
-					used = frame;
-					frame = _bases[--depth];
-					pc = _returns[depth];
-					break;
-				default:
-					top--;
-					_stack[top-1] = SW2Math.Binary( op,_stack[top-1],_stack[top] );
-					break;
-			}
+			case "neg": a = SW2Math.Binary("*",SW2Value.Number(-1),a); break;
+			case "!": a = SW2Math.B(a.N==0); break;
+			case "~": a = SW2Math.N(~(int)a.N); break;
+			case "int": a = SW2Math.N((int)a.N); break;
+			case "bool": a = SW2Math.B(a.N!=0); break;
 		}
+		_stack[_top-1] = a;
+	}
+	public void Binary( int at )
+	{
+		_top--;
+		_stack[_top-1] = SW2Math.Binary(Program.Code[at].Op,_stack[_top-1],_stack[_top]);
+	}
+	public void Branch( int at )
+	{
+		var ins = Program.Code[at];
+		if ( ins.Op=="jmp" ) { Pc = ins.Index; return; }
+		bool yes = _stack[--_top].N!=0;
+		if ( ins.Op=="if" ) { if ( !yes ) Pc=ins.Index; return; }
+		if ( yes==(ins.Op=="||") ) { _stack[_top++] = SW2Math.B(yes); Pc=ins.Index; }
+	}
+	public void Index( int at )
+	{
+		Line = Program.Code[at].Line;
+		bool write = Program.Code[at].Op=="write";
+		_top -= write ? 3 : 2;
+		var value = SW2Data.Index(this,_stack[_top],_stack[_top+1],write ? _stack[_top+2] : null);
+		if ( !write ) _stack[_top++] = value;
+	}
+	public void Native( int at )
+	{
+		var ins = Program.Code[at];
+		Line = ins.Line;
+		if ( !Charge(ins.Native.Cost) ) return;
+		int count = ins.Index;
+		_top -= count;
+		for ( int j=0; j<count; j++ ) _args[j] = _stack[_top+j];
+		for ( int j=count; j<5; j++ ) _args[j] = _zero;
+		var result = Invoke(ins.Native,count);
+		if ( ins.Native.Result=="-" ) return;
+		if ( result==null || result.Kind!=ins.Native.Result ) { Fail("Invalid result from "+ins.Native.Name); return; }
+		_stack[_top++] = result;
+	}
+	public void Enter( int at )
+	{
+		var ins = Program.Code[at];
+		if ( _depth>=24 || _localCount+ins.Function.Size>_locals.Length ) { Fail("Call depth limit"); return; }
+		_bases[_depth] = _frame;
+		_returns[_depth++] = Pc;
+		_frame = _localCount;
+		_localCount += ins.Function.Size;
+		_top -= ins.Index;
+		for ( int j=0; j<ins.Index; j++ ) _locals[_frame+j] = _stack[_top+j];
+		Pc = ins.Function.Entry;
+	}
+	public void Leave()
+	{
+		if ( _depth==0 ) { Pc = -1; return; }
+		_localCount = _frame;
+		_frame = _bases[--_depth];
+		Pc = _returns[_depth];
 	}
 	SW2Value Invoke( SW2Signature sig, int count )
 	{
@@ -242,6 +280,28 @@ public sealed class SW2Runtime
 		{
 			case "Math": case "Bits": return SW2Math.Scalar( op,_args,count );
 			case "Algebra": case "Vector": return SW2Math.Vector( op,_args,count,sig.Result );
+			case "Buffers":
+				if ( op=="length" ) return SW2Math.N(a.Length);
+				if ( a.Integers==null || !Charge(a.Length/512) ) return _zero;
+				int low = Math.Clamp((int)_args[1].N,0,16777215);
+				int high = Math.Clamp((int)_args[2].N,low,16777215);
+				if ( low==0 && high==16777215 )
+				{
+					a.NoiseSeed = Game.Random.Next(1,2147483647);
+					a.Packed = true;
+					a.Edited = null;
+					var raw = SWDigital.Noise(a.Length,a.NoiseSeed);
+					System.Buffer.BlockCopy(raw,0,a.Integers,0,raw.Length);
+				}
+				else
+				{
+					if ( !Charge(a.Length/8) ) return _zero;
+					a.NoiseSeed = 0;
+					a.Packed = false;
+					var rng = Game.Random;
+					for ( int j=0; j<a.Integers.Length; j++ ) a.Integers[j] = rng.Next(low,high+1);
+				}
+				return _zero;
 			case "Collections": case "Text": return SW2Data.Apply( this,op,_args,count,sig.Result );
 			case "Time": return TimeCall( op,count );
 			case "Core": break;

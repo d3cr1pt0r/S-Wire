@@ -206,7 +206,7 @@ The ray samples roughly every 125 ms. **Default Zero** clears stale values after
 
 ## Expression 2
 
-Select **Chips, Gates → Expression 2**. Right-click to open the editor. The first tab adds A and B. Close it and left-click a surface to place the chip, then use the Wiring Tool. Right-click your chip to edit, inspect or upload a replacement. **Save** writes a local copy. **Upload** changes a running chip. The [language and API guide](Docs/Expression2.md) covers examples, limits and compatibility.
+Select **Chips, Gates → Expression 2**. Right-click to open the editor. The first tab adds A and B. The host compiles validated programs to Breen with per-step operation limits. For a 10 Hz pixel demo, load **RGB noise** and connect the chip’s `Screen` input to a 256 × 256 Digital Screen’s `Memory` output with RGB enabled. Close it and left-click a surface to place the chip, then use the Wiring Tool. Right-click your chip to edit, inspect or upload a replacement. **Save** writes a local copy. **Upload** changes a running chip. The [language and API guide](Docs/Expression2.md) covers examples, limits and compatibility.
 
 ### Drawing on a Graphics Screen
 
@@ -216,18 +216,7 @@ Select **Chips, Gates → Expression 2**. Right-click to open the editor. The fi
 
 The chip draws the face once when connected and redraws it if the screen is cleared. The hand turns clockwise every six seconds. The chip’s `Out` reports the angle in degrees. Edit the `60` in `OnTick` to change the speed, then click **Upload**.
 
-Graphics Screen retains 32 objects, numbered 1 through 32 and drawn in index order. Coordinates start at the upper left and span 512 units on each axis. The client draws a 256 × 256 texture. Changed frames publish at most ten times per second.
-
-| Command | Arguments |
-| --- | --- |
-| `egpBox`, `egpBoxOutline` | Index, center and full size as two `vec2` values |
-| `egpCircle`, `egpCircleOutline` | Index, center and radii as two `vec2` values |
-| `egpLine` | Index, start and end as two `vec2` values |
-| `egpColor` | Index and `vec(r,g,b)` with 0–255 channels |
-| `egpPos`, `egpSize` | Index and a `vec2` position or size |
-| `egpRemove`, `egpClear` | Remove takes the object index. Clear takes no arguments. |
-
-See the [Expression 2 API reference](Docs/Expression2-API.md) for additional graphics commands.
+The host retains up to 128 objects. Clients draw the ordered frame on a 512 × 512 texture. Try **EGP compass** for parenting, **EGP chart** for a line strip, **EGP pages** for saved frames, **EGP cursor** for hit testing and **EGP tracker** for world projection. See the [Graphics Screen guide](Docs/GraphicsScreen.md) for limits and differences from EGP3.
 
 ![The Dial example rendered by the s&box editor](Docs/dial.png)
 

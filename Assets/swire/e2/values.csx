@@ -1,4 +1,4 @@
-// Interpreter values never expose CLR members. The only way to use an entity or a
+// E2 values never expose CLR members. The only way to use an entity or a
 // device reference is a typed operation in the chip API.
 public sealed class SW2Value
 {
@@ -10,6 +10,21 @@ public sealed class SW2Value
 	public SWDevice Link;
 	public SW2Collection Items;
 	public float[] Matrix;
+	public int[] Integers;
+	public int NoiseSeed;
+	public bool Packed;
+	public HashSet<int> Edited;
+	public int IntegerAt( int i ) => Packed && (Edited==null || !Edited.Contains(i)) ? Integers[i] & 16777215 : Integers[i];
+	public float[] Numbers;
+	public int Length => Integers!=null ? Integers.Length : (Numbers!=null ? Numbers.Length : 0);
+
+	public static SW2Value Buffer( string kind, int size )
+	{
+		var value = Zero(kind);
+		if ( kind=="i" ) value.Integers = new int[size];
+		else value.Numbers = new float[size];
+		return value;
+	}
 	public SceneTraceResult Trace;
 
 	public static SW2Value Number( float n )
@@ -49,6 +64,7 @@ public sealed class SW2Value
 	}
 	public string Display()
 	{
+		if ( Kind=="i" || Kind=="f" ) return SW2Api.TypeName(Kind)+" ("+Length+")";
 		if ( Kind == "s" ) return S;
 		if ( Kind == "e" ) return Object.IsValid() ? Object.Name : "null";
 		if ( Kind == "w" ) return Link.IsValid() ? Link.SignalDisplayName : "unlinked";
@@ -91,7 +107,7 @@ public sealed class SW2Value
 			for ( int j=0; j<9; j++ ) if ( Matrix[j]!=other.Matrix[j] ) return false;
 			return true;
 		}
-		return other != null && Kind == other.Kind && N == other.N && V == other.V && S == other.S && Object == other.Object && Link == other.Link && Items == other.Items && Matrix == other.Matrix;
+		return other != null && Kind == other.Kind && N == other.N && V == other.V && S == other.S && Object == other.Object && Link == other.Link && Integers == other.Integers && Numbers == other.Numbers && Items == other.Items && Matrix == other.Matrix;
 	}
 }
 
@@ -131,6 +147,7 @@ public sealed class SW2Symbol
 	public string Kind;
 	public string Mode;
 	public int Slot;
+	public int Capacity;
 	public SW2Value Initial;
 }
 public sealed class SW2Function

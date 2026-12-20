@@ -41,11 +41,11 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `digitalscreen` | Partial | Digital Screen has five memory color modes, point-filtered 24-bit RGB rendering, fill, row and column clearing. Tool and memory resolution range from 1 × 1 to 512 × 512 with a 32 × 16 default. The tool supports automatic or fixed aspect ratios and 0.25× to 10× physical scale. Port values use Sandbox floats. |
 | `dual_input` | Partial | Dual Input maps two analog or toggle bindings to independent positive, negative and idle values. |
 | `dynamic_button` | Partial | Six imported choices with moving controls, hold, toggle, Set and configurable on and off values and colors. Original material overrides are unavailable. |
-| `egp` | Partial | Expression 2 can draw up to 32 retained objects on a Graphics Screen, including shapes and text. See the [Dial example](../README.md#drawing-on-a-graphics-screen). Materials, polygons and parenting are missing. |
+| `egp` | Partial | [Graphics Screen](GraphicsScreen.md) retains 128 ordered objects with polygons, text, parenting, tracking, restricted materials, snapshots and owner HUD. Emitter, arbitrary materials and multi-user HUD behavior differ. |
 | `emarker` | Partial | Entity Marker publishes the mounted prop or a Ranger hit and the corresponding world position. |
 | `exit_point` | Partial | Exit Point sets a seat exit at a chip or vector position. Disabling restores the previous exits. |
 | `explosive` | Effects only | Timed Pop plays a cancellable countdown and visual cue. |
-| `expression2` | Partial | [Expression 2](Expression2.md) uses a custom C# subset interpreter, typed ports, events, a game API and in-game editor. Upstream E2 source and parts of its API are incompatible. |
+| `expression2` | Partial | [Expression 2](Expression2.md) uses a validated C# subset compiled to Breen, typed ports, events, a game API and in-game editor. Upstream E2 source and parts of its API are incompatible. |
 | `extbus` | Partial | Extended Bus maps eight memory banks through inclusive address registers and reports transfer rate. No recursive topology scan. |
 | `eyepod` | Partial | Eye Pod reads driver yaw and pitch as absolute angles or per-step movement. |
 | `forcer` | Partial | Forcer applies force, offset force or axial velocity to an aimed prop. |

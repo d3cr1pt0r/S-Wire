@@ -3,6 +3,7 @@ public sealed class SWDisplayTexture
 {
 	ModelRenderer Lens;
 	Bitmap _bitmap;
+	public Bitmap Picture => _bitmap;
 	Texture _texture;
 	Material _original;
 	Material _copy;
@@ -73,7 +74,9 @@ public class SWCanvas : SWDevice
 	protected virtual Color Tint => Color.White;
 	protected virtual void Paint( Bitmap bitmap, string previous ) {}
 	SWDisplayTexture _surface = new SWDisplayTexture();
+	public Bitmap Picture => _surface.Picture;
 	string _last;
+	public void Invalidate() { _last=null; }
 
 	protected override void OnUpdate()
 	{
@@ -273,6 +276,8 @@ public sealed class SWDigital : SWMemoryEndpoint
 
 	void ResetFrame( int rgb )
 	{
+		_raw=null;
+		_seed = 0;
 		_fill = rgb;
 		_reset = true;
 		_dirty.Clear();
@@ -315,9 +320,20 @@ public sealed class SWDigital : SWMemoryEndpoint
 			if ( !_reset && Tiles.ContainsKey( key ) ) _dirty[key] = Tiles[key].ToCharArray();
 			else
 			{
-				if ( rgb == _fill ) return;
+				if ( _seed==0 && _raw==null && rgb == _fill ) return;
 				var tile = new char[_blank.Length];
 				Array.Copy( _blank, tile, tile.Length );
+				if ( _seed!=0 || _raw!=null )
+				{
+					for ( int row=y/TileSize*TileSize; row<Math.Min(_height,y/TileSize*TileSize+TileSize); row++ )
+					for ( int col=x/TileSize*TileSize; col<Math.Min(_width,x/TileSize*TileSize+TileSize); col++ )
+					{
+						int p=TileOffset(col,row);
+						int v=_cells[row*_width+col]&16777215;
+						tile[p]=(char)(65+(v>>12));
+						tile[p+1]=(char)(65+(v&4095));
+					}
+				}
 				_dirty[key] = tile;
 			}
 		}
@@ -343,13 +359,160 @@ public sealed class SWDigital : SWMemoryEndpoint
 		Configure();
 		if ( !(address >= 0f && address <= 1048575f) ) return 0f;
 		int a = (int)address;
-		if ( a < _cells.Length ) return _cells[a];
+		if ( a < _cells.Length ) return _seed!=0 || _raw!=null ? _cells[a]&16777215 : _cells[a];
 		if ( a == 1048569 ) return _mode;
 		if ( a == 1048572 ) return _height;
 		if ( a == 1048573 ) return _width;
 		if ( a == 1048575 ) return _clock;
 		return 0f;
 	}
+	// One full, packed RGB submission per publication. Partial cell edits
+	// are still allowed afterwards. Never retain a chip-owned array.
+	// An unedited random RGB frame can be reconstructed from a seed. Normal
+	// edits send only touched tiles over that base. Preserve host readback.
+	[Sync( SyncFlags.FromHost )] public int NoiseBase { get; private set; }
+	int _seed;
+	int _shownSeed;
+	int _cachedSeed;
+	byte[] _noise;
+	public static byte[] Noise( int count, int seed )
+	{
+		var bytes = new byte[count*4];
+		var rng = new System.Random(seed);
+		rng.NextBytes(bytes);
+		return bytes;
+	}
+	byte[] NoiseBytes()
+	{
+		if ( _cachedSeed!=NoiseBase || _noise==null || _noise.Length!=PixelWidth*PixelHeight*4 )
+		{
+			_cachedSeed = NoiseBase;
+			_noise = Noise(PixelWidth*PixelHeight,NoiseBase);
+		}
+		return _noise;
+	}
+	// The script binder cannot import byte spans into Bitmap. Uncompressed
+	// top-down BGRX uses the same byte layout as the packed RGB integers.
+	void Header( byte[] image, int offset, int number )
+	{
+		System.Buffer.BlockCopy(System.BitConverter.GetBytes(number),0,image,offset,4);
+	}
+	void PaintPacked( Bitmap bitmap, byte[] bytes )
+	{
+		var image = new byte[54+bytes.Length];
+		image[0]=66; image[1]=77;
+		Header(image,2,image.Length);
+		image[10]=54; image[14]=40;
+		Header(image,18,PixelWidth);
+		Header(image,22,-PixelHeight);
+		image[26]=1; image[28]=32;
+		System.Buffer.BlockCopy(bytes,0,image,54,bytes.Length);
+		using ( var source=Bitmap.CreateFromBytes(image) )
+		{
+			if ( source==null ) return;
+			using ( var rotated=source.Rotate(90f) )
+				bitmap.DrawBitmap(rotated,new Rect(0,0,PixelHeight,PixelWidth));
+		}
+	}
+	// Large, non-procedural frames use contiguous BGRX chunks in negative
+	// keys. Positive keys remain sparse 16x16 overlays, including edge tiles.
+	// Keep the previous publication until the replacement passes admission.
+	const int ChunkBytes=3072;
+	const int RawRate=524288;
+	float _credit=RawRate;
+	string[] _raw;
+	byte[] _basePixels;
+	bool _baseChanged;
+	bool SubmitRaw( int[] pixels )
+	{
+		var bytes=new byte[pixels.Length*4];
+		System.Buffer.BlockCopy(pixels,0,bytes,0,bytes.Length);
+		var chunks=new string[(bytes.Length+ChunkBytes-1)/ChunkBytes];
+		int cost=0;
+		for ( int i=0; i<chunks.Length; i++ )
+		{
+			int offset=i*ChunkBytes;
+			string chunk=System.Convert.ToBase64String(bytes,offset,Math.Min(ChunkBytes,bytes.Length-offset));
+			chunks[i]=chunk;
+			if ( !Tiles.ContainsKey(-1-i) || Tiles[-1-i]!=chunk ) cost+=chunk.Length;
+		}
+		if ( cost>_credit ) return false;
+		_credit-=cost;
+		Array.Copy(pixels,_cells,pixels.Length);
+		ResetFrame(0);
+		_raw=chunks;
+		return true;
+	}
+	byte[] ReadBase()
+	{
+		int size=PixelWidth*PixelHeight*4;
+		if ( size<=0 || size>65536*4 || !Tiles.ContainsKey(-1) ) return null;
+		if ( _basePixels!=null && !_baseChanged && _basePixels.Length==size ) return _basePixels;
+		var bytes=new byte[size];
+		for ( int offset=0; offset<size; offset+=ChunkBytes )
+		{
+			int key=-1-offset/ChunkBytes;
+			if ( !Tiles.ContainsKey(key) ) return null;
+			var part=System.Convert.FromBase64String(Tiles[key]);
+			if ( part.Length!=Math.Min(ChunkBytes,size-offset) ) return null;
+			System.Buffer.BlockCopy(part,0,bytes,offset,part.Length);
+		}
+		_baseChanged=false;
+		_basePixels=bytes;
+		return bytes;
+	}
+	bool _submitted;
+	public bool WritePixels( int[] pixels, int seed = 0 )
+	{
+		if ( !Networking.IsHost || !Active || pixels==null || _submitted ) return false;
+		Configure();
+		if ( _mode!=2 || pixels.Length!=_width*_height ) return false;
+		if ( seed==0 && pixels.Length>65536 ) return false;
+		if ( seed==0 && pixels.Length>1024 )
+		{
+			_submitted=SubmitRaw(pixels);
+			return _submitted;
+		}
+		_submitted = true;
+		if ( seed>0 )
+		{
+			Array.Copy(pixels,_cells,pixels.Length);
+			ResetFrame(0);
+			_seed = seed;
+			return true;
+		}
+		if ( _seed!=0 ) { Array.Fill(_cells,0); ResetFrame(0); }
+		for ( int y=0; y<_height; y+=TileSize )
+		for ( int x=0; x<_width; x+=TileSize )
+		{
+			int key = TileKey(x,y);
+			char[] tile = null;
+			int rows = Math.Min(TileSize,_height-y);
+			int cols = Math.Min(TileSize,_width-x);
+			for ( int row=0; row<rows; row++ )
+			{
+				int address = (y+row)*_width+x;
+				for ( int col=0; col<cols; col++ )
+				{
+					int rgb = pixels[address+col] & 16777215;
+					if ( _cells[address+col]==rgb ) continue;
+					_cells[address+col] = rgb;
+					if ( tile==null )
+					{
+						if ( _dirty.ContainsKey(key) ) tile = _dirty[key];
+						else if ( !_reset && Tiles.ContainsKey(key) ) tile = Tiles[key].ToCharArray();
+						else { tile = new char[TileChars]; Array.Copy(_blank,tile,TileChars); }
+						_dirty[key] = tile;
+					}
+					int offset = (row*TileSize+col)*2;
+					tile[offset] = (char)(65+(rgb>>12));
+					tile[offset+1] = (char)(65+(rgb&4095));
+				}
+			}
+		}
+		return true;
+	}
+
 	public override bool WriteCell( float address, float value )
 	{
 		Configure();
@@ -428,11 +591,24 @@ public sealed class SWDigital : SWMemoryEndpoint
 		Configure();
 		ResizeCase();
 		_next -= dt;
+		_credit=Math.Min(RawRate,_credit+dt*RawRate);
+		if ( _next <= 0f ) _submitted = false;
 		if ( _next <= 0f && (_reset || _dirty.Count != 0) )
 		{
 			if ( _reset )
 			{
-				Tiles.Clear();
+				if ( _raw==null ) Tiles.Clear();
+				else
+				{
+					var stale=new List<int>();
+					foreach ( var pair in Tiles )
+						if ( pair.Key>=0 || pair.Key< -_raw.Length ) stale.Add(pair.Key);
+					foreach ( int key in stale ) Tiles.Remove(key);
+					for ( int i=0; i<_raw.Length; i++ )
+						if ( !Tiles.ContainsKey(-1-i) || Tiles[-1-i]!=_raw[i] ) Tiles[-1-i]=_raw[i];
+				}
+				_baseChanged=true;
+				NoiseBase = _seed;
 				Background = _fill;
 				Tinted = _mode == 4;
 				_reset = false;
@@ -450,10 +626,18 @@ public sealed class SWDigital : SWMemoryEndpoint
 		int x = i % PixelWidth;
 		int y = i / PixelWidth;
 		int key = TileKey( x, y );
-		return Tiles.ContainsKey( key ) ? Decode( Tiles[key], TileOffset( x, y ) ) : Background;
+		if ( Tiles.ContainsKey(key) ) return Decode(Tiles[key],TileOffset(x,y));
+		if ( NoiseBase!=0 && i>=0 && i<PixelWidth*PixelHeight ) return System.BitConverter.ToInt32(NoiseBytes(),i*4)&16777215;
+		if ( i>=0 && i<PixelWidth*PixelHeight && Tiles.ContainsKey(-1) )
+		{
+			var bytes=ReadBase();
+			if ( bytes!=null ) return System.BitConverter.ToInt32(bytes,i*4)&16777215;
+		}
+		return Background;
 	}
 
 	SWDisplayTexture _surface = new SWDisplayTexture();
+	public Bitmap Picture => _surface.Picture;
 	Dictionary<int, string> _shown = new Dictionary<int, string>();
 	int _shownWidth;
 	int _shownHeight;
@@ -462,7 +646,7 @@ public sealed class SWDigital : SWMemoryEndpoint
 
 	protected override void OnStart()
 	{
-		Tiles.OnChanged += change => _needsPaint = true;
+		Tiles.OnChanged += change => { _needsPaint=true; _baseChanged=true; };
 	}
 
 	Color PixelColor( int rgb ) => new Color( (rgb >> 16) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f );
@@ -481,7 +665,7 @@ public sealed class SWDigital : SWMemoryEndpoint
 				int offset = TileOffset( x, y );
 				if ( previous != null && previous[offset] == tile[offset] && previous[offset + 1] == tile[offset + 1] ) continue;
 				int rgb = Decode( tile, offset );
-				if ( previous == null && rgb == Background ) continue;
+				if ( previous == null && NoiseBase==0 && _basePixels==null && rgb == Background ) continue;
 				bitmap.SetPixel( _shownHeight - 1 - y, x, PixelColor( rgb ) );
 			}
 		}
@@ -500,11 +684,11 @@ public sealed class SWDigital : SWMemoryEndpoint
 			_shownHeight = PixelHeight;
 			_shownBackground = -1;
 		}
-		if ( !_needsPaint && _shownBackground == Background ) return;
+		if ( !_needsPaint && _shownSeed==NoiseBase && _shownBackground == Background ) return;
 		_needsPaint = false;
 		var bitmap = _surface.Get( Lens, _shownHeight, _shownWidth );
 		// A clear can remove tiles without changing the background color.
-		bool clear = _shownBackground != Background;
+		bool clear = _shownBackground != Background || _shownSeed!=NoiseBase || _basePixels!=null || Tiles.ContainsKey(-1);
 		foreach ( var key in _shown.Keys )
 		{
 			if ( !Tiles.ContainsKey( key ) ) { clear = true; break; }
@@ -512,6 +696,11 @@ public sealed class SWDigital : SWMemoryEndpoint
 		if ( clear )
 		{
 			bitmap.Clear( PixelColor( Background ) );
+			_shownSeed = NoiseBase;
+			_basePixels=ReadBase();
+			if ( _basePixels!=null ) PaintPacked(bitmap,_basePixels);
+			if ( NoiseBase!=0 ) PaintPacked(bitmap,NoiseBytes());
+			else _noise = null;
 			_shownBackground = Background;
 			_shown.Clear();
 		}
@@ -521,6 +710,8 @@ public sealed class SWDigital : SWMemoryEndpoint
 	protected override void OnDisabled()
 	{
 		_surface.Release();
+		_basePixels=null;
+		_noise=null;
 		_shown.Clear();
 		_shownBackground = -1;
 		base.OnDisabled();

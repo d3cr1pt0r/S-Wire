@@ -64,6 +64,7 @@ public sealed class SWConsole : SWMemoryEndpoint
 	int _oldCursor = -1;
 	float _oldHeight;
 	SWDisplayTexture _surface = new SWDisplayTexture();
+	public Bitmap Picture => _surface.Picture;
 	Dictionary<char, Bitmap> _glyphs = new Dictionary<char, Bitmap>();
 
 	void ReleaseGlyphs()

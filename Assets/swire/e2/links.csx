@@ -5,7 +5,7 @@ public sealed class SW2Links
 	string _group = "";
 	string _globals = "";
 	Dictionary<string,SW2Value> _shared = new Dictionary<string,SW2Value>();
-	float[] _draw = new float[5];
+	public SW2Graphics Graphics = new SW2Graphics();
 	public void Init( SW2World world, SW2Links previous )
 	{
 		_world = world;
@@ -24,7 +24,7 @@ public sealed class SW2Links
 		var c = args[2];
 		if ( sig.Group == "DataSignal" ) return DataSignal(op,sig.Result,args,vm);
 		if ( sig.Group == "Signal" ) return Signal( op,sig.Result,args,vm,sig.Args.Length );
-		if ( sig.Group == "Graphics" ) return Draw( sig,args );
+		if ( sig.Group == "Graphics" ) return Graphics.Run(_world,sig,args,vm);
 		if ( op == "ioinputentity" )
 		{
 			var cable = SWCable.At(Chip,a.S);
@@ -103,6 +103,19 @@ public sealed class SW2Links
 				return SW2Math.B(true);
 		}
 		if ( (memory == null && cpu == null) || (op.StartsWith("write") && !writable) || (cpu != null && !Chip.SharesOwner(cpu.GameObject)) ) return SW2Value.Zero( sig.Result );
+		if ( op=="writepixels" )
+		{
+			if ( !(memory is SWDigital screen) || b.Integers==null || !vm.Charge(b.Length/256) ) return SW2Math.N(0);
+			return SW2Math.B(screen.WritePixels(b.Integers,b.NoiseSeed));
+		}
+		if ( op=="writearray" && c.Kind!="r" )
+		{
+			int length = c.Length;
+			if ( !vm.Charge(length*6) ) return SW2Math.N(0);
+			for ( int j=0; j<length; j++ )
+				if ( !Write(memory,cpu,b.N+j,c.Kind=="i"?c.IntegerAt(j):c.Numbers[j]) ) return SW2Math.N(j);
+			return SW2Math.N(length);
+		}
 		if ( op == "readcell" ) return SW2Math.N( Read(memory,cpu,b.N) );
 		if ( op == "writecell" ) return SW2Math.B( Write(memory,cpu,b.N,c.N) );
 		if ( op == "readarray" )
@@ -143,51 +156,6 @@ public sealed class SW2Links
 		if ( cell<0 || cell>=cpu.Cells.Length ) return false;
 		cpu.Cells[(int)cell] = value;
 		return true;
-	}
-	SW2Value Draw( SW2Signature sig, SW2Value[] args )
-	{
-		string name = sig.Name;
-		if ( name == "egpScrSize" ) return SW2Value.Vector(new Vector3(512,512,0),"2");
-		if ( name == "egpMaxObjects" ) return SW2Math.N(32);
-		if ( name == "egpScrW" || name == "egpScrH" ) return SW2Math.N(512);
-		var screen = args[0].Link as SWGraphics;
-		if ( !screen.IsValid() || !screen.Active ) return SW2Value.Zero(sig.Result);
-		int slot = (int)args[1].N;
-		if ( sig.Args == "wn" && sig.Result != "-" && name != "egpHasObject" )
-		{
-			if ( slot<1 || slot>32 || !screen.HasObject(slot) ) return SW2Value.Zero(sig.Result);
-			if ( sig.Result == "n" ) return SW2Math.N(screen.Option(slot,name));
-			int start = name == "egpPos" ? 1 : (name == "egpSize" ? 3 : 5);
-			return SW2Value.Vector(new Vector3(screen.Value(slot,start),screen.Value(slot,start+1),start == 5 ? screen.Value(slot,7) : 0),sig.Result);
-		}
-		if ( name == "egpHasObject" ) return SW2Math.B( screen.HasObject((int)args[1].N) );
-		if ( name == "egpNumObjects" )
-		{
-			int count = 0;
-			for ( int i = 1; i <= 32; i++ ) if ( screen.HasObject(i) ) count++;
-			return SW2Math.N(count);
-		}
-		if ( _world.Writable(screen.GameObject) && screen.AcceptsWriteFrom(Chip) )
-		{
-			_draw[0] = args[1].N;
-			_draw[1] = args[2].V.x;
-			_draw[2] = args[2].V.y;
-			_draw[3] = name == "egpColor" ? args[2].V.z : args[3].V.x;
-			_draw[4] = args[3].V.y;
-			if ( name == "egpText" || name == "egpSetText" ) screen.TextCommand(slot,args[2].S,args[3].V,name == "egpText");
-			else if ( sig.Args == "wnn" ) screen.SetOption(slot,name,args[2].N);
-			else
-			{
-				if ( name == "egpColor" && args[2].Kind == "n" )
-				{
-					for ( int i=0; i<3; i++ ) _draw[i+1] = args[i+2].N;
-					if ( sig.Args.Length == 6 ) screen.SetOption(slot,"egpAlpha",args[5].N);
-				}
-				if ( name == "egpColor" && args[2].Kind == "4" ) screen.SetOption(slot,"egpAlpha",args[2].N);
-				screen.Command( name,_draw,0 );
-			}
-		}
-		return args[0];
 	}
 	public SW2Message Delivery;
 	HashSet<string> _subscriptions = new HashSet<string>();

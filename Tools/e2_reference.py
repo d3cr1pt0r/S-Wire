@@ -7,7 +7,7 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-TYPES = dict(n="float", v="Vector3", a="Angles", e="Entity", s="string", m="Matrix",
+TYPES = dict(o="EgpObject", i="int[]", f="float[]", n="float", v="Vector3", a="Angles", e="Entity", s="string", m="Matrix",
              t="Table", r="Array", w="Wirelink", h="Ranger", q="Quaternion", c="Complex")
 TYPES.update({"2": "Vector2", "4": "Vector4", "-": "void"})
 
@@ -69,7 +69,7 @@ def generate(rows):
             continue
         name, args = line[:-1].split("(")
         args = args.replace(":", "")
-        for tag, kind in (("xv2", "2"), ("xv4", "4"), ("xwl", "w"), ("xrd", "h")):
+        for tag, kind in (("xv2", "2"), ("xv4", "4"), ("xwl", "w"), ("xeo", "o"), ("xrd", "h")):
             args = args.replace(tag, kind)
         match = exact.get((name.lower(), args), "")
         status = "argument match" if match else ("name only" if name.lower() in names else "absent")
