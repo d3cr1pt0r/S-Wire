@@ -30,6 +30,7 @@ public sealed class SWPlaceGrabber : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public float Reach { get; set; } = 128f;
+	[Property, Title( "No grab gravity" )] public bool SuspendGravity { get; set; }
 	public override string Settings() => WriteConfiguration<SWGrabber>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGrabber>();
 }
@@ -40,18 +41,181 @@ public sealed class SWPlaceMotor : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/motor.prefab";
 	public override string ToolId => "SWPlaceMotor";
-	public override string Description => "Link a marked body. Mul controls signed speed. Torque limits the drive and Friction resists rotation.";
+	public override string Description => "Select a driven prop, a base, then the controller. Mul scales torque and reverses direction below zero. Zero releases the drive.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 309;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Reach { get; set; } = 128f;
-	[Property] public float Speed { get; set; } = 120f;
-	[Property] public float Torque { get; set; } = 10000f;
-	[Property] public float Friction { get; set; }
+	[Property, Range( 0, 10000 )] public float Torque { get; set; } = 500f;
+	[Property, Range( 0, 50000 )] public float ForceLimit { get; set; }
+	[Property, Range( 0, 100 )] public float Friction { get; set; } = 1f;
+	[Property, Range( 0, 512 )] public float PositionOffset { get; set; } = 2f;
+	[Property, Title( "No collide" )] public bool DisableCollision { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWMotor>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMotor>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponentInParent<SWMotor>();
+
+	// Placement behavior from Tools/templates/motortool.csx.in
+	SelectionPoint _first, _second;
+	SWLine _preview = new SWLine();
+	SWMotor _controller;
+	bool Updating => _controller.IsValid();
+	public int Stage { get; private set; }
+	public override string PrimaryAction => Stage == 2 ? "Place controller" : Stage == 1 ? "Select base or map" : Updating ? "Update motor" : "Select driven prop";
+	public override string SecondaryAction => Stage != 0 ? null : Updating ? "Copy settings" : null;
+	public override string ReloadAction => Stage != 0 ? "Cancel" : "Remove motors" + ModelHint;
+	void Cancel()
+	{
+		Stage = 0;
+		_first = new SelectionPoint();
+		_second = new SelectionPoint();
+		_controller = null;
+		_preview.Clear();
+		ClearPreview();
+	}
+
+	protected override void OnDisabled()
+	{
+		Cancel();
+		base.OnDisabled();
+	}
+
+	static bool Surface( SelectionPoint hit ) => hit.IsValid() && !hit.IsPlayer && hit.GameObject.GetComponentInParent<Player>() == null;
+	static bool ValidPair( SelectionPoint a, SelectionPoint b )
+	{
+		return Surface( a ) && Surface( b ) && SWHydraulic.CanJoin( a.GameObject, b.GameObject )
+			&& (a.GameObject.Network.RootGameObject ?? a.GameObject) != (b.GameObject.Network.RootGameObject ?? b.GameObject);
+	}
+
+	public override void OnControl()
+	{
+		if ( Stage > 0 && !_first.IsValid() || Stage == 2 && !_second.IsValid() ) Cancel();
+		if ( Stage == 0 && ApplySelectedModel() ) return;
+		var hit = TraceSelect();
+		bool valid = Surface( hit );
+		_controller = valid && Stage == 0 && !Input.Down( "run" ) ? Match( hit.GameObject ) as SWMotor : null;
+		IsValidState = valid;
+		if ( Stage == 0 && valid && !Updating ) IsValidState = hit.GameObject.GetComponentInParent<Rigidbody>().IsValid();
+		if ( Stage == 1 ) IsValidState = ValidPair( _first, hit );
+
+		if ( Input.Pressed( "reload" ) )
+		{
+			if ( Stage != 0 ) Cancel();
+			else if ( valid && !hit.IsWorld && !Input.Down( "run" ) )
+			{
+				Remove( hit );
+				ShootEffects( hit );
+			}
+			return;
+		}
+
+		if ( Stage == 2 && valid )
+		{
+			var aim = hit.WorldTransform();
+			Preview( hit.GameObject, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, Angle ) );
+		}
+		else ClearPreview();
+
+		if ( Stage == 2 || Stage == 1 && valid )
+			_preview.Draw( _first.WorldPosition(), Stage == 2 ? _second.WorldPosition() : hit.WorldPosition(),
+				null, null, new Color( 1f, 0.72f, 0.15f ), 0.5f );
+		else _preview.Clear();
+		if ( !IsValidState ) return;
+
+		if ( Updating && Input.Pressed("attack2") )
+		{
+			Copy(_controller);
+			ShootEffects(hit);
+			return;
+		}
+		if ( !Input.Pressed( "attack1" ) ) return;
+		if ( Updating ) UpdateController( hit, Settings() );
+		else if ( Stage == 0 ) { _first = hit; Stage = 1; }
+		else if ( Stage == 1 ) { _second = hit; Stage = 2; }
+		else
+		{
+			PlacePair( _first, _second, hit, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
+			Cancel();
+		}
+		ShootEffects( hit );
+	}
+
+	bool Allowed( SelectionPoint hit, float reach )
+	{
+		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return false;
+		if ( !Surface( hit ) || hit.GameObject.Scene != Scene || !CanTarget( hit ) ) return false;
+		var aim = hit.WorldTransform();
+		return (aim.Position - Player.EyeTransform.Position).Length <= reach && MathF.Abs( aim.Forward.Length - 1f ) < 0.001f;
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void PlacePair( SelectionPoint a, SelectionPoint b, SelectionPoint hit, int angle, bool attach, string settings )
+	{
+		if ( !Allowed( a, ToolTraceDistance ) || !Allowed( hit, ToolTraceDistance ) ) return;
+		if ( settings == null || settings.Length > 16384 || angle < -180 || angle > 180 ) return;
+		if ( !Allowed( b, ToolTraceDistance ) || !ValidPair( a, b ) ) return;
+		var moving = a.GameObject.Network.RootGameObject ?? a.GameObject;
+		if ( !CanTarget(moving) || moving.GetComponentInParent<Player>().IsValid() || IsWorldObject(moving) ) return;
+		if ( !FireToolAction( ToolInput.Primary ) ) return;
+		var aim = hit.WorldTransform();
+		var tx = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
+		var owner = Player.Network.Owner;
+		var spawn = SWSpawn.Begin( Scene, owner, AssetPath, tx );
+		if ( spawn == null ) return;
+		var obj = Build( hit.GameObject, tx, attach, true, settings );
+		if ( !obj.IsValid() ) return;
+		var motor = obj.GetComponent<SWMotor>();
+		if ( !motor.IsValid() ) { obj.Destroy(); return; }
+		var original = moving.WorldTransform;
+		var mount = GetEasyModePlacement(a,b);
+		var normal = b.WorldTransform().Forward;
+		mount.Position += normal * SWMath.Limit(motor.PositionOffset,0,512);
+		var body = a.GameObject.GetComponentInParent<Rigidbody>();
+		if ( !body.IsValid() || body.IsProxy || !float.IsFinite(mount.Position.Length) ) { obj.Destroy(); return; }
+		moving.WorldTransform = mount;
+		if ( !motor.Join( a.GameObject, b.GameObject, b.WorldPosition(), normal, owner ) || !spawn.Publish(obj) )
+		{
+			moving.WorldTransform = original;
+			if ( obj.IsValid() ) obj.Destroy();
+			return;
+		}
+		body.Velocity = Vector3.Zero;
+		body.AngularVelocity = Vector3.Zero;
+		Track( obj, motor.First.GameObject, motor.Second.GameObject );
+		AddUndoObject( obj, Name );
+		FirePostToolAction( ToolInput.Primary );
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void UpdateController( SelectionPoint hit, string settings )
+	{
+		if ( !Allowed( hit, ToolTraceDistance ) || settings == null || settings.Length > 16384 ) return;
+		var motor = Match( hit.GameObject ) as SWMotor;
+		if ( !motor.IsValid() || !CanTarget( motor.GameObject ) ) return;
+		if ( motor.Paired && (!motor.Connected || !CanTarget( motor.First.GameObject.Parent ) || !CanTarget( motor.Second.GameObject.Parent )) ) return;
+		if ( !FireToolAction( ToolInput.Primary, true ) ) return;
+		ApplyConfiguration( motor, settings );
+		motor.RefreshBody();
+		if ( motor.Paired && !motor.Rebuild( Player.Network.Owner ) ) return;
+		motor.GameObject.Network.Refresh();
+		FirePostToolAction( ToolInput.Primary );
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void Remove( SelectionPoint hit )
+	{
+		if ( !Allowed( hit, ToolTraceDistance ) || hit.IsWorld || !FireToolAction( ToolInput.Reload ) ) return;
+		var controllers = new HashSet<SWMotor>();
+		var direct = Match( hit.GameObject ) as SWMotor;
+		if ( direct.IsValid() ) controllers.Add( direct );
+		var body = hit.GameObject.GetComponentInParent<Rigidbody>();
+		var root = body.IsValid() ? body.GameObject : hit.GameObject;
+		foreach ( var end in root.GetComponentsInChildren<SWMotorEnd>( true ) )
+			if ( end.Controller.IsValid() && (end.Controller.First == end || end.Controller.Second == end) )
+				controllers.Add( end.Controller );
+		foreach ( var motor in controllers )
+			if ( CanTarget( motor.GameObject ) ) motor.GameObject.Destroy();
+		FirePostToolAction( ToolInput.Reload );
+	}
 }
 
 [HiddenToolMode]
@@ -60,7 +224,7 @@ public sealed class SWPlaceClutch : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/clutch.prefab";
 	public override string ToolId => "SWPlaceClutch";
-	public override string Description => "Set Friction for a hinge or link Pairs to an Advanced Marker containing consecutive pairs of props.";
+	public override string Description => "Right-click the controller and two props to pair them. R on a prop removes its pairs. Friction controls resistance.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 309;
@@ -91,9 +255,6 @@ public sealed class SWPlaceHydraulic : SWPlacement
 	public override SWDevice Match( GameObject obj ) => obj.GetComponentInParent<SWHydraulic>();
 
 	// Placement behavior from Tools/templates/hydraulictool.csx.in
-	[Property, Title( "Controller angle" ), Range( -180, 180 ), Step( 15 )] public int Angle { get; set; }
-	[Property, Title( "Attach to world" )] public bool AttachToWorld { get; set; }
-
 	SelectionPoint _first, _second;
 	SWLine _preview = new SWLine();
 	SWHydraulic _controller;
@@ -204,7 +365,7 @@ public sealed class SWPlaceHydraulic : SWPlacement
 		else if ( Stage == 1 ) { _second = hit; Stage = 2; }
 		else
 		{
-			PlacePair( _first, _second, hit, _normal, Angle, Attach && (!hit.IsWorld || AttachToWorld), Settings() );
+			PlacePair( _first, _second, hit, _normal, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
 			Cancel();
 		}
 		ShootEffects( hit );
@@ -299,6 +460,7 @@ public sealed class SWPlaceNailer : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public float Reach { get; set; } = 128f;
+	[Property] public float ForceLimit { get; set; }
 	public override string Settings() => WriteConfiguration<SWFastener>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFastener>();
 }
@@ -315,7 +477,9 @@ public sealed class SWPlaceForcer : SWPlacement
 	public override int DefaultHousing => 301;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	[Property] public float ForceMultiplier { get; set; } = 1f;
 	[Property] public bool Reaction { get; set; }
+	[Property, Title( "Beam length" )] public float Length { get; set; } = 256f;
 	public override string Settings() => WriteConfiguration<SWForcer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWForcer>();
 }
@@ -331,6 +495,7 @@ public sealed class SWPlaceBuoyancy : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 311;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float Percent { get; set; } = 100f;
 	public override string Settings() => WriteConfiguration<SWBuoyancy>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBuoyancy>();
 }
@@ -362,6 +527,7 @@ public sealed class SWPlaceTeleporter : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 335;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool Sounds { get; set; } = true;
 	[Property] public bool MoveAssembly { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWTeleporter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTeleporter>();
@@ -373,13 +539,16 @@ public sealed class SWPlaceBalloondeployer : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/balloondeployer.prefab";
 	public override string ToolId => "SWPlaceBalloondeployer";
-	public override string Description => "Pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon.";
+	public override string Description => "Choose a shape and pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Weld { get; set; }
 	[Property] public bool Popable { get; set; } = true;
+	[Property] public float Length { get; set; } = 72f;
+	[Property] public float Force { get; set; } = 1f;
+	[Property] public SWBalloonShape Shape { get; set; }
 	public override string Settings() => WriteConfiguration<SWBalloon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBalloon>();
 }
@@ -401,6 +570,7 @@ public sealed class SWPlaceSpawner : SWPlacement
 	[Property] public bool SpawnFrozen { get; set; }
 	[Property] public float UndoDelay { get; set; }
 	[Property] public float SpawnDelay { get; set; }
+	[Property] public bool SpawnEffect { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWSpawner>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSpawner>();
 }

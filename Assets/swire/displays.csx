@@ -744,36 +744,36 @@ public sealed class SWScope : SWRaster
 	[Property, ClientEditable] public bool Sweep { get; set; } = true;
 	[Property, ClientEditable] public float FullScale { get; set; } = 1f;
 	[Property, ClientEditable] public float SampleSeconds { get; set; } = 0.05f;
-	public void Clear() { Fill( 0 ); _started = false; _column = 0; }
+	[Property, ClientEditable, Range(2,200)] public int Length { get; set; } = 60;
+	[Sync( SyncFlags.FromHost )] public Color LineColour { get; set; }
+	protected override Color Tint => LineColour;
+	Vector3 _rgb;
+	int _length;
+	List<Vector2> _history = new List<Vector2>();
+	public void Clear() { Fill(0); _history.Clear(); }
 	public override string DeviceName => "Scope";
-	int _column;
 	float _next;
-	bool _started;
-	int _oldX;
-	int _oldY;
-
 	protected override void Step( float dt )
 	{
+		LineColour = new Color(Wired("R") ? _rgb.x : Ink.r,Wired("G") ? _rgb.y : Ink.g,Wired("B") ? _rgb.z : Ink.b);
 		_next -= dt;
 		if ( _next <= 0f && Hold <= 0f )
 		{
-			_next = SWMath.Limit( SampleSeconds, dt, 60f );
-			float scale = MathF.Max( 0.0001f, FullScale );
-			int x = Sweep ? _column : (int)(15.5f + 15.5f * SWMath.Limit( X / scale, -1f, 1f ));
-			int y = (int)(7.5f - 7.5f * SWMath.Limit( Y / scale, -1f, 1f ));
-			if ( _column == 0 && !Sweep ) Fill( 0 );
-			if ( Sweep ) for ( int j = 0; j < 16; j++ ) Plot( x, j, j == 7 ? 2 : 0 );
-			if ( _started && _column > 0 )
+			_next = SWMath.Limit(SampleSeconds,dt,60);
+			float scale = MathF.Max(0.0001f,FullScale);
+			int length = Math.Clamp(Wired("Length") ? _length : Length,2,200);
+			_history.Add(new Vector2(SWMath.Limit(X/scale,-1,1),SWMath.Limit(Y/scale,-1,1)));
+			while ( _history.Count > length ) _history.RemoveAt(0);
+			Fill(0);
+			int lastX=0,lastY=0;
+			for ( int i=0; i<_history.Count; i++ )
 			{
-				int steps = Math.Max( Math.Abs( x - _oldX ), Math.Abs( y - _oldY ) );
-				for ( int j = 1; j < steps; j++ )
-					Plot( _oldX + (x - _oldX) * j / steps, _oldY + (y - _oldY) * j / steps, 10 );
+				int x = Sweep ? 31*i/(length-1) : (int)(15.5f+15.5f*_history[i].x);
+				int y = (int)(7.5f-7.5f*_history[i].y);
+				int steps = i==0 ? 1 : Math.Max(1,Math.Max(Math.Abs(x-lastX),Math.Abs(y-lastY)));
+				for ( int j=1; j<=steps; j++ ) Plot(lastX+(x-lastX)*j/steps,lastY+(y-lastY)*j/steps,15);
+				lastX=x; lastY=y;
 			}
-			Plot( x, y, 15 );
-			_oldX = x;
-			_oldY = y;
-			_column = (_column + 1) % 32;
-			_started = true;
 		}
 		base.Step( dt );
 	}
@@ -781,6 +781,10 @@ public sealed class SWScope : SWRaster
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Number("Length") ) _length = (int)p.Value;
+		if ( p.Number("R") ) _rgb.x = SWMath.Limit(p.Value/255f,0,1);
+		if ( p.Number("G") ) _rgb.y = SWMath.Limit(p.Value/255f,0,1);
+		if ( p.Number("B") ) _rgb.z = SWMath.Limit(p.Value/255f,0,1);
 		if ( p.Number( "X" ) ) X = p.Value;
 		if ( p.Number( "Y" ) ) Y = p.Value;
 		if ( p.Number( "Hold" ) ) Hold = p.Value;
@@ -804,17 +808,28 @@ public sealed class SWLcd : SWMemoryEndpoint
 	bool _held, _changed;
 	ModelRenderer _glass;
 	public override string DeviceName => "LCD";
+	[Property, ClientEditable] public Color BackgroundColour { get; set; } = new Color(4f/255f,12f/255f,18f/255f);
+	[Property, ClientEditable] public Color TextColour { get; set; } = new Color(80f/255f,1f,190f/255f);
+	Color _background, _foreground;
 	int Width => (int)_cells[1009];
 	int Height => (int)_cells[1010];
 	int Size => Width * Height;
 	int Wrap( float value ) => ((int)MathF.Floor( value % Size ) + Size) % Size;
 	void Configure()
 	{
-		if ( _columns == Columns && _rows == Rows && Width > 0 ) return;
+		if ( _columns == Columns && _rows == Rows && Width > 0 && _background == BackgroundColour && _foreground == TextColour ) return;
+		if ( Width == 0 || _background != BackgroundColour )
+		{
+			_background = BackgroundColour;
+			_cells[1003] = _background.r*255; _cells[1004] = _background.g*255; _cells[1005] = _background.b*255;
+		}
+		if ( Width == 0 || _foreground != TextColour )
+		{
+			_foreground = TextColour;
+			_cells[1006] = _foreground.r*255; _cells[1007] = _foreground.g*255; _cells[1008] = _foreground.b*255;
+		}
 		if ( Width == 0 )
 		{
-			_cells[1003] = 4f; _cells[1004] = 12f; _cells[1005] = 18f;
-			_cells[1006] = 80f; _cells[1007] = 255f; _cells[1008] = 190f;
 			_cells[1016] = 1f; _cells[1020] = 1f;
 		}
 		_columns = Columns;

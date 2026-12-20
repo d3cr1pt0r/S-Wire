@@ -20,6 +20,7 @@ public sealed class SWTextChannel : SWTextSource
 	public static string Read( SWDevice device, int slot )
 	{
 		if ( !device.IsValid() || !device.Active ) return "";
+		if ( device is SWConstants bank ) return bank.TextAt(slot);
 		if ( device is SWTextReceiver receiver ) return receiver.TextAt(slot);
 		if ( device is SWEntityGate entity ) return entity.Marked.IsValid() ? entity.Marked.Name : "";
 		if ( device is SWVectorSource vector ) return SWAngleGate.Triple( vector.Sample );
@@ -159,6 +160,8 @@ public sealed class SWTextScreen : SWDevice
 	public float Blank { get; set; }
 	[Sync( SyncFlags.FromHost )] public string Content { get; private set; } = "";
 	public override string DeviceName => "Text Screen";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public Color TextColour { get; set; } = Color.White;
 	float _next;
 	protected override void Step( float dt )
 	{
@@ -172,6 +175,7 @@ public sealed class SWTextScreen : SWDevice
 	string _shown;
 	protected override void OnUpdate()
 	{
+		if ( Display.IsValid() ) Display.Color = TextColour;
 		if ( _shown == Content || Content == null ) return;
 		_shown = Content;
 		string wrapped = "";

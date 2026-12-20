@@ -6,10 +6,12 @@ public class SWDevice : Component
 	[Property, Hide] public GameObject Support { get; set; }
 	[Property, ClientEditable, Title( "Label" )] public string Caption { get; set; } = "";
 
-	// Only the catalog ID travels across the network. The visual children are local.
+	// Keep models from old saves until a new preset is applied.
+	[Sync( SyncFlags.FromHost ), Property, Hide] public string CustomModel { get; set; } = "";
+	string _lastCustom;
 	[Sync( SyncFlags.FromHost ), Property, ClientEditable, Hide] public int Housing { get; set; }
 	[Property, Hide] public int DefaultHousing { get; set; }
-	public int BodyId => DefaultHousing == 0 ? 0 : SWModel.Resolve( Housing == 0 ? DefaultHousing : Housing, DefaultHousing >= 100 && DefaultHousing < 250, DefaultHousing >= 250 && DefaultHousing < 300 );
+	public int BodyId => SWModel.Select( Housing, DefaultHousing );
 	SWModel _body;
 	protected ModelRenderer HousingRenderer => _body == null ? null : _body.Case;
 	int _lastHousing;
@@ -18,7 +20,7 @@ public class SWDevice : Component
 	// displays, interactive surfaces and the shared counting board intact.
 	void UpgradeCase()
 	{
-		var box = GetComponent<BoxCollider>();
+		var box = GetComponent<BoxCollider>(true);
 		if ( !box.IsValid() || box.Scale.x != 14 || !Display.IsValid() ) return;
 		if ( this is SWScreen || this is SWLcd || this is SWTextScreen || this is SWTyping || this is SWInteractive && !(this is SWButtonBase) ) return;
 		DefaultHousing = this is SWDynamicButton ? 250 : this is SWButton ? 136 : this is SW2Chip ? 54 :
@@ -33,19 +35,42 @@ public class SWDevice : Component
 	}
 	public void RefreshBody()
 	{
-		if ( _ready && _lastHousing == Housing ) return;
+		if ( _ready && _lastHousing == Housing && _lastCustom == CustomModel ) return;
+		// These prefabs originally used a generic casing or a fixed handle.
+		if ( this is SWTurret ) DefaultHousing = 400;
+		if ( this is SWLever ) DefaultHousing = 424;
 		if ( !_ready && DefaultHousing == 0 ) UpgradeCase();
 		_ready = true;
 		_lastHousing = Housing;
+		_lastCustom = CustomModel;
 		int id = BodyId;
-		if ( id == 0 || !GetComponent<BoxCollider>().IsValid() ) return;
+		if ( id == 0 || !GetComponent<BoxCollider>(true).IsValid() ) return;
+		if ( this is SWLever lever && lever.Handle.IsValid() )
+		{
+			foreach ( var child in lever.Handle.GameObject.Children )
+				if ( child.Name == "Valve" ) child.GetComponent<ModelRenderer>().Model = SWModel.Stock(id);
+			return;
+		}
 		if ( _body != null ) _body.Destroy();
 		_body = new SWModel();
-		_body.Create( GameObject, id );
-		var size = SWModel.Size(id);
-		var box = GetComponent<BoxCollider>();
+		_body.Create( GameObject, id, CustomModel );
+		var size = _body.Dimensions;
+		var box = GetComponent<BoxCollider>(true);
 		box.Scale = size;
-		box.Center = Vector3.Up * (size.z*0.5f);
+		box.Center = _body.Center;
+		if ( this is SWWheel )
+		{
+			var shape = GetComponent<ModelCollider>(true);
+			var mesh = _body.Case.Model;
+			bool useMesh = !_body.Box && mesh.Physics != null && mesh.Physics.Parts.Count > 0;
+			if ( useMesh )
+			{
+				if ( !shape.IsValid() ) shape = GameObject.AddComponent<ModelCollider>(false);
+				shape.Model = mesh;
+			}
+			if ( shape.IsValid() ) shape.Enabled = useMesh;
+			box.Enabled = !useMesh;
+		}
 		OnHousingChanged( box );
 		AnimateBody( _body, 1f );
 	}
@@ -87,6 +112,36 @@ public class SWDevice : Component
 	public void Route( SWPorts ports ) { DefinePorts( ports ); }
 	protected virtual void DefinePorts( SWPorts p ) {}
 	public virtual string DeviceName => "Wire";
+	// Direct tool links survive settings edits. Support stays the physical mounting point.
+	[Property, Hide] public List<GameObject> DirectLinks { get; set; }
+	public GameObject LinkedObject => DirectLinks != null && DirectLinks.Count > 0 && DirectLinks[0].IsValid() ? DirectLinks[0] : null;
+	public GameObject LinkedOrSupport => LinkedObject ?? Support;
+
+	public bool AcceptLink( GameObject obj )
+	{
+		if ( !obj.IsValid() || obj == GameObject || obj.Scene != Scene || obj.GetComponentInParent<Player>().IsValid() ) return false;
+		if ( this is SWRenderScreen ) return obj.GetComponentInParent<CameraFeed>().IsValid();
+		if ( this is SWCameraControl || this is SWGraphicsHud || this is SWHudIndicator || this is SWSeatControl || this is SWTextEntry )
+			return obj.GetComponentInParent<BaseChair>().IsValid() || obj.GetComponentInChildren<BaseChair>().IsValid();
+		if ( this is SWVehicle ) return obj.GetComponentInParent<FourWheelVehicle>().IsValid() || obj.GetComponentInChildren<FourWheelVehicle>().IsValid();
+		if ( this is SWFreezer || this is SWBuoyancy || this is SWClutch ) return obj.GetComponentInParent<Rigidbody>().IsValid();
+		return this is SWDamage || this is SWMarker || this is SWMarkerList || this is SWHolo || this is SWDetonator;
+	}
+	public bool ToggleLink( GameObject obj )
+	{
+		if ( !AcceptLink(obj) || this is SWClutch ) return false;
+		if ( this is SWMarkerList list )
+		{
+			if ( !list.Items.Remove(obj) && list.Items.Count < 128 ) list.Items.Add(obj);
+			return true;
+		}
+		if ( DirectLinks == null ) DirectLinks = new List<GameObject>();
+		if ( DirectLinks.Remove(obj) ) return true;
+		if ( !(this is SWCameraControl || this is SWGraphicsHud || this is SWHudIndicator || this is SWFreezer || this is SWBuoyancy || this is SWDamage || this is SWExit) ) DirectLinks.Clear();
+		if ( DirectLinks.Count >= 128 ) return false;
+		DirectLinks.Add(obj);
+		return true;
+	}
 	public virtual GameObject Marked => Support;
 	public virtual List<GameObject> Entities => null;
 	public virtual GameObject EntityAt( int slot ) => Marked;
@@ -191,13 +246,18 @@ public class SWDevice : Component
 			_adapter.Flags |= ComponentFlags.NotNetworked | ComponentFlags.NotSaved | ComponentFlags.NotCloned | ComponentFlags.Hidden;
 			_adapter.Enabled = true;
 		}
-		if ( GetComponent<BoxCollider>().IsValid() ) RefreshBody();
+		if ( GetComponent<BoxCollider>(true).IsValid() ) RefreshBody();
 	}
 
 	protected override void OnFixedUpdate()
 	{
-		if ( !_ready || Housing != _lastHousing ) RefreshBody();
-		if ( Networking.IsHost ) Step( Time.Delta );
+		if ( !_ready || Housing != _lastHousing || CustomModel != _lastCustom ) RefreshBody();
+		if ( Networking.IsHost )
+		{
+			if ( DirectLinks != null && !(this is SWClutch) )
+				for ( int i=DirectLinks.Count-1; i>=0; i-- ) if ( !DirectLinks[i].IsValid() ) DirectLinks.RemoveAt(i);
+			Step( Time.Delta );
+		}
 		if ( LaserEnabled || _laser != null || BeamOffset != Vector3.Zero ) UpdateLaser( Time.Delta );
 		if ( _body != null && DefaultHousing >= 100 && DefaultHousing < 300 ) AnimateBody( _body, Time.Delta );
 	}

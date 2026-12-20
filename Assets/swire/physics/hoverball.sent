@@ -1,7 +1,7 @@
 {
-  "Prefab": "entities/hoverball/hoverball.prefab",
+  "Prefab": "swire/physics/hoverball.prefab",
   "Title": "Wire Hoverball",
-  "Description": "Wire Up and Down or set TargetZ. Adjust Speed and Resistance. Z and Error report altitude and height error.",
+  "Description": "",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

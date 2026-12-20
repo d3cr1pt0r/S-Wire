@@ -10,6 +10,7 @@ public sealed class SWPlaceScreen : SWPlacement
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool RoundDown { get; set; }
 	[Property] public bool TwoRows { get; set; }
 	[Property] public string SecondLabel { get; set; } = "B";
 	public override string Settings() => WriteConfiguration<SWScreen>();
@@ -61,6 +62,7 @@ public sealed class SWPlaceTextScreen : SWPlacement
 	public override float Span => 20f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public string Message { get; set; } = "S&Wire";
+	[Property] public Color TextColour { get; set; } = Color.White;
 	public override string Settings() => WriteConfiguration<SWTextScreen>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextScreen>();
 }
@@ -113,6 +115,7 @@ public sealed class SWPlaceScope : SWPlacement
 	[Property] public bool Sweep { get; set; } = true;
 	[Property] public float FullScale { get; set; } = 1f;
 	[Property] public float SampleSeconds { get; set; } = 0.05f;
+	[Property, Range(2,200)] public int Length { get; set; } = 60;
 	public override string Settings() => WriteConfiguration<SWScope>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWScope>();
 }
@@ -129,6 +132,8 @@ public sealed class SWPlaceLcd : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range(1,56)] public int Columns { get; set; } = 16;
 	[Property, Range(1,16)] public int Rows { get; set; } = 2;
+	[Property] public Color BackgroundColour { get; set; } = new Color(4f/255f,12f/255f,18f/255f);
+	[Property] public Color TextColour { get; set; } = new Color(80f/255f,1f,190f/255f);
 	public override string Settings() => WriteConfiguration<SWLcd>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLcd>();
 }
@@ -139,7 +144,7 @@ public sealed class SWPlaceSound : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/sound.prefab";
 	public override string ToolId => "SWPlaceSound";
-	public override string Description => "Pulse Play, Stop or Toggle. Set Volume and PitchRelative as percentages or enable Relative Inputs to use 1 for 100 percent.";
+	public override string Description => "Pick a sound to preview it. Pulse Play, Stop or Toggle. Set Volume and PitchRelative as percentages or enable Relative Inputs to use 1 for 100 percent.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 320;
@@ -147,30 +152,49 @@ public sealed class SWPlaceSound : SWPlacement
 	[Property, Range( 0, 1 )] public float Gain { get; set; } = 0.5f;
 	[Property] public bool RelativeInputs { get; set; }
 	[Property] public bool Repeat { get; set; }
+	[Property, Sandbox.UI.ResourceSelect( Extension = "sound", Popup = true ), Title( "Sound" ), Description( "Select a sound to preview it. Clear to silence the emitter." )] public string SelectedSound { get; set; } = "sounds/flashlight/flashlight-on.sound";
+	[Property, Range(0.25f,4f)] public float Pitch { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWSound>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSound>();
-}
-
-[HiddenToolMode]
-[Title( "Wire Light" ), Group( "Wire / Visuals/Lights" ), Icon( "memory" )]
-public sealed class SWPlaceLight : SWPlacement
-{
-	public override string AssetPath => "entities/sents/lights/bulblight.prefab";
-	public override string ToolId => "SWPlaceLight";
-	public override string Description => "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Red, Green and Blue range from 0 to 255.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
 }
 
 [HiddenToolMode]
 [Title( "Wire Lamp" ), Group( "Wire / Visuals/Lights" ), Icon( "memory" )]
 public sealed class SWPlaceLamp : SWPlacement
 {
-	public override string AssetPath => "entities/sents/lights/spotlight.prefab";
+	public override string AssetPath => "swire/outputs/lamp.prefab";
 	public override string ToolId => "SWPlaceLamp";
-	public override string Description => "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Red, Green and Blue range from 0 to 255.";
+	public override string Description => "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Use RGB or separate Red, Green and Blue channels from 0 to 255.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 416;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public Color Colour { get; set; } = Color.White;
+	[Property] public float Brightness { get; set; } = 3f;
+	[Property] public float Distance { get; set; } = 1024f;
+	[Property] public bool StartOn { get; set; } = true;
+	[Property, Range(2,180)] public float FOV { get; set; } = 90f;
+	public override string Settings() => WriteConfiguration<SWLamp>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLamp>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Light" ), Group( "Wire / Visuals/Lights" ), Icon( "memory" )]
+public sealed class SWPlaceLight : SWPlacement
+{
+	public override string AssetPath => "swire/outputs/light.prefab";
+	public override string ToolId => "SWPlaceLight";
+	public override string Description => "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Use RGB or separate Red, Green and Blue channels from 0 to 255.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 421;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public Color Colour { get; set; } = Color.White;
+	[Property] public float Brightness { get; set; } = 3f;
+	[Property] public float Distance { get; set; } = 1024f;
+	[Property] public bool StartOn { get; set; } = true;
+	public override string Settings() => WriteConfiguration<SWLight>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLamp>() != null ? null : obj.GetComponent<SWLight>();
 }
 
 [HiddenToolMode]

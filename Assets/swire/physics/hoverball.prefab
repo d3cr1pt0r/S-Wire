@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "cda1e6f1-b391-52f2-885e-8065fea1c872",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Hoverball",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWHover",
+        "__guid": "a723212d-622b-5766-9506-7caa7266e017",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 411
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "bfe5d04e-460f-5b7c-b21e-0d259a0be36a",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "069ed147-0d1f-55bf-8188-cd8b1a4f29aa",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 1
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

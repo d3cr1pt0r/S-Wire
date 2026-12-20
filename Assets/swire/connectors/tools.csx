@@ -41,12 +41,12 @@ public sealed class SWPlaceTwowayRadio : SWPlacement
 {
 	public override string AssetPath => "swire/connectors/twoway_radio.prefab";
 	public override string ToolId => "SWPlaceTwowayRadio";
-	public override string Description => "Two matching radios exchange A through D in both directions. Use one pair per channel.";
+	public override string Description => "Use a nonzero channel. Each radio exchanges A through D with its nearest matching partner.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 317;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public int Channel { get; set; }
+	[Property] public int Channel { get; set; } = 1;
 	[Property] public float JoinDistance { get; set; } = 28f;
 	public override string Settings() => WriteConfiguration<SWDuplex>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDuplex>();
@@ -82,6 +82,8 @@ public sealed class SWPlaceDatasocket : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 28f;
+	[Property] public bool WeldOnPlug { get; set; }
+	[Property] public float WeldStrength { get; set; }
 	public override string Settings() => WriteConfiguration<SWDataSocket>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDataSocket>();
 }

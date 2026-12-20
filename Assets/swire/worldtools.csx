@@ -7,6 +7,8 @@ public class SWColor
 	}
 }
 
+public enum SWBalloonShape { Basic, Heart, Star }
+
 [Icon( "memory" ), Title( "Wire Balloon Deployer" )]
 public sealed class SWBalloon : SWNumber
 {
@@ -16,9 +18,14 @@ public sealed class SWBalloon : SWNumber
 	float _lift;
 	BalloonEntity _entity;
 	SpringJoint _tether;
-	public float Length { get; set; } = 72f;
-	public float Force { get; set; } = 1f;
-	public float BalloonType { get; set; }
+	[Property, ClientEditable] public float Length { get; set; } = 72f;
+	[Property, ClientEditable] public float Force { get; set; } = 1f;
+	[Property, ClientEditable] public SWBalloonShape Shape { get; set; }
+	[Property, Hide] public float BalloonType
+	{
+		get => (int)Shape;
+		set => Shape = (SWBalloonShape)(int)value;
+	}
 	public SWOutput Deployed { get; set; } = new SWOutput();
 
 	[Property, Hide] public GameObject Balloon { get; set; }
@@ -39,8 +46,8 @@ public sealed class SWBalloon : SWNumber
 		{
 			_wait = 0.6f;
 			string type = "basic";
-			if ( (int)BalloonType == 1 ) type = "heart";
-			if ( (int)BalloonType == 2 ) type = "star";
+			if ( Shape == SWBalloonShape.Heart ) type = "heart";
+			if ( Shape == SWBalloonShape.Star ) type = "star";
 			float length = SWMath.Limit( Length, 20f, 1024f );
 			_request = false;
 			string path = "entities/balloon/" + type + ".prefab";
@@ -145,6 +152,13 @@ public sealed class SWSpawner : SWNumber
 	bool _spawn;
 	public override GameObject Marked => _copies.Count > 0 ? _copies[_copies.Count - 1] : null;
 	List<float> _expiry = new List<float>();
+	[Property, ClientEditable] public bool SpawnEffect { get; set; } = true;
+	float _effect;
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void SpawnFlash( Vector3 at )
+	{
+		Sandbox.GameObject.Clone("entities/particles/fx_sparks.prefab",new Transform(at,Rotation.Identity));
+	}
 	public void Spawn()
 	{
 		if ( _spawn ) return;
@@ -198,6 +212,7 @@ public sealed class SWSpawner : SWNumber
 		{
 			var copy = obj.GetComponent<Rigidbody>();
 			if ( SpawnFrozen && copy.IsValid() ) copy.MotionEnabled = false;
+			if ( Wired("SpawnEffect") ? _effect > 0 : SpawnEffect ) SpawnFlash(obj.WorldPosition);
 			_copies.Add( obj );
 			_expiry.Add( SWMath.Limit( UndoDelay, 0f, 86400f ) );
 		}
@@ -213,6 +228,7 @@ public sealed class SWSpawner : SWNumber
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Number("SpawnEffect") ) _effect = p.Value;
 		if ( p.Pulse( "Spawn" ) ) Spawn();
 		if ( p.Pulse( "Undo" ) ) Undo();
 		if ( p.Link( "UndoEnt", SWLink.Entity ) ) UndoEntity = p.Source as SWDevice;
@@ -231,12 +247,13 @@ public sealed class SWColorer : SWNumber
 	protected override float AimRange => Length;
 
 	public override string DeviceName => "Colorer";
+	[Property, ClientEditable] public bool OutputColour { get; set; } = true;
 	public float Fire { get; set; }
 	public float Red { get; set; } = 255f;
 	public float Green { get; set; } = 255f;
 	public float Blue { get; set; } = 255f;
 	public float Alpha { get; set; } = 255f;
-	public float Length { get; set; } = 128f;
+	[Property, ClientEditable] public float Length { get; set; } = 128f;
 	public SWVectorSource RGB { get; set; }
 	public SWOutput R { get; set; } = new SWOutput();
 	public SWOutput G { get; set; } = new SWOutput();
@@ -264,7 +281,7 @@ public sealed class SWColorer : SWNumber
 				model.GameObject.Network.Refresh();
 			}
 		}
-		var c = model.IsValid() ? model.Tint : Color.Transparent;
+		var c = OutputColour && model.IsValid() ? model.Tint : Color.Transparent;
 		Send( R, c.r * 255f ); Send( G, c.g * 255f ); Send( B, c.b * 255f ); Send( A, c.a * 255f );
 		_found = model.IsValid() ? 1f : 0f;
 		return _found;
@@ -307,7 +324,7 @@ public sealed class SWMaterial : SWNumber
 
 	public override string DeviceName => "Materializer";
 	[Property, ClientEditable] public SWSurface Surface { get; set; }
-	public float Length { get; set; } = 128f;
+	[Property, ClientEditable] public float Length { get; set; } = 128f;
 	public SWTextSource Requested { get; set; }
 
 	bool _paint;
@@ -351,7 +368,7 @@ public sealed class SWPainter : SWNumber
 	public override string DeviceName => "Painter";
 	[Property, ClientEditable] public Color Ink { get; set; } = Color.White;
 	[Property, ClientEditable] public float Size { get; set; } = 4f;
-	public float Length { get; set; } = 128f;
+	[Property, ClientEditable] public float Length { get; set; } = 128f;
 	public SWTextSource Decal { get; set; }
 
 	List<GameObject> _marks = new List<GameObject>();
@@ -409,10 +426,12 @@ public sealed class SWPainter : SWNumber
 public sealed class SWTrail : SWNumber
 {
 	public override string DeviceName => "Trail";
+	[Property, ClientEditable] public bool OnByDefault { get; set; }
+	[Property, ClientEditable] public Color Colour { get; set; } = new Color(0.25f,0.78f,1f);
 	public float Set { get; set; }
-	public float Length { get; set; } = 1f;
-	public float StartSize { get; set; } = 4f;
-	public float EndSize { get; set; }
+	[Property, ClientEditable] public float Length { get; set; } = 1f;
+	[Property, ClientEditable] public float StartSize { get; set; } = 4f;
+	[Property, ClientEditable] public float EndSize { get; set; }
 	public float R { get; set; } = 64f;
 	public float G { get; set; } = 200f;
 	public float B { get; set; } = 255f;
@@ -425,9 +444,10 @@ public sealed class SWTrail : SWNumber
 	Color _last;
 	public override float Evaluate( float dt )
 	{
-		Shape = Set > 0f ? new Vector3( SWMath.Limit( StartSize, 0f, 64f ), SWMath.Limit( EndSize, 0f, 64f ), SWMath.Limit( Length, 0.02f, 10f ) ) : Vector3.Zero;
-		Ink = SWColor.Make( R, G, B, A );
-		return Set > 0f ? 1f : 0f;
+		bool active = Set > 0f || (!Wired("Set") && OnByDefault);
+		Shape = active ? new Vector3( SWMath.Limit( StartSize, 0f, 64f ), SWMath.Limit( EndSize, 0f, 64f ), SWMath.Limit( Length, 0.02f, 10f ) ) : Vector3.Zero;
+		Ink = SWColor.Make( Wired("R") ? R : Colour.r*255, Wired("G") ? G : Colour.g*255, Wired("B") ? B : Colour.b*255, Wired("A") ? A : Colour.a*255 );
+		return active ? 1f : 0f;
 	}
 	protected override void OnUpdate()
 	{

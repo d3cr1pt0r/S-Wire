@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "1a54821c-680f-57f4-824f-358aaee10d24",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Lamp",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWLamp",
+        "__guid": "c1c3dc6d-a9d7-5158-a59b-e7e273ed8aa0",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 416
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "40f350f2-6add-550c-9643-9d6ee4142585",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "89a8ac7a-b565-52e4-9641-23cf3b1ae5fb",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

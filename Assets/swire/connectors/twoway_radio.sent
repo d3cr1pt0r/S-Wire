@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/connectors/twoway_radio.prefab",
   "Title": "Wire Two-way Radio",
-  "Description": "Two matching radios exchange A through D in both directions. Use one pair per channel.",
+  "Description": "Use a nonzero channel. Each radio exchanges A through D with its nearest matching partner.",
   "Category": "Wire/Input, Output/Data Transfer",
   "__references": [],
   "__version": 0

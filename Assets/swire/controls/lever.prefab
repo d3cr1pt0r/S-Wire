@@ -25,7 +25,8 @@
           "component_id": "9fbb7439-c506-5a42-a25b-4eeae000ead6",
           "go": "af34d310-1de7-57ce-a462-a230a3ee8747",
           "component_type": "Rigidbody"
-        }
+        },
+        "DefaultHousing": 424
       },
       {
         "__type": "Sandbox.BoxCollider",

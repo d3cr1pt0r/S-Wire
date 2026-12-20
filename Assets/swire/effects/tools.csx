@@ -12,6 +12,8 @@ public sealed class SWPlaceColorer : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	[Property] public bool OutputColour { get; set; } = true;
+	[Property] public float Length { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWColorer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWColorer>();
 }
@@ -29,6 +31,7 @@ public sealed class SWPlaceMaterializer : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public SWSurface Surface { get; set; }
+	[Property] public float Length { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWMaterial>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMaterial>();
 }
@@ -47,6 +50,7 @@ public sealed class SWPlacePainter : SWPlacement
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public Color Ink { get; set; } = Color.White;
 	[Property] public float Size { get; set; } = 4f;
+	[Property] public float Length { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWPainter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPainter>();
 }
@@ -62,6 +66,11 @@ public sealed class SWPlaceTrail : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool OnByDefault { get; set; }
+	[Property] public Color Colour { get; set; } = new Color(0.25f,0.78f,1f);
+	[Property] public float Length { get; set; } = 1f;
+	[Property] public float StartSize { get; set; } = 4f;
+	[Property] public float EndSize { get; set; }
 	public override string Settings() => WriteConfiguration<SWTrail>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTrail>();
 }
@@ -77,6 +86,7 @@ public sealed class SWPlaceHologrid : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 335;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool StartGPS { get; set; }
 	public override string Settings() => WriteConfiguration<SWHoloGrid>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHoloGrid>();
 }
@@ -92,6 +102,7 @@ public sealed class SWPlaceHoloemitter : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float MaxFadeTime { get; set; } = 600f;
 	[Property] public bool KeepPoints { get; set; }
 	public override string Settings() => WriteConfiguration<SWHolo>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHolo>();
@@ -109,6 +120,7 @@ public sealed class SWPlaceFxEmitter : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Sandbox.UI.ResourceSelect( Extension = "semit", AllowPackages = true ), Title( "#tool.setting.effect" )] public string EffectDef { get; set; } = "entities/particles/sparks.semit";
+	[Property] public float Delay { get; set; } = 0.5f;
 	public override string Settings() => WriteConfiguration<SWEffects>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEffects>();
 }
@@ -225,6 +237,7 @@ public sealed class SWPlaceIgniter : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool IgnitePlayers { get; set; }
 	[Property] public float Range { get; set; } = 512f;
 	[Property] public float Duration { get; set; } = 10f;
 	public override string Settings() => WriteConfiguration<SWIgniter>();
@@ -237,16 +250,25 @@ public sealed class SWPlaceTurret : SWPlacement
 {
 	public override string AssetPath => "swire/effects/turret.prefab";
 	public override string ToolId => "SWPlaceTurret";
-	public override string Description => "Pulse Shoot once or hold Fire for repeated shots. HitEntity reports the target.";
+	public override string Description => "Choose a gun to load its firing sound. Pick a sound to preview it or clear to restore the gun’s sound. Pulse Shoot or hold Fire. HitEntity keeps the last hit.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 302;
+	public override int DefaultHousing => 400;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Damage { get; set; } = 10f;
-	[Property] public float Delay { get; set; } = 0.1f;
+	[Property, Range( 0.01f, 10f )] public float Delay { get; set; } = 0.05f;
 	[Property] public float Force { get; set; } = 1f;
-	[Property] public float Spread { get; set; }
-	[Property] public int Bullets { get; set; } = 1;
+	[Property, Range( 0, 1 )] public float Spread { get; set; }
+	[Property, Range( 1, 10 )] public int Bullets { get; set; } = 1;
+	string _shootSound;
+	[Property, Sandbox.UI.ResourceSelect( Extension = "sound", Popup = true ), Title( "Firing sound" ), Description( "Clear to restore the selected gun’s sound." ), System.Text.Json.Serialization.JsonIgnore] public string ShootSound
+	{
+		get => string.IsNullOrWhiteSpace(_shootSound) ? SWModel.GunSound(ModelId, "") : _shootSound;
+		set => _shootSound = value;
+	}
+	[Property, Title( "Mute shots" )] public bool MuteShots { get; set; }
+	[Property, Title( "Tracer" )] public SWTracerStyle TracerStyle { get; set; }
+	[Property, Range( 0, 15 ), Title( "Tracer every X bullets" ), Description( "Set to 0 to hide tracers." )] public int TracerEvery { get; set; } = 1;
 	public override string Settings() => WriteConfiguration<SWTurret>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTurret>();
 }

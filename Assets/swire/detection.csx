@@ -5,7 +5,7 @@ public sealed class SWMarker : SWVectorSource
 	public SWRanger Ranger { get; set; }
 	public SWOutput Valid { get; set; } = new SWOutput();
 
-	public override GameObject Marked => Ranger.IsValid() ? Ranger.HitObject : Support;
+	public override GameObject Marked => Ranger.IsValid() ? Ranger.HitObject : LinkedOrSupport;
 	public override Vector3 Calculate( float dt )
 	{
 		var obj = Marked;
@@ -111,10 +111,10 @@ public sealed class SWFinder : SWVectorSource
 	[Property, ClientEditable] public bool IgnoreOwned { get; set; }
 	[Property, ClientEditable] public bool OnlyOwned { get; set; }
 	[Property, ClientEditable] public string NameFilter { get; set; } = "";
-	[Property, ClientEditable] public string PlayerNames { get; set; } = "";
-	[Property, ClientEditable] public string SteamIds { get; set; } = "";
-	[Property, ClientEditable] public string NpcNames { get; set; } = "";
-	[Property, ClientEditable] public string PropModels { get; set; } = "";
+	[Property, ClientEditable, Description( "Enter player names separated by commas." )] public string PlayerNames { get; set; } = "";
+	[Property, ClientEditable, Title( "Steam IDs" ), Description( "Enter SteamID64 numbers separated by commas." )] public string SteamIds { get; set; } = "";
+	[Property, ClientEditable, Description( "Enter NPC names separated by commas." )] public string NpcNames { get; set; } = "";
+	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "vmdl", Popup = true ), Title( "Prop model filter" ), Description( "Clear to match all prop models." )] public string PropModels { get; set; } = "";
 	[Property, ClientEditable] public bool CaseSensitive { get; set; }
 	[Property, ClientEditable] public bool CheckPlayerColor { get; set; }
 	[Property, ClientEditable] public Color PlayerColor { get; set; } = Color.White;
@@ -167,6 +167,7 @@ public sealed class SWFinder : SWVectorSource
 	bool Matches( string value, string filter )
 	{
 		if ( string.IsNullOrWhiteSpace( filter ) ) return true;
+		if ( string.IsNullOrEmpty( value ) ) return false;
 		foreach ( var token in filter.Split( ',' ) )
 			if ( CaseSensitive ? value == token.Trim() : value.ToLower() == token.Trim().ToLower() ) return true;
 		return false;
@@ -194,12 +195,12 @@ public sealed class SWFinder : SWVectorSource
 		if ( obj.GetComponent<SWLocator>().IsValid() ) return Locators || WireDevices;
 		if ( obj.GetComponent<HoverballEntity>().IsValid() ) return Hoverballs;
 		if ( obj.GetComponent<ThrusterEntity>().IsValid() ) return Thrusters;
-		if ( obj.GetComponent<SWVectorThruster>().IsValid() ) return Thrusters || WireDevices;
+		if ( obj.GetComponent<SWThrust>().IsValid() ) return Thrusters || WireDevices;
 		if ( obj.GetComponent<SWDevice>().IsValid() ) return WireDevices;
 		if ( !Props || !obj.GetComponent<Rigidbody>().IsValid() ) return false;
 		if ( string.IsNullOrWhiteSpace( PropModels ) ) return true;
 		var model = obj.GetComponentInChildren<ModelRenderer>();
-		return model.IsValid() && model.Model != null && Matches( model.Model.Name, PropModels );
+		return model.IsValid() && model.Model != null && (Matches( model.Model.ResourcePath, PropModels ) || Matches( model.Model.Name, PropModels ));
 	}
 
 	Vector3 _center;
@@ -408,6 +409,31 @@ public sealed class SWDamage : SWTextSource
 	}
 
 	public override string DeviceName => "Damage Detector";
+	[Property, ClientEditable] public bool IncludeWelded { get; set; }
+	HashSet<GameObject> _welded = new HashSet<GameObject>();
+	float _refresh;
+	void RefreshWelds( GameObject single, List<GameObject> group )
+	{
+		_welded.Clear();
+		if ( single.IsValid() ) _welded.Add(single);
+		if ( group != null ) foreach ( var item in group ) if ( item.IsValid() ) _welded.Add(item);
+		if ( DirectLinks != null ) foreach ( var item in DirectLinks ) if ( item.IsValid() ) _welded.Add(item);
+		var joints = Scene.GetAllComponents<FixedJoint>().ToList();
+		int before = -1;
+		while ( before != _welded.Count && _welded.Count < 128 )
+		{
+			before = _welded.Count;
+			foreach ( var joint in joints )
+			{
+				if ( !joint.Active || !joint.Body.IsValid() ) continue;
+				var a = joint.GetComponentInParent<Rigidbody>();
+				var b = joint.Body.GetComponentInParent<Rigidbody>();
+				if ( !a.IsValid() || !b.IsValid() ) continue;
+				if ( _welded.Contains(a.GameObject) ) _welded.Add(b.GameObject);
+				if ( _welded.Contains(b.GameObject) ) _welded.Add(a.GameObject);
+			}
+		}
+	}
 	public float On { get; set; } = 1f;
 	public SWDevice Entity { get; set; }
 	public SWDevice Group { get; set; }
@@ -458,7 +484,7 @@ public sealed class SWDamage : SWTextSource
 	{
 		if ( !Networking.IsHost || !Active || On <= 0f || !e.Victim.IsValid() || e.AcceptedDamage <= 0f ) return;
 		var single = Entity.IsValid() ? Resolve( Entity ) : Support;
-		if ( e.Victim != single && !(Group.IsValid() && Group.Active && Group.Entities?.Contains( e.Victim ) == true) ) return;
+		if ( e.Victim != single && DirectLinks?.Contains(e.Victim) != true && !(IncludeWelded && _welded.Contains(e.Victim)) && !(Group.IsValid() && Group.Active && Group.Entities?.Contains( e.Victim ) == true) ) return;
 		_reported.Add( e.Victim );
 		Record( e.Victim, e.Instigator, e.AcceptedDamage, e.DamageInfo.Position, e.DamageInfo.Impulse ?? Vector3.Zero, e.DamageInfo.Tags.ToString() );
 	}
@@ -477,6 +503,13 @@ public sealed class SWDamage : SWTextSource
 		Watch( Entity.IsValid() ? Resolve( Entity ) : Support );
 		var group = Group.IsValid() && Group.Active ? Group.Entities : null;
 		if ( group != null ) foreach ( var obj in group ) Watch( obj );
+		if ( DirectLinks != null ) foreach ( var obj in DirectLinks ) Watch(obj);
+		if ( IncludeWelded )
+		{
+			_refresh -= dt;
+			if ( _refresh <= 0 ) { _refresh = 0.25f; RefreshWelds(Entity.IsValid() ? Resolve(Entity) : Support,group); }
+			foreach ( var obj in _welded ) Watch(obj);
+		}
 		var previous = _health;
 		_health = _nextHealth;
 		_nextHealth = previous;
@@ -516,7 +549,7 @@ public sealed class SWDamage : SWTextSource
 public sealed class SWFriends : SWNumber
 {
 	public override string DeviceName => "Friends List";
-	[Property, ClientEditable] public string Names { get; set; } = "";
+	[Property, ClientEditable, Description( "Enter player names separated by commas." )] public string Names { get; set; } = "";
 	[Property, ClientEditable] public bool IncludeFriends { get; set; } = true;
 	public float Index { get; set; } = 1f;
 	public SWOutput Connected { get; set; } = new SWOutput();

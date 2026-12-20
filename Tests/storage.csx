@@ -75,6 +75,9 @@ void CheckStorage( SWChecks t )
 			t.Check( data.Lines[7].Value == 42f && peer.Lines[0].Value == 71f && data.Read(2f) == 68f, "eight-way data lines alongside memory" );
 			var left = new GameObject().AddComponent<SWDuplex>();
 			var right = new GameObject().AddComponent<SWDuplex>();
+			left.Evaluate(0.1f);
+			t.Check(!left.Peer.IsValid(),"channel zero never pairs");
+			left.Channel = right.Channel = 1;
 			left.Input[1] = 3f;
 			right.Input[0] = 9f;
 			left.Evaluate( 0.1f );

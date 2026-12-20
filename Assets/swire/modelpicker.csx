@@ -22,6 +22,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 	Sandbox.UI.Panel _grid;
 	Sandbox.UI.Label _title;
 	SWPlacement _tool;
+	int[] _choices;
 	int _selected;
 	int _first;
 	int _last;
@@ -50,7 +51,10 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		_grid = AddChild<Sandbox.UI.Panel>();
 		_grid.Classes = "grid";
 		int id = tool.ModelId;
-		if ( id < 100 || id >= 300 )
+		_choices = SWModel.Choices( tool );
+		if ( _choices != null ) Tab( bar, tool is SWPlaceTurret ? "Gun" : "Models", -2, 1 );
+		if ( SWModel.Dedicated( tool.DefaultHousing ) ) { Page(-2,1); SelectModel(id); return; }
+		if ( tool.DefaultHousing < 100 || tool.DefaultHousing >= 300 )
 		{
 			if ( tool.DefaultHousing >= 300 ) Tab(bar,"Suggested", -1, 1);
 			Tab(bar,"Devices",300,336);
@@ -59,7 +63,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 			Tab(bar,"E2",49,66);
 			Tab(bar,"Other",67,71);
 		}
-		else if ( id >= 250 ) Tab(bar,"Dynamic",250,256);
+		else if ( tool.DefaultHousing >= 250 ) Tab(bar,"Dynamic",250,256);
 		else
 		{
 			Tab(bar,"Normal",100,147);
@@ -67,7 +71,8 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 			Tab(bar,"Classic",200,229);
 			Tab(bar,"Switches",230,232);
 		}
-		if ( tool.DefaultHousing >= 300 && id == tool.DefaultHousing ) Page(-1,1);
+		if ( _choices != null && (_choices.Contains(id) || id == tool.DefaultHousing && id >= 300) ) Page(-2,1);
+		else if ( tool.DefaultHousing >= 300 && id == tool.DefaultHousing ) Page(-1,1);
 		SelectModel(id);
 	}
 
@@ -102,6 +107,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 	{
 		if ( !_tool.IsValid() ) return;
 		if ( last > 0 ) { Page(id,last); return; }
+		if ( _tool is SWPlaceTurret turret && id != _tool.ModelId ) turret.ShootSound = "";
 		_tool.Housing = id;
 		SelectModel(id);
 	}
@@ -111,6 +117,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		_selected = id;
 		string group = id >= 150 && id <= 197 ? "Small " : id >= 200 && id <= 229 ? "Classic " : "";
 		_title.Text = "Model   ·   "+group+SWModel.Name(id);
+		if ( _choices != null && _choices.Contains(id) && !_tiles.Any( x => x.ModelId == id ) ) Page(-2,1);
 		if ( !_tiles.Any( x => x.ModelId == id ) )
 		{
 			foreach ( var tab in _tabs )
@@ -138,7 +145,12 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		_grid.DeleteChildren(true);
 		_grid.ScrollOffset = Vector2.Zero;
 		var ids = new List<int>();
-		if ( first == -1 ) Suggested( ids );
+		if ( first == -2 )
+		{
+			ids.AddRange( _choices );
+			if ( !ids.Contains(_tool.DefaultHousing) ) ids.Add( _tool.DefaultHousing );
+		}
+		else if ( first == -1 ) Suggested( ids );
 		else for ( int i=first; i<=last; i++ )
 			if ( SWModel.Name(i) != "" ) ids.Add(i);
 		int rows = (ids.Count+7)/8;
@@ -166,7 +178,8 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 					float scale = 8.5f/MathF.Max(size.x,MathF.Max(size.y,size.z));
 					model.Root.LocalScale = Vector3.One*scale;
 					model.Root.LocalRotation = Rotation.FromPitch(-25);
-					model.Root.LocalPosition = new Vector3((rows-1)*5f-(j/8)*10f+size.z*scale*0.21f,35f-(j%8)*10f,0);
+					var center = new Vector3((rows-1)*5f-(j/8)*10f,35f-(j%8)*10f,0);
+					model.Root.LocalPosition = center - model.Root.LocalRotation * model.Center * scale;
 				}
 				using ( var image = new Bitmap(768,rows*96) )
 				{

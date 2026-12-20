@@ -6,13 +6,18 @@ public sealed class SWPlaceVthruster : SWPlacement
 {
 	public override string AssetPath => "swire/physics/vthruster.prefab";
 	public override string ToolId => "SWPlaceVthruster";
-	public override string Description => "Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length.";
+	public override string Description => "Choose direction space, exhaust and sound. Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 336;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public bool LocalAxes { get; set; } = true;
-	[Property] public float Force { get; set; } = 8000f;
+	[Property, Range(0,10000)] public float Force { get; set; } = 1500f;
+	[Property] public float ForceMax { get; set; } = 10000f;
+	[Property] public bool Bidirectional { get; set; } = true;
+	[Property, Title( "Exhaust effect" )] public SWThrustEffect Exhaust { get; set; } = SWThrustEffect.Fire;
+	[Property, Title( "Thrust sound" )] public SWThrustSound ThrustSound { get; set; } = SWThrustSound.Off;
+	[Property] public float ForceMin { get; set; }
+	[Property, Title( "Direction space" )] public SWThrustSpace Axes { get; set; }
 	[Property] public bool UseMagnitude { get; set; }
 	public override string Settings() => WriteConfiguration<SWVectorThruster>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVectorThruster>();
@@ -50,34 +55,61 @@ public sealed class SWPlaceFreezer : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Thruster" ), Group( "Wire / Physics/Force" ), Icon( "memory" )]
-public sealed class SWPlaceThruster : SWPlacement
+[Title( "Wire Wheel" ), Group( "Wire / Physics/Force" ), Icon( "memory" )]
+public sealed class SWPlaceWheel : SWPlacement
 {
-	public override string AssetPath => "entities/thruster/basic.prefab";
-	public override string ToolId => "SWPlaceThruster";
-	public override string Description => "Connect Activate and Reverse or supply signed Mul. Set Power from 0 to 4.";
+	public override string AssetPath => "swire/physics/wheel.prefab";
+	public override string ToolId => "SWPlaceWheel";
+	public override string Description => "Place on a prop for a free axle. A selects forward, back or stop. Break and SpeedMod are percentages. Use reverses direction.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 407;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Range( 1, 10000 )] public float Torque { get; set; } = 3000f;
+	[Property] public float ForwardValue { get; set; } = 1f;
+	[Property] public float BackValue { get; set; } = -1f;
+	[Property] public float StopValue { get; set; }
+	[Property] public SWSpinAxis SpinAxis { get; set; } = SWSpinAxis.Y;
+	public override string Settings() => WriteConfiguration<SWWheel>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWheel>();
 }
 
 [HiddenToolMode]
 [Title( "Wire Hoverball" ), Group( "Wire / Physics/Force" ), Icon( "memory" )]
 public sealed class SWPlaceHoverball : SWPlacement
 {
-	public override string AssetPath => "entities/hoverball/hoverball.prefab";
+	public override string AssetPath => "swire/physics/hoverball.prefab";
 	public override string ToolId => "SWPlaceHoverball";
-	public override string Description => "Wire Up and Down or set TargetZ. Adjust Speed and Resistance. Z and Error report altitude and height error.";
+	public override string Description => "Use ZVelocity to change height or set ZTarget. HoverMode enables lift. Position and Distance report position and height error.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 411;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float Speed { get; set; } = 1f;
+	[Property] public float Resistance { get; set; }
+	[Property, Range(0.1f,20)] public float Strength { get; set; } = 1f;
+	[Property] public bool StartOn { get; set; } = true;
+	public override string Settings() => WriteConfiguration<SWHover>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHover>();
 }
 
 [HiddenToolMode]
-[Title( "Wire Wheel" ), Group( "Wire / Physics/Force" ), Icon( "memory" )]
-public sealed class SWPlaceWheel : SWPlacement
+[Title( "Wire Thruster" ), Group( "Wire / Physics/Force" ), Icon( "memory" )]
+public sealed class SWPlaceThruster : SWPlacement
 {
-	public override string AssetPath => "entities/wheel/basic.prefab";
-	public override string ToolId => "SWPlaceWheel";
-	public override string Description => "Wire Forward, Reverse and Brake. TurnLeft and TurnRight steer. Set Speed and Torque from 0 to 1.";
+	public override string AssetPath => "swire/physics/thruster.prefab";
+	public override string ToolId => "SWPlaceThruster";
+	public override string Description => "Choose exhaust and sound. Wire A to thrust into the mounting surface. Negative A reverses thrust when Bidirectional is on. Force Min ignores weak inputs. Force Max caps forward input.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
+	public override int DefaultHousing => 336;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Range(0,10000)] public float Force { get; set; } = 1500f;
+	[Property] public float ForceMax { get; set; } = 10000f;
+	[Property] public bool Bidirectional { get; set; } = true;
+	[Property, Title( "Exhaust effect" )] public SWThrustEffect Exhaust { get; set; } = SWThrustEffect.Fire;
+	[Property, Title( "Thrust sound" )] public SWThrustSound ThrustSound { get; set; } = SWThrustSound.Off;
+	[Property] public float ForceMin { get; set; }
+	public override string Settings() => WriteConfiguration<SWThruster>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWThruster>();
 }

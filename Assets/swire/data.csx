@@ -154,6 +154,7 @@ public sealed class SWRelay : SWDevice
 	[Property, ClientEditable] public ClientInput Key4 { get; set; }
 	[Property, ClientEditable] public ClientInput Key5 { get; set; }
 	[Property, ClientEditable] public ClientInput Off { get; set; }
+	[Property, ClientEditable] public bool NoKeySwitching { get; set; }
 	public bool HasCreatorInput => Key1.UsesCreator || Key2.UsesCreator || Key3.UsesCreator || Key4.UsesCreator || Key5.UsesCreator || Off.UsesCreator;
 	public float Switch { get; set; }
 	int Lines => Math.Clamp( Poles, 1, 8 );
@@ -165,6 +166,7 @@ public sealed class SWRelay : SWDevice
 
 	public void OnControl()
 	{
+		if ( NoKeySwitching ) { _key = -1; return; }
 		int key = Off.Pressed() ? 0 : Key1.Pressed() ? 1 : Key2.Pressed() ? 2 : Key3.Pressed() ? 3 :
 			Key4.Pressed() ? 4 : Key5.Pressed() ? 5 : -1;
 		if ( key >= 0 && key <= Positions ) _key = Toggle && _key == key ? -1 : key;
@@ -175,7 +177,7 @@ public sealed class SWRelay : SWDevice
 	}
 	protected override void Step( float dt )
 	{
-		int pos = _key >= 0 ? _key : Wired( "Switch" ) ? (int)MathF.Abs( Switch ) : NormalPosition;
+		int pos = !NoKeySwitching && _key >= 0 ? _key : Wired( "Switch" ) ? (int)MathF.Abs( Switch ) : NormalPosition;
 		bool on = pos > 0 && pos <= Positions;
 		for ( int i = 0; i < _outputs.Length; i++ )
 			Send( _outputs[i], on && i < Lines ? _values[(pos-1)*8+i] : 0f );
@@ -202,11 +204,86 @@ public sealed class SWRelay : SWDevice
 	}
 }
 
+public enum SWUnit
+{
+	[Title( "Inches (in)" )] Inches,
+	[Title( "Feet (ft)" )] Feet,
+	[Title( "Yards (yd)" )] Yards,
+	[Title( "Miles (mi)" )] Miles,
+	[Title( "Nautical miles (nmi)" )] NauticalMiles,
+	[Title( "Millimeters (mm)" )] Millimeters,
+	[Title( "Centimeters (cm)" )] Centimeters,
+	[Title( "Decimeters (dm)" )] Decimeters,
+	[Title( "Meters (m)" )] Meters,
+	[Title( "Kilometers (km)" )] Kilometers,
+	[Title( "Source units (u)" )] SourceUnits,
+	[Title( "Grams (g)" )] Grams,
+	[Title( "Kilograms (kg)" )] Kilograms,
+	[Title( "Tonnes (t)" )] Tonnes,
+	[Title( "Ounces (oz)" )] Ounces,
+	[Title( "Pounds (lb)" )] Pounds,
+	[Title( "in/s" )] InchesPerSecond,
+	[Title( "ft/s" )] FeetPerSecond,
+	[Title( "yd/s" )] YardsPerSecond,
+	[Title( "mi/s" )] MilesPerSecond,
+	[Title( "nmi/s" )] NauticalMilesPerSecond,
+	[Title( "mm/s" )] MillimetersPerSecond,
+	[Title( "cm/s" )] CentimetersPerSecond,
+	[Title( "dm/s" )] DecimetersPerSecond,
+	[Title( "m/s" )] MetersPerSecond,
+	[Title( "km/s" )] KilometersPerSecond,
+	[Title( "u/s" )] SourceUnitsPerSecond,
+	[Title( "in/min" )] InchesPerMinute,
+	[Title( "ft/min" )] FeetPerMinute,
+	[Title( "yd/min" )] YardsPerMinute,
+	[Title( "mi/min" )] MilesPerMinute,
+	[Title( "nmi/min" )] NauticalMilesPerMinute,
+	[Title( "mm/min" )] MillimetersPerMinute,
+	[Title( "cm/min" )] CentimetersPerMinute,
+	[Title( "dm/min" )] DecimetersPerMinute,
+	[Title( "m/min" )] MetersPerMinute,
+	[Title( "km/min" )] KilometersPerMinute,
+	[Title( "u/min" )] SourceUnitsPerMinute,
+	[Title( "in/h" )] InchesPerHour,
+	[Title( "ft/h" )] FeetPerHour,
+	[Title( "yd/h" )] YardsPerHour,
+	[Title( "mm/h" )] MillimetersPerHour,
+	[Title( "cm/h" )] CentimetersPerHour,
+	[Title( "dm/h" )] DecimetersPerHour,
+	[Title( "m/h" )] MetersPerHour,
+	[Title( "km/h" )] KilometersPerHour,
+	[Title( "u/h" )] SourceUnitsPerHour,
+	[Title( "Miles per hour (mph)" )] MilesPerHour,
+	[Title( "Knots" )] Knots,
+	[Title( "Mach" )] Mach,
+}
+
 [Icon( "straighten" ), Title( "Wire Unit Converter" )]
 public sealed class SWUnits : SWNumber
 {
-	[Property, ClientEditable] public string From { get; set; } = "in";
-	[Property, ClientEditable] public string To { get; set; } = "m";
+	[Property, ClientEditable, Title( "From" )] public SWUnit SourceUnit { get; set; } = SWUnit.Inches;
+	[Property, ClientEditable, Title( "To" )] public SWUnit DestinationUnit { get; set; } = SWUnit.Meters;
+
+	// Old saves and the two optional text inputs use these abbreviations.
+	static readonly string[] codes = "in ft yd mi nmi mm cm dm m km u g kg t oz lb in/s ft/s yd/s mi/s nmi/s mm/s cm/s dm/s m/s km/s u/s in/m ft/m yd/m mi/m nmi/m mm/m cm/m dm/m m/m km/m u/m in/h ft/h yd/h mm/h cm/h dm/h m/h km/h u/h mph knots mach".Split(' ');
+	static string Code( SWUnit unit ) => (int)unit >= 0 && (int)unit < codes.Length ? codes[(int)unit] : "";
+	static SWUnit Unit( string code, SWUnit fallback )
+	{
+		if ( code == "mi/h" ) return SWUnit.MilesPerHour;
+		if ( code == "nmi/h" ) return SWUnit.Knots;
+		for ( int i=0; i<codes.Length; i++ ) if ( codes[i] == code ) return (SWUnit)i;
+		return fallback;
+	}
+	[Property, Hide] public string From
+	{
+		get => Code(SourceUnit);
+		set => SourceUnit = Unit(value, SWUnit.Inches);
+	}
+	[Property, Hide] public string To
+	{
+		get => Code(DestinationUnit);
+		set => DestinationUnit = Unit(value, SWUnit.Meters);
+	}
 	public SWTextSource FromUnit { get; set; }
 	public SWTextSource ToUnit { get; set; }
 	public float Value { get; set; }

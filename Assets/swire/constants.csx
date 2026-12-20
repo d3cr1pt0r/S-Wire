@@ -22,15 +22,87 @@ public sealed class SWDualInput : SWInput
 	public override float Evaluate( float dt ) => Level( HeldInput * Scale );
 }
 
+public enum SWConstantKind { Number, Vector, Angle, Text }
+
 [Icon( "pin" ), Title( "Wire Value Bank" )]
 public sealed class SWConstants : SWTextSource
 {
 	public override string DeviceName => "Value Bank";
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public string OutputNames { get; set; } = "";
+	[Property, ClientEditable, Description( "Enter labels for A through H separated by commas." )] public string OutputNames { get; set; } = "";
 	[Property, ClientEditable] public Vector3 VectorValue { get; set; }
 	[Property, ClientEditable, Title( "Angle (pitch, yaw, roll)" )] public Vector3 AngleValue { get; set; }
-	public override Vector3 PositionAt( int slot ) => slot == 1 ? VectorValue : AngleValue;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Type 1" )] public SWConstantKind Type1 { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Value 1" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value1 { get; set; } = "0";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Type 2" )] public SWConstantKind Type2 { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Value 2" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value2 { get; set; } = "";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Type 3" )] public SWConstantKind Type3 { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Value 3" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value3 { get; set; } = "";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Type 4" )] public SWConstantKind Type4 { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Value 4" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value4 { get; set; } = "";
+
+	SWConstantKind[] _types = new SWConstantKind[4];
+	string[] _sources = new string[4];
+	string[] _strings = new string[4];
+	SWLink[] _kinds = new SWLink[4];
+	SWOutput[] _numbers = new SWOutput[4];
+	Vector3[] _vectors = new Vector3[4];
+	float[] _values = new float[4];
+	string SourceAt( int i ) => i==0 ? Value1 : i==1 ? Value2 : i==2 ? Value3 : Value4;
+	float Parse( string value )
+	{
+		float parsed;
+		return float.TryParse(value.Trim(),out parsed) ? SWMath.Clean(parsed) : 0f;
+	}
+	void RefreshSlot( int i )
+	{
+		var source = SourceAt(i) ?? "";
+		var type = i==0 ? Type1 : i==1 ? Type2 : i==2 ? Type3 : Type4;
+		if ( source == _sources[i] && type == _types[i] ) return;
+		_sources[i] = source;
+		_types[i] = type;
+		// Old banks stored a type prefix in the value. Never strip colons from new text.
+		int colon = type == SWConstantKind.Number ? source.IndexOf(':') : -1;
+		if ( colon >= 0 )
+		{
+			var tag = source.Substring(0,colon).Trim().ToLowerInvariant();
+			if ( tag == "vector" ) type = SWConstantKind.Vector;
+			if ( tag == "angle" ) type = SWConstantKind.Angle;
+			if ( tag == "string" ) type = SWConstantKind.Text;
+		}
+		string value = SWText.Clip(source.Substring(colon+1),256);
+		_strings[i] = value;
+		_kinds[i] = type == SWConstantKind.Vector ? SWLink.Vector : type == SWConstantKind.Angle ? SWLink.Angle : type == SWConstantKind.Text ? SWLink.Text : SWLink.Number;
+		if ( _kinds[i] == SWLink.Number ) _values[i] = Parse(value);
+		if ( _kinds[i] == SWLink.Vector || _kinds[i] == SWLink.Angle )
+		{
+			var parts = value.Split(',');
+			_vectors[i] = parts.Length==3 ? new Vector3(Parse(parts[0]),Parse(parts[1]),Parse(parts[2])) : Vector3.Zero;
+		}
+	}
+	protected override int Layout
+	{
+		get
+		{
+			int id=0;
+			for ( int i=0; i<4; i++ )
+			{
+				RefreshSlot(i);
+				id = id*32 + (string.IsNullOrWhiteSpace(_sources[i]) ? 0 : (int)_kinds[i]+1);
+			}
+			return id;
+		}
+	}
+	public string TextAt( int slot ) => slot>=3 && slot<=6 ? _strings[slot-3] : "";
+	public override Vector3 PositionAt( int slot ) => slot>=3 && slot<=6 ? _vectors[slot-3] : slot==1 ? VectorValue : AngleValue;
 	string _names;
 	string[] _labels;
 	// Display labels never change the saved A-H socket identifiers.
@@ -66,6 +138,11 @@ public sealed class SWConstants : SWTextSource
 
 	public override float Evaluate( float dt )
 	{
+		for ( int i=0; i<4; i++ )
+		{
+			RefreshSlot(i);
+			if ( _numbers[i]!=null ) Send(_numbers[i],_kinds[i]==SWLink.Number ? _values[i] : 0);
+		}
 		Text = SWText.Clip( Message, 256 );
 		Send( A, ValueA );
 		Send( B, ValueB );
@@ -94,6 +171,21 @@ public sealed class SWConstants : SWTextSource
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Registering )
+		{
+			for ( int i=0; i<4; i++ )
+			{
+				RefreshSlot(i);
+				if ( string.IsNullOrWhiteSpace(_sources[i]) ) continue;
+				string name = "Value"+(i+1).ToString();
+				if ( _kinds[i]==SWLink.Number )
+				{
+					if ( _numbers[i]==null ) _numbers[i]=new SWOutput();
+					p.Output(name,_numbers[i]);
+				}
+				else p.Reference(name,_kinds[i],i+3);
+			}
+		}
 		p.Output( "A", A );
 		p.Output( "B", B );
 		p.Output( "C", C );

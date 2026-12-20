@@ -166,8 +166,8 @@ void CheckTools( SWChecks t )
 			gun.SetToolMode( "SWPlaceLight" );
 			SWPress( gun.GetMode<SWPlaceLight>(), "attack1" );
 			t.Check( listener.Before == 1 && listener.After == 0 && listener.Owner == Connection.Local &&
-				listener.Prefab.GetComponent<PointLightEntity>( true ).IsValid() &&
-				!scene.GetAllComponents<PointLightEntity>().Any(), "spawn listener can block a native light before placement" );
+				listener.Prefab.GetComponent<SWLight>( true ).IsValid() &&
+				!scene.GetAllComponents<SWLight>().Any(), "spawn listener can block a Wire light before placement" );
 			listener.Deny = false;
 			gun.SetToolMode( "SWPlaceGate" );
 			var placer = gun.GetMode<SWPlaceGate>();

@@ -11,6 +11,7 @@ public sealed class SWPlacePod : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float Range { get; set; } = 1000f;
 	public override string Settings() => WriteConfiguration<SWPod>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPod>();
 }
@@ -30,6 +31,10 @@ public sealed class SWPlaceEyepod : SWPlacement
 	[Property] public bool FreezeYaw { get; set; }
 	[Property] public bool Absolute { get; set; }
 	[Property] public float Scale { get; set; } = 1f;
+	[Property] public float XMin { get; set; }
+	[Property] public float XMax { get; set; }
+	[Property] public float YMin { get; set; }
+	[Property] public float YMax { get; set; }
 	[Property] public float LimitX { get; set; }
 	[Property] public float LimitY { get; set; }
 	public override string Settings() => WriteConfiguration<SWEyePod>();
@@ -48,6 +53,7 @@ public sealed class SWPlaceExitPoint : SWPlacement
 	public override int DefaultHousing => 334;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Local { get; set; }
+	[Property] public float MaxDistance { get; set; } = 1000f;
 	public override string Settings() => WriteConfiguration<SWExit>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExit>();
 }
@@ -79,6 +85,9 @@ public sealed class SWPlaceCam : SWPlacement
 	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool PlayerView { get; set; }
+	[Property] public bool ClientMovement { get; set; }
+	[Property] public bool ClientZoom { get; set; }
+	[Property] public bool AutoUnclip { get; set; }
 	public override string Settings() => WriteConfiguration<SWCameraControl>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCameraControl>();
 }

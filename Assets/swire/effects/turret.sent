@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/effects/turret.prefab",
   "Title": "Wire Turret",
-  "Description": "Pulse Shoot once or hold Fire for repeated shots. HitEntity reports the target.",
+  "Description": "Choose a gun to load its firing sound. Pick a sound to preview it or clear to restore the gun’s sound. Pulse Shoot or hold Fire. HitEntity keeps the last hit.",
   "Category": "Wire/Physics",
   "__references": [],
   "__version": 0

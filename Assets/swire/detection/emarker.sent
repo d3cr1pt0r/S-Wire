@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/detection/emarker.prefab",
   "Title": "Wire Entity Marker",
-  "Description": "Place on a prop to publish its entity and world position. A Ranger can supply the marked object instead.",
+  "Description": "Right-click the marker and a prop to link them. R clears the link. A wired Ranger overrides the target.",
   "Category": "Wire/Detection",
   "__references": [],
   "__version": 0

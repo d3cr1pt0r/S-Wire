@@ -1,11 +1,28 @@
 [Icon( "volume_up" ), Title( "Wire Sound Emitter" )]
 public sealed class SWSound : SWDevice
 {
-	[Property, ClientEditable] public SoundEvent Sample { get; set; }
+	// Migrate the old sample and optional path into a single picker. Never
+	// restore an old fallback after the player clears the selected sound.
+	[Property, Hide] public SoundEvent Sample
+	{
+		get => null;
+		set { if ( value != null && string.IsNullOrEmpty(_legacyPath) ) SelectedSound = value.ResourcePath; }
+	}
+	string _legacyPath;
+	[Property, Hide] public string SoundPath
+	{
+		get => null;
+		set { if ( !string.IsNullOrWhiteSpace(value) ) SelectedSound = _legacyPath = value; }
+	}
 	[Property, ClientEditable, Range( 0, 1 )] public float Gain { get; set; } = 0.5f;
 	[Property, ClientEditable] public bool RelativeInputs { get; set; }
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public bool Repeat { get; set; }
+	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "sound", Popup = true ), Title( "Sound" ), Description( "Select a sound to preview it. Clear to silence the emitter." )] public string SelectedSound { get; set; } = "sounds/flashlight/flashlight-on.sound";
+	[Property, ClientEditable, Range(0.25f,4f)] public float Pitch { get; set; } = 1f;
+	[Sync( SyncFlags.FromHost )] public string EventPath { get; set; } = "";
+	SWTextSource _sampleName;
+	string _lastPath;
 	public float Volume { get; set; } = 100f;
 	public float PitchRelative { get; set; } = 100f;
 	[Sync( SyncFlags.FromHost )] public int Sequence { get; private set; }
@@ -31,22 +48,24 @@ public sealed class SWSound : SWDevice
 
 	protected override void Step( float dt )
 	{
+		EventPath = SWMedia.SoundPath( _sampleName.IsValid() ? _sampleName.Text : SelectedSound );
 		Level = SWMath.Limit( SWMath.Clean( Gain * Volume * (RelativeInputs && Wired( "Volume" ) ? 1f : 0.01f) ), 0f, 1f );
-		Speed = SWMath.Limit( SWMath.Clean( PitchRelative * (RelativeInputs && Wired( "PitchRelative" ) ? 1f : 0.01f) ), 0.25f, 4f );
+		Speed = SWMath.Limit( SWMath.Clean( Pitch * PitchRelative * (RelativeInputs && Wired( "PitchRelative" ) ? 1f : 0.01f) ), 0.25f, 4f );
 	}
 
 	protected override void OnUpdate()
 	{
 		_cooldown -= Time.Delta;
-		if ( !Playing || Sample == null )
+		if ( !Playing || string.IsNullOrEmpty(EventPath) )
 		{
 			Quiet();
 			return;
 		}
-		if ( _cooldown <= 0f && (_seen != Sequence || (Repeat && !_sound.IsValid())) )
+		if ( _cooldown <= 0f && (_seen != Sequence || _lastPath != EventPath || (Repeat && !_sound.IsValid())) )
 		{
 			Quiet();
-			_sound = Sound.Play( Sample, WorldPosition );
+			_lastPath = EventPath;
+			_sound = Sound.Play(EventPath,WorldPosition);
 			_seen = Sequence;
 			_cooldown = 0.1f;
 		}
@@ -73,6 +92,7 @@ public sealed class SWSound : SWDevice
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Link("SampleName",SWLink.Text) ) _sampleName = p.Source as SWTextSource;
 		if ( p.Number( "Repeat" ) ) Repeat = p.Value > 0f;
 		if ( p.Number( "Volume" ) ) Volume = p.Value;
 		if ( p.Number( "PitchRelative" ) ) PitchRelative = p.Value;
@@ -80,5 +100,14 @@ public sealed class SWSound : SWDevice
 		if ( p.Pulse( "Stop" ) ) Stop();
 		if ( p.Pulse( "Toggle" ) ) Toggle();
 		if ( p.Number( "A" ) ) A( p.Value );
+	}
+}
+
+public static class SWMedia
+{
+	public static string SoundPath( string path )
+	{
+		path = (path ?? "").Trim();
+		return path.Length < 200 && !path.Contains("..") && path.EndsWith(".sound", StringComparison.OrdinalIgnoreCase) ? path : "";
 	}
 }

@@ -171,13 +171,13 @@ public sealed class SWPlaceUnits : SWPlacement
 {
 	public override string AssetPath => "swire/gates/units.prefab";
 	public override string ToolId => "SWPlaceUnits";
-	public override string Description => "Convert between length, speed or mass units. Set From and To or use text links.";
+	public override string Description => "Pick two lengths, speeds or masses. Text wires override the selected units.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public string From { get; set; } = "in";
-	[Property] public string To { get; set; } = "m";
+	[Property, Title( "From" )] public SWUnit SourceUnit { get; set; } = SWUnit.Inches;
+	[Property, Title( "To" )] public SWUnit DestinationUnit { get; set; } = SWUnit.Meters;
 	public override string Name => "Wire Gate";
 	public override bool IsGate => true;
 	public override string Settings() => WriteConfiguration<SWUnits>();

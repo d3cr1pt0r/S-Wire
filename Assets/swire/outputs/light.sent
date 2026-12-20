@@ -1,7 +1,7 @@
 {
-  "Prefab": "entities/sents/lights/bulblight.prefab",
+  "Prefab": "swire/outputs/light.prefab",
   "Title": "Wire Light",
-  "Description": "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Red, Green and Blue range from 0 to 255.",
+  "Description": "",
   "Category": "Wire/Visuals/Lights",
   "__references": [],
   "__version": 0

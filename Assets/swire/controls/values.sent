@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/values.prefab",
   "Title": "Wire Value Bank",
-  "Description": "Mix eight numbers with text, vectors and an angle. Output Names labels the numeric pins in A through H order.",
+  "Description": "Choose each output type. Enter a number, text, X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank. Output Names labels A through H.",
   "Category": "Wire/Input, Output",
   "__references": [],
   "__version": 0

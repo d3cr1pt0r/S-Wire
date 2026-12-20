@@ -44,24 +44,28 @@ public class SWBurst : SWNumber
 }
 
 [Icon( "memory" ), Title( "Wire Holo Grid" )]
-public sealed class SWHoloGrid : SWNumber
+public sealed class SWHoloGrid : SWInteractive
 {
 	public override string DeviceName => "Holo Grid";
+	[Property, ClientEditable] public bool StartGPS { get; set; }
+	bool _toggled;
 	public float UseGPS { get; set; }
+	bool WorldMode => (Wired("UseGPS") ? UseGPS > 0 : StartGPS || UseGPS > 0) != _toggled;
+	public override void Touch( float x, float y, bool down ) { if ( down && !Held ) _toggled = !_toggled; }
 	public SWDevice Reference { get; set; }
 
 	public Vector3 Project( Vector3 point )
 	{
-		if ( UseGPS > 0f ) return point;
+		if ( WorldMode ) return point;
 		var obj = Resolve( Reference );
 		return obj.IsValid() ? obj.WorldTransform.PointToWorld( point ) : WorldTransform.PointToWorld( point );
 	}
-	public override float Evaluate( float dt ) => UseGPS > 0f ? 1f : 0f;
+	public override float Evaluate( float dt ) => WorldMode ? 1f : 0f;
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "UseGPS" ) ) UseGPS = p.Value;
+		if ( p.Number( "UseGPS" ) ) { UseGPS = p.Value; _toggled = false; }
 		if ( p.Link( "Reference", SWLink.Entity ) ) Reference = p.Source as SWDevice;
 		p.Reference( "Grid", SWLink.Grid );
 	}
@@ -80,6 +84,9 @@ public sealed class SWHolo : SWNumber
 	public float GroundBeam { get; set; }
 	public float EnabledInput { get; set; } = 1f;
 	public SWHoloGrid Grid { get; set; }
+	[Property, ClientEditable] public float MaxFadeTime { get; set; } = 600f;
+	float _local;
+	SWOutput _memory = new SWOutput();
 	public SWVectorSource Pos { get; set; }
 	public SWVectorSource RGB { get; set; }
 
@@ -133,7 +140,7 @@ public sealed class SWHolo : SWNumber
 		LastPoint++;
 		Dots[LastPoint] = new Vector4( Point.x, Point.y, Point.z, Shape.x );
 		Colors[LastPoint] = Ink;
-		Styles[LastPoint] = new Vector4( Time.Now, SWMath.Limit(FadeTime,0f,600f), LineBeam, GroundBeam );
+		Styles[LastPoint] = new Vector4( Time.Now, SWMath.Limit(FadeTime,0f,SWMath.Limit(MaxFadeTime,0,600)), LineBeam, GroundBeam );
 		_sample = false;
 	}
 	void PaintPoints()
@@ -179,7 +186,11 @@ public sealed class SWHolo : SWNumber
 	public override float Evaluate( float dt )
 	{
 		var local = Pos.IsValid() ? SWVectorSource.Read( Pos ) : new Vector3( X, Y, Z );
-		var point = Grid.IsValid() ? Grid.Project( local ) : Pos.IsValid() ? local : WorldTransform.PointToWorld( local );
+		var direct = LinkedObject;
+		var grid = direct.IsValid() ? direct.GetComponentInParent<SWHoloGrid>() : Grid;
+		var point = grid.IsValid() ? grid.Project(local) : direct.IsValid() ? direct.WorldTransform.PointToWorld(local) :
+			(Wired("Local") ? _local != 0 : !Pos.IsValid()) ? WorldTransform.PointToWorld(local) : local;
+		Send(_memory,Dots.Count);
 		if ( EnabledInput <= 0f ) { _visible = false; Shape = Vector3.Zero; Record(false); return 0f; }
 		bool sample = _sample || !_visible || point != Point;
 		_time -= dt;
@@ -242,6 +253,8 @@ public sealed class SWHolo : SWNumber
 		if ( p.Number( "GroundBeam" ) ) GroundBeam = p.Value;
 		if ( p.Number( "Active" ) ) EnabledInput = p.Value;
 		if ( p.Pulse( "Clear" ) ) Clear();
+		if ( p.Number("Local") ) _local = p.Value;
+		p.Output("Memory",_memory);
 		if ( p.Link( "Grid", SWLink.Grid ) ) Grid = p.Source as SWHoloGrid;
 		if ( p.Link( "Pos", SWLink.Vector ) ) Pos = p.Source as SWVectorSource;
 		if ( p.Link( "Color", SWLink.Vector ) ) RGB = p.Source as SWVectorSource;
@@ -255,7 +268,7 @@ public sealed class SWEffects : SWBurst
 	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "semit", AllowPackages = true ), Title( "#tool.setting.effect" )] public string EffectDef { get; set; } = "entities/particles/sparks.semit";
 	public float On { get; set; }
 	public float Effect { get; set; }
-	public float Delay { get; set; } = 0.5f;
+	[Property, ClientEditable] public float Delay { get; set; } = 0.5f;
 	public SWVectorSource Direction { get; set; }
 
 	float _next;

@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "d582d547-1d30-5dcd-9673-e452a417c428",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Light",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWLight",
+        "__guid": "51842b1e-cb84-547c-873f-29b2e966099f",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 421
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "6a83ca01-49fa-56fb-ae13-f64e5719c012",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "7f18d2e7-0a8a-5cf6-b303-4f254b68d664",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

@@ -321,7 +321,7 @@ public sealed class SWAdvancedInput : SWInput
 [Icon( "sd_card" ), Title( "Wire ROM" )]
 public sealed class SWRom : SWMemoryEndpoint
 {
-	[Property, ClientEditable, TextArea] public string Values { get; set; } = "0 1 2 3 4 5 6 7";
+	[Property, ClientEditable, TextArea, Description( "Separate numbers with spaces, commas or line breaks." )] public string Values { get; set; } = "0 1 2 3 4 5 6 7";
 	public SWOutput Size { get; set; } = new SWOutput();
 	string _source;
 	List<float> _cells = new List<float>();

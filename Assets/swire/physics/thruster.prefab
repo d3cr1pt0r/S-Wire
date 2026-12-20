@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "57876341-22bc-5acf-b610-4cef27a04df0",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Thruster",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWThruster",
+        "__guid": "27c1d046-4111-58e6-a0f0-d62cab503f63",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 336
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "8ceb5e3b-9a80-5d98-8499-42a4bfe51ddc",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "cb024659-13cf-5f9d-bd4f-575aa88a56d4",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

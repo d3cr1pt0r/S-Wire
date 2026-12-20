@@ -1,6 +1,6 @@
 // Share the original state between controllers on the same target. This marker
 // lives only on the host and only until the last controller releases it.
-public enum SWRestrictionKind { Seat, Motion, Collisions }
+public enum SWRestrictionKind { Seat, Motion, Collisions, Gravity }
 
 public sealed class SWRestriction : Component
 {
@@ -47,6 +47,12 @@ public sealed class SWRestriction : Component
 			return;
 		}
 		var body = _target as Rigidbody;
+		if ( _kind == SWRestrictionKind.Gravity )
+		{
+			_changed = body.Gravity;
+			if ( _changed ) body.Gravity = false;
+			return;
+		}
 		if ( _kind == SWRestrictionKind.Motion )
 		{
 			_changed = body.MotionEnabled;
@@ -70,6 +76,7 @@ public sealed class SWRestriction : Component
 		{
 			if ( _kind == SWRestrictionKind.Seat && _changed ) _target.Enabled = true;
 			if ( _kind == SWRestrictionKind.Motion && _changed ) (_target as Rigidbody).MotionEnabled = true;
+			if ( _kind == SWRestrictionKind.Gravity && _changed ) (_target as Rigidbody).Gravity = true;
 			if ( _solids != null )
 				foreach ( var shape in _solids ) if ( shape.IsValid() ) shape.EnableSolidCollisions = true;
 		}

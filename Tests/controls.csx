@@ -75,7 +75,7 @@ void CheckControls( SWChecks t )
 			t.Near( pad.Evaluate( 0.02f ), -1f, "keypad rejects" );
 			var numbers = new GameObject().AddComponent<SWNumpad>();
 			var signal = new GameObject().AddComponent<SWKeyOutput>();
-			signal.Key = 8;
+			signal.PadKey = SWPadKey.Eight;
 			signal.A = 1f;
 			var screen = new GameObject().AddComponent<SWScreen>();
 			SWCable.Connect( numbers, "Key8", screen, "A" );

@@ -4,7 +4,7 @@ S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) 
 
 **Using Wiremod Port too?** S&Wire can share a project with Wiremod Port (Workshop item 3856907985). Their tools and wiring systems remain separate. Earlier S&Wire builds can still prevent both addons from loading. If the console reports an inaccessible interface on `SWDevice`, disable the older S&Wire copy and restart Sandbox. Use one copy of S&Wire at a time.
 
-The 126 spawn entries include 119 addon prefabs and seven references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+The 126 spawn entries include 124 addon prefabs and two references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
 The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light, Timed Pop and Signal Pop are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
@@ -32,13 +32,13 @@ After you choose an input, the left panel keeps that selection visible. Aim at a
 
 If neither panel appears, release Q, check that **Wiring Tool** is active and enable **Tool Info** in Sandbox’s interface settings. After an editor hotload that added tool modes, stop Play and start again. Reopen the project if Sandbox still has an older list of tools.
 
-For the three-click [Hydraulic tool](#hydraulic), R cancels placement or removes hydraulics. Its settings include the controller angle.
+**Motor** and [Hydraulic](#hydraulic) use three clicks. **R** cancels a placement in progress or removes an existing constraint. **Spawn angle** rotates the controller.
 
 | With a placement tool | Action |
 | --- | --- |
-| Left-click | Place a device at the preview. By default it attaches to the surface. Click a matching configurable chip to update it. |
-| Right-click | Copy settings from a matching chip into the active tool. |
-| R | Rotate the next placement by 45 degrees. |
+| Left-click | Place or update a device. By default chips stay on walls and floors and attach to props. Turn off **Attach to world** for loose placement on the map, or **Attach to surface** for loose placement everywhere. Plugs start loose. |
+| Right-click | Copy settings. On tools that support direct linking, select a device and then its target. **Shift + right-click** copies settings on those tools. |
+| R | Rotate the next placement by 45 degrees. While linking, cancel selection. Aim at a linkable controller outside selection mode to clear links. |
 | Shift + R | Apply the selected model to a matching device without changing its settings or wiring. |
 | Shift + left-click | Place another chip even when aiming at a matching chip. |
 
@@ -58,7 +58,9 @@ Each input takes one source. Choosing a new compatible source replaces the previ
 
 ### Models and inspection
 
-The **Devices** page adds 37 equipment models, including the Ranger, Grabber, Forcer, gyroscopes and speakers. Tools with a dedicated housing open on **Suggested**. Keypads, tablets, screens and the lever have their own working surfaces.
+Select **Models** for presets specific to a tool or **Gun** for the Turret. **Devices** contains 37 equipment models. Other tabs offer circuit boards, packages and button sets. Select a tile to preview that model. The Lever has two valve handles. Keypads, tablets and screens have purpose-built surfaces.
+
+For direct links, keep the matching placement tool selected. Right-click a marker, controller, screen or other linkable device, then right-click the desired prop, chair, vehicle or camera. For a list, repeat the target click for each item. Selecting the same item again removes it. With **Clutch**, select the controller, then two props for each pair. With no first prop pending, press **R** on a prop to remove its pairs. **Wire Pointer** links directly by right-clicking a Pointer Receiver. **R** unlinks it. To resume channel operation, change the pointer channel.
 
 Select one device in the context menu, open the **S&Wire** tab and expand **How to use**. Turn off **Show laser** to hide an aiming beam. Ray tools stop the beam at the hit point. Target Finder shows the centerline of its cone to the search radius. A linked constraint uses its marker instead of tracing.
 
@@ -103,9 +105,9 @@ Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categor
 | Other | Counting Board, Server Info, User |
 | Other/Sound | Sound Emitter |
 
-Camera, Camera Monitor, Light, Lamp, Thruster, Hoverball and Wheel use the installed Sandbox prefabs and their native controls. The original project template and test scene are unchanged.
+Camera and Camera Monitor use Sandbox prefabs. Light, Lamp, Thruster, Hoverball and Wheel now have dedicated S&Wire prefabs. Existing Sandbox entities keep their native controls. Replace a previously placed fixed wheel with the Wire Wheel for the new axle and ports.
 
-See the [Workshop component guide](Docs/WorkshopComponentReview.md) for Signal Bridge, Wirelink, player views, LCD registers, ordnance and the new gates.
+[Garry’s Mod Wiremod](https://github.com/wiremod/wire) defines the original tool behavior. The s&box Workshop port is a secondary reference. See the [Workshop comparison and implementation notes](Docs/WorkshopParityAudit.md) and the [Workshop component guide](Docs/WorkshopComponentReview.md) for Signal Bridge, Wirelink, player views, LCD registers, ordnance and the new gates.
 
 ### Wiring recipes
 
@@ -121,7 +123,8 @@ Type a gate or category name into **Search gates**. Matching branches open autom
 - **Clocked circuits.** With no wire on Counter’s `Clk`, each rising edge of `Increment` or `Decrement` counts once. Wire `Clk` to control when to count. Clock’s `Run` overrides Free Running. Use `TickTime` for Pulse or `PulseTime` and `GapTime` for Square. Delay accepts a zero-length delay and gives a single high tick for zero hold.
 - **Selection.** In Gate → Multi-input choose **Select**. Choice `1` selects A, `2` selects B and so on up to H. Router sends `Data` to the corresponding output according to `Path`. Use a separate input on a gate for each source you want to combine.
 - **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Position`. Select Screen’s `A`, then the sensor’s `Magnitude`. X, Y and Z are separate numeric outputs. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Its component output can feed Entity Probe.
-- **Wireless.** Set two radios belonging to one player to the same channel. Enable **Transmit** on one. Wire values into `InA` through `InD` on that unit and read `A` through `D` on the receiver. Set **Signals** up to 32 on both ends for extra lines `In5` through `In32`. **Secure** defaults to owner-only. Turn it off on both ends to share a public channel. Use one transmitter per channel. A disconnected receiver searches twice per second.
+- **Wireless.** Match **Channel** and **Secure**. Each Radio can send and receive. Connect `A` through `D` or `InA` through `InD` and read the matching outputs at the other radios. Each line uses the latest change from another sender, including zero. **Transmit** makes a dedicated sender. Set **Signals** up to 32 to add `In5` through `In32`. Secure channels are owner-only. Turn Secure off on both ends for a public channel.
+- **Value Bank.** Choose a type for each of the four values. For a light’s `RGB`, select **Vector** and enter `255,128,0`. For a Text Screen, select **Text** and enter `ready`. **Angle** takes pitch, yaw and roll in degrees. Leave unused values blank. The A through H outputs remain available.
 - **Text.** In Gate → Text choose **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. The `Out` port carries a numeric result such as length. Text operations are capped at 256 characters and Text Screen shows up to 128.
 - On Character LCD, pulse `Clk` with `CharAddress` starting at zero. The default 16 × 2 grid can grow to 56 × 16. Use `Memory` for cursor, color and scrolling controls.
 - In **Visuals / Screens → Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
@@ -159,15 +162,23 @@ Trigger counts distinct physics object roots within a world-aligned box ten time
 
 1. Place an **Entity Marker** directly on the movable prop. It publishes the prop through `Entity` and its world coordinates through `Position`. For a changing target, link the marker’s `Ranger` to a Ranger’s `Hit position`.
 2. Place **Constraint Latch** on a different body or a fixed surface. Select the latch’s `Target` and then the marker’s `Entity`. Select `Activate` and then a Dynamic Button’s `Out`. Holding the button joins the bodies. Releasing it removes the joint.
-3. Try a **Motor** using the same marker. Set `Mul` to `1` or `-1` to change direction. Fastener offers separate `Weld`, `Axis`, `Ballsocket` and `Release` pulses.
+3. To weld two remote props, wire a marker for each to `Ent1` and `Ent2`. The latch itself can sit elsewhere. Fastener offers separate `Weld`, `Axis`, `Ballsocket` and `Release` pulses.
+
+**Thruster** and **Vector Thruster** start with fire and no sound. Choose **Exhaust effect** and **Thrust sound** independently. Choose **Off** to disable either one. **Direction space** on Vector Thruster selects local axes, world axes or local XY with world Z.
 
 Weight, Freezer and Vector Thruster act on their own bodies unless their `Entity` input is linked. Teleporter moves the connected assembly by default. Choose single-body mode to move just the target. Prop Spawner accepts a marker on `Template` and copies the model and tint with `Spawn`. Pulse `Undo` to remove its latest copy. For one specific copy, link its marker to `UndoEnt` and pulse `UndoSelected`. The limit is 16 live copies per spawner.
 
-Place Pod Controller or Eye Pod on a chair or link `Seat` to its marker. Pod Controller exposes the driver’s aim, movement and buttons. Pulse `Eject` to release the driver. `Lock` prevents entry into a vacant seat. Eye Pod’s `Reset` centers the view. Set `SetPitch`, `SetYaw` or `SetViewAngle` to control the driver’s aim. `UnfreezePitch` and `UnfreezeYaw` release each axis independently. Exit Point’s **Local** option makes wired positions and angles relative to the chair. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
+Right-click a Pod Controller or Eye Pod and then a chair, mount the controller on a chair or link `Seat` to its marker. Pod Controller reports the driver on `Entity` and `Driver`, the seat on `Vehicle` and the aimed object on `AimEntity`. `Disable` suppresses driver inputs while preserving occupancy. Pulse `Eject` to release the driver. `Lock` prevents entry into a vacant seat. Eye Pod’s `Reset` centers the view. Set `SetPitch`, `SetYaw` or `SetViewAngle` to control the driver’s aim. `UnfreezePitch` and `UnfreezeYaw` release each axis independently. Exit Point’s **Local** option makes wired positions and angles relative to the chair. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
+
+### Wheel, Motor and Turret
+
+- **Physics / Force → Wheel.** Choose car tyre, bicycle, tractor or smooth. Place it on a prop with **Attach to surface** on. Local Y is the default spin axis. Wire `A` to `1`, `-1` or `0` for forward, reverse or coast. You can change those values in the tool. **Use** reverses direction. `Break` removes a percentage of angular velocity per step. `SpeedMod` adjusts torque by a percentage, so `-100` cuts the drive.
+- **Physics / Force → Motor.** Click the driven prop at its axle, the base or map at the pivot, then a surface for the controller. **Position Offset** separates the two contact points. `Mul` sets direction and scales torque. `0.5` halves the torque limit, `-1` reverses the drive and `0` releases the drive while preserving the hinge. Left-click the controller to rebuild with its wiring intact. Right-click to copy its settings.
+- **Physics → Turret.** Choose MP5, M4A1, USP, 1911, Magnum, Shotgun or M700 on **Gun**. Aim the barrel with **Spawn angle**. Pulse `Shoot` once or hold `Fire`. A pulse during cooldown is discarded. `HitEntity` keeps the last hit through a miss. Each gun uses its Sandbox firing sound. The USP and 1911 share a sound. Open **Firing sound** to search and preview sounds, then choose **Apply**. **Clear** restores the selected gun’s sound. A wired `Sound` input overrides the picker and accepts a `.sound` event path. **Mute shots** silences both. The **Tracer** dropdown offers Default, AR2, Helicopter, Airboat, Laser, Tool and None. **Tracer every X bullets** sets the interval within a shot. Zero hides tracers.
 
 ### Hydraulic
 
-Select **Physics → Constraints → Hydraulic**. Left-click a point on a prop, then a point on another prop or the map. The preview follows both surfaces. You can also right-click the first prop to find the opposite point along the surface normal. Left-click a third time to place the controller. Enable **Attach to world** with **Attach to surface** to fix a controller to the map.
+Select **Physics → Constraints → Hydraulic**. Left-click a point on a prop, then a point on another prop or the map. The preview follows both surfaces. You can also right-click the first prop to find the opposite point along the surface normal. Left-click a third time to place the controller. The controller stays attached to the map by default.
 
 - The starting length is the distance between the two points. Wire a Value to `Length` to change the rest length. Read `Length` for the actual distance under load and `Target Length` for the setpoint.
 - Use `Out` to extend or `In` to retract. A value of 1 moves the setpoint by 16 units per second at the default speed. The most recently changed direction input wins. Set it to 0 to stop.
@@ -225,7 +236,7 @@ Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for R
 
 ### Data transfer
 
-Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs. Hold `Eject` high to prevent pairing. Data Plug and Data Socket also carry A through H in both directions. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Two-way Radio exchanges four numeric lines in both directions without the distance check.
+Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs. Hold `Eject` high to prevent pairing. Data Plug and Data Socket also carry A through H in both directions. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Enable **Weld On Plug** on a Data Socket to hold its plug with a configurable break force. Two-way Radio exchanges four numeric lines with the nearest matching radio on a nonzero channel. Channel zero disconnects it.
 
 **Relay** switches up to eight lines together across ten positions. With two poles, switch position 3 routes `A3` and `B3` to `A` and `B`. A zero on `Switch` turns it off. Disconnect the wire to return to **Normal Position**, or use key bindings to override the selection.
 

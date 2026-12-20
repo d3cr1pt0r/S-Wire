@@ -1,6 +1,7 @@
 [Icon( "monitor" ), Title( "Wire Screen" )]
 public sealed class SWScreen : SWDevice
 {
+	[Property, ClientEditable] public bool RoundDown { get; set; }
 	[Property, ClientEditable] public bool TwoRows { get; set; }
 	[Property, ClientEditable] public string SecondLabel { get; set; } = "B";
 	public float A { get; set; }
@@ -16,8 +17,8 @@ public sealed class SWScreen : SWDevice
 		_next -= dt;
 		if ( _next > 0f || Hold > 0f ) return;
 		_next = 0.05f;
-		First = SWMath.Clean( A );
-		Second = SWMath.Clean( B );
+		First = SWMath.Clean( RoundDown ? MathF.Floor(A) : A );
+		Second = SWMath.Clean( RoundDown ? MathF.Floor(B) : B );
 	}
 
 	float _refresh;
@@ -76,12 +77,25 @@ public sealed class SWPixel : SWDevice
 	[Sync( SyncFlags.FromHost )] public Color Pixel { get; private set; }
 	public override string DeviceName => "RGB";
 	float Channel( float value ) => SWMath.Limit( SWMath.Clean( value ) / 255f, 0f, 1f );
-	protected override void Step( float dt ) { Pixel = new Color( Channel( Red ), Channel( Green ), Channel( Blue ) ); }
+	SWVectorSource _color;
+	protected override void Step( float dt )
+	{
+		var rgb = _color.IsValid() ? _color.Sample : new Vector3(Red,Green,Blue);
+		Pixel = new Color(Channel(rgb.x),Channel(rgb.y),Channel(rgb.z));
+	}
 	protected override void OnUpdate() { var face = HousingRenderer ?? Lens; if ( face.IsValid() ) face.Tint = Pixel; }
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Link("Color", SWLink.Vector) ) _color = p.Source as SWVectorSource;
+		if ( p.Number("PackedRGB") )
+		{
+			int value = (int)MathF.Floor(p.Value);
+			Red = (value >> 16) & 255;
+			Green = (value >> 8) & 255;
+			Blue = value & 255;
+		}
 		if ( p.Number( "Red" ) ) Red = p.Value;
 		if ( p.Number( "Green" ) ) Green = p.Value;
 		if ( p.Number( "Blue" ) ) Blue = p.Value;
@@ -270,4 +284,81 @@ public sealed class SWDecoder : SWDevice
 		p.Output( "F", F );
 		p.Output( "G", G );
 	}
+}
+
+public class SWLight : SWDevice
+{
+	public override string DeviceName => "Light";
+	[Property, ClientEditable] public Color Colour { get; set; } = Color.White;
+	[Property, ClientEditable] public float Brightness { get; set; } = 3f;
+	[Property, ClientEditable] public float Distance { get; set; } = 1024f;
+	[Property, ClientEditable] public bool StartOn { get; set; } = true;
+	[Sync( SyncFlags.FromHost )] public Color Beam { get; set; }
+	[Sync( SyncFlags.FromHost )] public float Radius { get; set; }
+	[Sync( SyncFlags.FromHost )] public float Cone { get; set; }
+	SWVectorSource _rgb;
+	Vector3 _channels;
+	float _distance, _brightness, _angle;
+	bool _on = true, _switched;
+	float _mountHeight;
+	protected override void OnHousingChanged( BoxCollider box ) { _mountHeight = box.Scale.z; }
+	PointLight _light;
+	SpotLight _spot;
+	GameObject _source;
+	protected override void Step( float dt )
+	{
+		var v = _rgb.IsValid() ? SWVectorSource.Read(_rgb) : _channels;
+		var c = Colour;
+		if ( _rgb.IsValid() || Wired("Red") ) c.r = SWMath.Limit(v.x/255f,0,1);
+		if ( _rgb.IsValid() || Wired("Green") ) c.g = SWMath.Limit(v.y/255f,0,1);
+		if ( _rgb.IsValid() || Wired("Blue") ) c.b = SWMath.Limit(v.z/255f,0,1);
+		Beam = (_switched ? _on : StartOn) ? c * SWMath.Limit(Wired("Brightness") ? _brightness : Brightness,0,100) : Color.Black;
+		Radius = SWMath.Limit(Wired("Distance") ? _distance : Distance,1,8192);
+		if ( this is SWLamp lamp ) Cone = SWMath.Limit(Wired("FOV") || Wired("Angle") ? _angle : lamp.FOV,2,180) * 0.5f;
+	}
+	protected override void OnUpdate()
+	{
+		if ( !Scene.Camera.IsValid() ) return;
+		if ( !_source.IsValid() )
+		{
+			_source = new GameObject(true,"Wire light");
+			_source.NetworkMode = NetworkMode.Never;
+			_source.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
+			_source.Parent = GameObject;
+			_source.LocalRotation = Rotation.FromPitch(-90);
+			if ( this is SWLamp ) _spot = _source.AddComponent<SpotLight>();
+			else _light = _source.AddComponent<PointLight>();
+		}
+		_source.LocalPosition = Vector3.Up*(_mountHeight+1f);
+		_source.Enabled = Beam != Color.Black;
+		if ( _spot.IsValid() )
+		{
+			_spot.LightColor = Beam;
+			_spot.Radius = Radius;
+			_spot.ConeOuter = Cone;
+			_spot.ConeInner = Cone*0.7f;
+		}
+		else if ( _light.IsValid() ) { _light.LightColor = Beam; _light.Radius = Radius; }
+	}
+	protected override void OnDisabled() { if ( _source.IsValid() ) _source.Destroy(); base.OnDisabled(); }
+	protected override void DefinePorts( SWPorts p )
+	{
+		if ( p.Number("Red") ) _channels.x = p.Value;
+		if ( p.Number("Green") ) _channels.y = p.Value;
+		if ( p.Number("Blue") ) _channels.z = p.Value;
+		if ( p.Link("RGB",SWLink.Vector) ) _rgb = p.Source as SWVectorSource;
+		if ( p.Number("Brightness") ) _brightness = p.Value;
+		if ( p.Number("Distance") ) _distance = p.Value;
+		if ( p.Number("On") ) { _on = p.Value != 0; _switched = true; }
+		if ( p.Pulse("TurnOn") ) { _on = true; _switched = true; }
+		if ( p.Pulse("TurnOff") ) { _on = false; _switched = true; }
+		if ( p.Pulse("Toggle") || p.Pulse("Trigger") ) { _on = !(_switched ? _on : StartOn); _switched = true; }
+		if ( this is SWLamp && (p.Number("Angle") || p.Number("FOV")) ) _angle = p.Value;
+	}
+}
+
+public sealed class SWLamp : SWLight
+{
+	public override string DeviceName => "Lamp";
+	[Property, ClientEditable, Range(2,180)] public float FOV { get; set; } = 90f;
 }

@@ -4,7 +4,7 @@ The [basic component pass](BasicComponentReview.md) compares 55 of these tools a
 
 This inventory uses [Wiremod revision db3e56d88d30](https://github.com/wiremod/wire/tree/db3e56d88d309770795235613fe36923f8bfc349). It tracks the filenames in the [tool directory](https://github.com/wiremod/wire/tree/db3e56d88d309770795235613fe36923f8bfc349/lua/wire/stools) and the [gate directory](https://github.com/wiremod/wire/tree/db3e56d88d309770795235613fe36923f8bfc349/lua/wire/gates). Each row identifies a tool or family. These mappings describe functionality and do not certify compatibility.
 
-Of 106 upstream tools, **97** have partial S&Wire implementations, **5** use Sandbox entities and **4** programmable tools are deferred. A partial mapping describes the behavior available here. It does not imply matching ports, models or all original settings.
+Of 106 upstream tools, **102** have partial S&Wire implementations and **4** programmable tools are deferred. A partial mapping describes the behavior available here. It does not imply matching ports, models or all original settings.
 
 The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 142 placement modes share the [controls in the guide](../README.md#tool-controls). The S&Wire tab groups the gate variants under Gate. The default bindings use middle-click to undo a bend. The separate Wirelink tool toggles a socket on S&Wire devices. Cable material selection remains unavailable. Expression 2 exposes a dedicated Wirelink output.
 
@@ -27,7 +27,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `cd_disk` | Partial | Optical Disk stores 16 tracks of 64 angular sectors each. |
 | `cd_ray` | Partial | Optical Head reads or writes the sector under its ray. Moving or rotating the disk changes the address. |
 | `characterlcd` | Partial | Configurable 1–56 columns and 1–16 rows. Addressed characters, cursor, colors and horizontal scrolling. |
-| `clutch` | Partial | Adjust hinge braking or use Advanced Marker pairs for ball-joint friction. |
+| `clutch` | Partial | Select object pairs directly, use an Advanced Marker list or brake a single hinge. |
 | `colorer` | Partial | Colorer reads RGBA from an aimed surface or tints it from four numeric channels or a vector. |
 | `consolescreen` | Partial | Console Screen has up to 120 × 60 characters, adjustable physical character size, legacy registers and a linear page at 2048, foreground and background colors, scrolling, viewport clearing and a blinking cursor. Register-controlled scaling and rotation are omitted. |
 | `cpu` | Deferred | CPU interpreter and editor deferred. |
@@ -44,7 +44,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `dual_input` | Partial | The latest pressed key selects its value. Releasing either key returns to idle in momentary mode. Toggle mode retains its selection. |
 | `dynamic_button` | Partial | Six imported choices with moving controls, hold, toggle, Set and configurable on and off values and colors. Original material overrides are unavailable. |
 | `egp` | Partial | [Graphics Screen](GraphicsScreen.md), EGP Emitter and EGP HUD share 128 retained objects. HUD supports opt-in and seat viewers. |
-| `emarker` | Partial | Entity Marker publishes the mounted prop or a Ranger hit and the corresponding world position. |
+| `emarker` | Partial | Entity and position of a linked object, mounted prop or Ranger hit. |
 | `exit_point` | Partial | Temporarily overrides a seat’s exit position and facing. Accepts world and seat-local vectors. |
 | `explosive` | Partial | Configurable blast damage, radius, countdown, reloading and removal. |
 | `expression2` | Partial | [Expression 2](Expression2.md) uses a validated C# subset compiled to Breen, typed ports, events, a game API and in-game editor. Upstream E2 source and parts of its API are incompatible. |
@@ -60,13 +60,13 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `gps` | Partial | GPS publishes world position, stores 256 points and recalls one at a time. |
 | `gpu` | Deferred | Programmable graphics processor deferred. |
 | `gpulib_switcher` | Partial | Display Switcher selects one of two Camera feeds for a Camera Monitor. It does not route arbitrary GPU code. |
-| `grabber` | Partial | Aimed or marked prop, range and strength controls, holding state and grabbed entity. Release Grab to rearm after a break. |
-| `graphics_tablet` | Partial | Graphics Tablet reports normalized X and Y coordinates, hover and Use state. |
+| `grabber` | Partial | Aimed or marked prop, range and strength controls, optional gravity suspension, holding state and grabbed entity. Release Grab to rearm after a break. |
+| `graphics_tablet` | Partial | Normalized or centered coordinates, hover and Use state, optional background. |
 | `gyroscope` | Partial | Gyroscope gives signed or unsigned pitch, yaw and roll in degrees. |
 | `hdd` | Partial | Flash Drive supports up to 8,192 cells and 32 host file IDs per owner. Unowned drives are volatile. |
 | `holoemitter` | Partial | Single point and trail or up to 150 separately colored points with fading, line and ground beams. |
 | `hologrid` | Partial | Holo Grid transforms emitter coordinates relative to the grid, a marked prop or world space. |
-| `hoverball` | Parent | Sandbox Up, Down, Toggle, On, Speed and Resistance. TargetZ approaches the request at native speed. Z, TargetZ and Error give feedback. |
+| `hoverball` | Partial | ZVelocity, ZTarget and HoverMode drive altitude. Position, XYZ and Distance give feedback. Up, Down and TargetZ are also supported. |
 | `hudindicator` | Partial | Selectable gauges for the owner, linked seats and players opting in with Use. |
 | `hydraulic` | Partial | [Three-click placement](../README.md#hydraulic), independent controller, rope material and width, mass-based spring settings, winch, fixed axis, length feedback, rebuild and removal. |
 | `igniter` | Partial | Trace to ignite a controllable body for a duration or extinguish the timed fire. |
@@ -74,29 +74,29 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `input` | Partial | Creator or driver bindings, analog and toggle modes, scale and idle level. |
 | `interactiveprop` | Partial | Configurable switches, knobs and buttons in a panel or physical face controls. |
 | `keyboard` | Partial | Keyboard uses a focused field for live text and the last character code. It does not expose a raw keyboard state buffer. |
-| `keypad` | Partial | Up to 16 digits with optional masking, clear and confirm. Valid and Invalid hold for two seconds. |
-| `lamp` | Parent | Native spotlight with switching, RGB, brightness, angle and range inputs. |
+| `keypad` | Partial | Up to 16 digits with optional masking, clear and confirm. Configurable result time. |
+| `lamp` | Partial | Spotlight with RGB vector or channel inputs, switching, brightness, angle and range. |
 | `las_receiver` | Partial | The host traces the owner’s aim and reports position, activity, normal, entity and distance on the selected channel. |
-| `latch` | Partial | Constraint Latch creates a weld while Activate is high. The memory gate named Latch is independent. |
+| `latch` | Partial | Activate a weld between Ent1 and Ent2 or between the controller and Target. The memory gate named Latch is independent. |
 | `lever` | Partial | Lever has an adjustable hinge, a physical grip and a Use drag action. Min, Max and SetValue control the range and position. |
-| `light` | Parent | Native point light with switching, RGB, brightness and range inputs. |
+| `light` | Partial | Point light with RGB vector or channel inputs, switching, brightness and range. |
 | `locator` | Partial | Locator exposes position and the three components of world velocity. |
 | `materializer` | Partial | Materializer applies one of four preset surfaces or clears the model’s material override. |
-| `motor` | Partial | Hinge drive with signed speed multiplier and adjustable torque and friction. |
+| `motor` | Partial | Select a rotor, base and controller. Signed Mul scales torque and reverses the drive. Zero releases the drive. Set offset, friction, collision and break force. |
 | `nailer` | Partial | Fastener creates a weld, hinge or ball joint to a marked or traced prop and can release it again. |
 | `numpad` | Partial | Wiremod number pad with 16 clickable and wired keys, active key outlines, toggle and configurable values. Older keypad-style Numpads switch to the number pad on load. |
-| `oscilloscope` | Partial | Oscilloscope has sweep and XY modes, full scale, sample period, hold and clear. Uses a 32 × 16 grid. |
+| `oscilloscope` | Partial | Sweep and XY modes, full scale, sample period, hold and clear. RGB channels and history length are wire inputs. |
 | `output` | Partial | Holds one of 16 keys on same-owner Wire Numpads by channel. Releasing or removing the source releases its key. |
 | `painter` | Partial | Painter stamps colored marks on a surface and clears the marks made by that chip. |
 | `pixel` | Partial | RGB Pixel uses three 0–255 inputs to tint a lens. |
 | `plug` | Partial | Plug and Socket offer eight bidirectional signals, owner and channel matching, eject and an optional breakable joint. Zero Break Force keeps pull-to-release behavior. |
-| `pod` | Partial | Sandbox seat, occupancy, driver, aim, movement, speed, common keys, ejection and vacant-seat locking. |
-| `radio` | Partial | One transmitter per channel with 1–32 numeric signals. Secure groups are owner-scoped. Both ends can opt into a public channel. |
+| `pod` | Partial | Linked, mounted, wired or nearest seat. Driver aim, mouse, movement, speed, common keys, vehicle output, disable, ejection and vacant-seat locking. |
+| `radio` | Partial | Bidirectional, latest change per line, 1–32 numeric signals. Secure groups are owner-scoped. Optional transmit-only mode. |
 | `ranger` | Partial | Direction, aim point, skew, water and static geometry options, ignored entity or list, miss behavior, hit position, normal, entity, angles and velocity. |
 | `relay` | Partial | One to eight poles and one to ten positions, normal position, off, Switch and key bindings. Existing A1 and B1 naming stays stable. |
 | `rom` | Partial | ROM uses an editable list of up to 1,024 numbers. It rejects wire writes. |
-| `rt_camera` | Partial | RT Camera controls activation and FOV on a native feed. |
-| `rt_screen` | Partial | RT Screen requests a live camera texture and adjusts crop and scroll independently on both axes. |
+| `rt_camera` | Partial | Active, FOV, resolution, HDR and frame rate. S&Wire screens share an on-demand render target. |
+| `rt_screen` | Partial | Direct or wired camera source, adjustable range, starting state, crop and scroll. |
 | `screen` | Partial | Screen shows one or two labeled numbers and supports Hold. |
 | `sensor` | Partial | Finder channels and other vector sources. Measures offset, distance, bearing, elevation, world position, direction and target velocity with optional normalization. |
 | `simple_explosive` | Partial | Immediate blast with return-to-zero rearming or removal. |
@@ -106,22 +106,22 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `spu` | Deferred | Programmable sound processor deferred. |
 | `target_finder` | Partial | Sphere, box or cone, up to 128 candidates and ten target channels. Optional players, NPCs, vehicles and device classes. Owner, name, model, ID, player color, ignore list and range filters. Per-channel hold, cycle, position, entity and validity. |
 | `teleporter` | Partial | Move a single body or joint-connected assembly with relative transforms and velocity. |
-| `textentry` | Partial | Use or wired prompt. Block, user and in-use pins, string and submit pulse. |
+| `textentry` | Partial | Use or wired prompt to the owner or a linked driver. Disable Use, block, user and in-use pins, string and submit pulse. |
 | `textreceiver` | Partial | Same-owner channels or public chat. Sender, prefix, 24 literal or pattern matches, captures and errors. |
 | `textscreen` | Partial | Text Screen accepts a text link or message, up to 128 characters, and a Blank input. |
-| `thruster` | Parent | Sandbox Activate and Reverse with signed Mul and Power inputs. |
+| `thruster` | Partial | Signed A, minimum activation threshold, maximum forward input and bidirectional option. Named exhaust and sound choices default to fire and silence. Activate, Reverse, Mul and Power remain available. |
 | `trail` | Partial | Trail supports fading, start and end width, lifetime and color. |
 | `trigger` | Partial | World-aligned volume at 10 Hz. Wired owner and type filters, indexed occupant, entity list, entry and exit references and pulses. |
-| `turret` | Partial | Single or automatic Sandbox bullets, configurable timing and spread, hit entity output. |
-| `twoway_radio` | Partial | Two-way Radio exchanges four numeric lines in both directions. Use one pair per channel and owner. |
+| `turret` | Partial | All seven guns use the model’s `muzzle` attachment for bullets, tracers, sound and flash. Models without that attachment fall back to the turret origin. As in [Wiremod’s turret](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/entities/gmod_wire_turret.lua#L24-L61), shots follow the turret’s forward axis and emit one flash regardless of pellet count, sound or tracer selection. Cooldown suppresses the entire shot. The selected gun supplies the initial sound. Includes Sandbox tracer styles, spread and last-hit reporting. |
+| `twoway_radio` | Partial | Four lines with the closest matching radio. Channel zero disables pairing. |
 | `user` | Partial | Pulse or hold to operate Wire controls. Other Sandbox use actions are excluded. |
-| `value` | Partial | Value Bank mixes eight labeled numeric outputs with string, vector and angle constants. |
+| `value` | Partial | Four independently typed slots alongside eight labeled numbers and string, vector and angle constants. |
 | `vehicle` | Partial | Vehicle Controller uses chassis forces for an empty grounded Sandbox buggy and native commands for an NPC driver. A player keeps control of the seat. |
-| `vthruster` | Partial | Signed force along a vector, XYZ or pitch and yaw direction, in world or local space, with optional magnitude scaling. |
-| `watersensor` | Partial | Water Sensor checks the presence of a water body at the module position. |
+| `vthruster` | Partial | Thrust opposite a vector, XYZ or pitch and yaw direction. Local, world and local XY with world Z, optional magnitude scaling and force limits. Shares the Thruster exhaust and sound menus. The two thrusters use a single exhaust choice across water levels. |
+| `watersensor` | Partial | Water presence and depth at the module position. |
 | `waypoint` | Partial | Independent Beacon Sensor routes with a radius, arrival pulse and bounded route list. |
 | `weight` | Partial | Weight sets mass on its own body or a marked prop. Zero uses the configured default. Disabling restores the earlier override. |
-| `wheel` | Parent | Native forward, reverse, brake, steering, speed and torque controls. |
+| `wheel` | Partial | Four wheels with a selectable axle, configurable A values, Break, SpeedMod and Use reversal. |
 
 ## Gate families
 

@@ -14,7 +14,7 @@ public class SWConstraint : SWNumber
 	[Property, Hide] public Joint Link { get; set; }
 	int _mode;
 	public override GameObject Marked => Link.IsValid() ? Link.Body : null;
-	void Drop()
+	protected void Drop()
 	{
 		if ( Link.IsValid() ) Link.Destroy();
 		Link = null;
@@ -62,6 +62,30 @@ public sealed class SWLatchJoint : SWConstraint
 {
 	public override string DeviceName => "Constraint Latch";
 	public float Activate { get; set; }
+	SWDevice _a, _b;
+	bool _external;
+	bool WeldTargets()
+	{
+		var a = ControlledBody(_a);
+		var b = ControlledBody(_b);
+		if ( !_a.IsValid() || !_b.IsValid() || !a.IsValid() || !b.IsValid() || a==b || Activate<=0 || _broken )
+		{
+			Drop();
+			return false;
+		}
+		if ( Link.IsValid() && (Link.GameObject != a.GameObject || Link.Body != b.GameObject) ) Drop();
+		if ( !Link.IsValid() )
+		{
+			Link = a.GameObject.AddComponent<FixedJoint>(false);
+			Link.Flags |= ComponentFlags.NotSaved | ComponentFlags.NotCloned;
+			Link.Attachment = Joint.AttachmentMode.Auto;
+			Link.Body = b.GameObject;
+			Link.Enabled = true;
+		}
+		Link.EnableCollision = NoCollide <= 0;
+		Link.BreakForce = MathF.Max(0,Strength);
+		return true;
+	}
 	bool _engaged;
 	bool _broken;
 	public SWOutput Welded { get; set; } = new SWOutput();
@@ -70,7 +94,10 @@ public sealed class SWLatchJoint : SWConstraint
 	{
 		if ( Activate <= 0f ) _broken = false;
 		else if ( _engaged && !Link.IsValid() ) _broken = true;
-		bool active = Engage( Activate > 0f && !_broken, 0 );
+		bool external = _a.IsValid() || _b.IsValid();
+		if ( external != _external ) Drop();
+		_external = external;
+		bool active = external ? WeldTargets() : Engage( Activate > 0f && !_broken, 0 );
 		_engaged = active;
 		Send( Welded, active ? 1f : 0f );
 		return active ? 1f : 0f;
@@ -86,6 +113,8 @@ public sealed class SWLatchJoint : SWConstraint
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Link("Ent1",SWLink.Entity) ) _a = p.Source as SWDevice;
+		if ( p.Link("Ent2",SWLink.Entity) ) _b = p.Source as SWDevice;
 		if ( p.Number( "Activate" ) ) Activate = p.Value;
 		p.Output( "Welded", Welded );
 	}
@@ -96,6 +125,8 @@ public sealed class SWGrabber : SWConstraint
 {
 	public override string DeviceName => "Grabber";
 	public float Grab { get; set; }
+	[Property, ClientEditable, Title( "No grab gravity" )] public bool SuspendGravity { get; set; }
+	SWRestriction _gravity;
 	bool _holding;
 	bool _broken;
 	public SWOutput Holding { get; set; } = new SWOutput();
@@ -105,6 +136,7 @@ public sealed class SWGrabber : SWConstraint
 		if ( Grab <= 0f ) _broken = false;
 		else if ( _holding && !Link.IsValid() ) _broken = true;
 		bool active = Engage( Grab > 0f && !_broken, 0 );
+		_gravity = SWRestriction.Update(_gravity,active && SuspendGravity ? Link.Body.GetComponentInParent<Rigidbody>() : null, SWRestrictionKind.Gravity);
 		_holding = active;
 		Send( Holding, active ? 1f : 0f );
 		return active ? 1f : 0f;
@@ -113,6 +145,7 @@ public sealed class SWGrabber : SWConstraint
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		_gravity = SWRestriction.Update(_gravity,null,SWRestrictionKind.Gravity);
 		_holding = _broken = false;
 		Send( Holding, 0f );
 	}
@@ -126,43 +159,128 @@ public sealed class SWGrabber : SWConstraint
 	}
 }
 
-[Icon( "memory" ), Title( "Wire Motor" )]
+public sealed class SWMotorEnd : Component
+{
+	[Property, Hide] public SWMotor Controller { get; set; }
+	protected override void OnDestroy()
+	{
+		if ( Networking.IsHost && Controller.IsValid() && (Controller.First == this || Controller.Second == this) )
+			Controller.GameObject.Destroy();
+		base.OnDestroy();
+	}
+}
+
+[Icon( "rotate_right" ), Title( "Wire Motor" )]
 public sealed class SWMotor : SWConstraint
 {
 	public override string DeviceName => "Motor";
-	[Property, ClientEditable] public float Speed { get; set; } = 120f;
-	[Property, ClientEditable] public float Torque { get; set; } = 10000f;
-	[Property, ClientEditable] public float Friction { get; set; }
-	float _torque;
-	float _friction;
+	[Property, ClientEditable, Range( 0, 10000 )] public float Torque { get; set; } = 500f;
+	[Property, ClientEditable, Range( 0, 50000 )] public float ForceLimit { get; set; }
+	[Property, ClientEditable, Range( 0, 100 )] public float Friction { get; set; } = 1f;
+	[Property, ClientEditable, Range( 0, 512 )] public float PositionOffset { get; set; } = 2f;
+	[Property, ClientEditable, Title( "No collide" )] public bool DisableCollision { get; set; } = true;
+	[Property, Hide] public SWMotorEnd First { get; set; }
+	[Property, Hide] public SWMotorEnd Second { get; set; }
+	[Property, Hide] public bool Paired { get; set; }
+	public bool Connected => First.IsValid() && Second.IsValid() && First.Controller == this && Second.Controller == this && Link.IsValid();
+	protected override bool LaserEnabled => !Paired && base.LaserEnabled;
+	float _torque, _friction;
 	public float Mul { get; set; }
 	public SWOutput Angle { get; set; } = new SWOutput();
 
+	SWMotorEnd Anchor( GameObject parent, Transform frame, Connection owner )
+	{
+		var obj = new GameObject(false,"Wire motor pivot");
+		obj.Parent = parent;
+		obj.WorldTransform = frame;
+		obj.Tags.Add("constraint");
+		var end = obj.AddComponent<SWMotorEnd>();
+		end.Controller = this;
+		if ( owner != null ) Ownable.Set(obj,owner);
+		return end;
+	}
+	void RemoveEnds()
+	{
+		var a = First;
+		var b = Second;
+		First = null;
+		Second = null;
+		if ( a.IsValid() && a.Controller == this ) a.GameObject.Destroy();
+		if ( b.IsValid() && b.Controller == this ) b.GameObject.Destroy();
+	}
+
+	public bool Join( GameObject rotor, GameObject support, Vector3 point, Vector3 axis, Connection owner )
+	{
+		if ( !Networking.IsHost || !SWHydraulic.CanJoin(rotor,support) || rotor.Scene != Scene || rotor == GameObject || support == GameObject ) return false;
+		if ( !float.IsFinite(point.Length) || !(MathF.Abs(axis.Length-1f) < 0.001f) ) return false;
+		var reference = MathF.Abs(axis.z) > 0.99f ? Vector3.Forward : Vector3.Up;
+		var frame = new Transform( point, Rotation.LookAt(Vector3.Cross(reference,axis).Normal,axis) );
+		var a = Anchor(rotor,frame,owner);
+		var b = Anchor(support,frame,owner);
+		try
+		{
+			var hinge = a.GameObject.AddComponent<HingeJoint>();
+			hinge.Body = b.GameObject;
+			Drive(hinge);
+			if ( !b.GameObject.NetworkSpawn(true,null) || !a.GameObject.NetworkSpawn(true,null) ) return false;
+			if ( !Paired && Link.IsValid() ) Link.Destroy();
+			RemoveEnds();
+			First = a;
+			Second = b;
+			Link = hinge;
+			Paired = true;
+			return true;
+		}
+		finally
+		{
+			if ( First != a && a.IsValid() ) a.GameObject.Destroy();
+			if ( Second != b && b.IsValid() ) b.GameObject.Destroy();
+		}
+	}
+	public bool Rebuild( Connection owner )
+	{
+		return Connected && Join( First.GameObject.Parent, Second.GameObject.Parent, First.WorldPosition, First.WorldRotation.Up, owner );
+	}
+	void Drive( HingeJoint hinge )
+	{
+		hinge.EnableCollision = Wired("NoCollide") ? NoCollide <= 0 : !DisableCollision;
+		hinge.BreakForce = SWMath.Limit( Wired("Strength") ? Strength : ForceLimit, 0, 50000 );
+		hinge.Friction = SWMath.Limit( Wired("Friction") ? _friction : Friction, 0, 100 ) * 10f;
+		float drive = SWMath.Clean( Mul * (Wired("Torque") ? _torque : Torque) );
+		hinge.Motor = drive == 0 ? HingeJoint.MotorMode.Disabled : HingeJoint.MotorMode.TargetVelocity;
+		hinge.TargetVelocity = drive > 0 ? 3600f : drive < 0 ? -3600f : 0f;
+		hinge.MaxTorque = SWMath.Limit( MathF.Abs(drive) * 200f, 0f, 1e9f );
+	}
 	public override float Evaluate( float dt )
 	{
-		if ( !Engage( Target.IsValid() || Mul != 0f, 1 ) ) { Send( Angle, 0f ); return 0f; }
+		if ( Paired )
+		{
+			if ( !Connected ) { GameObject.Destroy(); return 0f; }
+		}
+		else if ( !Engage( Target.IsValid() || Link.IsValid() || Mul != 0f, 1 ) ) { Send(Angle,0); return 0; }
 		var hinge = Link as HingeJoint;
-		hinge.Motor = HingeJoint.MotorMode.TargetVelocity;
-		hinge.TargetVelocity = SWMath.Limit( Speed * Mul, -1800f, 1800f );
-		hinge.MaxTorque = SWMath.Limit( Wired( "Torque" ) ? _torque : Torque, 0f, 100000f );
-		hinge.Friction = SWMath.Limit( Wired( "Friction" ) ? _friction : Friction, 0f, 100000f );
+		Drive(hinge);
 		Send( Angle, hinge.Angle );
 		return 1f;
 	}
-
 	protected override void ReleaseOutputs()
 	{
-		base.ReleaseOutputs();
-		Send( Angle, 0f );
+		if ( !Paired ) base.ReleaseOutputs();
+		else if ( Connected ) (Link as HingeJoint).Motor = HingeJoint.MotorMode.Disabled;
+		Send(Angle,0);
 	}
-
+	protected override void OnDestroy()
+	{
+		if ( Networking.IsHost ) RemoveEnds();
+		base.OnDestroy();
+	}
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		if ( p.Number( "Mul" ) ) Mul = p.Value;
-		if ( p.Number( "Torque" ) ) _torque = p.Value;
-		if ( p.Number( "Friction" ) ) _friction = p.Value;
-		p.Output( "Angle", Angle );
+		base.DefinePorts(p);
+		if ( p.Number("Mul") ) Mul = p.Value;
+		if ( p.Number("Torque") ) _torque = p.Value;
+		if ( p.Number("Friction") ) _friction = p.Value;
+		p.Output("Angle",Angle);
 	}
 }
 
@@ -176,6 +294,32 @@ public sealed class SWClutch : SWConstraint
 	public SWDevice Pairs;
 	List<BallJoint> _joints = new List<BallJoint>();
 	public int PairCount => _joints.Count;
+	public bool AddPair( GameObject first, GameObject second )
+	{
+		if ( !AcceptLink(first) || !second.IsValid() || second == GameObject ) return false;
+		var a = first.GetComponentInParent<Rigidbody>().GameObject;
+		var b = second.GetComponentInParent<Rigidbody>();
+		if ( !CanChange(a) || (!ToolMode.IsWorldObject(second) && (!b.IsValid() || !CanChange(b.GameObject))) ) return false;
+		if ( b.IsValid() ) second = b.GameObject;
+		if ( a == second ) return false;
+		if ( DirectLinks == null ) DirectLinks = new List<GameObject>();
+		if ( DirectLinks.Count >= 20 ) return false;
+		for ( int i=0; i+1<DirectLinks.Count; i+=2 )
+			if ( (DirectLinks[i]==a && DirectLinks[i+1]==second) || (DirectLinks[i]==second && DirectLinks[i+1]==a) ) return false;
+		DirectLinks.Add(a);
+		DirectLinks.Add(second);
+		return true;
+	}
+	public void UnlinkProp( GameObject obj )
+	{
+		if ( DirectLinks == null ) return;
+		for ( int i=DirectLinks.Count-2; i>=0; i-=2 )
+			if ( DirectLinks[i]==obj || DirectLinks[i+1]==obj || !DirectLinks[i].IsValid() || !DirectLinks[i+1].IsValid() )
+			{
+				DirectLinks.RemoveAt(i+1);
+				DirectLinks.RemoveAt(i);
+			}
+	}
 
 	void Trim( int count )
 	{
@@ -211,18 +355,21 @@ public sealed class SWClutch : SWConstraint
 
 	public override float Evaluate( float dt )
 	{
-		if ( Pairs.IsValid() )
+		UnlinkProp(null);
+		bool direct = DirectLinks != null && DirectLinks.Count > 0;
+		if ( direct || Pairs.IsValid() )
 		{
 			Engage( false, 1 );
-			var objects = Pairs.Active ? Pairs.Entities : null;
+			var objects = direct ? DirectLinks : Pairs.Active ? Pairs.Entities : null;
 			int n = 0;
 			for ( int i = 0; objects != null && i+1 < objects.Count && i < 128; i += 2 )
 			{
 				var a = objects[i];
 				var b = objects[i+1];
-				if ( !CanChange(a) || !CanChange(b) || a == b ) continue;
-				if ( !a.GetComponent<Rigidbody>().IsValid() || !b.GetComponent<Rigidbody>().IsValid() ) continue;
-				Pair( a, b, SWMath.Limit(Friction,0f,100000f), n++ );
+				bool world = direct && b.IsValid() && ToolMode.IsWorldObject(b);
+				if ( !CanChange(a) || !world && !CanChange(b) || a == b ) continue;
+				if ( !a.GetComponent<Rigidbody>().IsValid() || !world && !b.GetComponent<Rigidbody>().IsValid() ) continue;
+				Pair( a, b, SWMath.Limit(Friction*(direct ? 100f : 1f),0f,100000f), n++ );
 			}
 			Trim( n );
 			return n;
@@ -564,13 +711,18 @@ public sealed class SWHydraulic : SWConstraint
 public sealed class SWFastener : SWConstraint
 {
 	public override string DeviceName => "Fastener";
+	[Property, ClientEditable] public float ForceLimit { get; set; }
 
 	int _mode = -1;
 	public void Weld() { _mode = 0; }
 	public void Axis() { _mode = 1; }
 	public void Ballsocket() { _mode = 3; }
 	public void Release() { _mode = -1; }
-	public override float Evaluate( float dt ) => Engage( _mode >= 0, _mode ) ? 1f : 0f;
+	public override float Evaluate( float dt )
+	{
+		if ( !Wired("Strength") ) Strength = ForceLimit;
+		return Engage( _mode >= 0, _mode ) ? 1f : 0f;
+	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
@@ -591,11 +743,12 @@ public sealed class SWForcer : SWNumber
 	protected override float AimRange => Length;
 
 	public override string DeviceName => "Forcer";
+	[Property, ClientEditable] public float ForceMultiplier { get; set; } = 1f;
 	[Property, ClientEditable] public bool Reaction { get; set; }
 	public float Force { get; set; }
 	public float OffsetForce { get; set; }
 	public float Velocity { get; set; }
-	public float Length { get; set; } = 256f;
+	[Property, ClientEditable, Title( "Beam length" )] public float Length { get; set; } = 256f;
 
 	GameObject _hit;
 	public override GameObject Marked => _hit;
@@ -609,8 +762,8 @@ public sealed class SWForcer : SWNumber
 		if ( !body.IsValid() || body.IsProxy || !CanChange( body.GameObject ) ) return 0f;
 		_hit = body.GameObject;
 		var axis = WorldRotation.Up;
-		var central = axis * SWMath.Limit( Force, -100000f, 100000f );
-		var offset = axis * SWMath.Limit( OffsetForce, -100000f, 100000f );
+		var central = axis * SWMath.Limit( Force * ForceMultiplier, -100000f, 100000f );
+		var offset = axis * SWMath.Limit( OffsetForce * ForceMultiplier, -100000f, 100000f );
 		body.ApplyForce( central );
 		body.ApplyForceAt( tr.EndPosition, offset );
 		if ( Reaction )
@@ -637,13 +790,19 @@ public sealed class SWForcer : SWNumber
 public sealed class SWBuoyancy : SWNumber
 {
 	public override string DeviceName => "Buoyancy";
-	public float Percent { get; set; } = 100f;
+	[Property, ClientEditable] public float Percent { get; set; } = 100f;
 	public SWDevice Entity { get; set; }
 
 	public override float Evaluate( float dt )
 	{
-		var body = ControlledBody( Entity );
-		if ( !body.IsValid() || WaterBody.Find( Scene, body.WorldPosition ) == null ) return 0f;
+		if ( DirectLinks == null || DirectLinks.Count == 0 ) return Lift(ControlledBody(Entity));
+		float lifted = 0;
+		foreach ( var obj in DirectLinks ) if ( CanChange(obj) ) lifted += Lift(obj.GetComponentInParent<Rigidbody>());
+		return lifted;
+	}
+	float Lift( Rigidbody body )
+	{
+		if ( !body.IsValid() || body.IsProxy || WaterBody.Find( Scene, body.WorldPosition ) == null ) return 0f;
 		body.ApplyForce( -Scene.PhysicsWorld.Gravity * body.Mass * SWMath.Limit( Percent * 0.01f, -2f, 5f ) );
 		return 1f;
 	}
@@ -706,6 +865,14 @@ public sealed class SWGimbal : SWNumber
 public sealed class SWTeleporter : SWNumber
 {
 	public override string DeviceName => "Teleporter";
+	[Property, ClientEditable] public bool Sounds { get; set; } = true;
+	float _sound;
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void JumpSounds( Vector3 start, Vector3 end )
+	{
+		Sound.Play("sounds/ui/ui.weapon.close.sound",start);
+		Sound.Play("sounds/ui/ui.spawn.sound",end);
+	}
 	[Property, ClientEditable] public bool MoveAssembly { get; set; } = true;
 	public float X { get; set; }
 	public float Y { get; set; }
@@ -776,6 +943,7 @@ public sealed class SWTeleporter : SWNumber
 			group[i].Velocity = MoveAssembly ? velocities[i] : Vector3.Zero;
 			group[i].AngularVelocity = MoveAssembly ? spins[i] : Vector3.Zero;
 		}
+		if ( Wired("Sound") ? _sound > 0 : Sounds ) JumpSounds(origin,point);
 		_wait = 0.25f;
 		return 1f;
 	}
@@ -786,6 +954,7 @@ public sealed class SWTeleporter : SWNumber
 		if ( p.Number( "X" ) ) X = p.Value;
 		if ( p.Number( "Y" ) ) Y = p.Value;
 		if ( p.Number( "Z" ) ) Z = p.Value;
+		if ( p.Number("Sound") ) _sound = p.Value;
 		if ( p.Pulse( "Jump" ) ) Jump();
 		if ( p.Link( "Position", SWLink.Vector ) ) Position = p.Source as SWVectorSource;
 		if ( p.Link( "Angle", SWLink.Vector ) ) Angle = p.Source as SWVectorSource;

@@ -38,6 +38,8 @@ void SWTestCatalog( SWChecks t )
 				var mode = gun.GetCurrentMode() as SWPlacement;
 				t.Check( mode != null && mode.AssetPath == path, path + " placement mode" );
 				t.Check( mode != null && !string.IsNullOrWhiteSpace( mode.Description ), path + " tool instructions" );
+				t.Check( mode.MountToWorld && (mode.Attach || mode is SWPlacePlug || mode is SWPlaceDataplug), path + " placement defaults" );
+				t.Check( !mode.Settings().Contains("CustomModel"), path + " no custom model field" );
 				var spawn = SWSpawn.Begin( scene, Connection.Local, path, Transform.Zero );
 				t.Check( spawn != null && spawn.IsReady && spawn.Data == path && spawn.Prefab.GetComponent<Rigidbody>( true ).IsValid(),
 					path + " is inspectable by Sandbox spawn listeners" );
@@ -58,6 +60,17 @@ void SWTestCatalog( SWChecks t )
 						{
 							mode.Copy( device );
 							t.Check( mode.ModelId == device.BodyId, path + " model preview matches device" );
+							var choices = SWModel.Choices( mode );
+							if ( choices != null )
+							{
+								foreach ( var id in choices )
+								{
+									mode.Housing = id;
+									t.Check( mode.ModelId == id, path + " accepts " + SWModel.Name( id ) );
+									if ( id >= 400 ) t.Check( SWModel.Stock( id ) != Model.Load( "models/dev/box.vmdl" ), path + " has mesh " + id );
+								}
+								mode.Copy( device );
+							}
 							var ports = device.Pins();
 							t.Check( ports.Inputs.Count + ports.Outputs.Count > 0, path + " visible ports" );
 							SWCheckPorts( t, ports.Inputs, path, false );

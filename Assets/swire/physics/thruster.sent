@@ -1,7 +1,7 @@
 {
-  "Prefab": "entities/thruster/basic.prefab",
+  "Prefab": "swire/physics/thruster.prefab",
   "Title": "Wire Thruster",
-  "Description": "Connect Activate and Reverse or supply signed Mul. Set Power from 0 to 4.",
+  "Description": "",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

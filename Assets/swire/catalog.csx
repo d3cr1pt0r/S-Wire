@@ -139,11 +139,6 @@ public static class SWCatalog
 			if ( device is SWClock && obj.GetComponentInChildren<SWCounter>().IsValid() ) return "Watch the clock drive a counter and indicator. Read the total on the screen.";
 			return Help( device );
 		}
-		if ( obj.GetComponentInParent<PointLightEntity>().IsValid() ) return "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Red, Green and Blue range from 0 to 255.";
-		if ( obj.GetComponentInParent<SpotLightEntity>().IsValid() ) return "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Red, Green and Blue range from 0 to 255.";
-		if ( obj.GetComponentInParent<ThrusterEntity>().IsValid() ) return "Connect Activate and Reverse or supply signed Mul. Set Power from 0 to 4.";
-		if ( obj.GetComponentInParent<HoverballEntity>().IsValid() ) return "Wire Up and Down or set TargetZ. Adjust Speed and Resistance. Z and Error report altitude and height error.";
-		if ( obj.GetComponentInParent<WheelEntity>().IsValid() ) return "Wire Forward, Reverse and Brake. TurnLeft and TurnRight steer. Set Speed and Torque from 0 to 1.";
 		if ( obj.GetComponentInParent<CameraFeed>().IsValid() ) return "Select Display on a Camera Monitor, then connect this camera's Video output.";
 		if ( obj.GetComponentInParent<TVEntity>().IsValid() ) return "Connect Display to a Camera's Video output. Wire On to control power.";
 		return "";
@@ -185,10 +180,10 @@ public static class SWCatalog
 		if ( device is SWRanger ) return "Aim the face or wire a direction or target position. Read hit position, distance, normal, entity and velocity. Ignore an entity or a list.";
 		if ( device is SWEntityProbe ) return "Inspect the object under a Ranger. Read mass, frozen state and a vector property.";
 		if ( device is SWWater ) return "Detect whether the device is inside water.";
-		if ( device is SWVectorThruster ) return "Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length.";
+		if ( device is SWVectorThruster ) return "Choose direction space, exhaust and sound. Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length.";
 		if ( device is SWWeight ) return "Adjust mass in kilograms on this module or a linked Entity. Zero uses the configured default.";
 		if ( device is SWFreezer ) return "Freeze the module or linked Entity. Disable Collisions changes solid contacts independently. Release to restore both.";
-		if ( device is SWRadio ) return "Enable Transmit on one radio and match channels on your receivers. Match Secure on both ends. Use A through D and 5 through 32 for extra signals.";
+		if ( device is SWRadio ) return "Match Channel and Secure for two-way sharing. Transmit enables a dedicated sender. Use A through D and 5 through 32 for extra signals.";
 		if ( device is SWText ) return "Set literal text or process linked strings. Out carries length, comparison or conversion results.";
 		if ( device is SWTextScreen ) return "Display a string from a Text Gate or an editable message.";
 		if ( device is SW2Chip ) return "Right-click to open the editor. Choose an example or type a program, then place the chip or upload changes.";
@@ -201,8 +196,8 @@ public static class SWCatalog
 		if ( device is SWDish ) return "Link the Receiver socket to a Data Transferer. Aim a second transferer at this dish.";
 		if ( device is SWDataRate ) return "Pass Input to Out. Measure signal changes and addressed transactions per second.";
 		if ( device is SWRelay ) return "Route up to eight poles across ten positions. Wire Switch or bind keys. Zero turns off, unplugging restores Normal Position.";
-		if ( device is SWUnits ) return "Convert between length, speed or mass units. Set From and To or use text links.";
-		if ( device is SWSound ) return "Pulse Play, Stop or Toggle. Set Volume and PitchRelative as percentages or enable Relative Inputs to use 1 for 100 percent.";
+		if ( device is SWUnits ) return "Pick two lengths, speeds or masses. Text wires override the selected units.";
+		if ( device is SWSound ) return "Pick a sound to preview it. Pulse Play, Stop or Toggle. Set Volume and PitchRelative as percentages or enable Relative Inputs to use 1 for 100 percent.";
 		if ( device is SWDupeDrive ) return "Capture an Array into saved device storage. Enable AllowWrite and pulse Store to snapshot the data.";
 		if ( device is SWDrive ) return "Address a host data file scoped to the creator and drive ID. Drive capacity is measured in cells.";
 		if ( device is SWExtendedBus ) return "Configure eight inclusive address ranges through registers 0 to 15. User data starts at register 32 by default.";
@@ -210,10 +205,10 @@ public static class SWCatalog
 		if ( device is SWDiskHead ) return "Read or write the disk sector under the ray. Moving or rotating the disk changes the address.";
 		if ( device is SWPlug ) return "Bring this plug within range of a Socket on the same channel for eight bidirectional lines.";
 		if ( device is SWSocketDevice ) return "Match the Plug channel. A through H travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug.";
-		if ( device is SWDuplex ) return "Two matching radios exchange A through D in both directions. Use one pair per channel.";
+		if ( device is SWDuplex ) return "Use a nonzero channel. Each radio exchanges A through D with its nearest matching partner.";
 		if ( device is SWDataPlug ) return "Move the loose plug to a matching Data Socket. Use Memory to access the remote bank. Pull away to release.";
 		if ( device is SWDataSocket ) return "Connect a local bank to Memory. The opposite Data Plug can read or write it.";
-		if ( device is SWMarker ) return "Place on a prop to publish its entity and world position. A Ranger can supply the marked object instead.";
+		if ( device is SWMarker ) return "Right-click the marker and a prop to link them. R clears the link. A wired Ranger overrides the target.";
 		if ( device is SWMarkerList ) return "Add marked objects and read the full Entities list or the first ten numbered outputs. Index selects the entry to remove.";
 		if ( device is SWFinder ) return "Select target types and range. Enable Players to track people. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles.";
 		if ( device is SWDamage ) return "Wire an entity or list. Clk pulses for each reported hit. Damage totals the sample. Health-only changes lack attacker and impulse data.";
@@ -221,8 +216,8 @@ public static class SWCatalog
 		if ( device is SWServer ) return "Read Players, MaxPlayers and Uptime. Connect ServerName to the Source input of a Text Screen.";
 		if ( device is SWLatchJoint ) return "Hold Activate to weld to a marked or traced prop. Lower Activate to release.";
 		if ( device is SWGrabber ) return "Hold Grab to lock the first prop in front of this chip. Release to drop it.";
-		if ( device is SWMotor ) return "Link a marked body. Mul controls signed speed. Torque limits the drive and Friction resists rotation.";
-		if ( device is SWClutch ) return "Set Friction for a hinge or link Pairs to an Advanced Marker containing consecutive pairs of props.";
+		if ( device is SWMotor ) return "Select a driven prop, a base, then the controller. Mul scales torque and reverses direction below zero. Zero releases the drive.";
+		if ( device is SWClutch ) return "Right-click the controller and two props to pair them. R on a prop removes its pairs. Friction controls resistance.";
 		if ( device is SWHydraulic ) return "Click two attachment points, then place the controller. Right-click a prop to find the opposite point. R cancels or removes. Drive Length, In or Out.";
 		if ( device is SWFastener ) return "Pulse Weld, Axis or Ballsocket to attach an aimed prop. Pulse Release to remove the joint.";
 		if ( device is SWForcer ) return "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for speed along the beam. Enable Reaction for recoil.";
@@ -236,7 +231,7 @@ public static class SWCatalog
 		if ( device is SWInteractiveProp ) return "Use to open a configurable panel of switches, knobs and buttons. Turn off Open Panel to use the physical face.";
 		if ( device is SWKeypad ) return "Press digits on the face. The star clears the entry and the hash confirms. Mask digits with Secure Mode. Valid or Invalid stays high for two seconds.";
 		if ( device is SWNumpad ) return "Press digits, decimal, Enter or arithmetic keys on the number pad. Toggle latches each key independently. Match the Numpad Output channel.";
-		if ( device is SWKeyOutput ) return "Hold A to press a key on matching owned pads. Keys 0–9 are digits, 10–15 are decimal, Enter, +, -, * and /.";
+		if ( device is SWKeyOutput ) return "Choose a key and channel. Hold A to press that key on your matching pads.";
 		if ( device is SWUser ) return "Hold Fire to press a Wire control in front of this chip. Release Fire to let go, even if the target has moved.";
 		if ( device is SWTextEntry ) return "Use or pulse Prompt near the owner to open the field. Block closes it. User and InUse identify active editing.";
 		if ( device is SWKeyboard ) return "Use to type into a dedicated field. String updates live. Key gives the last character code. Enter submits.";
@@ -246,7 +241,7 @@ public static class SWCatalog
 		if ( device is SWExit ) return "Mark a seat and set Position and Angle in world or seat-local coordinates. Disable to restore the previous exits.";
 		if ( device is SWVehicle ) return "Mount on an empty buggy or wire its marker. Raise Engine to enable throttle, steering and handbrake.";
 		if ( device is SWCameraControl ) return "Steer a Camera feed or enable Player View for the owner or linked seats while Activated. HitPos follows the view ray.";
-		if ( device is SWBalloon ) return "Pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon.";
+		if ( device is SWBalloon ) return "Choose a shape and pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon.";
 		if ( device is SWSpawner ) return "Spawn copies with optional delay, freeze and automatic removal. Undo removes the latest copy. Link UndoEnt and pulse UndoSelected to choose one.";
 		if ( device is SWColorer ) return "Read RGBA from the surface in front. Raise Fire to tint it with four channels or a vector.";
 		if ( device is SWMaterial ) return "Pulse Paint to change the hit prop material. Choose Steel, Tiles, White, Glow or Restore.";
@@ -263,7 +258,7 @@ public static class SWCatalog
 		if ( device is SWTimedPop ) return "Cosmetic countdown with Start, Delay and Cancel. Out pulses when the effect plays.";
 		if ( device is SWSpark ) return "Play a local spark animation while Lit is high.";
 		if ( device is SWDualInput ) return "Choose independent values for positive, negative and idle states. Bind keys for the creator or driver.";
-		if ( device is SWConstants ) return "Mix eight numbers with text, vectors and an angle. Output Names labels the numeric pins in A through H order.";
+		if ( device is SWConstants ) return "Choose each output type. Enter a number, text, X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank. Output Names labels A through H.";
 		if ( device is SWSignalBridge ) return "Wire A drives the native To Sandbox output. The native From Sandbox input drives Wire Out.";
 		if ( device is SWGraphicsEmitter ) return "Draw the EGP canvas in world space. Position and Angle are relative to the emitter. Scale changes its size.";
 		if ( device is SWGraphicsHud ) return "Use to toggle an EGP overlay. Seat and Seats also show it to their drivers.";
@@ -273,13 +268,18 @@ public static class SWCatalog
 		if ( device is SWExplosive ) return "Set Detonate to the trigger value to start a delayed blast. Choose a reload time or remove after use.";
 		if ( device is SWSimpleExplosive ) return "Trigger an immediate blast with Detonate. Return to zero to rearm or enable Remove After.";
 		if ( device is SWIgniter ) return "Pulse A to ignite the target ahead for Length seconds. Pulse Extinguish to put the fire out.";
-		if ( device is SWTurret ) return "Pulse Shoot once or hold Fire for repeated shots. HitEntity reports the target.";
+		if ( device is SWTurret ) return "Choose a gun to load its firing sound. Pick a sound to preview it or clear to restore the gun’s sound. Pulse Shoot or hold Fire. HitEntity keeps the last hit.";
 		if ( device is SWCalendar ) return "Read time and date or decode a supplied pair. Server Time holds the last sample while Clk is low.";
 		if ( device is SWQuadratic ) return "Solve A times x squared plus B times x plus C equals zero. Read both real roots.";
 		if ( device is SWGridRam ) return "Read and write a 64 by 64 memory with independent XY addresses. Clk enables writing.";
 		if ( device is SWWriteOnly ) return "Write Data at AddrWrite while Clk is high. The four cells have no read port and Out stays zero.";
 		if ( device is SWAngleGate ) return "Work with pitch, yaw and roll in degrees. Use Choice to select one of eight angles.";
 		if ( device is SWEntityGate ) return "Link an entity to A to inspect its motion or transform a vector. Choice selects among A through H.";
+		if ( device is SWWheel ) return "Place on a prop for a free axle. A selects forward, back or stop. Break and SpeedMod are percentages. Use reverses direction.";
+		if ( device is SWHover ) return "Use ZVelocity to change height or set ZTarget. HoverMode enables lift. Position and Distance report position and height error.";
+		if ( device is SWLamp ) return "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Use RGB or separate Red, Green and Blue channels from 0 to 255.";
+		if ( device is SWLight ) return "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Use RGB or separate Red, Green and Blue channels from 0 to 255.";
+		if ( device is SWThruster ) return "Choose exhaust and sound. Wire A to thrust into the mounting surface. Negative A reverses thrust when Bidirectional is on. Force Min ignores weak inputs. Force Max caps forward input.";
 		if ( device is SWInput ) return "Bind creator or driver input. Scale sets the full positive value and Off Value sets the idle level.";
 		if ( device is SWGraphics ) return "Connect an Expression 2 Graphics input to this screen’s EGP output. Try the Dial example.";
 		if ( device is SWDataPort ) return "Read In0 through In7 or write to Port0 through Port7 using addressed ports.";

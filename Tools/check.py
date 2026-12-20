@@ -107,9 +107,25 @@ def check_workshop(item):
             raise ValueError(f"Missing compiled asset in Workshop item: {compiled}")
     print(f"Verified {len(expected)} Workshop scripts, embedded UI styles, Digital Screen assets and emitter definitions")
 
+def check_tool_inputs():
+    """Only player-written content and search filters belong in plain text boxes."""
+    free_text = {
+        "Caption", "Combination", "Literal", "Matches", "Message", "NameFilter", "Names",
+        "NpcNames", "OutputNames", "PlayerNames", "Prefix", "SecondLabel", "SteamIds",
+        "Value1", "Value2", "Value3", "Value4", "Values",
+    }
+    for path in WIRE.rglob("*.csx"):
+        for attrs, name in re.findall(r"\[Property([^\]]*)\] public (?:override )?string (\w+)", path.read_text()):
+            if "Hide" in attrs or "ResourceSelect(" in attrs or "RopeMaterials(" in attrs:
+                continue
+            if name not in free_text:
+                raise ValueError(f"{path}: review plain text setting {name}. Use a picker for predefined choices.")
+
+
 def check_files(game):
     subprocess.run([sys.executable, ROOT / "Tools/build_devices.py", "--check"], check=True)
     check_ui(ASSETS)
+    check_tool_inputs()
     scene = json.loads((ROOT / "s_wire.sbproj").read_text())["Metadata"]["StartupScene"]
     if scene != STARTUP_SCENE or any((ASSETS / "scenes").glob("testing_scene.scene*")):
         raise ValueError("Keep the Sandbox template scene out of the addon mount")
@@ -216,6 +232,13 @@ def run_editor(game, paths):
     sandbox = game / "addons/sandbox/Assets"
     stock = [p.relative_to(sandbox).as_posix() for p in sorted(sandbox.rglob("*.semit"))]
     body = body.replace("/* EMITTERS */", ", ".join(map(json.dumps, stock + EMITTER_ASSETS)))
+    # Compare each gun preset with the installed weapon, independently of S&Wire's sound table.
+    guns = ("Mp5/mp5", "M4a1/m4a1", "USP/usp", "Colt1911/colt1911", "Revolver/revolver", "Shotgun/shotgun", "Sniper/sniper")
+    shots = []
+    for gun in guns:
+        weapon = json.loads((sandbox / f"weapons/{gun}.prefab").read_text(encoding="utf-8-sig"))
+        shots.append(next(c["AttackSound"]["Path"] for c in weapon["RootObject"]["Components"] if c.get("AttackSound")))
+    body = body.replace("/* GUN_SOUNDS */", ", ".join(map(json.dumps, shots)))
     body += """
 if ( !Game.IsPlaying )
 {
@@ -238,6 +261,11 @@ if ( !Game.IsPlaying )
     CheckModels( t );
     CheckStorage( t );
     CheckMechanics( t );
+    CheckActuators( t );
+    CheckMotorPlacement( t );
+    CheckWallPlacement( t );
+    CheckWorkshopControls( t );
+    CheckPickerControls( t );
     CheckControls( t );
     CheckDevices( t );
     CheckFxEmitter( t );

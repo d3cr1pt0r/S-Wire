@@ -45,6 +45,7 @@ public sealed class SWPlaceLever : SWPlacement
 	public override string Description => "Drag the handle with Use or the physics gun. Set the angle and value limits. Connect Value or Angle to your device.";
 	public override float Depth => 8f;
 	public override float Span => 18f;
+	public override int DefaultHousing => 424;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Minimum { get; set; }
 	[Property] public float Maximum { get; set; } = 1f;
@@ -64,6 +65,8 @@ public sealed class SWPlaceGraphicsTablet : SWPlacement
 	public override float Depth => SWTablet.Size( Width, Height ).x;
 	public override float Span => SWTablet.Size( Width, Height ).y;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool CentredOutput { get; set; }
+	[Property] public bool DrawBackground { get; set; } = true;
 	[Property, Range( 6, 256 )] public float Width { get; set; } = 20f;
 	[Property, Range( 6, 256 )] public float Height { get; set; } = 14f;
 	public override string Settings() => WriteConfiguration<SWTablet>();
@@ -98,6 +101,7 @@ public sealed class SWPlaceKeypad : SWPlacement
 	public override float Depth => 20f;
 	public override float Span => 14f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Range(0.1f,30)] public float ResultTime { get; set; } = 2f;
 	[Property] public string Combination { get; set; } = "1234";
 	[Property] public bool SecureMode { get; set; }
 	public override string Settings() => WriteConfiguration<SWKeypad>();
@@ -129,13 +133,13 @@ public sealed class SWPlaceOutput : SWPlacement
 {
 	public override string AssetPath => "swire/controls/output.prefab";
 	public override string ToolId => "SWPlaceOutput";
-	public override string Description => "Hold A to press a key on matching owned pads. Keys 0–9 are digits, 10–15 are decimal, Enter, +, -, * and /.";
+	public override string Description => "Choose a key and channel. Hold A to press that key on your matching pads.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 306;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
-	[Property] public int Key { get; set; }
+	[Property, Title( "Key" )] public SWPadKey PadKey { get; set; }
 	public override string Settings() => WriteConfiguration<SWKeyOutput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWKeyOutput>();
 }
@@ -170,6 +174,7 @@ public sealed class SWPlaceTextentry : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float HoldSeconds { get; set; }
+	[Property] public bool DisableUse { get; set; }
 	public override string Settings() => WriteConfiguration<SWTextEntry>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextEntry>();
 }
@@ -207,7 +212,7 @@ public sealed class SWPlaceTextreceiver : SWPlacement
 	[Property] public bool ListenToChat { get; set; }
 	[Property] public bool IgnoreCase { get; set; } = true;
 	[Property] public bool LuaPatterns { get; set; }
-	[Property, TextArea] public string Matches { get; set; } = "";
+	[Property, TextArea, Description( "Enter one match per line, up to 24 lines." )] public string Matches { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTextReceiver>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextReceiver>();
 }
@@ -240,14 +245,22 @@ public sealed class SWPlaceValues : SWPlacement
 {
 	public override string AssetPath => "swire/controls/values.prefab";
 	public override string ToolId => "SWPlaceValues";
-	public override string Description => "Mix eight numbers with text, vectors and an angle. Output Names labels the numeric pins in A through H order.";
+	public override string Description => "Choose each output type. Enter a number, text, X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank. Output Names labels A through H.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 70;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public string OutputNames { get; set; } = "";
+	[Property, Description( "Enter labels for A through H separated by commas." )] public string OutputNames { get; set; } = "";
 	[Property] public Vector3 VectorValue { get; set; }
 	[Property, Title( "Angle (pitch, yaw, roll)" )] public Vector3 AngleValue { get; set; }
+	[Property, Title( "Type 1" )] public SWConstantKind Type1 { get; set; }
+	[Property, Title( "Value 1" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value1 { get; set; } = "0";
+	[Property, Title( "Type 2" )] public SWConstantKind Type2 { get; set; }
+	[Property, Title( "Value 2" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value2 { get; set; } = "";
+	[Property, Title( "Type 3" )] public SWConstantKind Type3 { get; set; }
+	[Property, Title( "Value 3" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value3 { get; set; } = "";
+	[Property, Title( "Type 4" )] public SWConstantKind Type4 { get; set; }
+	[Property, Title( "Value 4" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value4 { get; set; } = "";
 	[Property] public float ValueA { get; set; } = 1f;
 	[Property] public float ValueB { get; set; } = 2f;
 	[Property] public float ValueC { get; set; } = 3f;

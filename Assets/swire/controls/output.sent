@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/output.prefab",
   "Title": "Wire Numpad Output",
-  "Description": "Hold A to press a key on matching owned pads. Keys 0–9 are digits, 10–15 are decimal, Enter, +, -, * and /.",
+  "Description": "Choose a key and channel. Hold A to press that key on your matching pads.",
   "Category": "Wire/Input, Output/Keyboard Interaction",
   "__references": [],
   "__version": 0

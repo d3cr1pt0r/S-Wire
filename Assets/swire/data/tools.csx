@@ -22,7 +22,7 @@ public sealed class SWPlaceRadio : SWPlacement
 {
 	public override string AssetPath => "swire/data/radio.prefab";
 	public override string ToolId => "SWPlaceRadio";
-	public override string Description => "Enable Transmit on one radio and match channels on your receivers. Match Secure on both ends. Use A through D and 5 through 32 for extra signals.";
+	public override string Description => "Match Channel and Secure for two-way sharing. Transmit enables a dedicated sender. Use A through D and 5 through 32 for extra signals.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 317;
@@ -157,6 +157,7 @@ public sealed class SWPlaceRelay : SWPlacement
 	[Property] public ClientInput Key4 { get; set; }
 	[Property] public ClientInput Key5 { get; set; }
 	[Property] public ClientInput Off { get; set; }
+	[Property] public bool NoKeySwitching { get; set; }
 	public override string Settings() => WriteConfiguration<SWRelay>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRelay>();
 }

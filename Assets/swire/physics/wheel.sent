@@ -1,7 +1,7 @@
 {
-  "Prefab": "entities/wheel/basic.prefab",
+  "Prefab": "swire/physics/wheel.prefab",
   "Title": "Wire Wheel",
-  "Description": "Wire Forward, Reverse and Brake. TurnLeft and TurnRight steer. Set Speed and Torque from 0 to 1.",
+  "Description": "",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

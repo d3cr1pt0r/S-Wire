@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/motor.prefab",
   "Title": "Wire Motor",
-  "Description": "Link a marked body. Mul controls signed speed. Torque limits the drive and Friction resists rotation.",
+  "Description": "Select a driven prop, a base, then the controller. Mul scales torque and reverses direction below zero. Zero releases the drive.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

@@ -132,7 +132,7 @@ void CheckLinks( SWChecks t )
 			t.Check( message.Content == "Test", "text link" );
 			t.Near( data.Read( 3f ), 9f, "addressed input" );
 			t.Near( weight.Body.Mass, 17f, "mass assignment" );
-			t.Check( thruster.Body.Velocity.x > 0f, "thrust" );
+			t.Check( thruster.Body.Velocity.x < 0f, "thrust" );
 			t.Check( decoder.Lit == 127 && decoder.Bars.All( bar => bar.Tint == decoder.Ink ), "display eight" );
 			decoder.Clear = 1f;
 			t.Check( inverter.A == 0f || inverter.A == 1f, "feedback remained finite" );

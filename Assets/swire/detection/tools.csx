@@ -6,7 +6,7 @@ public sealed class SWPlaceEmarker : SWPlacement
 {
 	public override string AssetPath => "swire/detection/emarker.prefab";
 	public override string ToolId => "SWPlaceEmarker";
-	public override string Description => "Place on a prop to publish its entity and world position. A Ranger can supply the marked object instead.";
+	public override string Description => "Right-click the marker and a prop to link them. R clears the link. A wired Ranger overrides the target.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 334;
@@ -62,10 +62,10 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 	[Property] public bool IgnoreOwned { get; set; }
 	[Property] public bool OnlyOwned { get; set; }
 	[Property] public string NameFilter { get; set; } = "";
-	[Property] public string PlayerNames { get; set; } = "";
-	[Property] public string SteamIds { get; set; } = "";
-	[Property] public string NpcNames { get; set; } = "";
-	[Property] public string PropModels { get; set; } = "";
+	[Property, Description( "Enter player names separated by commas." )] public string PlayerNames { get; set; } = "";
+	[Property, Title( "Steam IDs" ), Description( "Enter SteamID64 numbers separated by commas." )] public string SteamIds { get; set; } = "";
+	[Property, Description( "Enter NPC names separated by commas." )] public string NpcNames { get; set; } = "";
+	[Property, Sandbox.UI.ResourceSelect( Extension = "vmdl", Popup = true ), Title( "Prop model filter" ), Description( "Clear to match all prop models." )] public string PropModels { get; set; } = "";
 	[Property] public bool CaseSensitive { get; set; }
 	[Property] public bool CheckPlayerColor { get; set; }
 	[Property] public Color PlayerColor { get; set; } = Color.White;
@@ -86,6 +86,7 @@ public sealed class SWPlaceDamageDetector : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 334;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool IncludeWelded { get; set; }
 	public override string Settings() => WriteConfiguration<SWDamage>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDamage>();
 }
@@ -101,7 +102,7 @@ public sealed class SWPlaceFriendslist : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public string Names { get; set; } = "";
+	[Property, Description( "Enter player names separated by commas." )] public string Names { get; set; } = "";
 	[Property] public bool IncludeFriends { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWFriends>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFriends>();

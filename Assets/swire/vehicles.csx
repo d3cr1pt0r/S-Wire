@@ -1,14 +1,31 @@
 public class SWSeatControl : SWNumber
 {
 	public SWDevice Seat { get; set; }
+	float _search;
+	BaseChair _nearby;
 	public BaseChair Chair
 	{
 		get
 		{
-			var obj = Seat.IsValid() ? Resolve( Seat ) : Support;
-			if ( !CanChange( obj ) ) return null;
-			var chair = obj.GetComponentInParent<BaseChair>( true );
-			return chair.IsValid() ? chair : obj.GetComponentInChildren<BaseChair>( true );
+			var obj = LinkedObject ?? (Seat.IsValid() ? Resolve( Seat ) : Support);
+			if ( CanChange(obj) )
+			{
+				var chair = obj.GetComponentInParent<BaseChair>(true) ?? obj.GetComponentInChildren<BaseChair>(true);
+				if ( chair.IsValid() ) return chair;
+			}
+			if ( !(this is SWPod pod) || Seat.IsValid() || LinkedObject.IsValid() ) return null;
+			if ( Time.Now >= _search )
+			{
+				_search = Time.Now + 0.5f;
+				_nearby = null;
+				float best = pod.Range;
+				foreach ( var candidate in Scene.GetAllComponents<BaseChair>() )
+				{
+					float distance = (candidate.WorldPosition-WorldPosition).Length;
+					if ( distance <= best && CanChange(candidate.GameObject) ) { best = distance; _nearby = candidate; }
+				}
+			}
+			return _nearby.IsValid() && CanChange(_nearby.GameObject) ? _nearby : null;
 		}
 	}
 	public PlayerController Driver
@@ -30,6 +47,10 @@ public class SWSeatControl : SWNumber
 public sealed class SWPod : SWSeatControl
 {
 	public override string DeviceName => "Pod Controller";
+	[Property, ClientEditable] public float Range { get; set; } = 1000f;
+	SWOutput _bearing = new SWOutput(), _elevation = new SWOutput();
+	SWOutput _mouseX = new SWOutput(), _mouseY = new SWOutput();
+	bool _disabled;
 	public SWOutput ActiveOutput { get; set; } = new SWOutput();
 	public SWOutput W { get; set; } = new SWOutput();
 	public SWOutput S { get; set; } = new SWOutput();
@@ -42,15 +63,15 @@ public sealed class SWPod : SWSeatControl
 	SWRestriction _lock;
 	public float Lock { get; set; }
 	bool _eject;
-	string[] _actions = new string[] { "jump", "run", "duck", "attack1", "attack2", "reload", "use", "flashlight" };
-	string[] _keys = new string[] { "Space", "Shift", "Ctrl", "Mouse1", "Mouse2", "R", "E", "F" };
-	SWOutput[] _buttons = new SWOutput[8];
+	string[] _actions = new string[] { "jump", "run", "duck", "attack1", "attack2", "reload", "use", "flashlight", "walk", "duck", "use", "view" };
+	string[] _keys = new string[] { "Space", "Shift", "Ctrl", "Mouse1", "Mouse2", "R", "E", "F", "Alt", "Duck", "Use", "Zoom" };
+	SWOutput[] _buttons = new SWOutput[12];
 	public SWOutput Distance { get; set; } = new SWOutput();
 	Vector3 _aim;
 	Vector3 _direction;
 	GameObject _hit;
 	public override GameObject Marked => Driver.IsValid() ? Driver.GameObject : null;
-	public override GameObject EntityAt( int slot ) => _hit;
+	public override GameObject EntityAt( int slot ) => slot == 3 ? Chair?.GameObject : slot == 1 ? _hit : Marked;
 	public override Vector3 PositionAt( int slot ) => slot == 1 ? _aim : _direction;
 	public override float Evaluate( float dt )
 	{
@@ -63,10 +84,13 @@ public sealed class SWPod : SWSeatControl
 		}
 		_eject = false;
 		_lock = SWRestriction.Update( _lock, Lock > 0f ? chair : null, SWRestrictionKind.Seat );
-		bool active = driver.IsValid();
+		bool occupied = driver.IsValid() && driver.Network.Owner != null;
+		bool active = occupied && !_disabled;
 		var owner = active ? driver.Network.Owner : null;
+		Send(_mouseX,owner==null ? 0f : owner.MouseDelta.x);
+		Send(_mouseY,owner==null ? 0f : owner.MouseDelta.y);
 		var move = active ? chair.WorldRotation.Inverse * driver.WishVelocity : Vector3.Zero;
-		Send( ActiveOutput, active ? 1f : 0f );
+		Send( ActiveOutput, occupied ? 1f : 0f );
 		Send( W, (owner == null ? move.x > 0f : owner.Down( "forward" )) ? 1f : 0f );
 		Send( S, (owner == null ? move.x < 0f : owner.Down( "backward" )) ? 1f : 0f );
 		Send( A, (owner == null ? move.y > 0f : owner.Down( "left" )) ? 1f : 0f );
@@ -89,11 +113,14 @@ public sealed class SWPod : SWSeatControl
 			_aim = _direction = Vector3.Zero;
 			Send( Distance, 0f );
 		}
+		var look = active ? (chair.WorldRotation.Inverse * Rotation.From(driver.EyeAngles)).Angles() : new Angles(0f,0f,0f);
+		Send( _bearing, look.yaw );
+		Send( _elevation, -look.pitch );
 		Send( Pitch, active ? driver.EyeAngles.pitch : 0f );
 		Send( Yaw, active ? driver.EyeAngles.yaw : 0f );
-		var body = ControlledBody( Seat );
+		var body = chair.IsValid() ? chair.GetComponentInParent<Rigidbody>() : null;
 		Send( Speed, body.IsValid() ? body.Velocity.Length : 0f );
-		return active ? 1f : 0f;
+		return occupied ? 1f : 0f;
 	}
 
 	protected override void ReleaseOutputs()
@@ -106,6 +133,10 @@ public sealed class SWPod : SWSeatControl
 		foreach ( var button in _buttons ) Send( button, 0f );
 		Send( Distance, 0f );
 		Send( ActiveOutput, 0f );
+		Send( _bearing, 0f );
+		Send( _elevation, 0f );
+		Send( _mouseX, 0f );
+		Send( _mouseY, 0f );
 		Send( W, 0f );
 		Send( S, 0f );
 		Send( A, 0f );
@@ -118,6 +149,11 @@ public sealed class SWPod : SWSeatControl
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Number("Disable") ) _disabled = p.Value != 0;
+		if ( p.Link("Vehicle", SWLink.Entity) ) Seat = p.Source as SWDevice;
+		p.Reference("Vehicle",SWLink.Entity,3);
+		p.Output("MouseX",_mouseX);
+		p.Output("MouseY",_mouseY);
 		if ( p.Pulse( "Eject" ) ) _eject = true;
 		if ( p.Number( "Lock" ) ) Lock = p.Value;
 		if ( !p.Registering ) return;
@@ -128,7 +164,10 @@ public sealed class SWPod : SWSeatControl
 		}
 		p.Reference( "AimPos", SWLink.Vector, 1 );
 		p.Reference( "AimVector", SWLink.Vector, 2 );
-		p.Reference( "Entity", SWLink.Entity, 1 );
+		p.Reference( "Entity", SWLink.Entity );
+		p.Reference( "AimEntity", SWLink.Entity, 1 );
+		p.Output( "Bearing", _bearing );
+		p.Output( "Elevation", _elevation );
 		p.Output( "Distance", Distance );
 		p.Output( "Active", ActiveOutput );
 		p.Output( "W", W );
@@ -170,6 +209,10 @@ public sealed class SWEyePod : SWSeatControl
 	public SWOutput X { get; set; } = new SWOutput();
 	public SWOutput Y { get; set; } = new SWOutput();
 
+	[Property, ClientEditable] public float XMin { get; set; }
+	[Property, ClientEditable] public float XMax { get; set; }
+	[Property, ClientEditable] public float YMin { get; set; }
+	[Property, ClientEditable] public float YMax { get; set; }
 	[Property, ClientEditable] public float LimitX { get; set; }
 	[Property, ClientEditable] public float LimitY { get; set; }
 	Angles _origin;
@@ -206,8 +249,10 @@ public sealed class SWEyePod : SWSeatControl
 		ViewDriver = valid && (pitch || yaw) ? driver.GameObject : null;
 		LockAngles = new Vector3( SWMath.Limit(px,-89f,89f), SWMath.Wrap(py,360f), (pitch ? 1f : 0f) + (yaw ? 2f : 0f) );
 		var reference = Absolute ? _origin : _last;
-		Send( X, valid ? Axis( angle.yaw - reference.yaw, LimitX ) : 0f );
-		Send( Y, valid ? Axis( angle.pitch - reference.pitch, LimitY ) : 0f );
+		float x = Axis(angle.yaw-reference.yaw,LimitX);
+		float y = Axis(angle.pitch-reference.pitch,LimitY);
+		Send( X, !valid ? 0f : XMin < XMax ? SWMath.Limit(x,XMin,XMax) : x );
+		Send( Y, !valid ? 0f : YMin < YMax ? SWMath.Limit(y,YMin,YMax) : y );
 		_previous = valid ? driver : null;
 		_last = angle;
 		return valid ? 1f : 0f;
@@ -247,40 +292,43 @@ public sealed class SWExit : SWSeatControl
 	public SWVectorSource Facing { get; set; }
 	public SWVectorSource Position { get; set; }
 
-	BaseChair _chair;
-	GameObject[] _saved;
-	GameObject _exit;
-	void Restore()
+	[Property, ClientEditable] public float MaxDistance { get; set; } = 1000f;
+	List<SWExitOverride> _exits = new List<SWExitOverride>();
+	int _used;
+
+	void AddExit( BaseChair chair )
 	{
-		if ( _chair.IsValid() && _chair.ExitPoints != null && _chair.ExitPoints.Length == 1 && _chair.ExitPoints[0] == _exit ) _chair.ExitPoints = _saved;
-		if ( _exit.IsValid() ) _exit.Destroy();
-		_exit = null;
-		_chair = null;
+		if ( !chair.IsValid() || !CanChange(chair.GameObject) ) return;
+		var point = !Position.IsValid() ? WorldPosition + WorldRotation.Up * 4f :
+			Local ? chair.WorldTransform.PointToWorld(Position.Sample) : Position.Sample;
+		if ( MaxDistance > 0 && (point-chair.WorldPosition).Length > MaxDistance ) return;
+		var angle = SWVectorSource.Read(Facing);
+		var rotation = Rotation.From(angle.x,angle.y,angle.z);
+		if ( _used >= _exits.Count ) _exits.Add(new SWExitOverride());
+		_exits[_used].Apply(chair,point,!Facing.IsValid() ? WorldRotation : Local ? chair.WorldRotation*rotation : rotation);
+		_used++;
+	}
+	void Trim( int count )
+	{
+		while ( _exits.Count > count )
+		{
+			_exits[_exits.Count-1].Restore();
+			_exits.RemoveAt(_exits.Count-1);
+		}
 	}
 	public override float Evaluate( float dt )
 	{
-		var chair = Enable > 0f ? Chair : null;
-		if ( chair != _chair ) Restore();
-		if ( !chair.IsValid() ) return 0f;
-		if ( !_exit.IsValid() )
+		_used = 0;
+		if ( Enable > 0 )
 		{
-			_chair = chair;
-			_saved = chair.ExitPoints;
-			_exit = new GameObject( true, "Wire exit" );
-			_exit.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
-			_exit.NetworkMode = NetworkMode.Never;
-			_chair.ExitPoints = new GameObject[] { _exit };
+			if ( !LinkedObject.IsValid() ) AddExit(Chair);
+			else foreach ( var item in DirectLinks )
+				if ( item.IsValid() ) AddExit(item.GetComponentInParent<BaseChair>() ?? item.GetComponentInChildren<BaseChair>());
 		}
-		var point = SWVectorSource.Read( Position );
-		_exit.WorldPosition = !Position.IsValid() ? WorldPosition + WorldRotation.Up * 4f :
-			Local ? chair.WorldTransform.PointToWorld( point ) : point;
-		var angle = SWVectorSource.Read( Facing );
-		var rotation = Rotation.From( angle.x, angle.y, angle.z );
-		_exit.WorldRotation = !Facing.IsValid() ? WorldRotation : Local ? chair.WorldRotation * rotation : rotation;
-		return 1f;
+		Trim(_used);
+		return _used > 0 ? 1f : 0f;
 	}
-	protected override void ReleaseOutputs() { Restore(); base.ReleaseOutputs(); }
-
+	protected override void ReleaseOutputs() { Trim(0); base.ReleaseOutputs(); }
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
@@ -305,7 +353,7 @@ public sealed class SWVehicle : SWNumber
 	public SWOutput Speed { get; set; } = new SWOutput();
 	public SWOutput Gear { get; set; } = new SWOutput();
 
-	public override GameObject Marked => VehicleLink.IsValid() ? Resolve( VehicleLink ) : Support;
+	public override GameObject Marked => VehicleLink.IsValid() ? Resolve( VehicleLink ) : LinkedOrSupport;
 
 	// Sandbox consumes SetDriverInput only for NPC occupants. An empty buggy
 	// keeps its parking brake on, so drive its chassis while it is on the ground.
@@ -379,13 +427,36 @@ public sealed class SWCameraControl : SWVectorSource
 	[Sync( SyncFlags.FromHost )] public Rotation ViewRotation { get; set; }
 	[Sync( SyncFlags.FromHost )] public float ViewFov { get; set; }
 	SWViewers _viewers = new SWViewers();
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool ClientMovement { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool ClientZoom { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool AutoUnclip { get; set; }
+	Vector3 _offset;
+	float _zoom;
 	protected override void OnPreRender()
 	{
 		if ( Scene != Game.ActiveScene || !SWViewers.Local(Viewers) ) return;
 		var camera = Scene.Camera;
 		if ( !camera.IsValid() ) return;
-		camera.WorldPosition = ViewPosition;
-		camera.WorldRotation = ViewRotation;
+		if ( ClientMovement )
+		{
+			_offset.x = SWMath.Limit(_offset.x + Input.MouseDelta.y*0.1f,-89,89);
+			_offset.y -= Input.MouseDelta.x*0.1f;
+		}
+		else _offset = Vector3.Zero;
+		if ( ClientZoom ) _zoom = SWMath.Limit(_zoom - Input.MouseWheel.y*12f,-2048,2048);
+		else _zoom = 0;
+		var rotation = ViewRotation * Rotation.From(_offset.x,_offset.y,0);
+		var goal = ViewPosition - rotation.Forward * _zoom;
+		if ( AutoUnclip )
+		{
+			var ray = Scene.Trace.FromTo(WorldPosition,goal).Radius(4f).IgnoreGameObjectHierarchy(GameObject).Run();
+			if ( ray.Hit && !ray.StartedSolid ) goal = ray.EndPosition;
+		}
+		camera.WorldPosition = goal;
+		camera.WorldRotation = rotation;
 		camera.FieldOfView = Screen.CreateVerticalFieldOfView( ViewFov, 9f / 16f );
 	}
 	public float Activated { get; set; }
@@ -405,7 +476,7 @@ public sealed class SWCameraControl : SWVectorSource
 	{
 		bool enabled = Activated > 0f && Camera.IsValid() && CanChange( Camera.GameObject );
 		var camera = enabled ? Camera.GetComponent<CameraEntity>() : null;
-		bool direct = Activated > 0f && (PlayerView || _viewers.Linked);
+		bool direct = Activated > 0f && (PlayerView || _viewers.Linked || LinkedObject.IsValid());
 		if ( !direct ) Viewers = "";
 		if ( !direct && !camera.IsValid() ) { Send( On, 0f ); return Vector3.Zero; }
 		var position = Position.IsValid() ? SWVectorSource.Read( Position ) : new Vector3( PosX, PosY, PosZ );
@@ -418,7 +489,7 @@ public sealed class SWCameraControl : SWVectorSource
 			ViewRotation = view.Rotation;
 			ViewFov = SWMath.Limit( FOV, 1f, 150f );
 			var owner = SpawnOwner();
-			Viewers = _viewers.Linked ? _viewers.Occupants(this) : owner == null ? "" : "|" + owner.Id.ToString() + "|";
+			Viewers = _viewers.Linked || LinkedObject.IsValid() ? _viewers.Occupants(this) : owner == null ? "" : "|" + owner.Id.ToString() + "|";
 		}
 		if ( camera.IsValid() )
 		{
@@ -453,5 +524,34 @@ public sealed class SWCameraControl : SWVectorSource
 		if ( p.Link( "Angle", SWLink.Vector ) ) Angle = p.Source as SWVectorSource;
 		p.Output( "On", On );
 		p.Reference( "HitPos" );
+	}
+}
+
+public sealed class SWExitOverride
+{
+	BaseChair _chair;
+	GameObject _point;
+	GameObject[] _saved;
+	public void Restore()
+	{
+		if ( _chair.IsValid() && _chair.ExitPoints != null && _chair.ExitPoints.Length==1 && _chair.ExitPoints[0]==_point ) _chair.ExitPoints = _saved;
+		if ( _point.IsValid() ) _point.Destroy();
+		_point = null;
+		_chair = null;
+	}
+	public void Apply( BaseChair chair, Vector3 position, Rotation rotation )
+	{
+		if ( chair != _chair || !_point.IsValid() )
+		{
+			Restore();
+			_chair = chair;
+			_saved = chair.ExitPoints;
+			_point = new GameObject(true,"Wire exit");
+			_point.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
+			_point.NetworkMode = NetworkMode.Never;
+			chair.ExitPoints = new GameObject[] { _point };
+		}
+		_point.WorldPosition = position;
+		_point.WorldRotation = rotation;
 	}
 }

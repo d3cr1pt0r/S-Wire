@@ -5,11 +5,33 @@ public sealed class SWPointer : ToolMode
 	[Property] public int Channel { get; set; }
 	public override string Description => "Set the same channel on your Pointer Receiver. Hold primary to send the point you aim at.";
 	public override string PrimaryAction => "Hold to send position";
+	public override string SecondaryAction => "Link receiver";
+	public override string ReloadAction => "Unlink receiver";
+	SWLaserReceiver _linked;
+	bool _direct;
+	int _linkedChannel;
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void LinkReceiver( SWLaserReceiver receiver, int channel )
+	{
+		if ( !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
+		if ( receiver.IsValid() && (receiver.Scene != Scene || !CanTarget(receiver.GameObject) ||
+			(receiver.WorldPosition-Player.EyeTransform.Position).Length > ToolTraceDistance) ) return;
+		_linked = receiver;
+		_linkedChannel = channel;
+		_direct = true;
+	}
 	float _next;
 	public override void OnControl()
 	{
 		var hit = TraceSelect();
 		IsValidState = hit.IsValid() && !hit.IsPlayer;
+		if ( Input.Pressed("reload") ) { LinkReceiver(null,Channel); return; }
+		if ( IsValidState && Input.Pressed("attack2") )
+		{
+			var receiver = hit.GameObject.GetComponentInParent<SWLaserReceiver>();
+			if ( receiver.IsValid() ) { LinkReceiver(receiver,Channel); ShootEffects(hit); }
+			return;
+		}
 		if ( !IsValidState || !Input.Down( "attack1" ) || Time.Now < _next ) return;
 		_next = Time.Now + 0.06f;
 		PointRequest( Channel );
@@ -22,6 +44,13 @@ public sealed class SWPointer : ToolMode
 		var eye = Player.EyeTransform;
 		var hit = Scene.Trace.FromTo( eye.Position, eye.Position + eye.Forward * 4096f ).IgnoreGameObjectHierarchy( Player.GameObject ).Run();
 		if ( !hit.Hit || (hit.GameObject.IsValid() && hit.GameObject.GetComponentInParent<Player>().IsValid()) ) return;
+		if ( _linked.IsValid() )
+		{
+			if ( CanTarget(_linked.GameObject) ) _linked.Point(hit.EndPosition,hit.Normal,hit.GameObject,hit.Distance);
+			return;
+		}
+		if ( _direct && channel == _linkedChannel ) return;
+		_direct = false;
 		foreach ( var receiver in Scene.GetAllComponents<SWLaserReceiver>() )
 		{
 			var own = receiver.GetComponentInParent<Ownable>();
@@ -402,6 +431,13 @@ public sealed class SWHudIndicator : SWNumber
 		use.Device = this;
 		return use;
 	}
+	[Property, ClientEditable, Title( "HUD X" )] public int HudX { get; set; } = -1;
+	[Property, ClientEditable, Title( "HUD Y" )] public int HudY { get; set; } = -1;
+	[Property, ClientEditable] public Color LowColour { get; set; } = Color.Red;
+	[Property, ClientEditable] public Color HighColour { get; set; } = Color.Green;
+	[Property, ClientEditable] public float StartAngle { get; set; } = 180f;
+	int _x, _y;
+	float _start;
 	[Property, ClientEditable] public int Slot { get; set; }
 	[Property, ClientEditable] public float Low { get; set; }
 	[Property, ClientEditable] public float High { get; set; } = 100f;
@@ -434,7 +470,8 @@ public sealed class SWHudIndicator : SWNumber
 		bool mine = owner.IsValid() && owner.Owner == Connection.Local;
 		bool visible = SWViewers.Local( Occupants ) || (mine ? ShowOwner != _toggle : AllowGuests && _toggle);
 		if ( Hidden || !visible || !Hud.IsVisible( HudElement.ToolInfo ) ) { Close(); return; }
-		if ( _slot != Slot || _style != Style ) Close();
+		if ( _slot != Slot || _style != Style || _x != HudX || _y != HudY || _start != StartAngle ) Close();
+		_x = HudX; _y = HudY; _start = StartAngle;
 		if ( !_ui.IsValid() )
 		{
 			_slot = Slot;
@@ -445,7 +482,7 @@ public sealed class SWHudIndicator : SWNumber
 			_ui.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
 			var root = _ui.AddComponent<ScreenPanel>().GetPanel();
 			var box = root.AddChild<Sandbox.UI.Panel>();
-			box.Style.Set( "position:absolute; right:40px; top:" + (150 + Math.Clamp( Slot, 0, 9 ) * 72) + "px; width:270px; padding:10px; background-color:#101a25ed; border-radius:6px; flex-direction:column; pointer-events:none;" );
+			box.Style.Set( "position:absolute; " + (HudX<0 ? "right:40px" : "left:"+HudX+"px") + "; top:" + (HudY>=0 ? HudY : 150 + Math.Clamp( Slot, 0, 9 ) * 72) + "px; width:270px; padding:10px; background-color:#101a25ed; border-radius:6px; flex-direction:column; pointer-events:none;" );
 			_label = box.AddChild<Sandbox.UI.Label>();
 			_label.Style.Set( "font-size:20px; color:white; white-space:nowrap; overflow:hidden;" );
 			_label.Tokenize = false;
@@ -458,7 +495,7 @@ public sealed class SWHudIndicator : SWNumber
 				box.Style.Height = Sandbox.UI.Length.Pixels( 60f );
 				for ( int i = 0; i < 24; i++ )
 				{
-					float a = MathF.PI * (1f + i / (Style == SWGaugeStyle.Circle ? 12f : 23f));
+					float a = MathF.PI * (StartAngle/180f + i / (Style == SWGaugeStyle.Circle ? 12f : 23f));
 					var tick = box.AddChild<Sandbox.UI.Panel>();
 					tick.Style.Set( "position:absolute; width:4px; height:4px; border-radius:2px;" );
 					tick.Style.Left = Sandbox.UI.Length.Pixels( 236f + 20f*MathF.Cos(a) );
@@ -470,9 +507,9 @@ public sealed class SWHudIndicator : SWNumber
 		_label.Text = SignalDisplayName + "   " + SWMath.Format( Reading );
 		float fraction = SWMath.Limit( SWMath.Divide( Reading - Low, High - Low ), 0f, 1f );
 		_fill.Style.Width = Sandbox.UI.Length.Percent( 100f * fraction );
-		if ( Style == SWGaugeStyle.Gradient ) _fill.Style.BackgroundColor = new Color( 1f-fraction, fraction, 0.2f );
+		_fill.Style.BackgroundColor = Color.Lerp(LowColour,HighColour,fraction);
 		for ( int i = 0; i < _ticks.Count; i++ )
-			_ticks[i].Style.BackgroundColor = i < 24f*fraction ? new Color( 0.4f,0.9f,0.77f ) : Color.Gray;
+			_ticks[i].Style.BackgroundColor = i < 24f*fraction ? Color.Lerp(LowColour,HighColour,fraction) : Color.Gray;
 	}
 	protected override void OnDisabled() { Close(); base.OnDisabled(); }
 

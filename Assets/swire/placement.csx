@@ -12,6 +12,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		get => _configured ? _attach : !(this is SWPlacePlug || this is SWPlaceDataplug);
 		set { _configured = true; _attach = value; }
 	}
+	// Use a fresh cookie so the former opt-in default cannot leave every tool loose.
+	[Property, Title( "Attach to world" )] public bool MountToWorld { get; set; } = true;
 	public virtual string ToolId => "SWPlacement";
 	public virtual bool IsGate => false;
 	public virtual int GateIndex { get; set; }
@@ -26,15 +28,16 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual float Span => 40f;
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
 	public override string PrimaryAction => _updating ? "Update settings" : "Place";
-	public override string SecondaryAction => _canCopy ? "Copy settings" : null;
-	public override string ReloadAction => "Rotate 45°  ·  " + _angle + "°" + ModelHint;
+	public override string SecondaryAction => _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
+		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : null;
+	public override string ReloadAction => _linking.IsValid() ? "Cancel or unlink" : CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
 	public override bool UseSnapGrid => true;
-	int _angle;
+	[Property, Title( "Spawn angle" ), Range( -180, 180 ), Step( 15 )] public int Angle { get; set; }
 	bool _updating;
 	bool _canCopy;
 	SWLine _ghost = new SWLine();
 	[Property, Hide] public int Housing { get; set; }
-	public int ModelId => DefaultHousing == 0 ? 0 : SWModel.Resolve(Housing == 0 ? DefaultHousing : Housing, DefaultHousing >= 100 && DefaultHousing < 250, DefaultHousing >= 250 && DefaultHousing < 300);
+	public int ModelId => SWModel.Select( Housing, DefaultHousing );
 	protected string ModelHint => DefaultHousing == 0 ? "" : "   ·   Shift + R apply model";
 	SWModel _preview;
 	int _previewId;
@@ -76,9 +79,12 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() || device.Scene != Scene ) return;
 		if ( DefaultHousing == 0 || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
-		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != SWModel.Resolve(id,DefaultHousing >= 100 && DefaultHousing < 250,DefaultHousing >= 250 && DefaultHousing < 300) ) return;
+		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != SWModel.Select( id, DefaultHousing ) ) return;
 		if ( !FireToolAction(ToolInput.Primary,true) ) return;
+		if ( device is SWTurret turret && (id != device.BodyId || !string.IsNullOrEmpty(device.CustomModel)) )
+			turret.ShootSound = "";
 		device.Housing = id;
+		device.CustomModel = "";
 		device.RefreshBody();
 		FirePostToolAction(ToolInput.Primary);
 	}
@@ -126,6 +132,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_previewId = ModelId;
 				_preview.Create(null,_previewId);
 			}
+			tx = SeatModel( tx, _previewId, _preview.Center, _preview.Dimensions );
 			if ( this is SWPlaceButton button )
 				_preview.PreviewButton(button.Caption,Color.White);
 			else if ( this is SWPlaceDynamicButton variable )
@@ -147,11 +154,92 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		_ghost.Draw( start, start, _corners, _positions, new Color( 0.1f, 0.92f, 0.74f ), 0.32f );
 	}
 
+	bool CanLink => this is SWPlaceEyepod || this is SWPlacePod || this is SWPlaceTextentry || this is SWPlaceCam ||
+		this is SWPlaceEgpHud || this is SWPlaceHoloemitter || this is SWPlaceHudindicator || this is SWPlaceRtScreen ||
+		this is SWPlaceBuoyancy || this is SWPlaceClutch || this is SWPlaceDetonator || this is SWPlaceExitPoint ||
+		this is SWPlaceFreezer || this is SWPlaceVehicle || this is SWPlaceMarkerList || this is SWPlaceDamageDetector || this is SWPlaceEmarker;
+	SWDevice _linking;
+	GameObject _pairStart;
+
+	bool AllowedLink( GameObject obj )
+	{
+		return obj.IsValid() && obj.Scene == Scene && !obj.GetComponentInParent<Player>().IsValid() && CanTarget(obj) &&
+			(IsWorldObject(obj) || (obj.WorldPosition-Player.EyeTransform.Position).Length <= ToolTraceDistance);
+	}
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void LinkRequest( SWDevice device, GameObject target, GameObject first, bool clear )
+	{
+		if ( !CanLink || !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() ) return;
+		if ( !AllowedLink(device.GameObject) || Match(device.GameObject) != device ) return;
+		if ( !clear && !AllowedLink(target) ) return;
+		if ( !FireToolAction(ToolInput.Secondary,true) ) return;
+		if ( clear )
+		{
+			if ( device is SWClutch clutch && target.IsValid() && AllowedLink(target) ) clutch.UnlinkProp(target);
+			else if ( device is SWMarkerList list ) list.Clear();
+			else device.DirectLinks = null;
+		}
+		else if ( device is SWClutch pair )
+		{
+			if ( !AllowedLink(first) || !pair.AddPair(first,target) ) return;
+		}
+		else if ( !device.ToggleLink(target) ) return;
+		device.GameObject.Network.Refresh();
+		FirePostToolAction(ToolInput.Secondary);
+	}
+
+	bool LinkControl( SelectionPoint hit, SWDevice existing )
+	{
+		if ( !CanLink || Input.Down("run") ) return false;
+		if ( Input.Pressed("reload") )
+		{
+			if ( _linking.IsValid() )
+			{
+				if ( _linking is SWClutch && !_pairStart.IsValid() && hit.IsValid() && !hit.IsWorld )
+					LinkRequest(_linking,hit.GameObject,null,true);
+				_linking = null;
+				_pairStart = null;
+				return true;
+			}
+			if ( !existing.IsValid() ) return false;
+			LinkRequest(existing,null,null,true);
+			return true;
+		}
+		if ( !Input.Pressed("attack2") ) return false;
+		if ( !_linking.IsValid() )
+		{
+			if ( !existing.IsValid() ) return false;
+			_linking = existing;
+			_pairStart = null;
+		}
+		else if ( !hit.IsValid() || hit.IsPlayer || _linking == existing )
+		{
+			_linking = null;
+			_pairStart = null;
+		}
+		else if ( _linking is SWClutch )
+		{
+			if ( !_pairStart.IsValid() ) { if ( !hit.IsWorld ) _pairStart = hit.GameObject; }
+			else { LinkRequest(_linking,hit.GameObject,_pairStart,false); _pairStart = null; }
+		}
+		else if ( _linking.AcceptLink(hit.GameObject) )
+		{
+			LinkRequest(_linking,hit.GameObject,null,false);
+			if ( !(this is SWPlaceCam || this is SWPlaceEgpHud || this is SWPlaceHudindicator || this is SWPlaceBuoyancy ||
+				this is SWPlaceExitPoint || this is SWPlaceFreezer || this is SWPlaceMarkerList || this is SWPlaceDamageDetector) ) _linking = null;
+		}
+		else Notices.AddNotice("info","Choose a compatible target or press R to cancel.",2f);
+		if ( hit.IsValid() ) ShootEffects(hit);
+		ClearPreview();
+		return true;
+	}
+
 	public override void OnControl()
 	{
 		if ( ApplySelectedModel() ) return;
-		if ( Input.Pressed( "reload" ) ) _angle = (_angle + 45) % 360;
 		var hit = TraceSelect();
+		if ( LinkControl(hit,hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) : null) ) return;
+		if ( Input.Pressed( "reload" ) ) Angle = Angle > 135 ? Angle - 315 : Angle + 45;
 		IsValidState = hit.IsValid() && !hit.IsPlayer;
 		_updating = false;
 		_canCopy = false;
@@ -162,8 +250,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		bool force = Input.Down( "run" );
 		_updating = existing != null && !force;
 		var aim = hit.WorldTransform();
-		if ( _updating ) ClearPreview();
-		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, _angle ) );
+		if ( _updating || _linking.IsValid() ) ClearPreview();
+		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, Angle ) );
 
 		if ( Input.Pressed( "attack2" ) && existing != null )
 		{
@@ -171,27 +259,48 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			ShootEffects( hit );
 		}
 		if ( !Input.Pressed( "attack1" ) ) return;
-		PlaceRequest( obj, hit.LocalTransform, _angle, Attach, force, Settings() );
+		_linking = this is SWPlaceClutch ? existing : null;
+		_pairStart = null;
+		bool world = hit.IsWorld || !obj.GetComponentInParent<Rigidbody>().IsValid();
+		PlaceRequest( obj, hit.LocalTransform, (Angle + 360) % 360, Attach && (!world || MountToWorld), force, Settings() );
 		ShootEffects( hit );
 	}
 
 	protected override void OnDisabled()
 	{
 		ClearPreview();
+		_linking = null;
+		_pairStart = null;
 		_corners.Clear();
 		_positions.Clear();
 		base.OnDisabled();
 	}
 
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void SelectClutch( GameObject controller )
+	{
+		if ( Active && Player.IsValid() && Player.Network.Owner == Connection.Local && controller.IsValid() ) _linking = Match(controller);
+	}
+
 	public virtual GameObject CloneDevice() => Sandbox.GameObject.Clone( AssetPath );
+
+	static Transform SeatModel( Transform tx, int id, Vector3 center, Vector3 size )
+	{
+		if ( id >= 400 && id <= 410 )
+			tx.Position -= tx.Rotation.Up * (center.z - size.z*0.5f);
+		return tx;
+	}
 
 	public GameObject Build( GameObject support, Transform tx, bool attach, bool force, string settings )
 	{
 		var existing = force ? null : Match( support );
 		if ( existing != null )
 		{
+			int previous = existing.BodyId;
 			ApplyConfiguration( existing, settings );
+			if ( previous != existing.BodyId ) existing.CustomModel = "";
 			existing.RefreshBody();
+			if ( existing is SWWheel oldWheel && oldWheel.Axle.IsValid() ) oldWheel.Mount(oldWheel.Axle.Body);
 			return existing.GameObject;
 		}
 
@@ -205,6 +314,16 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			if ( !IsWorldObject( support ) ) device.Support = support;
 			ApplyConfiguration( device, settings );
 			device.RefreshBody();
+			if ( device.BodyId >= 400 && device.BodyId <= 410 )
+			{
+				var box = device.GetComponent<BoxCollider>(true);
+				obj.WorldTransform = SeatModel( tx, device.BodyId, box.Center, box.Scale );
+			}
+			if ( device is SWWheel wheel )
+			{
+				if ( attach ) wheel.Mount( support );
+				return obj;
+			}
 		}
 		if ( attach )
 		{
@@ -219,7 +338,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				var joint = obj.AddComponent<FixedJoint>();
 				joint.Attachment = Joint.AttachmentMode.LocalFrames;
 				joint.LocalFrame1 = new Transform( Vector3.Zero, Rotation.Identity );
-				joint.LocalFrame2 = Joint.GetBodyLocalFrame( body.GameObject, tx );
+				joint.LocalFrame2 = Joint.GetBodyLocalFrame( body.GameObject, obj.WorldTransform );
 				joint.AngularFrequency = 0f;
 				joint.LinearFrequency = 0f;
 				joint.Body = body.GameObject;
@@ -232,8 +351,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings )
 	{
-		// Hydraulic has its own request which validates both attachment points.
-		if ( this is SWPlaceHydraulic ) return;
+		// Paired controllers require validation of both attachment points.
+		if ( this is SWPlaceHydraulic || this is SWPlaceMotor ) return;
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || !support.IsValid() || support.Scene != Scene ) return;
 		if ( !CanTarget( support ) || support.GetComponentInParent<Player>() != null ) return;
 		if ( settings == null || settings.Length > 16384 || angle < 0 || angle >= 360 ) return;
@@ -251,6 +370,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		{
 			if ( !spawn.Publish( obj ) ) return;
 			Track( obj );
+			if ( this is SWPlaceClutch ) SelectClutch(obj);
 			AddUndoObject( obj, Name );
 		}
 		FirePostToolAction( ToolInput.Primary );

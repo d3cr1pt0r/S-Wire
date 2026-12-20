@@ -78,7 +78,7 @@ public sealed class SWPlaceRom : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, TextArea] public string Values { get; set; } = "0 1 2 3 4 5 6 7";
+	[Property, TextArea, Description( "Separate numbers with spaces, commas or line breaks." )] public string Values { get; set; } = "0 1 2 3 4 5 6 7";
 	public override string Settings() => WriteConfiguration<SWRom>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRom>();
 }

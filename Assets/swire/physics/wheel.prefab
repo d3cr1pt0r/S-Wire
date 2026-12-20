@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "e1d7edd1-198d-5b68-8f98-75e7d74e1286",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Wheel",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWWheel",
+        "__guid": "70aefe76-8d79-5b8c-aa89-c101f5821084",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 407
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "bb9d6a4c-4bb4-503d-aaee-dbc1b2cf7dfb",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "1dafc5b3-f515-5656-a3d2-f4282b9cb28b",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 20
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

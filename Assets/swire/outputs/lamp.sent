@@ -1,7 +1,7 @@
 {
-  "Prefab": "entities/sents/lights/spotlight.prefab",
+  "Prefab": "swire/outputs/lamp.prefab",
   "Title": "Wire Lamp",
-  "Description": "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Red, Green and Blue range from 0 to 255.",
+  "Description": "",
   "Category": "Wire/Visuals/Lights",
   "__references": [],
   "__version": 0

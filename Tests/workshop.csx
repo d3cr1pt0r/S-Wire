@@ -220,6 +220,7 @@ void CheckOrdnance( SWChecks t )
 			for ( int i = 0; i < 10; i++ ) scene.GameTick(0.02);
 			t.Check( !target.GetComponentInChildren<FireDamage>().IsValid(), "fire duration" );
 			var turret = new GameObject().AddComponent<SWTurret>();
+			turret.WorldRotation = Rotation.LookAt( Vector3.Up );
 			turret.Force = 0f;
 			SWSendLevel(turret,"Shoot",1f);
 			turret.Evaluate(0.02f);

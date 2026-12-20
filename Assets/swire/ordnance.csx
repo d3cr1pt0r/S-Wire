@@ -103,7 +103,7 @@ public sealed class SWDetonator : SWOrdnance
 	{
 		if ( !_trigger ) return 0f;
 		_trigger = false;
-		var obj = Target.IsValid() ? Resolve( Target ) : Support;
+		var obj = Target.IsValid() ? Resolve( Target ) : LinkedOrSupport;
 		if ( !CanChange( obj ) || obj == GameObject ) return 0f;
 		var charge = obj.GetComponentInParent<SWCharge>();
 		if ( charge.IsValid() ) charge.Explode( true );
@@ -152,6 +152,7 @@ public sealed class SWFireLifetime : Component
 public sealed class SWIgniter : SWOrdnance
 {
 	public override string DeviceName => "Igniter";
+	[Property, ClientEditable] public bool IgnitePlayers { get; set; }
 	[Property, ClientEditable] public float Range { get; set; } = 512f;
 	[Property, ClientEditable] public float Duration { get; set; } = 10f;
 	protected override float AimRange => Range;
@@ -166,8 +167,14 @@ public sealed class SWIgniter : SWOrdnance
 		var hit = TraceUp( Range );
 		if ( !hit.GameObject.IsValid() ) return 0f;
 		var body = hit.GameObject.GetComponentInParent<Rigidbody>();
-		if ( !body.IsValid() || !CanChange( body.GameObject ) ) return 0f;
-		var obj = body.GameObject;
+		var player = hit.GameObject.GetComponentInParent<Player>();
+		var obj = player.IsValid() ? player.GameObject : body.IsValid() ? body.GameObject : null;
+		if ( player.IsValid() )
+		{
+			var owner = SpawnOwner();
+			if ( !IgnitePlayers || owner == null || (!owner.IsHost && !OwnableExtensions.HasAccess(obj,owner)) ) return 0f;
+		}
+		else if ( !CanChange(obj) ) return 0f;
 		// Native Sandbox fires are separate children too. Never remove the
 		// target itself or a nested body carrying its own damage component.
 		foreach ( var old in obj.GetComponentsInChildren<FireDamage>( true ).ToList() )
@@ -199,61 +206,181 @@ public sealed class SWIgniter : SWOrdnance
 	}
 }
 
+public enum SWTracerStyle
+{
+	Default,
+	[Title( "AR2" )] AR2,
+	Helicopter,
+	Airboat,
+	Laser,
+	Tool,
+	None
+}
+
 [Title( "Wire Turret" ), Icon( "my_location" )]
 public sealed class SWTurret : SWOrdnance
 {
 	public override string DeviceName => "Turret";
 	[Property, ClientEditable] public float Damage { get; set; } = 10f;
-	[Property, ClientEditable] public float Delay { get; set; } = 0.1f;
+	[Property, ClientEditable, Range( 0.01f, 10f )] public float Delay { get; set; } = 0.05f;
 	[Property, ClientEditable] public float Force { get; set; } = 1f;
-	[Property, ClientEditable] public float Spread { get; set; }
-	[Property, ClientEditable] public int Bullets { get; set; } = 1;
+	[Property, ClientEditable, Range( 0, 1 )] public float Spread { get; set; }
+	[Property, ClientEditable, Range( 1, 10 )] public int Bullets { get; set; } = 1;
 	float _damage, _delay, _force, _spread, _bullets, _cooldown;
 	bool _fire, _shoot;
 	GameObject _hit;
 	public override GameObject Marked => _hit;
 	[Sync( SyncFlags.FromHost )] public Vector3 EndPoint { get; set; }
 	[Sync( SyncFlags.FromHost )] public int Shots { get; set; }
-	SWLine _tracer = new SWLine();
-	int _seen;
-	float _life;
+	string _shootSound;
+	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "sound", Popup = true ), Title( "Firing sound" ), Description( "Clear to restore the selected gun’s sound." )] public string ShootSound
+	{
+		get => string.IsNullOrWhiteSpace(_shootSound) ? SWModel.GunSound(BodyId, CustomModel) : _shootSound;
+		set => _shootSound = value;
+	}
+	[Property, ClientEditable, Title( "Mute shots" )] public bool MuteShots { get; set; }
+	[Property, ClientEditable, Title( "Tracer" )] public SWTracerStyle TracerStyle { get; set; }
+	[Property, ClientEditable, Range( 0, 15 ), Title( "Tracer every X bullets" ), Description( "Set to 0 to hide tracers." )] public int TracerEvery { get; set; } = 1;
+
+	// The original Wiremod names still work on the text wire and in existing saves.
+	static readonly string[] tracerNames = "Tracer AR2Tracer HelicopterTracer AirboatGunHeavyTracer LaserTracer ToolTracer".Split(' ');
+	static SWTracerStyle ReadTracer( string name )
+	{
+		name = (name ?? "").Trim();
+		if ( name == "AirboatGunTracer" ) return SWTracerStyle.Airboat;
+		for ( int i=0; i<tracerNames.Length; i++ )
+			if ( tracerNames[i] == name ) return (SWTracerStyle)i;
+		return SWTracerStyle.None;
+	}
+	[Property, Hide] public string Tracer
+	{
+		get => (int)TracerStyle >= 0 && (int)TracerStyle < tracerNames.Length ? tracerNames[(int)TracerStyle] : "";
+		set => TracerStyle = ReadTracer(value);
+	}
+	SWTextSource _soundInput, _tracerInput;
+
+	public string FiringSound
+	{
+		get
+		{
+			if ( MuteShots ) return "";
+			if ( _soundInput.IsValid() ) return SWMedia.SoundPath( _soundInput.Text );
+			var selected = SWMedia.SoundPath( ShootSound );
+			return selected == "" ? SWModel.GunSound( BodyId, CustomModel ) : selected;
+		}
+	}
+
+	public Vector3 Muzzle
+	{
+		get
+		{
+			var barrel = HousingRenderer;
+			if ( !barrel.IsValid() || barrel.Model == null ) return WorldPosition;
+			// Model bounds include optional parts and don't identify the barrel axis.
+			var socket = barrel.Model.GetAttachment( "muzzle" );
+			return socket.HasValue ? barrel.WorldTransform.PointToWorld( socket.Value.Position ) : WorldPosition;
+		}
+	}
 	public override float Evaluate( float dt )
 	{
 		_cooldown -= dt;
-		if ( (!_shoot && !_fire) || _cooldown > 0f ) return 0f;
+		bool requested = _shoot || _fire;
 		_shoot = false;
-		_cooldown = SWMath.Limit( Wired( "Delay" ) ? _delay : Delay, 0.04f, 10f );
-		float damage = SWMath.Limit( Wired( "Damage" ) ? _damage : Damage, 0f, 100f );
-		float force = SWMath.Limit( Wired( "Force" ) ? _force : Force, 0f, 5000f );
-		float spread = SWMath.Limit( Wired( "Spread" ) ? _spread : Spread, 0f, 90f );
-		int count = Math.Clamp( Wired( "NumBullets" ) ? (int)_bullets : Bullets, 1, 10 );
-		var ray = new Ray( WorldPosition, WorldRotation.Up );
+		if ( !requested || _cooldown > 0f ) return 0f;
+		_cooldown = MathF.Max( 0.01f, SWMath.Clean( Wired("Delay") ? _delay : Delay ) );
+		float damage = SWMath.Limit( Wired("Damage") ? _damage : Damage, 0f, 100f );
+		float force = SWMath.Limit( Wired("Force") ? _force : Force, 0f, 5000f );
+		float spread = MathF.Asin( SWMath.Limit( Wired("Spread") ? _spread : Spread, 0f, 1f ) ) * (180f / MathF.PI);
+		int count = Math.Clamp( Wired("NumBullets") ? (int)_bullets : Bullets, 1, 10 );
+		var muzzle = new Transform( Muzzle, WorldRotation );
+		var ray = new Ray( muzzle.Position, muzzle.Forward );
 		var hits = BaseCombatWeapon.ShootBullets( Scene, ray, count, new Vector2( spread, spread ), 20000f, 0f, damage, force, Attacker(), GameObject, GameObject, null );
-		_hit = null;
-		EndPoint = WorldPosition + WorldRotation.Up * 20000f;
+		var ends = new List<Vector3>();
+		var impacts = new List<bool>();
 		foreach ( var hit in hits )
 		{
-			if ( hit.Hit && hit.GameObject.IsValid() ) { _hit = hit.GameObject; EndPoint = hit.EndPosition; break; }
+			EndPoint = hit.EndPosition;
+			ends.Add( EndPoint );
+			impacts.Add( hit.Hit );
+			if ( !hit.Hit || !hit.GameObject.IsValid() ) continue;
+			var body = hit.GameObject.GetComponentInParent<Rigidbody>();
+			_hit = body.IsValid() ? body.GameObject : hit.GameObject.Network.RootGameObject ?? hit.GameObject;
 		}
 		Shots++;
+		var style = _tracerInput.IsValid() ? ReadTracer(_tracerInput.Text) : TracerStyle;
+		ShotEffects( muzzle, ends.ToArray(), impacts.ToArray(), style, Math.Clamp(TracerEvery,0,15), FiringSound );
 		return 1f;
 	}
-	protected override void OnUpdate()
+
+	// Keep the Sandbox default intact. Recreate the other Wiremod styles with
+	// the same temporary tracer component so all beams follow the bullet endpoint.
+	static void StyleTracer( TracerEffect tracer, SWTracerStyle style, float distance )
 	{
-		if ( _seen != Shots )
+		switch ( style )
 		{
-			_seen = Shots;
-			_life = 0.055f;
-			_tracer.Draw( WorldPosition, EndPoint, null, null, new Color( 1f, 0.7f, 0.15f ), 0.25f );
+			case SWTracerStyle.AR2:
+				tracer.LineColor = new Color(0.35f,0.75f,2f);
+				tracer.Length = 180f;
+				break;
+			case SWTracerStyle.Helicopter:
+				tracer.LineColor = new Color(2f,1.35f,0.35f);
+				tracer.Length = 360f;
+				tracer.LineWidth = 2f;
+				break;
+			case SWTracerStyle.Airboat:
+				tracer.LineColor = new Color(1.7f,2f,2f);
+				tracer.Length = 512f;
+				tracer.LineWidth = 3f;
+				break;
+			case SWTracerStyle.Laser:
+				tracer.LineColor = new Color(2f,0.05f,0.05f);
+				tracer.Length = distance;
+				tracer.DistancePerSecond = MathF.Max(5000f, distance*20f);
+				break;
+			case SWTracerStyle.Tool:
+				tracer.LineColor = new Color(0.1f,1.8f,2f);
+				tracer.Length = distance;
+				tracer.LineWidth = 1.5f;
+				break;
 		}
-		else if ( _life > 0f && (_life -= Time.Delta) <= 0f ) _tracer.Clear();
 	}
-	protected override void OnDisabled() { _tracer.Clear(); base.OnDisabled(); }
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void ShotEffects( Transform muzzle, Vector3[] ends, bool[] impacts, SWTracerStyle style, int interval, string sound )
+	{
+		if ( !Scene.Camera.IsValid() ) return;
+		// One local flash per shot. The stock prefab's TemporaryEffect handles cleanup.
+		var flash = Sandbox.GameObject.Clone( "/prefabs/effects/default_muzzleflash.prefab", muzzle );
+		if ( flash.IsValid() ) flash.NetworkMode = NetworkMode.Never;
+		var origin = muzzle.Position;
+		if ( !string.IsNullOrEmpty(sound) ) Sandbox.Sound.Play( sound, origin );
+		for ( int i=0; i<ends.Length; i++ )
+		{
+			var direction = (ends[i] - origin).Normal;
+			if ( style != SWTracerStyle.None && interval > 0 && i % interval == 0 )
+			{
+				var obj = Sandbox.GameObject.Clone( "/prefabs/effects/default_tracer.prefab", new Transform( origin, Rotation.LookAt(direction) ) );
+				var tracer = obj?.GetComponentInChildren<TracerEffect>(true);
+				if ( tracer.IsValid() )
+				{
+					StyleTracer( tracer, style, (ends[i] - origin).Length );
+					var target = new SceneAnchor();
+					target.LocalPosition = ends[i];
+					tracer.SetTarget(target);
+				}
+			}
+			if ( !impacts[i] ) continue;
+			var trace = Scene.Trace.Ray( origin, ends[i]+direction*4f ).IgnoreGameObjectHierarchy( GameObject ).Run();
+			if ( trace.Hit ) BaseCombatWeapon.ImpactEffect(trace);
+		}
+	}
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Fire" ) ) _fire = p.Value > 0f;
-		if ( p.Pulse( "Shoot" ) ) _shoot = true;
+		if ( p.Pulse( "Shoot" ) && _cooldown <= 0f ) _shoot = true;
+		if ( p.Link( "Sound", SWLink.Text ) ) _soundInput = p.Source as SWTextSource;
+		if ( p.Link( "Tracer", SWLink.Text ) ) _tracerInput = p.Source as SWTextSource;
 		if ( p.Number( "Damage" ) ) _damage = p.Value;
 		if ( p.Number( "Delay" ) ) _delay = p.Value;
 		if ( p.Number( "Force" ) ) _force = p.Value;

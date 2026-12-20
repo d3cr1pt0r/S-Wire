@@ -82,6 +82,23 @@ void CheckVehicles( SWChecks t )
 			pod.Support = seat.GameObject;
 			seat.Sit( driver.Controller );
 			t.Check( pod.Evaluate( 0.02f ) == 1f && pod.Driver == driver.Controller, "seat occupied" );
+			var nearest = new GameObject().AddComponent<SWPod>();
+			nearest.WorldPosition = seat.WorldPosition + Vector3.Up*10f;
+			t.Check( nearest.Chair == seat && nearest.EntityAt(3) == seat.GameObject, "nearest pod seat and Vehicle output" );
+			t.Check( nearest.ToggleLink( seat.GameObject ), "direct link to chair" );
+			nearest.WorldPosition += Vector3.Up*2000f;
+			SWSendLevel( nearest, "Disable", 1f );
+			t.Check( nearest.Evaluate(0.02f) == 1f && nearest.Marked == driver.Controller.GameObject &&
+				nearest.ActiveOutput.Value == 1 && nearest.PositionAt(1) == Vector3.Zero, "Disable clears controls and keeps occupied identity" );
+			var entry = new GameObject().AddComponent<SWTextEntry>();
+			entry.DisableUse = true;
+			entry.WorldPosition = nearest.WorldPosition;
+			entry.ToggleLink( seat.GameObject );
+			SWSendLevel( entry, "Prompt", 1f );
+			t.Check( entry.PromptUser == driver, "remote driver prompt with manual use disabled" );
+			entry.Evaluate(4f);
+			t.Check( !entry.PromptUser.IsValid(), "unused prompt expires" );
+			entry.Enabled = nearest.Enabled = false;
 			var eyes = new GameObject().AddComponent<SWEyePod>();
 			eyes.Support = seat.GameObject;
 			eyes.Evaluate( 0.02f );
@@ -89,6 +106,11 @@ void CheckVehicles( SWChecks t )
 			eyes.Evaluate( 0.02f );
 			t.Near( eyes.X.Value, 25f, "eye pod yaw change" );
 			eyes.Absolute = true;
+			eyes.XMin = -8;
+			eyes.XMax = 18;
+			eyes.Evaluate( 0.02f );
+			t.Near( eyes.X.Value, 18f, "asymmetric eye pod maximum" );
+			eyes.XMin = eyes.XMax = 0;
 			eyes.LimitX = 12f;
 			eyes.Evaluate( 0.02f );
 			t.Near( eyes.X.Value, 12f, "eye pod limit" );

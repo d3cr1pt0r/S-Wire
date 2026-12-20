@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/clutch.prefab",
   "Title": "Wire Clutch",
-  "Description": "Set Friction for a hinge or link Pairs to an Advanced Marker containing consecutive pairs of props.",
+  "Description": "Right-click the controller and two props to pair them. R on a prop removes its pairs. Friction controls resistance.",
   "Category": "Wire/Physics",
   "__references": [],
   "__version": 0

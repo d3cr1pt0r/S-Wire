@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/physics/vthruster.prefab",
   "Title": "Wire Vector Thruster",
-  "Description": "Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length.",
+  "Description": "Choose direction space, exhaust and sound. Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

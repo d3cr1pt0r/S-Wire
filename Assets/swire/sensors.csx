@@ -147,6 +147,10 @@ public sealed class SWBeacon : SWVectorSource
 	public SWOutput Elevation { get; set; } = new SWOutput();
 	public SWOutput Arrived { get; set; } = new SWOutput();
 	public override string DeviceName => "Beacon";
+	[Property, ClientEditable] public float MaxRange { get; set; }
+	SWOutput _found = new SWOutput();
+	SWLocator _nearest;
+	float _scan;
 	SWVectorSource _origin;
 	SWWaypoint _goal;
 	bool _inside;
@@ -179,6 +183,23 @@ public sealed class SWBeacon : SWVectorSource
 				if ( valid ) point = marker ? tracked.WorldPosition : Target.Sample;
 			}
 		}
+		if ( !Target.IsValid() )
+		{
+			_scan -= dt;
+			if ( _scan <= 0 )
+			{
+				_scan = 0.2f;
+				_nearest = null;
+				float best = MaxRange > 0 ? MaxRange : float.MaxValue;
+				foreach ( var item in Scene.GetAllComponents<SWLocator>() )
+				{
+					float distance = (item.WorldPosition - WorldPosition).Length;
+					if ( item.Active && distance <= best ) { _nearest = item; best = distance; }
+				}
+			}
+			if ( _nearest.IsValid() && _nearest.Active ) { tracked = _nearest.GameObject; point = tracked.WorldPosition; valid = true; }
+		}
+		Send(_found,valid ? 1f : 0f);
 		var offset = point - WorldPosition;
 		if ( _goal.IsValid() && _goal.Active && Target.IsValid() && Target.Active )
 		{
@@ -221,6 +242,7 @@ public sealed class SWBeacon : SWVectorSource
 	{
 		base.DefinePorts( p );
 		p.Reference( "Offset" );
+		p.Output("Found",_found);
 		if ( p.Link( "Target", SWLink.Vector ) ) Target = p.Source as SWVectorSource;
 		p.Output( "Distance", Magnitude );
 		if ( p.Registering )

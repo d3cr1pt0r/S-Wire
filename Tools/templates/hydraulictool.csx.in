@@ -1,6 +1,3 @@
-	[Property, Title( "Controller angle" ), Range( -180, 180 ), Step( 15 )] public int Angle { get; set; }
-	[Property, Title( "Attach to world" )] public bool AttachToWorld { get; set; }
-
 	SelectionPoint _first, _second;
 	SWLine _preview = new SWLine();
 	SWHydraulic _controller;
@@ -111,7 +108,7 @@
 		else if ( Stage == 1 ) { _second = hit; Stage = 2; }
 		else
 		{
-			PlacePair( _first, _second, hit, _normal, Angle, Attach && (!hit.IsWorld || AttachToWorld), Settings() );
+			PlacePair( _first, _second, hit, _normal, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
 			Cancel();
 		}
 		ShootEffects( hit );

@@ -112,6 +112,7 @@ public sealed class SWPlaceBeacon : SWPlacement
 	[Property] public bool LocalAxes { get; set; }
 	[Property] public bool NormalizeDirection { get; set; }
 	[Property] public bool NormalizeVelocity { get; set; }
+	[Property] public float MaxRange { get; set; }
 	public override string Settings() => WriteConfiguration<SWBeacon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBeacon>();
 }

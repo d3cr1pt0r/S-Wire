@@ -281,6 +281,9 @@ public sealed class SWLever : SWInteractive
 public sealed class SWTablet : SWInteractive
 {
 	public override string DeviceName => "Graphics Tablet";
+	[Property, ClientEditable] public bool CentredOutput { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool DrawBackground { get; set; } = true;
 	[Property, Hide] public ModelRenderer Case { get; set; }
 	[Property, Hide] public ModelRenderer Stripe { get; set; }
 	[Property, Hide] public ModelRenderer Glass { get; set; }
@@ -294,6 +297,7 @@ public sealed class SWTablet : SWInteractive
 	Vector2 _size;
 	protected override void OnUpdate()
 	{
+		if ( Glass.IsValid() ) Glass.Enabled = DrawBackground;
 		var size = Size( Width, Height );
 		if ( _size == size || !Case.IsValid() || !Glass.IsValid() || !Stripe.IsValid() ) return;
 		_size = size;
@@ -306,7 +310,7 @@ public sealed class SWTablet : SWInteractive
 
 	public override float Evaluate( float dt )
 	{
-		Send( X, CursorX ); Send( Y, CursorY );
+		Send( X, CentredOutput ? CursorX*2f-1 : CursorX ); Send( Y, CentredOutput ? 1-CursorY*2f : CursorY );
 		Send( Use, Held ? 1f : 0f ); Send( OnScreen, Looking ? 1f : 0f );
 		return Held ? 1f : 0f;
 	}
@@ -532,6 +536,7 @@ public sealed class SWInteractiveProp : SWInteractive
 public sealed class SWKeypad : SWKeySurface
 {
 	public override string DeviceName => "Keypad";
+	[Property, ClientEditable, Range(0.1f,30)] public float ResultTime { get; set; } = 2f;
 	[Property, ClientEditable] public string Combination { get; set; } = "1234";
 	[Property, ClientEditable] public bool SecureMode { get; set; }
 	public SWOutput Valid { get; set; } = new SWOutput();
@@ -599,7 +604,7 @@ public sealed class SWKeypad : SWKeySurface
 		{
 			_result = _digits == Combination ? 1 : -1;
 			_digits = "";
-			_remaining = 2f;
+			_remaining = SWMath.Limit(ResultTime,0.1f,30);
 			Readout = _result > 0 ? "ACCEPTED" : "DENIED";
 		}
 		else if ( key == "*" ) Clear();
@@ -802,12 +807,37 @@ public sealed class SWNumpad : SWKeySurface
 	}
 }
 
+public enum SWPadKey
+{
+	[Title( "0" )] Zero,
+	[Title( "1" )] One,
+	[Title( "2" )] Two,
+	[Title( "3" )] Three,
+	[Title( "4" )] Four,
+	[Title( "5" )] Five,
+	[Title( "6" )] Six,
+	[Title( "7" )] Seven,
+	[Title( "8" )] Eight,
+	[Title( "9" )] Nine,
+	[Title( "Decimal (.)" )] Decimal,
+	[Title( "Enter" )] Enter,
+	[Title( "Plus (+)" )] Plus,
+	[Title( "Minus (-)" )] Minus,
+	[Title( "Multiply (*)" )] Multiply,
+	[Title( "Divide (/)" )] Divide,
+}
+
 [Icon( "memory" ), Title( "Wire Numpad Output" )]
 public sealed class SWKeyOutput : SWNumber
 {
 	public override string DeviceName => "Numpad Output";
 	[Property, ClientEditable] public int Channel { get; set; }
-	[Property, ClientEditable] public int Key { get; set; }
+	[Property, ClientEditable, Title( "Key" )] public SWPadKey PadKey { get; set; }
+	[Property, Hide] public int Key
+	{
+		get => (int)PadKey;
+		set => PadKey = (SWPadKey)value;
+	}
 	public float A { get; set; }
 
 	float _poll;

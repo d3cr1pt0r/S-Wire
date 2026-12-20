@@ -12,8 +12,101 @@ public sealed class SWModel
 
 	static readonly string[] equipment = "Range sensor|Grabber / Forcer|Beam caster|Speed sensor|Siren|Input|Output|Detonator|GPS|Hydraulic|Target finder|Water sensor|Keyboard|Number pad|Gyroscope|Tall gyroscope|Router|Wireless card|Pointer|Fan|Speaker|Subwoofer|Compact speaker|Medium speaker|Small speaker|Small pixel|Pixel|Large pixel|Mini LED|Nano LED|LED|Large LED|Plug|Socket|Small junction|Wide junction|Thruster".Split('|');
 	static readonly string[] equipmentPaths = "models/swire/jaanus/wiretool/wiretool_range|models/swire/jaanus/wiretool/wiretool_grabber_forcer|models/swire/jaanus/wiretool/wiretool_beamcaster|models/swire/jaanus/wiretool/wiretool_speed|models/swire/jaanus/wiretool/wiretool_siren|models/swire/jaanus/wiretool/wiretool_input|models/swire/jaanus/wiretool/wiretool_output|models/swire/jaanus/wiretool/wiretool_detonator|models/swire/beer/wiremod/gps|models/swire/beer/wiremod/hydraulic|models/swire/beer/wiremod/targetfinder|models/swire/beer/wiremod/watersensor|models/swire/beer/wiremod/keyboard|models/swire/beer/wiremod/numpad|models/swire/bull/various/gyroscope|models/swire/cheeze/wires/gyroscope|models/swire/cheeze/wires/router|models/swire/cheeze/wires/wireless_card|models/swire/fasteroid/pointer|models/swire/fasteroid/computerfan|models/swire/bull/various/speaker|models/swire/bull/various/subwoofer|models/swire/cheeze/wires/speaker|models/swire/killa-x/speakers/speaker_medium|models/swire/killa-x/speakers/speaker_small|models/swire/jaanus/wiretool/wiretool_pixel_sml|models/swire/jaanus/wiretool/wiretool_pixel_med|models/swire/jaanus/wiretool/wiretool_pixel_lrg|models/swire/fasteroid/led_mini|models/swire/fasteroid/led_nano|models/swire/led|models/swire/led2|models/sbox/industrial/modular_pipe_kit/m_pipe_s_plug|models/sbox/industrial/modular_pipe_kit/m_pipe_s_base|models/sbox/industrial/wiring/wiring_junction_small|models/sbox/industrial/wiring/wiring_junction_wide|models/sbox/industrial/thrusters/thruster_small".Split('|');
+	// IDs are persisted in presets and duplications. Append only.
+	static readonly string[] stockNames = "MP5|M4A1|USP|1911|Magnum|Shotgun|M700|Car tyre|Bicycle wheel|Tractor wheel|Smooth wheel|Beach ball|Sphere|Medium thruster|Large thruster|Cola can|Studio projector|Desk lamp|Industrial light|Ceiling light|Security light|Bulb fitting|Strip light|Wall light|Valve|Small valve|Computer keyboard|Industrial button|Industrial button 2|Camera|CCTV|Segment|Segment 2|CCTV globe|Gas cylinder|Explosive drum".Split('|');
+	static readonly string[] stockPaths = "weapons/mp5/w_mp5.vmdl|weapons/m4a1/w_m4a1.vmdl|weapons/usp/w_usp.vmdl|weapons/1911/w_1911.vmdl|weapons/magnum/w_magnum.vmdl|weapons/shotgun/w_spaghellim4.vmdl|weapons/m700/w_m700.vmdl|models/sbox/vehicles/wheels/car_tyre/car_tyre.vmdl|models/sbox/vehicles/wheels/bike_wheel/bike_wheel.vmdl|models/sbox/vehicles/wheels/tractor_wheel/tractor_wheel.vmdl|models/construction/wheels/wheel_smooth2.vmdl|models/citizen_props/beachball.vmdl|models/dev/sphere.vmdl|models/sbox/industrial/thrusters/thruster_medium.vmdl|models/sbox/industrial/thrusters/thruster_large.vmdl|models/sbox/kitchen/cola_can/cola_can.vmdl|models/sbox/office/studio_light_projector/studio_light_projector.vmdl|models/sbox/office/desk_lamp/desk_lamp.vmdl|models/sbox/industrial/industrial_light/industrial_light.vmdl|models/sbox/industrial/ceiling_light/ceiling_light.vmdl|models/sbox/street/security_light/security_light.vmdl|models/sbox/industrial/light_bulb_fitting/light_bulb_fitting.vmdl|models/sbox/industrial/industrial_strip_light/industrial_strip_light.vmdl|models/sbox/industrial/wall_light/wall_light.vmdl|models/sbox/industrial/modular_pipe_kit/m_pipe_valve_lever.vmdl|models/sbox/industrial/modular_pipe_kit/m_pipe_valve_leversmall.vmdl|models/sbox/office/computer_keyboard/computer_keyboard.vmdl|models/sbox/industrial/big_button/big_button.vmdl|models/sbox/industrial/big_button/big_button_2.vmdl|entities/camera/model/camera_entity.vmdl|models/sbox/street/cctv/cctv.vmdl|models/wiremod/segment.vmdl|models/wiremod/segment2.vmdl|models/sbox/street/cctv_globe/cctv_globe.vmdl|models/sbox/industrial/gas_cylinder/gas_cylinder_01a.vmdl|models/sbox/warehouse/oil_drums/oil_drum_explosive.vmdl".Split('|');
+	// Sandbox AttackSound events in gun preset order (400–406). Both pistols
+	// use the USP event. Keep the override empty so model changes follow the gun.
+	static readonly string[] gunSounds = new string[]
+	{
+		"weapons/mp5/sounds/mp5_shoot.sound",
+		"weapons/m4a1/sounds/m4a1_shoot.sound",
+		"weapons/usp/sounds/glock_shoot.sound",
+		"weapons/usp/sounds/glock_shoot.sound",
+		"weapons/magnum/sounds/revolver_shoot.sound",
+		"weapons/shotgun/sounds/shotgun_shoot.sound",
+		"weapons/sniper/sounds/m700_shot.sound"
+	};
+
+	static string ModelPath( string value )
+	{
+		var path = value.Trim().ToLowerInvariant();
+		return path.StartsWith("prop:") ? path.Substring(5).Trim() : path;
+	}
+
+	public static string GunSound( int id, string custom )
+	{
+		if ( !string.IsNullOrWhiteSpace(custom) )
+		{
+			var path = ModelPath(custom);
+			for ( int i=0; i<gunSounds.Length; i++ )
+				if ( stockPaths[i] == path ) return gunSounds[i];
+		}
+		return id >= 400 && id < 400 + gunSounds.Length ? gunSounds[id-400] : gunSounds[0];
+	}
+
+	public static int[] Choices( SWPlacement tool )
+	{
+		if ( tool is SWPlaceAdvanced ) return new int[] { 313, 305, 306, 426, 334 };
+		if ( tool is SWPlaceButton ) return new int[] { 427, 428 };
+		if ( tool is SWPlaceDualInput ) return new int[] { 313, 305, 306, 426, 334 };
+		if ( tool is SWPlaceDynamicButton ) return new int[] { 427, 428 };
+		if ( tool is SWPlaceLever ) return new int[] { 424, 425 };
+		if ( tool is SWPlaceInput ) return new int[] { 313, 305, 306, 426, 334 };
+		if ( tool is SWPlaceTextentry ) return new int[] { 312, 305, 426 };
+		if ( tool is SWPlaceCam ) return new int[] { 304, 300, 429, 334, 335 };
+		if ( tool is SWPlaceColorer ) return new int[] { 300, 304, 302, 328, 430, 334 };
+		if ( tool is SWPlaceHudindicator ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 431, 432, 328, 329, 421, 423 };
+		if ( tool is SWPlaceIndicator ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 431, 432, 328, 329, 421, 423 };
+		if ( tool is SWPlaceLamp ) return new int[] { 416, 417, 418, 419, 420 };
+		if ( tool is SWPlaceLight ) return new int[] { 421, 418, 422, 423, 420, 416 };
+		if ( tool is SWPlacePainter ) return new int[] { 304, 300, 302, 328, 430, 334 };
+		if ( tool is SWPlacePixel ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 431, 432, 328, 329 };
+		if ( tool is SWPlaceTrail ) return new int[] { 300, 304, 334, 433 };
+		if ( tool is SWPlaceBalloondeployer ) return new int[] { 434, 335 };
+		if ( tool is SWPlaceClutch ) return new int[] { 304, 300, 334, 335 };
+		if ( tool is SWPlaceDetonator ) return new int[] { 307, 428, 427 };
+		if ( tool is SWPlaceExplosive ) return new int[] { 435, 434 };
+		if ( tool is SWPlaceSimpleExplosive ) return new int[] { 435, 434 };
+		if ( tool is SWPlaceHoverball ) return new int[] { 411, 412 };
+		if ( tool is SWPlaceHydraulic ) return new int[] { 309, 304, 334, 335 };
+		if ( tool is SWPlaceMotor ) return new int[] { 304, 42, 48, 334, 335 };
+		if ( tool is SWPlaceThruster ) return new int[] { 336, 413, 414, 415 };
+		if ( tool is SWPlaceTurret ) return new int[] { 400, 401, 402, 403, 404, 405, 406 };
+		if ( tool is SWPlaceVthruster ) return new int[] { 336, 413, 414, 415 };
+		if ( tool is SWPlaceWheel ) return new int[] { 407, 408, 409, 410 };
+		if ( tool is SWPlaceRanger ) return new int[] { 300, 304, 302, 328, 430, 433, 334 };
+		if ( tool is SWPlaceTargetFinder ) return new int[] { 310, 430, 334 };
+		return null;
+	}
+
+	public static bool Dedicated( int id ) => id == 400 || id == 407 || id == 411 || id == 416 || id == 421 || id == 424;
+	public static int Select( int id, int preset )
+	{
+		if ( preset == 0 ) return 0;
+		if ( id == 0 ) return preset;
+		if ( preset == 400 ) return id >= 400 && id <= 406 ? id : preset;
+		if ( preset == 407 ) return id >= 407 && id <= 410 ? id : preset;
+		if ( preset == 411 || preset == 424 ) return id == preset+1 ? id : preset;
+		if ( preset == 416 || preset == 421 ) return id >= 416 && id <= 423 ? id : preset;
+		if ( id == 427 || id == 428 ) return id;
+		if ( (preset < 100 || preset >= 300) && id >= 413 && id < 400+stockNames.Length ) return id;
+		return Resolve( id, preset >= 100 && preset < 250, preset >= 250 && preset < 300 );
+	}
+	static bool LocalSegment( int id ) => (id == 431 || id == 432) && !FileSystem.Mounted.FileExists(stockPaths[id-400]+"_c");
+	static float ModelScale( int id ) => Fitting(id) ? 2f : id == 432 && LocalSegment(id) ? 0.5f : 1f;
+	public static Model Stock( int id )
+	{
+		// These two optional models are supplied by Wiremod Port. Standalone games
+		// use the S&Wire seven-segment mesh in two different sizes.
+		if ( LocalSegment(id) ) return Model.Load("swire/gates/segment.vmdl");
+		var model = Model.Load( stockPaths[id-400] );
+		if ( model != null && !model.IsError ) return model;
+		return Model.Load( id == 431 || id == 432 ? "swire/gates/segment.vmdl" : "models/dev/box.vmdl" );
+	}
 	public static string Name( int id )
 	{
+		if ( id >= 400 && id < 400 + stockNames.Length ) return stockNames[id-400];
 		if ( id >= 300 && id < 300 + equipment.Length ) return equipment[id-300];
 		if ( id >= 1 && id <= 24 ) return (id > 16 ? "Nano " : id > 8 ? "Mini " : "") + packages[(id-1)%8];
 		if ( id >= 25 && id <= 54 ) return boards[id-25];
@@ -38,8 +131,26 @@ public sealed class SWModel
 	float _travel;
 	Vector3 _size;
 	static bool Separate( int id ) => id >= 100 && id <= 232;
-	static Model Body( int id ) => Model.Load( id >= 300 ? equipmentPaths[id-300] + ".vmdl" : "wiremodels/wire_"+id+".vmdl" );
+	static Model Body( int id ) => id >= 400 ? Stock(id) : Model.Load( id >= 300 ? equipmentPaths[id-300] + ".vmdl" : "wiremodels/wire_"+id+".vmdl" );
 	public ModelRenderer Case { get; private set; }
+	public Vector3 Dimensions => _size;
+	public bool Box { get; private set; }
+	public bool RawPivot => _id >= 400 && _id <= 410;
+	public Vector3 Center => RawPivot ? (Box ? Vector3.Zero : Case.Model.Bounds.Center) : Vector3.Up * (_size.z * 0.5f);
+	Vector3 _scale = Vector3.One;
+
+	// Resolve a mounted mesh only. This never instantiates a user-supplied prefab.
+	public static Model Custom( string value )
+	{
+		if ( string.IsNullOrWhiteSpace(value) || value.Length > 200 ) return null;
+		string path = ModelPath(value);
+		if ( path == "box" ) return Model.Load("models/dev/box.vmdl");
+		if ( !path.EndsWith(".vmdl") || path.StartsWith("/") || path.Contains("..") || path.Contains(":") || path.Contains("\\") ) return null;
+		if ( !FileSystem.Mounted.FileExists(path+"_c") && !FileSystem.Mounted.FileExists(path) ) return null;
+		var model = Model.Load(path);
+		if ( model == null || model.IsError || !(model.Bounds.Size.Length > 0 && model.Bounds.Size.Length <= 1024) ) return null;
+		return model;
+	}
 	static bool Fitting( int id ) => id == 332 || id == 333;
 	static Model Cap( int id ) => Model.Load("wiremodels/cap_"+id+".vmdl");
 	static float Yaw( int id )
@@ -51,8 +162,8 @@ public sealed class SWModel
 	}
 	public static Vector3 Size( int id )
 	{
-		var size = Body(id).Bounds.Size;
-		if ( Fitting(id) ) return new Vector3( size.z, size.y, size.x ) * 2f;
+		var size = Body(id).Bounds.Size * ModelScale(id);
+		if ( Fitting(id) ) return new Vector3( size.z, size.y, size.x );
 		if ( Separate(id) ) size.z = MathF.Max(size.z,Cap(id).Bounds.Maxs.z);
 		// AMD Test is a single plane. Give it a selectable collision surface.
 		size.z = MathF.Max(size.z,0.05f);
@@ -69,22 +180,34 @@ public sealed class SWModel
 		obj.LocalScale = Vector3.One;
 		return obj;
 	}
-	public void Create( GameObject parent, int id )
+	public void Create( GameObject parent, int id, string custom = "" )
 	{
 		_id = id;
 		_size = Size(id);
 		Root = Part(parent,"Wire housing");
 		var body = Part(Root,"Case").AddComponent<ModelRenderer>();
 		Case = body;
+		var replacement = Custom(custom);
+		if ( replacement != null )
+		{
+			body.Model = replacement;
+			var bounds = replacement.Bounds;
+			Box = ModelPath(custom) == "box";
+			if ( Box ) _scale = _size / bounds.Size;
+			else _size = bounds.Size;
+			body.LocalScale = _scale;
+			body.LocalPosition = Center - bounds.Center * _scale;
+			if ( id >= 100 && id < 300 ) { _id = 427; _moving = body; }
+			return;
+		}
 		body.Model = Body(id);
 		body.GameObject.LocalRotation = Rotation.FromYaw(Yaw(id));
 		if ( id >= 300 )
 		{
-			if ( Fitting(id) )
-			{
-				body.GameObject.LocalRotation = Rotation.FromPitch(-90);
-				body.GameObject.LocalScale = Vector3.One * 2f;
-			}
+			if ( id == 427 || id == 428 ) _moving = body;
+			if ( Fitting(id) ) body.GameObject.LocalRotation = Rotation.FromPitch(-90);
+			body.GameObject.LocalScale = Vector3.One * ModelScale(id);
+			if ( id >= 400 && id <= 410 ) return;
 			body.GameObject.LocalPosition = Vector3.Up * (_size.z * 0.5f)
 				- body.GameObject.LocalRotation * body.Model.Bounds.Center * body.GameObject.LocalScale.x;
 		}
@@ -136,8 +259,10 @@ public sealed class SWModel
 		else if ( _id == 232 ) actuator.LocalRotation = Rotation.FromYaw(90f*_travel);
 		else if ( _id >= 250 )
 		{
-			actuator.LocalScale = new Vector3(1,1,1-0.25f*_travel);
-			height *= actuator.LocalScale.z;
+			float factor = 1f-0.25f*_travel;
+			actuator.LocalScale = new Vector3(_scale.x,_scale.y,_scale.z*factor);
+			height *= factor;
+			if ( _id >= 400 ) actuator.LocalPosition = Vector3.Up*(height*0.5f) - _moving.Model.Bounds.Center * actuator.LocalScale;
 		}
 		else
 		{
@@ -152,5 +277,5 @@ public sealed class SWModel
 			label.GameObject.LocalScale = Vector3.One * (_size.y*0.05f);
 		}
 	}
-	public void Destroy() { if ( Root.IsValid() ) Root.Destroy(); }
+	public void Destroy() { if ( Root.IsValid() ) { Root.Enabled = false; Root.Destroy(); } }
 }

@@ -53,11 +53,13 @@ public class SWConnector : SWMemory
 		var socket = Peer.GetComponent<Rigidbody>();
 		body.Velocity = socket.IsValid() ? socket.Velocity : Vector3.Zero;
 		body.AngularVelocity = socket.IsValid() ? socket.AngularVelocity : Vector3.Zero;
-		if ( Peer is SWSocketDevice jack && jack.BreakForce > 0f && socket.IsValid() )
+		float limit = Peer is SWSocketDevice jack && jack.BreakForce > 0f ? jack.BreakForce :
+			Peer is SWDataSocket data && data.WeldOnPlug ? MathF.Max(0,data.WeldStrength) : -1f;
+		if ( limit >= 0f && socket.IsValid() )
 		{
 			_joint = GameObject.AddComponent<FixedJoint>();
-			_joint.Body = jack.GameObject;
-			_joint.BreakForce = SWMath.Limit( jack.BreakForce, 1f, 1000000f );
+			_joint.Body = socket.GameObject;
+			_joint.BreakForce = SWMath.Limit( limit, 0f, 1000000f );
 			_joint.EnableCollision = false;
 			_latched = true;
 		}
@@ -75,7 +77,7 @@ public class SWConnector : SWMemory
 	{
 		if ( !other.IsValid() || !other.Active || other == this || Mode != other.Mode || Channel != other.Channel ) return false;
 		if ( Eject > 0f || other.Eject > 0f || !SharesOwner( other.GameObject ) ) return false;
-		if ( Mode == 1 ) return true;
+		if ( Mode == 1 ) return Channel != 0;
 		return Plug != other.Plug && Released != other && other.Released != this && InRange( other );
 	}
 
@@ -95,7 +97,7 @@ public class SWConnector : SWMemory
 		float nearest = float.MaxValue;
 		foreach ( var candidate in Scene.GetAllComponents<SWConnector>() )
 		{
-			if ( candidate.Peer.IsValid() || !Matches( candidate ) ) continue;
+			if ( Mode != 1 && candidate.Peer.IsValid() || !Matches( candidate ) ) continue;
 			var plug = Plug ? this : candidate;
 			var socket = Plug ? candidate : this;
 			float distance = Mode == 1 ? (WorldPosition - candidate.WorldPosition).Length : (plug.WorldPosition - socket.Seat).Length;
@@ -106,7 +108,7 @@ public class SWConnector : SWMemory
 		}
 		if ( Peer.IsValid() )
 		{
-			Peer.Peer = this;
+			if ( Mode != 1 || !Peer.Peer.IsValid() ) Peer.Peer = this;
 			if ( Plug ) SeatPlug();
 			else if ( Mode != 1 ) Peer.SeatPlug();
 		}
@@ -138,9 +140,10 @@ public class SWConnector : SWMemory
 		if ( _scan <= 0f )
 		{
 			_scan = 0.1f;
+			if ( Mode == 1 ) Peer = null;
 			if ( !Peer.IsValid() && Eject <= 0f ) Search();
 		}
-		bool paired = Peer.IsValid() && Peer.Active && Peer.Peer == this && Eject <= 0f;
+		bool paired = Peer.IsValid() && Peer.Active && (Mode == 1 || Peer.Peer == this) && Eject <= 0f;
 		if ( paired || _linked )
 			for ( int i = 0; i < Count; i++ ) Send( Lines[i], paired ? Peer.Input[i] : 0f );
 		_linked = paired;
@@ -228,6 +231,8 @@ public sealed class SWDataPlug : SWConnector
 public sealed class SWDataSocket : SWConnector
 {
 	public override string DeviceName => "Data Socket";
+	[Property, ClientEditable] public bool WeldOnPlug { get; set; }
+	[Property, ClientEditable] public float WeldStrength { get; set; }
 
 	public override int Mode => 2;
 }
