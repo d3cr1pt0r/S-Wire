@@ -22,9 +22,17 @@ def read_api(game):
 if ( !Game.IsPlaying )
 {
     string rows = "";
-    foreach ( var f in SW2Api.Library().Entries.Values )
+    var api = SW2Api.Library();
+    var help = new SW2Help();
+    help.Load();
+    foreach ( var handler in api.Events.Values )
     {
-        rows += f.Group+"|"+f.Name+"|"+f.Args+"|"+f.Result+"|"+f.Cost+";";
+        rows += "Events|"+handler.Name+"|"+handler.Parameters+"|-|0|"+handler.Description+";";
+        if ( rows.Length>900 ) { Log.Info("MARKER "+rows); rows=""; }
+    }
+    foreach ( var f in api.Entries.Values )
+    {
+        rows += f.Group+"|"+f.DisplayName+"|"+f.Args+"|"+f.Result+"|"+f.Cost+"|"+help.Describe(f)+";";
         if ( rows.Length>900 ) { Log.Info("MARKER "+rows); rows=""; }
     }
     Log.Info("MARKER "+rows+"END");
@@ -55,13 +63,19 @@ def generate(rows):
     exact = {}
     groups = defaultdict(list)
     names = set()
-    for group, name, args, result, cost in rows:
+    events = []
+    for group, name, args, result, cost, note in rows:
+        if not note:
+            raise ValueError(f"Missing help for {name}({args})")
+        if group == "Events":
+            events.append((f"void {name}({args})", note))
+            continue
         key = (name.lower(), args)
         if key in exact:
             raise ValueError(f"Duplicate overload {key}")
         exact[key] = name + "(" + ", ".join(TYPES[k] for k in args) + ")"
         names.add(name.lower())
-        groups[group].append((exact[key], TYPES[result], cost))
+        groups[group].append((exact[key], TYPES[result], cost, note))
     help_keys = (ROOT / "Tools/wiremod_e2_help.txt").read_text().splitlines()
     comparison = []
     for line in help_keys:
@@ -82,8 +96,10 @@ def generate(rows):
         writer.writerows(comparison)
     lines = [
         "# Expression 2 API reference", "",
-        f"The [chip language](Expression2.md) exposes {len(names)} names with {len(rows)} registered signatures. "
-        "Names are case insensitive. A receiver can be written as the first argument, "
+        f"The [chip language](Expression2.md) exposes {len(names)} names with {len(exact)} registered signatures "
+        f"and {len(events)} host events. "
+        "Call names are case insensitive. Use the exact spelling for static qualifiers such as `Math` "
+        "and `MathF`, and for event names. A receiver can be written as the first argument, "
         "so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base API charge "
         "in addition to executing the call instruction. Some operations also charge by work done.", "",
         "## Wiremod comparison", "",
@@ -98,15 +114,21 @@ def generate(rows):
         "The in-game API list includes additional C# spellings and overloads.", "",
         "Regenerate this page and the CSV with Play stopped using "
         '`python3 Tools/e2_reference.py --editor "/path/to/sbox"`.', "",
-        " · ".join(f"[{group}](#{group.lower()})" for group in sorted(groups)), "",
+        "[Events](#events) · " + " · ".join(f"[{group}](#{group.lower()})" for group in sorted(groups)), "",
+        "## Events", "",
+        "Declare these at file scope. The host calls them. You can omit all parameters by using empty parentheses.", "",
+        "| Declaration | When it runs |", "| --- | --- |",
     ]
+    for declaration, note in events:
+        lines.append(f"| `{declaration}` | {note} |")
+    lines.append("")
     for group in sorted(groups):
-        lines.extend([f"## {group}", "", "| Call | Returns | Cost |", "| --- | --- | ---: |"])
-        for call, kind, cost in sorted(groups[group], key=lambda row: row[0].lower()):
-            lines.append(f"| `{call}` | {kind} | {cost} |")
+        lines.extend([f"## {group}", "", "| Call | Returns | Cost | Description |", "| --- | --- | ---: | --- |"])
+        for call, kind, cost, note in sorted(groups[group], key=lambda row: row[0].lower()):
+            lines.append(f"| `{call}` | {kind} | {cost} | {note} |")
         lines.append("")
     (ROOT / "Docs/Expression2-API.md").write_text("\n".join(lines), encoding="utf-8")
-    print(f"{len(rows)} signatures, {len(names)} names, {len(comparison)} upstream keys", counts)
+    print(f"{len(events)} events, {len(exact)} signatures, {len(names)} names, {len(comparison)} upstream keys", counts)
 
 
 if __name__ == "__main__":

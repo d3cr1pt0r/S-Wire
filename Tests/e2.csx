@@ -154,6 +154,143 @@ void CheckExpression2( SWChecks t )
 	CheckExpression2API(t);
 }
 
+void CheckExpression2Help( SWChecks t )
+{
+	var api = SW2Api.Library();
+	var reference = new SW2Reference();
+	reference.Build(api);
+	// Exercise the exact spelling shown in help, including static qualifiers.
+	string fields = "int[] argi=new int[1]; float[] argf=new float[1]; ";
+	foreach ( var tag in "n v 2 4 s a q c h e w m r t o".Split(' ') )
+		fields += SW2Api.TypeName(tag)+" arg"+tag+"; ";
+	var covered = new HashSet<string>();
+	foreach ( var topic in reference.Topics )
+	{
+		for ( int i=0; i<topic.Calls.Count; i++ )
+		{
+			var sig = topic.Calls[i];
+			string key = sig.Name.ToLower()+":"+sig.Args;
+			string call = sig.DisplayName+"(";
+			for ( int j=0; j<sig.Args.Length; j++ )
+				call += (j==0 ? "" : ",")+"arg"+sig.Args.Substring(j,1);
+			var sample = new SW2Compiler();
+			t.Check(sample.Compile(fields+"void OnTick(){ "+call+"); }") && sample.Code.Any(x=>x.Native==sig),
+				"E2 help call resolves "+key+" "+sample.Error);
+			t.Check(covered.Add(key) && api.Entries[key]==sig && topic.Notes[i].Length>10 &&
+				topic.Search.Contains(sig.Label().ToLower()),"E2 signature and description "+key);
+		}
+	}
+	t.Check(covered.Count==api.Entries.Count,"E2 full reference coverage");
+	t.Check(reference.Groups["Events"].Count==23 && api.Events.Count==23,"E2 event inventory");
+	foreach ( var handler in api.Events.Values )
+	{
+		var compiler = new SW2Compiler();
+		t.Check(handler.Description.Length>10 && compiler.Compile(handler.Declaration+" {}") &&
+			compiler.Methods[handler.Name].Args==handler.Args,"E2 event declaration "+handler.Name);
+		t.Check(new SW2Compiler().Compile("void "+handler.Name+"() {}"),"E2 event shorthand "+handler.Name);
+	}
+	t.Check(!new SW2Compiler().Compile("void OnFake() {}") &&
+		!new SW2Compiler().Compile("void OnTick(float a) {}") &&
+		!new SW2Compiler().Compile("void OnTick(){OnTick();}"),"E2 callbacks are typed declarations only");
+
+	var program = new SW2Compiler();
+	program.Compile("void OnTick() {}");
+	foreach ( var sample in new string[] {
+		"void OnTick(){ // pri", "void OnTick(){ /* pri", "void OnTick(){print(\"pri",
+		"void OnTick(){ float x=1.5", "void OnTick(){ float x=1.", "void OnTick(){ Vector3 v; v.writeCe", "void OnTick(){ OnSta"
+	} )
+	{
+		var completion = new SW2Completion();
+		completion.Collect(reference,program,sample,sample.Length,false);
+		t.Check(completion.Choices.Count==0,"E2 suppress invalid suggestions "+sample);
+	}
+	var first = new SW2Completion();
+	string start = "void OnTick(){ Vector3 v; v.l";
+	first.Collect(reference,program,start,start.Length,false);
+	var next = new SW2Completion();
+	next.Collect(reference,program,start+"en",start.Length+2,false,first);
+	t.Check(next.Choices.Count==2 && next.Choices[0].Detail=="length() → float",
+		"E2 continued typing retains receiver context and hides implicit argument");
+	t.Check(reference.Groups["Math"].Any(x=>x.Search.Contains("mathf.sin") && x.Name=="Math.Sin") &&
+		new SW2Compiler().Compile("void OnTick(){print(Math.Sin(1)+MathF.Sin(1));}"),"E2 static qualifier spelling and aliases");
+
+	foreach ( var pair in new string[] {
+		"void OnTick(){ pri|print(", "void OnTick(){MathF.Si|Sin(",
+		"void OnTick(){ var v=vec(1); v.len|length()", "void OnTick(){ owner().aimP|aimPos()",
+		"void OnInput(string port){ print(po|port", "void OnTick(){ var speed=1; print(spe|speed",
+		"[Input] Wirelink Screen; void OnTick(){ Screen.writeP|writePixels(",
+		"float Twice(float x){return x*2;} void OnTick(){ Twi|Twice(",
+		"void OnTick(){ int[] data=new int[4]; data.ran|randomize(",
+		"void OnTick(){ var hit=Ranger(3); hit.|hitNormal()"
+	} )
+	{
+		var parts = pair.Split('|');
+		var completion = new SW2Completion();
+		completion.Collect(reference,program,parts[0],parts[0].Length,false);
+		t.Check(completion.Choices.Count(x=>x.Insert==parts[1])==1,"E2 automatic completion "+pair);
+	}
+}
+
+void CheckExpression2Browser( SWChecks t, SW2Editor ui, Sandbox.UI.Panel panel )
+{
+	var query = panel.Descendants.OfType<SW2Entry>().First(x=>x.HasClass("api-search"));
+	var events = panel.Descendants.OfType<SW2Action>().First(x=>x.HasClass("category") && x.Text.Contains("Events"));
+	events.Activate();
+	var tick = panel.Descendants.OfType<SW2Action>().First(x=>x.HasClass("leaf") && x.Text.Contains("OnTick"));
+	tick.Activate();
+	t.Check(panel.Descendants.OfType<Sandbox.UI.Label>().Any(x=>x.HasClass("explain") && x.Text.Contains("fixed step")) &&
+		ui.Code.Text==SW2Chip.Example,"E2 open event help without changing the draft");
+	events.Activate();
+	t.Check(!events.HasClass("open"),"E2 collapse event group");
+	query.Text = "packed RGB frame";
+	ui.Tick(0.01f);
+	var pixels = panel.Descendants.OfType<SW2Action>().First(x=>x.HasClass("signature") && x.Text.Contains("writePixels"));
+	ui.NewTab("Help","[Input] Wirelink Screen; void OnTick(){ Screen.");
+	ui.Code.CaretPosition = ui.Code.Text.Length;
+	pixels.Activate();
+	t.Check(ui.Code.Text.EndsWith("Screen.writePixels("),"E2 search descriptions and insert a member");
+	ui.Code.Text = "";
+	ui.Tick(0.3f);
+	query.Text = "oninput";
+	ui.Tick(0.01f);
+	panel.Descendants.OfType<SW2Action>().First(x=>x.HasClass("signature") && x.Text.StartsWith("void OnInput")).Activate();
+	t.Check(ui.Code.Text.StartsWith("void OnInput(string name)") && ui.Validate(),"E2 insert named callback");
+	query.Text = "";
+	ui.Tick(0.01f);
+	ui.Code.Text = "void onsta";
+	ui.Code.CaretPosition = ui.Code.Text.Length;
+	ui.Complete();
+	ui.Shortcut(ui.Code,"enter",false);
+	t.Check(ui.Code.Text.StartsWith("void OnStart()") && ui.Code.CaretPosition==ui.Code.Text.Length-2 && ui.Validate(),
+		"E2 handler completion fixes case and places caret in body");
+	ui.Code.Text = "void OnTick(){ prinXYZ(1); }";
+	ui.Code.CaretPosition = ui.Code.Text.IndexOf("XYZ");
+	ui.Complete();
+	ui.Shortcut(ui.Code,"tab",false);
+	t.Check(ui.Code.Text=="void OnTick(){ print(1); }","E2 replace whole identifier and keep parentheses");
+	ui.Code.Text = "void OnTick(){ Vector3 value; value.len";
+	ui.Code.CaretPosition = ui.Code.Text.Length;
+	ui.Complete();
+	ui.Shortcut(ui.Code,"down",false);
+	ui.Shortcut(ui.Code,"enter",false);
+	t.Check(ui.Code.Text.EndsWith("value.length2()"),"E2 keyboard selection and implicit receiver");
+	ui.Code.Text = "void OnTick(){ pri";
+	ui.Code.CaretPosition = ui.Code.Text.Length;
+	ui.Complete();
+	ui.Escape();
+	t.Check(ui.Visible && ui.Code.Text.EndsWith("pri"),"E2 Escape cancels completion first");
+	ui.Complete();
+	ui.NewTab("No popup","void OnTick(){}");
+	ui.Shortcut(ui.Code,"tab",false);
+	t.Check(ui.Code.Text.StartsWith("    "),"E2 tab change cancels completion and restores indentation");
+	// Discard each dirty test tab using the confirmation workflow.
+	for ( int i=0; i<2; i++ )
+	{
+		ui.Drop(ui.Active);
+		ui.Drop(ui.Active);
+	}
+}
+
 void CheckExpression2Editor( SWChecks t, Scene scene, SW2Chip chip )
 {
 	var ui = new SW2Editor();
@@ -162,7 +299,10 @@ void CheckExpression2Editor( SWChecks t, Scene scene, SW2Chip chip )
 	t.Check(ui.Visible && ui.Code.Multiline && ui.Code.AcceptsFocus,"E2 editable panel");
 	var window = scene.GetAllComponents<ScreenPanel>().FirstOrDefault(x=>x.GameObject.Name=="Expression 2 editor");
 	t.Check(SWHasStyle(window,"swire/e2/editor"),"E2 editor stylesheet loaded");
+	t.Check(window.ZIndex>100,"E2 above Sandbox HUD layer");
 	var panel = window.GetPanel();
+	CheckExpression2Help(t);
+	CheckExpression2Browser(t,ui,panel);
 	ui.Shortcut(ui.Code,"f",true);
 	var search = panel.Descendants.First(x=>x.HasClass("search"));
 	t.Check(!search.HasClass("hidden"),"E2 opens search");

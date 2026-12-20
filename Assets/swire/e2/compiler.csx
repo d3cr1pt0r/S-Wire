@@ -11,6 +11,51 @@ public sealed class SW2Compiler
 	public int ErrorLine;
 	public string Schema = "";
 	public SW2Api Api;
+
+	// An editor probe only parses the text before the word being completed.
+	// An invalid token marks the caret. If the scanner consumes it as part of
+	// a comment or literal there should be no suggestions. Close unfinished
+	// blocks for the declaration pass, then inspect the current method only.
+	public List<SW2Symbol> Scope;
+	public string Receiver = "";
+	public bool InBody;
+	public bool InspectPrefix( string prefix )
+	{
+		Api = SW2Api.Library();
+		Scan(prefix+"@");
+		if ( Error!="" || Tokens.Count==0 || Tokens[Tokens.Count-1].Text!="@" ) return false;
+		Tokens.RemoveAt(Tokens.Count-1);
+		int depth = 0;
+		foreach ( var token in Tokens )
+		{
+			if ( token.Text=="{" ) depth++;
+			if ( token.Text=="}" ) depth--;
+		}
+		InBody = depth>0;
+		if ( depth>24 ) return false;
+		for ( int i=0; i<depth; i++ )
+		{
+			var close = new SW2Token();
+			close.Text = "}";
+			close.Start = prefix.Length;
+			Tokens.Add(close);
+		}
+		while ( Word!="" && Error=="" ) Declaration();
+		Scope = new List<SW2Symbol>();
+		if ( InBody && Error=="" )
+		{
+			SW2Function current = null;
+			foreach ( var method in Methods.Values ) current = method;
+			if ( current!=null )
+			{
+				// Stop at the caret before Block pops the current scope.
+				Tokens[Tokens.Count-depth].Text = "@";
+				Body(current);
+			}
+		}
+		if ( depth>0 ) Tokens.RemoveRange(Tokens.Count-depth,depth);
+		return true;
+	}
 	public Sandbox.Script Executable;
 
 	// Host only. Check binding before retiring the previous working chip.
@@ -75,6 +120,7 @@ public sealed class SW2Compiler
 	void Fail( string reason )
 	{
 		if ( Error != "" ) return;
+		if ( Scope!=null ) Scope.AddRange(_locals);
 		Offset = _pos < Tokens.Count ? Tokens[_pos].Start : Offset;
 		ErrorLine = Line;
 		Error = "Line " + Line + "  " + reason;
@@ -431,6 +477,7 @@ public sealed class SW2Compiler
 		{
 			if ( Take( "." ) )
 			{
+				if ( Scope!=null && Word=="@" ) Receiver = k;
 				string member = Name();
 				k = Call( member, k, Word != "(" );
 				continue;
@@ -655,19 +702,9 @@ public sealed class SW2Compiler
 		_locals.Clear();
 		if ( f.Name.StartsWith( "On" ) )
 		{
-			string args = "";
-			switch ( f.Name )
-			{
-				case "OnEgpQueue": case "OnStart": case "OnTick": case "OnInterval": case "OnStop": break;
-				case "OnDataSignal": case "OnInput": case "OnTimer": case "OnKey": args = "s"; break;
-				case "OnPlayerDamage": case "OnLand": args = "en"; break;
-				case "OnJump": case "OnSpawn": case "OnDeath": case "OnRemote": case "OnTouch": args = "e"; break;
-				case "OnFile": case "OnFileList": case "OnSignal": args = "sn"; break;
-				case "OnUse": case "OnPlayerConnect": case "OnPlayerDisconnect": args = "e"; break;
-				case "OnDamage": args = "n"; break;
-				default: Fail( "Unknown event " + f.Name ); break;
-			}
-			if ( f.Kind != "-" || (f.Args != args && f.Args != "") ) Fail( "Invalid event signature " + f.Name );
+			if ( !Api.Events.ContainsKey(f.Name) ) Fail( "Unknown event " + f.Name );
+			else if ( f.Kind != "-" || (f.Args != "" && f.Args != Api.Events[f.Name].Args) )
+				Fail( "Invalid event signature " + f.Name );
 		}
 		for ( int i = 0; i < f.Names.Count; i++ ) Local( f.Names[i], f.Args.Substring( i, 1 ) );
 		f.Entry = Code.Count;

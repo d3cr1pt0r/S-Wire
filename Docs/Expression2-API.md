@@ -1,6 +1,6 @@
 # Expression 2 API reference
 
-The [chip language](Expression2.md) exposes 925 names with 1690 registered signatures. Names are case insensitive. A receiver can be written as the first argument, so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base API charge in addition to executing the call instruction. Some operations also charge by work done.
+The [chip language](Expression2.md) exposes 925 names with 1690 registered signatures and 23 host events. Call names are case insensitive. Use the exact spelling for static qualifiers such as `Math` and `MathF`, and for event names. A receiver can be written as the first argument, so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base API charge in addition to executing the call instruction. Some operations also charge by work done.
 
 ## Wiremod comparison
 
@@ -10,1809 +10,1839 @@ Matching ignores case and treats the receiver as the first argument. It maps the
 
 Regenerate this page and the CSV with Play stopped using `python3 Tools/e2_reference.py --editor "/path/to/sbox"`.
 
-[Algebra](#algebra) · [Bits](#bits) · [Buffers](#buffers) · [Collections](#collections) · [Core](#core) · [DataSignal](#datasignal) · [Entity](#entity) · [Find](#find) · [Graphics](#graphics) · [Math](#math) · [NPC](#npc) · [Physics](#physics) · [Player](#player) · [Server](#server) · [Signal](#signal) · [Sound](#sound) · [Spawn](#spawn) · [Storage](#storage) · [Text](#text) · [Time](#time) · [Trace](#trace) · [Vector](#vector) · [Wire](#wire)
+[Events](#events) · [Algebra](#algebra) · [Bits](#bits) · [Buffers](#buffers) · [Collections](#collections) · [Core](#core) · [DataSignal](#datasignal) · [Entity](#entity) · [Find](#find) · [Graphics](#graphics) · [Math](#math) · [NPC](#npc) · [Physics](#physics) · [Player](#player) · [Server](#server) · [Signal](#signal) · [Sound](#sound) · [Spawn](#spawn) · [Storage](#storage) · [Text](#text) · [Time](#time) · [Trace](#trace) · [Vector](#vector) · [Wire](#wire)
+
+## Events
+
+Declare these at file scope. The host calls them. You can omit all parameters by using empty parentheses.
+
+| Declaration | When it runs |
+| --- | --- |
+| `void OnStart()` | Runs once on the first running step after placement, upload or restart. Initialize state and timers here. |
+| `void OnTick()` | Runs at the end of each running fixed step. Call RunOnTick(0) to disable it. |
+| `void OnInput(string name)` | Runs for each changed input. The name identifies the port. Use Rising(name) or Falling(name) to detect edges. |
+| `void OnInterval()` | Runs repeatedly after Interval(milliseconds) sets a positive delay. |
+| `void OnTimer(string name)` | Runs when a named timer expires. The name identifies which timer fired. |
+| `void OnStop()` | Runs before a healthy program is replaced, restarted or disabled. Release program state here. |
+| `void OnUse(Entity player)` | Runs when a nearby player uses the chip and the host confirms their aim. |
+| `void OnTouch(Entity other)` | Runs when a collider enters the chip trigger, up to eight entries per step. |
+| `void OnKey(string action)` | Runs when the chip creator presses a supported input action. |
+| `void OnDamage(float amount)` | Reports health lost by the supporting prop since the previous sample. |
+| `void OnPlayerConnect(Entity player)` | Reports a new player in the half-second connection sample. |
+| `void OnPlayerDisconnect(Entity player)` | Reports a player who left. Their entity may already be invalid. |
+| `void OnSpawn(Entity player)` | Runs when a player spawns. |
+| `void OnDeath(Entity player)` | Runs when a player dies. Use lastDeathAttacker() and lastDeathInflictor() for details. |
+| `void OnPlayerDamage(Entity player, float amount)` | Reports a player and the damage they took. |
+| `void OnJump(Entity player)` | Runs when a player jumps. |
+| `void OnLand(Entity player, float distance)` | Reports the landing player and fall distance. |
+| `void OnSignal(string name, float value)` | Receives a named number from a chip with the same owner. |
+| `void OnDataSignal(string name)` | Receives a typed message. Check dsGetType() and read it with the matching getter, such as dsGetVector(). |
+| `void OnRemote(Entity sender)` | Receives a remote event from another chip. Read its table with dsGetTable(). |
+| `void OnFile(string name, float status)` | Reports a load, write or append. Status is 1 on success, -1 if missing or -2 if full. Use fileRead() after a load. |
+| `void OnFileList(string prefix, float status)` | Reports a completed file listing. Use fileReadList() for names matching the prefix. |
+| `void OnEgpQueue()` | Runs after a subscribed Graphics Screen publishes changes. Subscribe with Display.egpRunOnQueue(1). |
 
 ## Algebra
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `acos(Complex)` | Complex | 6 |
-| `adj(Matrix)` | Matrix | 1 |
-| `arg(Complex)` | float | 1 |
-| `asin(Complex)` | Complex | 6 |
-| `atan(Complex)` | Complex | 6 |
-| `column(Matrix, float)` | Vector3 | 1 |
-| `comp()` | Complex | 1 |
-| `comp(float)` | Complex | 1 |
-| `comp(float, float)` | Complex | 1 |
-| `Complex()` | Complex | 1 |
-| `Complex(float)` | Complex | 1 |
-| `Complex(float, float)` | Complex | 1 |
-| `conj(Complex)` | Complex | 1 |
-| `conj(Quaternion)` | Quaternion | 1 |
-| `cos(Complex)` | Complex | 6 |
-| `cosh(Complex)` | Complex | 6 |
-| `cot(Complex)` | Complex | 6 |
-| `coth(Complex)` | Complex | 6 |
-| `csc(Complex)` | Complex | 6 |
-| `csch(Complex)` | Complex | 6 |
-| `csqrt(Complex)` | Complex | 1 |
-| `csqrt(float)` | Complex | 1 |
-| `det(Matrix)` | float | 1 |
-| `diagonal(Matrix)` | Vector3 | 1 |
-| `element(Matrix, float, float)` | float | 1 |
-| `exp(Complex)` | Complex | 1 |
-| `exp(Quaternion)` | Quaternion | 6 |
-| `forward(Quaternion)` | Vector3 | 1 |
-| `i()` | Complex | 1 |
-| `i(float)` | Complex | 1 |
-| `i(Quaternion)` | float | 1 |
-| `identity()` | Matrix | 1 |
-| `imag(Complex)` | float | 1 |
-| `inv(Quaternion)` | Quaternion | 1 |
-| `inverseA(Matrix)` | Matrix | 1 |
-| `j(Quaternion)` | float | 1 |
-| `k(Quaternion)` | float | 1 |
-| `log(Complex)` | Complex | 1 |
-| `log(Quaternion)` | Quaternion | 6 |
-| `log10(Complex)` | Complex | 6 |
-| `log2(Complex)` | Complex | 6 |
-| `matrix()` | Matrix | 1 |
-| `matrix(Angles)` | Matrix | 1 |
-| `matrix(float, float, float, float, float, float, float, float, float)` | Matrix | 1 |
-| `matrix(Quaternion)` | Matrix | 1 |
-| `matrix(Vector3, Vector3, Vector3)` | Matrix | 1 |
-| `nlerp(Quaternion, Quaternion, float)` | Quaternion | 1 |
-| `outerProduct(Vector3, Vector3)` | Matrix | 1 |
-| `qi()` | Quaternion | 1 |
-| `qi(float)` | Quaternion | 1 |
-| `qj()` | Quaternion | 1 |
-| `qj(float)` | Quaternion | 1 |
-| `qk()` | Quaternion | 1 |
-| `qk(float)` | Quaternion | 1 |
-| `qRotation(Vector3)` | Quaternion | 1 |
-| `qRotation(Vector3, float)` | Quaternion | 1 |
-| `quat()` | Quaternion | 1 |
-| `quat(Angles)` | Quaternion | 1 |
-| `quat(Complex)` | Quaternion | 1 |
-| `quat(float)` | Quaternion | 1 |
-| `quat(float, float, float, float)` | Quaternion | 1 |
-| `quat(Vector3)` | Quaternion | 1 |
-| `quat(Vector3, Vector3)` | Quaternion | 1 |
-| `Quaternion()` | Quaternion | 1 |
-| `Quaternion(Angles)` | Quaternion | 1 |
-| `Quaternion(Complex)` | Quaternion | 1 |
-| `Quaternion(float)` | Quaternion | 1 |
-| `Quaternion(float, float, float, float)` | Quaternion | 1 |
-| `Quaternion(Vector3)` | Quaternion | 1 |
-| `Quaternion(Vector3, Vector3)` | Quaternion | 1 |
-| `real(Complex)` | float | 1 |
-| `real(Quaternion)` | float | 1 |
-| `right(Quaternion)` | Vector3 | 1 |
-| `rotationAngle(Quaternion)` | float | 1 |
-| `rotationAxis(Quaternion)` | Vector3 | 1 |
-| `rotationVector(Quaternion)` | Vector3 | 1 |
-| `row(Matrix, float)` | Vector3 | 1 |
-| `sec(Complex)` | Complex | 6 |
-| `sech(Complex)` | Complex | 6 |
-| `setColumn(Matrix, float, float, float, float)` | Matrix | 1 |
-| `setColumn(Matrix, float, Vector3)` | Matrix | 1 |
-| `setDiagonal(Matrix, float, float, float)` | Matrix | 1 |
-| `setDiagonal(Matrix, Vector3)` | Matrix | 1 |
-| `setElement(Matrix, float, float, float)` | Matrix | 1 |
-| `setRow(Matrix, float, float, float, float)` | Matrix | 1 |
-| `setRow(Matrix, float, Vector3)` | Matrix | 1 |
-| `sin(Complex)` | Complex | 6 |
-| `sinh(Complex)` | Complex | 6 |
-| `slerp(Quaternion, Quaternion, float)` | Quaternion | 1 |
-| `sqrt(Complex)` | Complex | 6 |
-| `swapColumns(Matrix, float, float)` | Matrix | 1 |
-| `swapRows(Matrix, float, float)` | Matrix | 1 |
-| `tan(Complex)` | Complex | 6 |
-| `tanh(Complex)` | Complex | 6 |
-| `toAngle(Quaternion)` | Angles | 1 |
-| `trace(Matrix)` | float | 1 |
-| `transpose(Matrix)` | Matrix | 1 |
-| `up(Quaternion)` | Vector3 | 1 |
-| `vec(Quaternion)` | Vector3 | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `acos(Complex)` | Complex | 6 | Returns the complex inverse cosine in radians. |
+| `adj(Matrix)` | Matrix | 1 | Returns the adjugate matrix. |
+| `arg(Complex)` | float | 1 | Returns the complex phase in radians. |
+| `asin(Complex)` | Complex | 6 | Returns the complex inverse sine in radians. |
+| `atan(Complex)` | Complex | 6 | Returns the complex inverse tangent in radians. |
+| `column(Matrix, float)` | Vector3 | 1 | Returns the selected column as a vector. Columns start at 1. |
+| `comp()` | Complex | 1 | Builds a complex number from real and imaginary parts. Missing parts default to zero. |
+| `comp(float)` | Complex | 1 | Builds a complex number from real and imaginary parts. Missing parts default to zero. |
+| `comp(float, float)` | Complex | 1 | Builds a complex number from real and imaginary parts. Missing parts default to zero. |
+| `Complex()` | Complex | 1 | Builds a complex number from real and imaginary parts. Missing parts default to zero. |
+| `Complex(float)` | Complex | 1 | Builds a complex number from real and imaginary parts. Missing parts default to zero. |
+| `Complex(float, float)` | Complex | 1 | Builds a complex number from real and imaginary parts. Missing parts default to zero. |
+| `conj(Complex)` | Complex | 1 | Returns the conjugate by negating the imaginary components. |
+| `conj(Quaternion)` | Quaternion | 1 | Returns the conjugate by negating the imaginary components. |
+| `cos(Complex)` | Complex | 6 | Returns the complex cosine in radians. |
+| `cosh(Complex)` | Complex | 6 | Returns the complex hyperbolic cosine. |
+| `cot(Complex)` | Complex | 6 | Returns the complex cotangent in radians. |
+| `coth(Complex)` | Complex | 6 | Returns the complex hyperbolic cotangent. |
+| `csc(Complex)` | Complex | 6 | Returns the complex cosecant in radians. |
+| `csch(Complex)` | Complex | 6 | Returns the complex hyperbolic cosecant. |
+| `csqrt(Complex)` | Complex | 1 | Returns the principal complex square root. |
+| `csqrt(float)` | Complex | 1 | Returns the principal complex square root. |
+| `det(Matrix)` | float | 1 | Returns the determinant of the matrix. |
+| `diagonal(Matrix)` | Vector3 | 1 | Returns the main diagonal as a vector. |
+| `element(Matrix, float, float)` | float | 1 | Reads an entry by row and column, numbered from 1. |
+| `exp(Complex)` | Complex | 1 | Returns the exponential of a complex number or quaternion. |
+| `exp(Quaternion)` | Quaternion | 6 | Returns the exponential of a complex number or quaternion. |
+| `forward(Quaternion)` | Vector3 | 1 | Returns the rotated forward direction. |
+| `i()` | Complex | 1 | Returns the imaginary unit, optionally multiplied by a number. |
+| `i(float)` | Complex | 1 | Returns the imaginary unit, optionally multiplied by a number. |
+| `i(Quaternion)` | float | 1 | Returns the quaternion's i component. |
+| `identity()` | Matrix | 1 | Returns the 3 by 3 identity matrix. |
+| `imag(Complex)` | float | 1 | Returns the imaginary component. |
+| `inv(Quaternion)` | Quaternion | 1 | Divides the quaternion conjugate by the squared magnitude. |
+| `inverseA(Matrix)` | Matrix | 1 | Returns the matrix inverse, or a zero matrix if singular. |
+| `j(Quaternion)` | float | 1 | Returns the quaternion's j component. |
+| `k(Quaternion)` | float | 1 | Returns the quaternion's k component. |
+| `log(Complex)` | Complex | 1 | Returns the natural logarithm of a complex number or quaternion. |
+| `log(Quaternion)` | Quaternion | 6 | Returns the natural logarithm of a complex number or quaternion. |
+| `log10(Complex)` | Complex | 6 | Returns the complex base-10 logarithm. |
+| `log2(Complex)` | Complex | 6 | Returns the complex base-2 logarithm. |
+| `matrix()` | Matrix | 1 | Returns the 3 by 3 identity matrix. |
+| `matrix(Angles)` | Matrix | 1 | Builds a rotation matrix from an orientation. |
+| `matrix(float, float, float, float, float, float, float, float, float)` | Matrix | 1 | Builds a matrix from nine entries in row order. |
+| `matrix(Quaternion)` | Matrix | 1 | Builds a rotation matrix from an orientation. |
+| `matrix(Vector3, Vector3, Vector3)` | Matrix | 1 | Builds a matrix with the three supplied column vectors. |
+| `nlerp(Quaternion, Quaternion, float)` | Quaternion | 1 | Interpolates linearly between orientations using the final fraction. |
+| `outerProduct(Vector3, Vector3)` | Matrix | 1 | Builds a matrix by multiplying each component of the first vector by the second vector. |
+| `qi()` | Quaternion | 1 | Returns the quaternion i basis, optionally scaled. |
+| `qi(float)` | Quaternion | 1 | Returns the quaternion i basis, optionally scaled. |
+| `qj()` | Quaternion | 1 | Returns the quaternion j basis, optionally scaled. |
+| `qj(float)` | Quaternion | 1 | Returns the quaternion j basis, optionally scaled. |
+| `qk()` | Quaternion | 1 | Returns the quaternion k basis, optionally scaled. |
+| `qk(float)` | Quaternion | 1 | Returns the quaternion k basis, optionally scaled. |
+| `qRotation(Vector3)` | Quaternion | 1 | Creates an axis-angle rotation in degrees. Without a separate angle, vector length gives the angle. |
+| `qRotation(Vector3, float)` | Quaternion | 1 | Creates an axis-angle rotation in degrees. Without a separate angle, vector length gives the angle. |
+| `quat()` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `quat(Angles)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `quat(Complex)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `quat(float)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `quat(float, float, float, float)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `quat(Vector3)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `quat(Vector3, Vector3)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `Quaternion()` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `Quaternion(Angles)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `Quaternion(Complex)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `Quaternion(float)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `Quaternion(float, float, float, float)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `Quaternion(Vector3)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `Quaternion(Vector3, Vector3)` | Quaternion | 1 | Builds a quaternion from real, i, j and k components or converts a value. Two vectors specify forward and up. |
+| `real(Complex)` | float | 1 | Returns the real component. |
+| `real(Quaternion)` | float | 1 | Returns the real component. |
+| `right(Quaternion)` | Vector3 | 1 | Returns the rotated right direction. |
+| `rotationAngle(Quaternion)` | float | 1 | Returns the rotation angle in degrees. |
+| `rotationAxis(Quaternion)` | Vector3 | 1 | Returns the normalized rotation axis. |
+| `rotationVector(Quaternion)` | Vector3 | 1 | Returns the rotation axis scaled by the angle in degrees. |
+| `row(Matrix, float)` | Vector3 | 1 | Returns the selected row as a vector. Rows start at 1. |
+| `sec(Complex)` | Complex | 6 | Returns the complex secant in radians. |
+| `sech(Complex)` | Complex | 6 | Returns the complex hyperbolic secant. |
+| `setColumn(Matrix, float, float, float, float)` | Matrix | 1 | Returns a copy with the specified column replaced. Columns start at 1. |
+| `setColumn(Matrix, float, Vector3)` | Matrix | 1 | Returns a copy with the specified column replaced. Columns start at 1. |
+| `setDiagonal(Matrix, float, float, float)` | Matrix | 1 | Returns a copy with the main diagonal replaced. |
+| `setDiagonal(Matrix, Vector3)` | Matrix | 1 | Returns a copy with the main diagonal replaced. |
+| `setElement(Matrix, float, float, float)` | Matrix | 1 | Returns a copy with a new value at the given one-based row and column. |
+| `setRow(Matrix, float, float, float, float)` | Matrix | 1 | Returns a copy with the specified row replaced. Rows start at 1. |
+| `setRow(Matrix, float, Vector3)` | Matrix | 1 | Returns a copy with the specified row replaced. Rows start at 1. |
+| `sin(Complex)` | Complex | 6 | Returns the complex sine in radians. |
+| `sinh(Complex)` | Complex | 6 | Returns the complex hyperbolic sine. |
+| `slerp(Quaternion, Quaternion, float)` | Quaternion | 1 | Interpolates along a spherical arc between orientations using the final fraction. |
+| `sqrt(Complex)` | Complex | 6 | Returns the principal complex square root. |
+| `swapColumns(Matrix, float, float)` | Matrix | 1 | Returns a copy with two columns exchanged. |
+| `swapRows(Matrix, float, float)` | Matrix | 1 | Returns a copy with two rows exchanged. |
+| `tan(Complex)` | Complex | 6 | Returns the complex tangent in radians. |
+| `tanh(Complex)` | Complex | 6 | Returns the complex hyperbolic tangent. |
+| `toAngle(Quaternion)` | Angles | 1 | Converts the quaternion to pitch, yaw and roll. |
+| `trace(Matrix)` | float | 1 | Adds the three diagonal entries. |
+| `transpose(Matrix)` | Matrix | 1 | Exchanges the matrix rows and columns. |
+| `up(Quaternion)` | Vector3 | 1 | Returns the rotated up direction. |
+| `vec(Quaternion)` | Vector3 | 1 | Returns the imaginary components of a quaternion as XYZ. |
 
 ## Bits
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `bAnd(float, float)` | float | 1 |
-| `bNot(float)` | float | 1 |
-| `bOr(float, float)` | float | 1 |
-| `bRol(float, float)` | float | 1 |
-| `bRor(float, float)` | float | 1 |
-| `bShar(float, float)` | float | 1 |
-| `bShl(float, float)` | float | 1 |
-| `bShr(float, float)` | float | 1 |
-| `bSwap(float)` | float | 1 |
-| `bToBit(float)` | float | 1 |
-| `bToHex(float)` | string | 1 |
-| `bToHex(float, float)` | string | 1 |
-| `bXor(float, float)` | float | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `bAnd(float, float)` | float | 1 | Keeps bits set in both integers. |
+| `bNot(float)` | float | 1 | Inverts all 32 bits. |
+| `bOr(float, float)` | float | 1 | Combines bits set in either integer. |
+| `bRol(float, float)` | float | 1 | Rotates bits left in a 32-bit word. |
+| `bRor(float, float)` | float | 1 | Rotates bits right in a 32-bit word. |
+| `bShar(float, float)` | float | 1 | Shifts bits right, preserving the sign. |
+| `bShl(float, float)` | float | 1 | Shifts bits left by the given count. |
+| `bShr(float, float)` | float | 1 | Shifts bits right, filling high bits with zeros. |
+| `bSwap(float)` | float | 1 | Reverses the four bytes of an integer. |
+| `bToBit(float)` | float | 1 | Converts the value to a signed 32-bit integer. |
+| `bToHex(float)` | string | 1 | Formats the low bits as lowercase hexadecimal, optionally choosing 1 to 8 digits. |
+| `bToHex(float, float)` | string | 1 | Formats the low bits as lowercase hexadecimal, optionally choosing 1 to 8 digits. |
+| `bXor(float, float)` | float | 1 | Keeps bits set in exactly one integer. |
 
 ## Buffers
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `length(float[])` | float | 1 |
-| `length(int[])` | float | 1 |
-| `randomize(int[], float, float)` | void | 16 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `length(float[])` | float | 1 | Returns the allocated number of cells in this fixed buffer. |
+| `length(int[])` | float | 1 | Returns the allocated number of cells in this fixed buffer. |
+| `randomize(int[], float, float)` | void | 16 | Fills an integer buffer with random values between inclusive bounds from 0 to 16777215. |
 
 ## Collections
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `add(Array, Angles)` | void | 3 |
-| `add(Array, Complex)` | void | 3 |
-| `add(Array, Entity)` | void | 3 |
-| `add(Array, float)` | void | 3 |
-| `add(Array, Matrix)` | void | 3 |
-| `add(Array, Quaternion)` | void | 3 |
-| `add(Array, Ranger)` | void | 3 |
-| `add(Array, string)` | void | 3 |
-| `add(Array, Vector2)` | void | 3 |
-| `add(Array, Vector3)` | void | 3 |
-| `add(Array, Vector4)` | void | 3 |
-| `add(Array, Wirelink)` | void | 3 |
-| `array()` | Array | 1 |
-| `array(float)` | Array | 1 |
-| `array(float, float)` | Array | 1 |
-| `array(float, float, float)` | Array | 1 |
-| `array(float, float, float, float)` | Array | 1 |
-| `array(float, float, float, float, float)` | Array | 1 |
-| `array(float, float, float, float, float, float)` | Array | 1 |
-| `array(float, float, float, float, float, float, float)` | Array | 1 |
-| `array(float, float, float, float, float, float, float, float)` | Array | 1 |
-| `array(float, float, float, float, float, float, float, float, float)` | Array | 1 |
-| `array(float, float, float, float, float, float, float, float, float, float)` | Array | 1 |
-| `array(float, float, float, float, float, float, float, float, float, float, float)` | Array | 1 |
-| `array(float, float, float, float, float, float, float, float, float, float, float, float)` | Array | 1 |
-| `array(Vector2)` | Array | 1 |
-| `array(Vector2, Vector2)` | Array | 1 |
-| `array(Vector2, Vector2, Vector2)` | Array | 1 |
-| `array(Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
-| `array(Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
-| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
-| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
-| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
-| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
-| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 |
-| `average(Array)` | float | 5 |
-| `average(Table)` | float | 5 |
-| `clear(Array)` | void | 1 |
-| `clear(Table)` | void | 1 |
-| `clipFromTypeid(Table, string)` | Table | 8 |
-| `clipToTypeid(Table, string)` | Table | 8 |
-| `clone(Array)` | Array | 10 |
-| `clone(Table)` | Table | 10 |
-| `concat(Array)` | string | 12 |
-| `concat(Array, float)` | string | 12 |
-| `concat(Array, float, float)` | string | 12 |
-| `concat(Array, string)` | string | 12 |
-| `concat(Array, string, float)` | string | 12 |
-| `concat(Array, string, float, float)` | string | 12 |
-| `concat(Table)` | string | 12 |
-| `concat(Table, float)` | string | 12 |
-| `concat(Table, float, float)` | string | 12 |
-| `concat(Table, string)` | string | 12 |
-| `concat(Table, string, float)` | string | 12 |
-| `concat(Table, string, float, float)` | string | 12 |
-| `copy(Array)` | Array | 10 |
-| `copy(Table)` | Table | 10 |
-| `count(Array)` | float | 5 |
-| `count(Table)` | float | 1 |
-| `difference(Table, Table)` | Table | 8 |
-| `exists(Array, float)` | float | 1 |
-| `exists(Table, float)` | float | 5 |
-| `exists(Table, string)` | float | 1 |
-| `flip(Table)` | Table | 8 |
-| `getAngles(Array, float)` | Angles | 1 |
-| `getAngles(Table, string)` | Angles | 1 |
-| `getComplex(Array, float)` | Complex | 1 |
-| `getComplex(Table, string)` | Complex | 1 |
-| `getEntity(Array, float)` | Entity | 1 |
-| `getEntity(Table, string)` | Entity | 1 |
-| `getMatrix(Array, float)` | Matrix | 1 |
-| `getMatrix(Table, string)` | Matrix | 1 |
-| `getNumber(Array, float)` | float | 1 |
-| `getNumber(Table, string)` | float | 1 |
-| `getQuaternion(Array, float)` | Quaternion | 1 |
-| `getQuaternion(Table, string)` | Quaternion | 1 |
-| `getRanger(Array, float)` | Ranger | 1 |
-| `getRanger(Table, string)` | Ranger | 1 |
-| `getstring(Array, float)` | string | 1 |
-| `getstring(Table, string)` | string | 1 |
-| `getVector(Array, float)` | Vector3 | 1 |
-| `getVector(Table, string)` | Vector3 | 1 |
-| `getVector2(Array, float)` | Vector2 | 1 |
-| `getVector2(Table, string)` | Vector2 | 1 |
-| `getVector4(Array, float)` | Vector4 | 1 |
-| `getVector4(Table, string)` | Vector4 | 1 |
-| `getWirelink(Array, float)` | Wirelink | 1 |
-| `getWirelink(Table, string)` | Wirelink | 1 |
-| `indexOf(Array, Angles)` | float | 5 |
-| `indexOf(Array, Complex)` | float | 5 |
-| `indexOf(Array, Entity)` | float | 5 |
-| `indexOf(Array, float)` | float | 5 |
-| `indexOf(Array, Matrix)` | float | 5 |
-| `indexOf(Array, Quaternion)` | float | 5 |
-| `indexOf(Array, Ranger)` | float | 5 |
-| `indexOf(Array, string)` | float | 5 |
-| `indexOf(Array, Vector2)` | float | 5 |
-| `indexOf(Array, Vector3)` | float | 5 |
-| `indexOf(Array, Vector4)` | float | 5 |
-| `indexOf(Array, Wirelink)` | float | 5 |
-| `insert(Array, float, Angles)` | void | 6 |
-| `insert(Array, float, Complex)` | void | 6 |
-| `insert(Array, float, Entity)` | void | 6 |
-| `insert(Array, float, float)` | void | 6 |
-| `insert(Array, float, Matrix)` | void | 6 |
-| `insert(Array, float, Quaternion)` | void | 6 |
-| `insert(Array, float, Ranger)` | void | 6 |
-| `insert(Array, float, string)` | void | 6 |
-| `insert(Array, float, Vector2)` | void | 6 |
-| `insert(Array, float, Vector3)` | void | 6 |
-| `insert(Array, float, Vector4)` | void | 6 |
-| `insert(Array, float, Wirelink)` | void | 6 |
-| `insertAngles(Array, float, Angles)` | void | 6 |
-| `insertComplex(Array, float, Complex)` | void | 6 |
-| `insertEntity(Array, float, Entity)` | void | 6 |
-| `insertMatrix(Array, float, Matrix)` | void | 6 |
-| `insertNumber(Array, float, float)` | void | 6 |
-| `insertQuaternion(Array, float, Quaternion)` | void | 6 |
-| `insertRanger(Array, float, Ranger)` | void | 6 |
-| `insertstring(Array, float, string)` | void | 6 |
-| `insertVector(Array, float, Vector3)` | void | 6 |
-| `insertVector2(Array, float, Vector2)` | void | 6 |
-| `insertVector4(Array, float, Vector4)` | void | 6 |
-| `insertWirelink(Array, float, Wirelink)` | void | 6 |
-| `intersect(Table, Table)` | Table | 8 |
-| `invert(Table)` | Table | 8 |
-| `keys(Table)` | Array | 10 |
-| `length(Array)` | float | 5 |
-| `max(Array)` | float | 5 |
-| `max(Table)` | float | 5 |
-| `maxIndex(Array)` | float | 5 |
-| `maxIndex(Table)` | float | 5 |
-| `merge(Array, Array)` | Array | 8 |
-| `merge(Table, Table)` | Table | 8 |
-| `min(Array)` | float | 5 |
-| `min(Table)` | float | 5 |
-| `minIndex(Array)` | float | 5 |
-| `minIndex(Table)` | float | 5 |
-| `ncount(Array)` | float | 5 |
-| `ncount(Table)` | float | 1 |
-| `pop(Array)` | float | 1 |
-| `pop(Table)` | float | 5 |
-| `popAngles(Array)` | Angles | 3 |
-| `popComplex(Array)` | Complex | 3 |
-| `popEntity(Array)` | Entity | 3 |
-| `popMatrix(Array)` | Matrix | 3 |
-| `popNumber(Array)` | float | 3 |
-| `popQuaternion(Array)` | Quaternion | 3 |
-| `popRanger(Array)` | Ranger | 3 |
-| `popstring(Array)` | string | 3 |
-| `popVector(Array)` | Vector3 | 3 |
-| `popVector2(Array)` | Vector2 | 3 |
-| `popVector4(Array)` | Vector4 | 3 |
-| `popWirelink(Array)` | Wirelink | 3 |
-| `push(Array, Angles)` | void | 3 |
-| `push(Array, Complex)` | void | 3 |
-| `push(Array, Entity)` | void | 3 |
-| `push(Array, float)` | void | 3 |
-| `push(Array, Matrix)` | void | 3 |
-| `push(Array, Quaternion)` | void | 3 |
-| `push(Array, Ranger)` | void | 3 |
-| `push(Array, string)` | void | 3 |
-| `push(Array, Vector2)` | void | 3 |
-| `push(Array, Vector3)` | void | 3 |
-| `push(Array, Vector4)` | void | 3 |
-| `push(Array, Wirelink)` | void | 3 |
-| `pushAngles(Array, Angles)` | void | 3 |
-| `pushComplex(Array, Complex)` | void | 3 |
-| `pushEntity(Array, Entity)` | void | 3 |
-| `pushMatrix(Array, Matrix)` | void | 3 |
-| `pushNumber(Array, float)` | void | 3 |
-| `pushQuaternion(Array, Quaternion)` | void | 3 |
-| `pushRanger(Array, Ranger)` | void | 3 |
-| `pushstring(Array, string)` | void | 3 |
-| `pushVector(Array, Vector3)` | void | 3 |
-| `pushVector2(Array, Vector2)` | void | 3 |
-| `pushVector4(Array, Vector4)` | void | 3 |
-| `pushWirelink(Array, Wirelink)` | void | 3 |
-| `remove(Array, float)` | float | 1 |
-| `remove(Table, float)` | float | 5 |
-| `remove(Table, string)` | float | 1 |
-| `set(Array, float, Angles)` | void | 3 |
-| `set(Array, float, Complex)` | void | 3 |
-| `set(Array, float, Entity)` | void | 3 |
-| `set(Array, float, float)` | void | 3 |
-| `set(Array, float, Matrix)` | void | 3 |
-| `set(Array, float, Quaternion)` | void | 3 |
-| `set(Array, float, Ranger)` | void | 3 |
-| `set(Array, float, string)` | void | 3 |
-| `set(Array, float, Vector2)` | void | 3 |
-| `set(Array, float, Vector3)` | void | 3 |
-| `set(Array, float, Vector4)` | void | 3 |
-| `set(Array, float, Wirelink)` | void | 3 |
-| `set(Table, string, Angles)` | void | 3 |
-| `set(Table, string, Complex)` | void | 3 |
-| `set(Table, string, Entity)` | void | 3 |
-| `set(Table, string, float)` | void | 3 |
-| `set(Table, string, Matrix)` | void | 3 |
-| `set(Table, string, Quaternion)` | void | 3 |
-| `set(Table, string, Ranger)` | void | 3 |
-| `set(Table, string, string)` | void | 3 |
-| `set(Table, string, Vector2)` | void | 3 |
-| `set(Table, string, Vector3)` | void | 3 |
-| `set(Table, string, Vector4)` | void | 3 |
-| `set(Table, string, Wirelink)` | void | 3 |
-| `setAngles(Array, float, Angles)` | void | 3 |
-| `setAngles(Table, string, Angles)` | void | 3 |
-| `setComplex(Array, float, Complex)` | void | 3 |
-| `setComplex(Table, string, Complex)` | void | 3 |
-| `setEntity(Array, float, Entity)` | void | 3 |
-| `setEntity(Table, string, Entity)` | void | 3 |
-| `setMatrix(Array, float, Matrix)` | void | 3 |
-| `setMatrix(Table, string, Matrix)` | void | 3 |
-| `setNumber(Array, float, float)` | void | 3 |
-| `setNumber(Table, string, float)` | void | 3 |
-| `setQuaternion(Array, float, Quaternion)` | void | 3 |
-| `setQuaternion(Table, string, Quaternion)` | void | 3 |
-| `setRanger(Array, float, Ranger)` | void | 3 |
-| `setRanger(Table, string, Ranger)` | void | 3 |
-| `setstring(Array, float, string)` | void | 3 |
-| `setstring(Table, string, string)` | void | 3 |
-| `setVector(Array, float, Vector3)` | void | 3 |
-| `setVector(Table, string, Vector3)` | void | 3 |
-| `setVector2(Array, float, Vector2)` | void | 3 |
-| `setVector2(Table, string, Vector2)` | void | 3 |
-| `setVector4(Array, float, Vector4)` | void | 3 |
-| `setVector4(Table, string, Vector4)` | void | 3 |
-| `setWirelink(Array, float, Wirelink)` | void | 3 |
-| `setWirelink(Table, string, Wirelink)` | void | 3 |
-| `shift(Array)` | float | 1 |
-| `shift(Table)` | float | 5 |
-| `shiftAngles(Array)` | Angles | 3 |
-| `shiftComplex(Array)` | Complex | 3 |
-| `shiftEntity(Array)` | Entity | 3 |
-| `shiftMatrix(Array)` | Matrix | 3 |
-| `shiftNumber(Array)` | float | 3 |
-| `shiftQuaternion(Array)` | Quaternion | 3 |
-| `shiftRanger(Array)` | Ranger | 3 |
-| `shiftstring(Array)` | string | 3 |
-| `shiftVector(Array)` | Vector3 | 3 |
-| `shiftVector2(Array)` | Vector2 | 3 |
-| `shiftVector4(Array)` | Vector4 | 3 |
-| `shiftWirelink(Array)` | Wirelink | 3 |
-| `sum(Array)` | float | 5 |
-| `sum(Table)` | float | 5 |
-| `table()` | Table | 1 |
-| `toArray(Table)` | Array | 8 |
-| `toTable(Array)` | Table | 8 |
-| `toTable(Table)` | Table | 8 |
-| `typeids(Table)` | Table | 8 |
-| `typeidsArray(Table)` | Array | 8 |
-| `unset(Array, float)` | float | 1 |
-| `unset(Table, float)` | float | 5 |
-| `unset(Table, string)` | float | 1 |
-| `unshift(Array, Angles)` | void | 6 |
-| `unshift(Array, Complex)` | void | 6 |
-| `unshift(Array, Entity)` | void | 6 |
-| `unshift(Array, float)` | void | 6 |
-| `unshift(Array, Matrix)` | void | 6 |
-| `unshift(Array, Quaternion)` | void | 6 |
-| `unshift(Array, Ranger)` | void | 6 |
-| `unshift(Array, string)` | void | 6 |
-| `unshift(Array, Vector2)` | void | 6 |
-| `unshift(Array, Vector3)` | void | 6 |
-| `unshift(Array, Vector4)` | void | 6 |
-| `unshift(Array, Wirelink)` | void | 6 |
-| `unshiftAngles(Array, Angles)` | void | 6 |
-| `unshiftComplex(Array, Complex)` | void | 6 |
-| `unshiftEntity(Array, Entity)` | void | 6 |
-| `unshiftMatrix(Array, Matrix)` | void | 6 |
-| `unshiftNumber(Array, float)` | void | 6 |
-| `unshiftQuaternion(Array, Quaternion)` | void | 6 |
-| `unshiftRanger(Array, Ranger)` | void | 6 |
-| `unshiftstring(Array, string)` | void | 6 |
-| `unshiftVector(Array, Vector3)` | void | 6 |
-| `unshiftVector2(Array, Vector2)` | void | 6 |
-| `unshiftVector4(Array, Vector4)` | void | 6 |
-| `unshiftWirelink(Array, Wirelink)` | void | 6 |
-| `values(Table)` | Array | 10 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `add(Array, Angles)` | void | 3 | Appends a value to the array. |
+| `add(Array, Complex)` | void | 3 | Appends a value to the array. |
+| `add(Array, Entity)` | void | 3 | Appends a value to the array. |
+| `add(Array, float)` | void | 3 | Appends a value to the array. |
+| `add(Array, Matrix)` | void | 3 | Appends a value to the array. |
+| `add(Array, Quaternion)` | void | 3 | Appends a value to the array. |
+| `add(Array, Ranger)` | void | 3 | Appends a value to the array. |
+| `add(Array, string)` | void | 3 | Appends a value to the array. |
+| `add(Array, Vector2)` | void | 3 | Appends a value to the array. |
+| `add(Array, Vector3)` | void | 3 | Appends a value to the array. |
+| `add(Array, Vector4)` | void | 3 | Appends a value to the array. |
+| `add(Array, Wirelink)` | void | 3 | Appends a value to the array. |
+| `array()` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float, float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float, float, float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float, float, float, float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float, float, float, float, float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(float, float, float, float, float, float, float, float, float, float, float, float)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2, Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `array(Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | Array | 1 | Creates a zero-based array containing the supplied values in order. |
+| `average(Array)` | float | 5 | Returns the mean of the numeric components, or 0 when empty. |
+| `average(Table)` | float | 5 | Returns the mean of the numeric components, or 0 when empty. |
+| `clear(Array)` | void | 1 | Removes every entry in place. |
+| `clear(Table)` | void | 1 | Removes every entry in place. |
+| `clipFromTypeid(Table, string)` | Table | 8 | Copies entries other than those matching the supplied type tag. |
+| `clipToTypeid(Table, string)` | Table | 8 | Keeps entries matching the supplied type tag in a new table. |
+| `clone(Array)` | Array | 10 | Returns a separate copy of the collection. |
+| `clone(Table)` | Table | 10 | Returns a separate copy of the collection. |
+| `concat(Array)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Array, float)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Array, float, float)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Array, string)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Array, string, float)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Array, string, float, float)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Table)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Table, float)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Table, float, float)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Table, string)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Table, string, float)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `concat(Table, string, float, float)` | string | 12 | Joins displayed values with an optional separator and optional zero-based first and last positions. |
+| `copy(Array)` | Array | 10 | Returns a separate copy of the collection. |
+| `copy(Table)` | Table | 10 | Returns a separate copy of the collection. |
+| `count(Array)` | float | 5 | Counts stored entries. |
+| `count(Table)` | float | 1 | Counts stored entries. |
+| `difference(Table, Table)` | Table | 8 | Copies entries whose keys are absent from the second table. |
+| `exists(Array, float)` | float | 1 | Checks whether an index or key is present. |
+| `exists(Table, float)` | float | 5 | Checks whether an index or key is present. |
+| `exists(Table, string)` | float | 1 | Checks whether an index or key is present. |
+| `flip(Table)` | Table | 8 | Uses displayed values as keys and original keys as string values. |
+| `getAngles(Array, float)` | Angles | 1 | Reads a value of type Angles at an array index or table key. A missing or mismatched value gives the type default. |
+| `getAngles(Table, string)` | Angles | 1 | Reads a value of type Angles at an array index or table key. A missing or mismatched value gives the type default. |
+| `getComplex(Array, float)` | Complex | 1 | Reads a value of type Complex at an array index or table key. A missing or mismatched value gives the type default. |
+| `getComplex(Table, string)` | Complex | 1 | Reads a value of type Complex at an array index or table key. A missing or mismatched value gives the type default. |
+| `getEntity(Array, float)` | Entity | 1 | Reads a value of type Entity at an array index or table key. A missing or mismatched value gives the type default. |
+| `getEntity(Table, string)` | Entity | 1 | Reads a value of type Entity at an array index or table key. A missing or mismatched value gives the type default. |
+| `getMatrix(Array, float)` | Matrix | 1 | Reads a value of type Matrix at an array index or table key. A missing or mismatched value gives the type default. |
+| `getMatrix(Table, string)` | Matrix | 1 | Reads a value of type Matrix at an array index or table key. A missing or mismatched value gives the type default. |
+| `getNumber(Array, float)` | float | 1 | Reads a value of type Number at an array index or table key. A missing or mismatched value gives the type default. |
+| `getNumber(Table, string)` | float | 1 | Reads a value of type Number at an array index or table key. A missing or mismatched value gives the type default. |
+| `getQuaternion(Array, float)` | Quaternion | 1 | Reads a value of type Quaternion at an array index or table key. A missing or mismatched value gives the type default. |
+| `getQuaternion(Table, string)` | Quaternion | 1 | Reads a value of type Quaternion at an array index or table key. A missing or mismatched value gives the type default. |
+| `getRanger(Array, float)` | Ranger | 1 | Reads a value of type Ranger at an array index or table key. A missing or mismatched value gives the type default. |
+| `getRanger(Table, string)` | Ranger | 1 | Reads a value of type Ranger at an array index or table key. A missing or mismatched value gives the type default. |
+| `getstring(Array, float)` | string | 1 | Reads a value of type string at an array index or table key. A missing or mismatched value gives the type default. |
+| `getstring(Table, string)` | string | 1 | Reads a value of type string at an array index or table key. A missing or mismatched value gives the type default. |
+| `getVector(Array, float)` | Vector3 | 1 | Reads a value of type Vector at an array index or table key. A missing or mismatched value gives the type default. |
+| `getVector(Table, string)` | Vector3 | 1 | Reads a value of type Vector at an array index or table key. A missing or mismatched value gives the type default. |
+| `getVector2(Array, float)` | Vector2 | 1 | Reads a value of type Vector2 at an array index or table key. A missing or mismatched value gives the type default. |
+| `getVector2(Table, string)` | Vector2 | 1 | Reads a value of type Vector2 at an array index or table key. A missing or mismatched value gives the type default. |
+| `getVector4(Array, float)` | Vector4 | 1 | Reads a value of type Vector4 at an array index or table key. A missing or mismatched value gives the type default. |
+| `getVector4(Table, string)` | Vector4 | 1 | Reads a value of type Vector4 at an array index or table key. A missing or mismatched value gives the type default. |
+| `getWirelink(Array, float)` | Wirelink | 1 | Reads a value of type Wirelink at an array index or table key. A missing or mismatched value gives the type default. |
+| `getWirelink(Table, string)` | Wirelink | 1 | Reads a value of type Wirelink at an array index or table key. A missing or mismatched value gives the type default. |
+| `indexOf(Array, Angles)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Complex)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Entity)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, float)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Matrix)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Quaternion)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Ranger)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, string)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Vector2)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Vector3)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Vector4)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `indexOf(Array, Wirelink)` | float | 5 | Returns the first matching zero-based index, or -1 if absent. |
+| `insert(Array, float, Angles)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Complex)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Entity)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, float)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Matrix)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Quaternion)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Ranger)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, string)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Vector2)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Vector3)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Vector4)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insert(Array, float, Wirelink)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertAngles(Array, float, Angles)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertComplex(Array, float, Complex)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertEntity(Array, float, Entity)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertMatrix(Array, float, Matrix)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertNumber(Array, float, float)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertQuaternion(Array, float, Quaternion)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertRanger(Array, float, Ranger)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertstring(Array, float, string)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertVector(Array, float, Vector3)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertVector2(Array, float, Vector2)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertVector4(Array, float, Vector4)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `insertWirelink(Array, float, Wirelink)` | void | 6 | Inserts a value at a zero-based index and moves later values up one slot. |
+| `intersect(Table, Table)` | Table | 8 | Copies entries whose keys are present in both tables. |
+| `invert(Table)` | Table | 8 | Uses displayed values as keys and original keys as string values. |
+| `keys(Table)` | Array | 10 | Lists table keys in storage order. |
+| `length(Array)` | float | 5 | Counts stored entries. |
+| `max(Array)` | float | 5 | Returns the largest numeric component, or 0 when empty. |
+| `max(Table)` | float | 5 | Returns the largest numeric component, or 0 when empty. |
+| `maxIndex(Array)` | float | 5 | Returns the zero-based position of the largest value, or -1 when empty. |
+| `maxIndex(Table)` | float | 5 | Returns the zero-based position of the largest value, or -1 when empty. |
+| `merge(Array, Array)` | Array | 8 | Returns the two arrays joined in order. |
+| `merge(Table, Table)` | Table | 8 | Combines the tables, taking the second value for shared keys. |
+| `min(Array)` | float | 5 | Returns the smallest numeric component, or 0 when empty. |
+| `min(Table)` | float | 5 | Returns the smallest numeric component, or 0 when empty. |
+| `minIndex(Array)` | float | 5 | Returns the zero-based position of the smallest value, or -1 when empty. |
+| `minIndex(Table)` | float | 5 | Returns the zero-based position of the smallest value, or -1 when empty. |
+| `ncount(Array)` | float | 5 | Counts stored entries. |
+| `ncount(Table)` | float | 1 | Counts stored entries. |
+| `pop(Array)` | float | 1 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `pop(Table)` | float | 5 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popAngles(Array)` | Angles | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popComplex(Array)` | Complex | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popEntity(Array)` | Entity | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popMatrix(Array)` | Matrix | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popNumber(Array)` | float | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popQuaternion(Array)` | Quaternion | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popRanger(Array)` | Ranger | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popstring(Array)` | string | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popVector(Array)` | Vector3 | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popVector2(Array)` | Vector2 | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popVector4(Array)` | Vector4 | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `popWirelink(Array)` | Wirelink | 3 | Removes the last entry and returns it if its type matches, otherwise the type default. |
+| `push(Array, Angles)` | void | 3 | Appends a value to the array. |
+| `push(Array, Complex)` | void | 3 | Appends a value to the array. |
+| `push(Array, Entity)` | void | 3 | Appends a value to the array. |
+| `push(Array, float)` | void | 3 | Appends a value to the array. |
+| `push(Array, Matrix)` | void | 3 | Appends a value to the array. |
+| `push(Array, Quaternion)` | void | 3 | Appends a value to the array. |
+| `push(Array, Ranger)` | void | 3 | Appends a value to the array. |
+| `push(Array, string)` | void | 3 | Appends a value to the array. |
+| `push(Array, Vector2)` | void | 3 | Appends a value to the array. |
+| `push(Array, Vector3)` | void | 3 | Appends a value to the array. |
+| `push(Array, Vector4)` | void | 3 | Appends a value to the array. |
+| `push(Array, Wirelink)` | void | 3 | Appends a value to the array. |
+| `pushAngles(Array, Angles)` | void | 3 | Appends a value to the array. |
+| `pushComplex(Array, Complex)` | void | 3 | Appends a value to the array. |
+| `pushEntity(Array, Entity)` | void | 3 | Appends a value to the array. |
+| `pushMatrix(Array, Matrix)` | void | 3 | Appends a value to the array. |
+| `pushNumber(Array, float)` | void | 3 | Appends a value to the array. |
+| `pushQuaternion(Array, Quaternion)` | void | 3 | Appends a value to the array. |
+| `pushRanger(Array, Ranger)` | void | 3 | Appends a value to the array. |
+| `pushstring(Array, string)` | void | 3 | Appends a value to the array. |
+| `pushVector(Array, Vector3)` | void | 3 | Appends a value to the array. |
+| `pushVector2(Array, Vector2)` | void | 3 | Appends a value to the array. |
+| `pushVector4(Array, Vector4)` | void | 3 | Appends a value to the array. |
+| `pushWirelink(Array, Wirelink)` | void | 3 | Appends a value to the array. |
+| `remove(Array, float)` | float | 1 | Deletes an entry and returns 1 if it existed. Later array entries shift down. |
+| `remove(Table, float)` | float | 5 | Deletes an entry and returns 1 if it existed. Later array entries shift down. |
+| `remove(Table, string)` | float | 1 | Deletes an entry and returns 1 if it existed. Later array entries shift down. |
+| `set(Array, float, Angles)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Complex)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Entity)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, float)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Matrix)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Quaternion)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Ranger)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, string)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Vector2)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Vector3)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Vector4)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Array, float, Wirelink)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Angles)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Complex)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Entity)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, float)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Matrix)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Quaternion)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Ranger)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, string)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Vector2)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Vector3)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Vector4)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `set(Table, string, Wirelink)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setAngles(Array, float, Angles)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setAngles(Table, string, Angles)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setComplex(Array, float, Complex)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setComplex(Table, string, Complex)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setEntity(Array, float, Entity)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setEntity(Table, string, Entity)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setMatrix(Array, float, Matrix)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setMatrix(Table, string, Matrix)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setNumber(Array, float, float)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setNumber(Table, string, float)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setQuaternion(Array, float, Quaternion)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setQuaternion(Table, string, Quaternion)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setRanger(Array, float, Ranger)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setRanger(Table, string, Ranger)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setstring(Array, float, string)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setstring(Table, string, string)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setVector(Array, float, Vector3)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setVector(Table, string, Vector3)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setVector2(Array, float, Vector2)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setVector2(Table, string, Vector2)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setVector4(Array, float, Vector4)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setVector4(Table, string, Vector4)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setWirelink(Array, float, Wirelink)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `setWirelink(Table, string, Wirelink)` | void | 3 | Stores a value at an array index or table key. Arrays grow only at the next index. |
+| `shift(Array)` | float | 1 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shift(Table)` | float | 5 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftAngles(Array)` | Angles | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftComplex(Array)` | Complex | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftEntity(Array)` | Entity | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftMatrix(Array)` | Matrix | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftNumber(Array)` | float | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftQuaternion(Array)` | Quaternion | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftRanger(Array)` | Ranger | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftstring(Array)` | string | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftVector(Array)` | Vector3 | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftVector2(Array)` | Vector2 | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftVector4(Array)` | Vector4 | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `shiftWirelink(Array)` | Wirelink | 3 | Removes the first entry and returns it if its type matches, otherwise the type default. |
+| `sum(Array)` | float | 5 | Adds the numeric components of all entries. |
+| `sum(Table)` | float | 5 | Adds the numeric components of all entries. |
+| `table()` | Table | 1 | Creates an empty table with string keys. |
+| `toArray(Table)` | Array | 8 | Copies table values into an array in storage order. |
+| `toTable(Array)` | Table | 8 | Copies entries into a table, retaining their keys. |
+| `toTable(Table)` | Table | 8 | Copies entries into a table, retaining their keys. |
+| `typeids(Table)` | Table | 8 | Maps each key to its value's type tag. |
+| `typeidsArray(Table)` | Array | 8 | Lists value type tags in storage order. |
+| `unset(Array, float)` | float | 1 | Deletes an entry and returns 1 if it existed. Later array entries shift down. |
+| `unset(Table, float)` | float | 5 | Deletes an entry and returns 1 if it existed. Later array entries shift down. |
+| `unset(Table, string)` | float | 1 | Deletes an entry and returns 1 if it existed. Later array entries shift down. |
+| `unshift(Array, Angles)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Complex)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Entity)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, float)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Matrix)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Quaternion)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Ranger)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, string)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Vector2)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Vector3)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Vector4)` | void | 6 | Inserts a value at the start of the array. |
+| `unshift(Array, Wirelink)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftAngles(Array, Angles)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftComplex(Array, Complex)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftEntity(Array, Entity)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftMatrix(Array, Matrix)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftNumber(Array, float)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftQuaternion(Array, Quaternion)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftRanger(Array, Ranger)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftstring(Array, string)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftVector(Array, Vector3)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftVector2(Array, Vector2)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftVector4(Array, Vector4)` | void | 6 | Inserts a value at the start of the array. |
+| `unshiftWirelink(Array, Wirelink)` | void | 6 | Inserts a value at the start of the array. |
+| `values(Table)` | Array | 10 | Copies table values into an array in storage order. |
 
 ## Core
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `assert(float)` | void | 1 |
-| `assert(float, string)` | void | 1 |
-| `assertSoft(float)` | void | 1 |
-| `assertSoft(float, string)` | void | 1 |
-| `changed(string)` | float | 1 |
-| `chipUsed()` | Entity | 1 |
-| `connected(string)` | float | 1 |
-| `curtime()` | float | 1 |
-| `date()` | Table | 8 |
-| `date(float)` | Table | 8 |
-| `dateUTC()` | Table | 8 |
-| `dateUTC(float)` | Table | 8 |
-| `delta(string)` | float | 1 |
-| `error(string)` | void | 1 |
-| `exit()` | void | 1 |
-| `falling(string)` | float | 1 |
-| `first()` | float | 1 |
-| `getName()` | string | 1 |
-| `hardQuota()` | float | 1 |
-| `hint(Angles)` | void | 8 |
-| `hint(Array)` | void | 8 |
-| `hint(Complex)` | void | 8 |
-| `hint(Entity)` | void | 8 |
-| `hint(float)` | void | 8 |
-| `hint(Matrix)` | void | 8 |
-| `hint(Quaternion)` | void | 8 |
-| `hint(Ranger)` | void | 8 |
-| `hint(string)` | void | 8 |
-| `hint(Table)` | void | 8 |
-| `hint(Vector2)` | void | 8 |
-| `hint(Vector3)` | void | 8 |
-| `hint(Vector4)` | void | 8 |
-| `hint(Wirelink)` | void | 8 |
-| `inputClk()` | float | 1 |
-| `inputClk(string)` | float | 1 |
-| `inputClkName()` | string | 1 |
-| `isStrict()` | float | 1 |
-| `keyClk()` | float | 1 |
-| `keyClkPressed()` | float | 1 |
-| `keyClkPressedBind()` | string | 1 |
-| `last()` | float | 1 |
-| `lastConnectedPlayer()` | Entity | 1 |
-| `lastDisconnectedPlayer()` | Entity | 1 |
-| `maxquota()` | float | 1 |
-| `minquota()` | float | 1 |
-| `opcounter()` | float | 1 |
-| `ops()` | float | 1 |
-| `perf()` | float | 1 |
-| `perf(float)` | float | 1 |
-| `playerConnectClk()` | float | 1 |
-| `playerDisconnectClk()` | float | 1 |
-| `print(Angles)` | void | 8 |
-| `print(Array)` | void | 8 |
-| `print(Complex)` | void | 8 |
-| `print(Entity)` | void | 8 |
-| `print(float)` | void | 8 |
-| `print(Matrix)` | void | 8 |
-| `print(Quaternion)` | void | 8 |
-| `print(Ranger)` | void | 8 |
-| `print(string)` | void | 8 |
-| `print(Table)` | void | 8 |
-| `print(Vector2)` | void | 8 |
-| `print(Vector3)` | void | 8 |
-| `print(Vector4)` | void | 8 |
-| `print(Wirelink)` | void | 8 |
-| `realtime()` | float | 1 |
-| `removing()` | float | 1 |
-| `reset()` | void | 1 |
-| `rising(string)` | float | 1 |
-| `setName(string)` | void | 1 |
-| `setOverlayText(Angles)` | void | 8 |
-| `setOverlayText(Array)` | void | 8 |
-| `setOverlayText(Complex)` | void | 8 |
-| `setOverlayText(Entity)` | void | 8 |
-| `setOverlayText(float)` | void | 8 |
-| `setOverlayText(Matrix)` | void | 8 |
-| `setOverlayText(Quaternion)` | void | 8 |
-| `setOverlayText(Ranger)` | void | 8 |
-| `setOverlayText(string)` | void | 8 |
-| `setOverlayText(Table)` | void | 8 |
-| `setOverlayText(Vector2)` | void | 8 |
-| `setOverlayText(Vector3)` | void | 8 |
-| `setOverlayText(Vector4)` | void | 8 |
-| `setOverlayText(Wirelink)` | void | 8 |
-| `softQuota()` | float | 1 |
-| `systime()` | float | 1 |
-| `tick()` | float | 1 |
-| `tickClk()` | float | 1 |
-| `tickInterval()` | float | 1 |
-| `tickRealInterval()` | float | 1 |
-| `time()` | float | 1 |
-| `useClk()` | float | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `assert(float)` | void | 1 | Faults the chip if the condition is zero. An optional message explains the fault. |
+| `assert(float, string)` | void | 1 | Faults the chip if the condition is zero. An optional message explains the fault. |
+| `assertSoft(float)` | void | 1 | Prints a message on a false condition and keeps running. |
+| `assertSoft(float, string)` | void | 1 | Prints a message on a false condition and keeps running. |
+| `changed(string)` | float | 1 | Checks whether the named input changed this step. |
+| `chipUsed()` | Entity | 1 | Returns the last player to use the chip. |
+| `connected(string)` | float | 1 | Checks whether the named input has a wire. |
+| `curtime()` | float | 1 | Returns game time in seconds. |
+| `date()` | Table | 8 | Returns local calendar fields for now or a Unix timestamp. |
+| `date(float)` | Table | 8 | Returns local calendar fields for now or a Unix timestamp. |
+| `dateUTC()` | Table | 8 | Returns UTC calendar fields for now or a Unix timestamp. |
+| `dateUTC(float)` | Table | 8 | Returns UTC calendar fields for now or a Unix timestamp. |
+| `delta(string)` | float | 1 | Returns the named input’s current value minus its previous value. |
+| `error(string)` | void | 1 | Faults the program with the given message. |
+| `exit()` | void | 1 | Ends the current handler and skips later events this step. |
+| `falling(string)` | float | 1 | Checks if the named input fell to 0.5 or below this step. |
+| `first()` | float | 1 | Returns 1 throughout the first running step after initialization. |
+| `getName()` | string | 1 | Returns this chip's title. |
+| `hardQuota()` | float | 1 | Returns the operation limit per step. |
+| `hint(Angles)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Array)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Complex)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Entity)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(float)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Matrix)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Quaternion)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Ranger)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(string)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Table)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Vector2)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Vector3)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Vector4)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `hint(Wirelink)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `inputClk()` | float | 1 | Checks for OnInput, optionally for a specific port name. |
+| `inputClk(string)` | float | 1 | Checks for OnInput, optionally for a specific port name. |
+| `inputClkName()` | string | 1 | Returns the port name during OnInput, otherwise an empty string. |
+| `isStrict()` | float | 1 | Returns 1. This language always checks types. |
+| `keyClk()` | float | 1 | Returns 1 inside OnKey. |
+| `keyClkPressed()` | float | 1 | Returns 1 inside OnKey. |
+| `keyClkPressedBind()` | string | 1 | Returns the action name during OnKey. |
+| `last()` | float | 1 | Checks whether the chip is stopping. |
+| `lastConnectedPlayer()` | Entity | 1 | Returns the last player reported as connected. |
+| `lastDisconnectedPlayer()` | Entity | 1 | Returns the last player reported as disconnected. Their entity may be invalid. |
+| `maxquota()` | float | 1 | Returns the operation limit per step. |
+| `minquota()` | float | 1 | Returns the remaining operation budget for this step. |
+| `opcounter()` | float | 1 | Returns operations spent so far this step. |
+| `ops()` | float | 1 | Returns operations spent so far this step. |
+| `perf()` | float | 1 | Checks whether usage is below the given percentage of the budget. Defaults to 80 percent. |
+| `perf(float)` | float | 1 | Checks whether usage is below the given percentage of the budget. Defaults to 80 percent. |
+| `playerConnectClk()` | float | 1 | Returns 1 inside OnPlayerConnect. |
+| `playerDisconnectClk()` | float | 1 | Returns 1 inside OnPlayerDisconnect. |
+| `print(Angles)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Array)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Complex)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Entity)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(float)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Matrix)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Quaternion)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Ranger)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(string)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Table)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Vector2)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Vector3)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Vector4)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `print(Wirelink)` | void | 8 | Appends the value to the chip console in the inspector. |
+| `realtime()` | float | 1 | Returns real time in seconds, independent of game time scaling. |
+| `removing()` | float | 1 | Checks whether the chip is stopping. |
+| `reset()` | void | 1 | Ends the handler and requests a fresh start. |
+| `rising(string)` | float | 1 | Checks if the named input rose above 0.5 this step. |
+| `setName(string)` | void | 1 | Sets the chip title, up to 40 characters. |
+| `setOverlayText(Angles)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Array)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Complex)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Entity)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(float)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Matrix)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Quaternion)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Ranger)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(string)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Table)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Vector2)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Vector3)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Vector4)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `setOverlayText(Wirelink)` | void | 8 | Sets the chip overlay to the first 80 characters of the displayed value. |
+| `softQuota()` | float | 1 | Returns 80 percent of the step budget. |
+| `systime()` | float | 1 | Returns real time in seconds, independent of game time scaling. |
+| `tick()` | float | 1 | Counts running steps since the program started. |
+| `tickClk()` | float | 1 | Returns 1 inside OnTick. |
+| `tickInterval()` | float | 1 | Returns the current step duration in seconds. |
+| `tickRealInterval()` | float | 1 | Returns the current step duration in seconds. |
+| `time()` | float | 1 | Returns Unix time in seconds. Large timestamps lose precision. |
+| `useClk()` | float | 1 | Returns 1 inside OnUse. |
 
 ## DataSignal
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `broadcastRemoteEvent(Table)` | float | 96 |
-| `dsClearGroups()` | void | 1 |
-| `dsClk()` | float | 1 |
-| `dsClk(string)` | float | 1 |
-| `dsClkName()` | string | 1 |
-| `dsGetAngles()` | Angles | 4 |
-| `dsGetArray()` | Array | 4 |
-| `dsGetComplex()` | Complex | 4 |
-| `dsGetEntity()` | Entity | 4 |
-| `dsGetGroup()` | string | 1 |
-| `dsGetGroups()` | Array | 16 |
-| `dsGetMatrix()` | Matrix | 4 |
-| `dsGetNumber()` | float | 4 |
-| `dsGetQuaternion()` | Quaternion | 4 |
-| `dsGetRanger()` | Ranger | 4 |
-| `dsGetSender()` | Entity | 1 |
-| `dsGetstring()` | string | 4 |
-| `dsGetTable()` | Table | 4 |
-| `dsGetType()` | string | 1 |
-| `dsGetVector()` | Vector3 | 4 |
-| `dsGetVector2()` | Vector2 | 4 |
-| `dsGetVector4()` | Vector4 | 4 |
-| `dsGetWirelink()` | Wirelink | 4 |
-| `dsJoinGroup(string)` | void | 1 |
-| `dsLeaveGroup(string)` | void | 1 |
-| `dsSend(string, string, Angles)` | float | 64 |
-| `dsSend(string, string, Array)` | float | 64 |
-| `dsSend(string, string, Complex)` | float | 64 |
-| `dsSend(string, string, Entity)` | float | 64 |
-| `dsSend(string, string, float)` | float | 64 |
-| `dsSend(string, string, Matrix)` | float | 64 |
-| `dsSend(string, string, Quaternion)` | float | 64 |
-| `dsSend(string, string, Ranger)` | float | 64 |
-| `dsSend(string, string, string)` | float | 64 |
-| `dsSend(string, string, Table)` | float | 64 |
-| `dsSend(string, string, Vector2)` | float | 64 |
-| `dsSend(string, string, Vector3)` | float | 64 |
-| `dsSend(string, string, Vector4)` | float | 64 |
-| `dsSend(string, string, Wirelink)` | float | 64 |
-| `dsSendDirect(string, Array, Angles)` | float | 64 |
-| `dsSendDirect(string, Array, Array)` | float | 64 |
-| `dsSendDirect(string, Array, Complex)` | float | 64 |
-| `dsSendDirect(string, Array, Entity)` | float | 64 |
-| `dsSendDirect(string, Array, float)` | float | 64 |
-| `dsSendDirect(string, Array, Matrix)` | float | 64 |
-| `dsSendDirect(string, Array, Quaternion)` | float | 64 |
-| `dsSendDirect(string, Array, Ranger)` | float | 64 |
-| `dsSendDirect(string, Array, string)` | float | 64 |
-| `dsSendDirect(string, Array, Table)` | float | 64 |
-| `dsSendDirect(string, Array, Vector2)` | float | 64 |
-| `dsSendDirect(string, Array, Vector3)` | float | 64 |
-| `dsSendDirect(string, Array, Vector4)` | float | 64 |
-| `dsSendDirect(string, Array, Wirelink)` | float | 64 |
-| `dsSendDirect(string, Entity, Angles)` | float | 32 |
-| `dsSendDirect(string, Entity, Array)` | float | 32 |
-| `dsSendDirect(string, Entity, Complex)` | float | 32 |
-| `dsSendDirect(string, Entity, Entity)` | float | 32 |
-| `dsSendDirect(string, Entity, float)` | float | 32 |
-| `dsSendDirect(string, Entity, Matrix)` | float | 32 |
-| `dsSendDirect(string, Entity, Quaternion)` | float | 32 |
-| `dsSendDirect(string, Entity, Ranger)` | float | 32 |
-| `dsSendDirect(string, Entity, string)` | float | 32 |
-| `dsSendDirect(string, Entity, Table)` | float | 32 |
-| `dsSendDirect(string, Entity, Vector2)` | float | 32 |
-| `dsSendDirect(string, Entity, Vector3)` | float | 32 |
-| `dsSendDirect(string, Entity, Vector4)` | float | 32 |
-| `dsSendDirect(string, Entity, Wirelink)` | float | 32 |
-| `sendRemoteEvent(Entity, Table)` | float | 64 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `broadcastRemoteEvent(Table)` | float | 96 | Queues a table for OnRemote on other same-owner chips and returns the number reached. |
+| `dsClearGroups()` | void | 1 | Removes all typed message subscriptions. |
+| `dsClk()` | float | 1 | Checks for a received data message, optionally matching its name. |
+| `dsClk(string)` | float | 1 | Checks for a received data message, optionally matching its name. |
+| `dsClkName()` | string | 1 | Returns the current data message name. |
+| `dsGetAngles()` | Angles | 4 | Reads the current Angles payload or the type default if it does not match. |
+| `dsGetArray()` | Array | 4 | Reads the current Array payload or the type default if it does not match. |
+| `dsGetComplex()` | Complex | 4 | Reads the current Complex payload or the type default if it does not match. |
+| `dsGetEntity()` | Entity | 4 | Reads the current Entity payload or the type default if it does not match. |
+| `dsGetGroup()` | string | 1 | Returns the group that received the data message. |
+| `dsGetGroups()` | Array | 16 | Returns the names of all subscribed groups. |
+| `dsGetMatrix()` | Matrix | 4 | Reads the current Matrix payload or the type default if it does not match. |
+| `dsGetNumber()` | float | 4 | Reads the current Number payload or the type default if it does not match. |
+| `dsGetQuaternion()` | Quaternion | 4 | Reads the current Quaternion payload or the type default if it does not match. |
+| `dsGetRanger()` | Ranger | 4 | Reads the current Ranger payload or the type default if it does not match. |
+| `dsGetSender()` | Entity | 1 | Returns the entity that sent the data message. |
+| `dsGetstring()` | string | 4 | Reads the current string payload or the type default if it does not match. |
+| `dsGetTable()` | Table | 4 | Reads the current Table payload or the type default if it does not match. |
+| `dsGetType()` | string | 1 | Returns the payload's chip language type name. |
+| `dsGetVector()` | Vector3 | 4 | Reads the current Vector payload or the type default if it does not match. |
+| `dsGetVector2()` | Vector2 | 4 | Reads the current Vector2 payload or the type default if it does not match. |
+| `dsGetVector4()` | Vector4 | 4 | Reads the current Vector4 payload or the type default if it does not match. |
+| `dsGetWirelink()` | Wirelink | 4 | Reads the current Wirelink payload or the type default if it does not match. |
+| `dsJoinGroup(string)` | void | 1 | Subscribes this chip to a typed message group. |
+| `dsLeaveGroup(string)` | void | 1 | Unsubscribes from the named message group. |
+| `dsSend(string, string, Angles)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Array)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Complex)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Entity)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, float)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Matrix)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Quaternion)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Ranger)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, string)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Table)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Vector2)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Vector3)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Vector4)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSend(string, string, Wirelink)` | float | 64 | Sends a named value to a group of same-owner chips and returns the number reached. |
+| `dsSendDirect(string, Array, Angles)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Array)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Complex)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Entity)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, float)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Matrix)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Quaternion)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Ranger)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, string)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Table)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Vector2)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Vector3)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Vector4)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Array, Wirelink)` | float | 64 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Angles)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Array)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Complex)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Entity)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, float)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Matrix)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Quaternion)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Ranger)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, string)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Table)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Vector2)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Vector3)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Vector4)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `dsSendDirect(string, Entity, Wirelink)` | float | 32 | Sends a named value to a chip or array of chips and returns the number reached. |
+| `sendRemoteEvent(Entity, Table)` | float | 64 | Queues a table for OnRemote on the target chip and reports success. |
 
 ## Entity
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `aabbWorldMax(Entity)` | Vector3 | 1 |
-| `aabbWorldMin(Entity)` | Vector3 | 1 |
-| `aabbWorldSize(Entity)` | Vector3 | 1 |
-| `aimEntity(Entity)` | Entity | 1 |
-| `aimNormal(Entity)` | Vector3 | 1 |
-| `aimPos(Entity)` | Vector3 | 1 |
-| `ammoCount(Entity)` | float | 1 |
-| `angles(Entity)` | Angles | 1 |
-| `angVel(Entity)` | Angles | 1 |
-| `angVelVector(Entity)` | Vector3 | 1 |
-| `bearing(Entity, Vector3)` | float | 1 |
-| `bone(Entity, float)` | Entity | 1 |
-| `boneCount(Entity)` | float | 4 |
-| `bones(Entity)` | Array | 64 |
-| `boxCenter(Entity)` | Vector3 | 1 |
-| `boxMax(Entity)` | Vector3 | 1 |
-| `boxMin(Entity)` | Vector3 | 1 |
-| `boxSize(Entity)` | Vector3 | 1 |
-| `canPhysgun(Entity)` | float | 1 |
-| `canTool(Entity)` | float | 1 |
-| `children(Entity)` | Array | 64 |
-| `clip1(Entity)` | float | 1 |
-| `clip1Size(Entity)` | float | 1 |
-| `clip2(Entity)` | float | 1 |
-| `deaths(Entity)` | float | 4 |
-| `distance(Entity, Entity)` | float | 1 |
-| `distance2(Entity, Entity)` | float | 1 |
-| `driver(Entity)` | Entity | 1 |
-| `elevation(Entity, Vector3)` | float | 1 |
-| `entity()` | Entity | 1 |
-| `entity(float)` | Entity | 32 |
-| `eye(Entity)` | Vector3 | 1 |
-| `eyeAngles(Entity)` | Angles | 1 |
-| `eyeAnglesVehicle(Entity)` | Angles | 1 |
-| `forward(Entity)` | Vector3 | 1 |
-| `frags(Entity)` | float | 4 |
-| `getAlpha(Entity)` | float | 1 |
-| `getBoneName(Entity, float)` | string | 1 |
-| `getClass(Entity)` | string | 1 |
-| `getColor(Entity)` | Vector3 | 1 |
-| `getColor4(Entity)` | Vector4 | 1 |
-| `getConnectedEntities(Entity)` | Array | 64 |
-| `getForwardSpeed(Entity)` | float | 4 |
-| `getModelScale(Entity)` | float | 1 |
-| `getName(Entity)` | string | 1 |
-| `getSideSpeed(Entity)` | float | 4 |
-| `getUpSpeed(Entity)` | float | 4 |
-| `hasWeapon(Entity, string)` | float | 12 |
-| `heading(Entity, Vector3)` | Angles | 1 |
-| `health(Entity)` | float | 1 |
-| `height(Entity)` | float | 1 |
-| `id(Entity)` | string | 1 |
-| `inertia(Entity)` | Vector3 | 1 |
-| `inNoclip(Entity)` | float | 4 |
-| `inVehicle(Entity)` | float | 1 |
-| `isAlive(Entity)` | float | 1 |
-| `isAsleep(Entity)` | float | 1 |
-| `isCrouch(Entity)` | float | 4 |
-| `isFrozen(Entity)` | float | 1 |
-| `isGravityEnabled(Entity)` | float | 1 |
-| `isNPC(Entity)` | float | 4 |
-| `isOnGround(Entity)` | float | 1 |
-| `isPlayer(Entity)` | float | 1 |
-| `isRagdoll(Entity)` | float | 4 |
-| `isUnderWater(Entity)` | float | 1 |
-| `isValid(Entity)` | float | 1 |
-| `isValidPhysics(Entity)` | float | 1 |
-| `isVehicle(Entity)` | float | 1 |
-| `isWeapon(Entity)` | float | 4 |
-| `isWorld(Entity)` | float | 1 |
-| `mass(Entity)` | float | 1 |
-| `massCenter(Entity)` | Vector3 | 1 |
-| `massCenterL(Entity)` | Vector3 | 1 |
-| `matrix(Entity)` | Matrix | 1 |
-| `maxHealth(Entity)` | float | 1 |
-| `model(Entity)` | string | 1 |
-| `name(Entity)` | string | 1 |
-| `nearestPoint(Entity, Vector3)` | Vector3 | 1 |
-| `noentity()` | Entity | 1 |
-| `owner()` | Entity | 1 |
-| `owner(Entity)` | Entity | 1 |
-| `parent(Entity)` | Entity | 1 |
-| `ping(Entity)` | float | 4 |
-| `player()` | Entity | 1 |
-| `player(float)` | Entity | 32 |
-| `pos(Entity)` | Vector3 | 1 |
-| `quat(Entity)` | Quaternion | 1 |
-| `radius(Entity)` | float | 1 |
-| `right(Entity)` | Vector3 | 1 |
-| `shootPos(Entity)` | Vector3 | 1 |
-| `steamID(Entity)` | string | 1 |
-| `steamID64(Entity)` | string | 1 |
-| `surfaceArea(Entity)` | float | 4 |
-| `toLocal(Entity, Angles)` | Angles | 1 |
-| `toLocal(Entity, Vector3)` | Vector3 | 1 |
-| `toLocal(Vector3, Vector3, Angles)` | Vector3 | 1 |
-| `toLocalAxis(Entity, Vector3)` | Vector3 | 1 |
-| `toWorld(Entity, Angles)` | Angles | 1 |
-| `toWorld(Entity, Vector3)` | Vector3 | 1 |
-| `toWorld(Vector3, Vector3, Angles)` | Vector3 | 1 |
-| `toWorldAxis(Entity, Vector3)` | Vector3 | 1 |
-| `typeName(Entity)` | string | 1 |
-| `up(Entity)` | Vector3 | 1 |
-| `vehicle(Entity)` | Entity | 1 |
-| `vel(Entity)` | Vector3 | 1 |
-| `velAtPoint(Entity, Vector3)` | Vector3 | 1 |
-| `velGroundSpeed(Entity)` | float | 4 |
-| `velL(Entity)` | Vector3 | 1 |
-| `volume(Entity)` | float | 1 |
-| `weapon(Entity)` | Entity | 1 |
-| `weapon(Entity, string)` | Entity | 12 |
-| `weapons(Entity)` | Array | 64 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `aabbWorldMax(Entity)` | Vector3 | 1 | Returns the maximum corner of the world-aligned box. |
+| `aabbWorldMin(Entity)` | Vector3 | 1 | Returns the minimum corner of the world-aligned box. |
+| `aabbWorldSize(Entity)` | Vector3 | 1 | Returns the dimensions of the world-aligned bounding box. |
+| `aimEntity(Entity)` | Entity | 1 | Returns the object under the aim trace. |
+| `aimNormal(Entity)` | Vector3 | 1 | Returns the surface normal at the aim hit. |
+| `aimPos(Entity)` | Vector3 | 1 | Returns the end position of the aim trace. |
+| `ammoCount(Entity)` | float | 1 | Returns the weapon's primary ammunition count. |
+| `angles(Entity)` | Angles | 1 | Returns the world orientation as pitch, yaw and roll. |
+| `angVel(Entity)` | Angles | 1 | Returns angular velocity in degrees per second. |
+| `angVelVector(Entity)` | Vector3 | 1 | Returns angular velocity in degrees per second. |
+| `bearing(Entity, Vector3)` | float | 1 | Returns the horizontal angle to a world position in degrees. |
+| `bone(Entity, float)` | Entity | 1 | Returns the bone object at a zero-based index. |
+| `boneCount(Entity)` | float | 4 | Returns the skinned model's bone count. |
+| `bones(Entity)` | Array | 64 | Lists up to 128 bone objects from the skinned model. |
+| `boxCenter(Entity)` | Vector3 | 1 | Returns the world bounding box center relative to the entity position. |
+| `boxMax(Entity)` | Vector3 | 1 | Returns the maximum bounding corner relative to the entity position. |
+| `boxMin(Entity)` | Vector3 | 1 | Returns the minimum bounding corner relative to the entity position. |
+| `boxSize(Entity)` | Vector3 | 1 | Returns the dimensions of the world-aligned bounding box. |
+| `canPhysgun(Entity)` | float | 1 | Checks the chip's permission to modify this entity. |
+| `canTool(Entity)` | float | 1 | Checks the chip's permission to modify this entity. |
+| `children(Entity)` | Array | 64 | Lists direct child entities. |
+| `clip1(Entity)` | float | 1 | Returns the primary clip count. |
+| `clip1Size(Entity)` | float | 1 | Returns the primary clip capacity. |
+| `clip2(Entity)` | float | 1 | Returns the secondary clip count. |
+| `deaths(Entity)` | float | 4 | Returns the player's death count. |
+| `distance(Entity, Entity)` | float | 1 | Returns the distance between two entity positions. |
+| `distance2(Entity, Entity)` | float | 1 | Returns the squared distance between two entity positions. |
+| `driver(Entity)` | Entity | 1 | Returns the player occupying the seat. |
+| `elevation(Entity, Vector3)` | float | 1 | Returns the vertical angle to a world position in degrees. |
+| `entity()` | Entity | 1 | Returns this chip's entity. |
+| `entity(float)` | Entity | 32 | Returns a rigid body entity by one-based scene order. |
+| `eye(Entity)` | Vector3 | 1 | Returns the world position used to start the eye trace. |
+| `eyeAngles(Entity)` | Angles | 1 | Returns the orientation used to aim the eye trace. |
+| `eyeAnglesVehicle(Entity)` | Angles | 1 | Returns the orientation used to aim the eye trace. |
+| `forward(Entity)` | Vector3 | 1 | Returns the entity's forward direction in world space. |
+| `frags(Entity)` | float | 4 | Returns the player's kill count. |
+| `getAlpha(Entity)` | float | 1 | Returns the renderer's opacity from 0 to 255. |
+| `getBoneName(Entity, float)` | string | 1 | Returns the bone name at a zero-based index. |
+| `getClass(Entity)` | string | 1 | Returns the Sandbox class used by entity searches. |
+| `getColor(Entity)` | Vector3 | 1 | Returns the renderer's RGB tint from 0 to 255. |
+| `getColor4(Entity)` | Vector4 | 1 | Returns the renderer's RGBA tint from 0 to 255. |
+| `getConnectedEntities(Entity)` | Array | 64 | Lists bodies attached by joints on this entity. |
+| `getForwardSpeed(Entity)` | float | 4 | Returns velocity along the forward axis. |
+| `getModelScale(Entity)` | float | 1 | Returns world scale along the X axis. |
+| `getName(Entity)` | string | 1 | Returns the player's display name or the object's name. |
+| `getSideSpeed(Entity)` | float | 4 | Returns velocity along the side axis. |
+| `getUpSpeed(Entity)` | float | 4 | Returns velocity along the up axis. |
+| `hasWeapon(Entity, string)` | float | 12 | Checks for a named weapon in the inventory. |
+| `heading(Entity, Vector3)` | Angles | 1 | Returns local angles from the entity toward a world position. |
+| `health(Entity)` | float | 1 | Returns current player or prop health. |
+| `height(Entity)` | float | 1 | Returns the height of the bounding box. |
+| `id(Entity)` | string | 1 | Returns the entity's unique identifier as text. |
+| `inertia(Entity)` | Vector3 | 1 | Returns the body's inertia tensor components. |
+| `inNoclip(Entity)` | float | 4 | Checks whether the player is moving in noclip mode. |
+| `inVehicle(Entity)` | float | 1 | Checks whether the player occupies a seat. |
+| `isAlive(Entity)` | float | 1 | Checks for positive health. |
+| `isAsleep(Entity)` | float | 1 | Checks whether the body is sleeping. |
+| `isCrouch(Entity)` | float | 4 | Checks whether the player is ducking. |
+| `isFrozen(Entity)` | float | 1 | Checks whether body motion is disabled. |
+| `isGravityEnabled(Entity)` | float | 1 | Checks whether gravity acts on the body. |
+| `isNPC(Entity)` | float | 4 | Checks whether the entity has an NPC controller. |
+| `isOnGround(Entity)` | float | 1 | Checks whether the player controller is grounded. |
+| `isPlayer(Entity)` | float | 1 | Checks whether the entity is a player. |
+| `isRagdoll(Entity)` | float | 4 | Checks whether the entity has model physics. |
+| `isUnderWater(Entity)` | float | 1 | Checks for water at the entity's position. |
+| `isValid(Entity)` | float | 1 | Checks whether the entity exists and can be queried. |
+| `isValidPhysics(Entity)` | float | 1 | Checks whether the entity has a valid physics body. |
+| `isVehicle(Entity)` | float | 1 | Checks for a vehicle seat or four-wheel vehicle. |
+| `isWeapon(Entity)` | float | 4 | Checks whether the object is a combat weapon. |
+| `isWorld(Entity)` | float | 1 | Checks whether Sandbox treats the entity as world geometry. |
+| `mass(Entity)` | float | 1 | Returns the body's mass. |
+| `massCenter(Entity)` | Vector3 | 1 | Returns the center of mass in world space. |
+| `massCenterL(Entity)` | Vector3 | 1 | Returns the center of mass in body space. |
+| `matrix(Entity)` | Matrix | 1 | Returns the entity's world rotation as a matrix. |
+| `maxHealth(Entity)` | float | 1 | Returns maximum player or prop health. |
+| `model(Entity)` | string | 1 | Returns the model name of a renderer on the entity. |
+| `name(Entity)` | string | 1 | Returns the player's display name or the object's name. |
+| `nearestPoint(Entity, Vector3)` | Vector3 | 1 | Clamps the supplied world point to the entity's bounding box. |
+| `noentity()` | Entity | 1 | Returns an invalid entity. |
+| `owner()` | Entity | 1 | Returns the player who owns the chip. |
+| `owner(Entity)` | Entity | 1 | Returns the player who owns the entity. |
+| `parent(Entity)` | Entity | 1 | Returns the parent entity. |
+| `ping(Entity)` | float | 4 | Returns the player's connection latency. |
+| `player()` | Entity | 1 | Returns the player who owns the chip. |
+| `player(float)` | Entity | 32 | Returns a player by one-based scene order. |
+| `pos(Entity)` | Vector3 | 1 | Returns the entity's world position. |
+| `quat(Entity)` | Quaternion | 1 | Returns the entity's world rotation as a quaternion. |
+| `radius(Entity)` | float | 1 | Returns half the length of the bounding box diagonal. |
+| `right(Entity)` | Vector3 | 1 | Returns the entity's right direction in world space. |
+| `shootPos(Entity)` | Vector3 | 1 | Returns the world position used to start the eye trace. |
+| `steamID(Entity)` | string | 1 | Returns the player's Steam ID as text. |
+| `steamID64(Entity)` | string | 1 | Returns the player's Steam ID as text. |
+| `surfaceArea(Entity)` | float | 4 | Returns the surface area of the bounding box. |
+| `toLocal(Entity, Angles)` | Angles | 1 | Transforms a world point or orientation into local space. |
+| `toLocal(Entity, Vector3)` | Vector3 | 1 | Transforms a world point or orientation into local space. |
+| `toLocal(Vector3, Vector3, Angles)` | Vector3 | 1 | Transforms a world point or orientation into local space. |
+| `toLocalAxis(Entity, Vector3)` | Vector3 | 1 | Rotates a world direction into local space without translating it. |
+| `toWorld(Entity, Angles)` | Angles | 1 | Transforms a local point or orientation into world space. |
+| `toWorld(Entity, Vector3)` | Vector3 | 1 | Transforms a local point or orientation into world space. |
+| `toWorld(Vector3, Vector3, Angles)` | Vector3 | 1 | Transforms a local point or orientation into world space. |
+| `toWorldAxis(Entity, Vector3)` | Vector3 | 1 | Rotates a local direction into world space without translating it. |
+| `typeName(Entity)` | string | 1 | Returns the Sandbox class used by entity searches. |
+| `up(Entity)` | Vector3 | 1 | Returns the entity's up direction in world space. |
+| `vehicle(Entity)` | Entity | 1 | Returns the associated vehicle seat. |
+| `vel(Entity)` | Vector3 | 1 | Returns world linear velocity. |
+| `velAtPoint(Entity, Vector3)` | Vector3 | 1 | Returns the body's velocity at a world point, including rotation. |
+| `velGroundSpeed(Entity)` | float | 4 | Returns horizontal speed, ignoring vertical motion. |
+| `velL(Entity)` | Vector3 | 1 | Returns linear velocity relative to the entity's axes. |
+| `volume(Entity)` | float | 1 | Returns the volume of the bounding box. |
+| `weapon(Entity)` | Entity | 1 | Returns the active weapon or looks up a weapon by name in the inventory. |
+| `weapon(Entity, string)` | Entity | 12 | Returns the active weapon or looks up a weapon by name in the inventory. |
+| `weapons(Entity)` | Array | 64 | Lists the player's weapon entities. |
 
 ## Find
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `findAllowClass(string)` | void | 4 |
-| `findAllowEntities(Array)` | void | 64 |
-| `findAllowEntity(Entity)` | void | 4 |
-| `findAllowModel(string)` | void | 4 |
-| `findAllowPlayer(Entity)` | void | 4 |
-| `findAllowPlayerProps(Entity)` | void | 4 |
-| `findByClass(string)` | float | 200 |
-| `findByModel(string)` | float | 200 |
-| `findByName(string)` | float | 200 |
-| `findCanQuery()` | float | 1 |
-| `findClearBlackClassList()` | void | 8 |
-| `findClearBlackEntityList()` | void | 8 |
-| `findClearBlackList()` | void | 8 |
-| `findClearBlackModelList()` | void | 8 |
-| `findClearBlackPlayerPropList()` | void | 8 |
-| `findClearWhiteClassList()` | void | 8 |
-| `findClearWhiteEntityList()` | void | 8 |
-| `findClearWhiteList()` | void | 8 |
-| `findClearWhiteModelList()` | void | 8 |
-| `findClearWhitePlayerPropList()` | void | 8 |
-| `findClipFromBox(Vector3, Vector3)` | float | 20 |
-| `findClipFromClass(string)` | float | 20 |
-| `findClipFromEntities(Array)` | float | 80 |
-| `findClipFromEntity(Entity)` | float | 20 |
-| `findClipFromModel(string)` | float | 20 |
-| `findClipFromName(string)` | float | 20 |
-| `findClipFromPlayerProps(Entity)` | float | 64 |
-| `findClipFromSphere(Vector3, float)` | float | 20 |
-| `findClipToBox(Vector3, Vector3)` | float | 20 |
-| `findClipToClass(string)` | float | 20 |
-| `findClipToEntities(Array)` | float | 80 |
-| `findClipToEntity(Entity)` | float | 20 |
-| `findClipToModel(string)` | float | 20 |
-| `findClipToName(string)` | float | 20 |
-| `findClipToPlayerProps(Entity)` | float | 64 |
-| `findClipToRegion(Vector3, Vector3)` | float | 32 |
-| `findClipToSphere(Vector3, float)` | float | 20 |
-| `findClosest(Vector3)` | Entity | 24 |
-| `findCount()` | float | 1 |
-| `findDisallowClass(string)` | void | 4 |
-| `findDisallowEntities(Array)` | void | 64 |
-| `findDisallowEntity(Entity)` | void | 4 |
-| `findDisallowModel(string)` | void | 4 |
-| `findDisallowPlayer(Entity)` | void | 4 |
-| `findDisallowPlayerProps(Entity)` | void | 4 |
-| `findExcludeClass(string)` | void | 4 |
-| `findExcludeEntities(Array)` | void | 64 |
-| `findExcludeEntity(Entity)` | void | 4 |
-| `findExcludeModel(string)` | void | 4 |
-| `findExcludePlayer(Entity)` | void | 4 |
-| `findExcludePlayerProps(Entity)` | void | 4 |
-| `findInBox(Vector3, Vector3)` | float | 160 |
-| `findIncludeClass(string)` | void | 4 |
-| `findIncludeEntities(Array)` | void | 64 |
-| `findIncludeEntity(Entity)` | void | 4 |
-| `findIncludeModel(string)` | void | 4 |
-| `findIncludePlayer(Entity)` | void | 4 |
-| `findIncludePlayerProps(Entity)` | void | 4 |
-| `findInCone(Vector3, Vector3, float, float)` | float | 160 |
-| `findInSphere(Vector3, float)` | float | 160 |
-| `findMax()` | float | 1 |
-| `findPlayerByName(string)` | Entity | 32 |
-| `findPlayerBySteamID64(string)` | Entity | 32 |
-| `findResult(float)` | Entity | 1 |
-| `findSortByDistance(Vector3)` | float | 64 |
-| `findToArray()` | Array | 32 |
-| `findToTable()` | Table | 32 |
-| `findUpdateRate()` | float | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `findAllowClass(string)` | void | 4 | Removes this class from the exclusion list. |
+| `findAllowEntities(Array)` | void | 64 | Removes these entities from the exclusion list. |
+| `findAllowEntity(Entity)` | void | 4 | Removes these entities from the exclusion list. |
+| `findAllowModel(string)` | void | 4 | Removes this model from the exclusion list. |
+| `findAllowPlayer(Entity)` | void | 4 | Removes these entities from the exclusion list. |
+| `findAllowPlayerProps(Entity)` | void | 4 | Removes this owner from the exclusion list. |
+| `findByClass(string)` | float | 200 | Searches by Sandbox class and returns the count. |
+| `findByModel(string)` | float | 200 | Searches by model name and returns the count. |
+| `findByName(string)` | float | 200 | Searches by object name and returns the count. |
+| `findCanQuery()` | float | 1 | Checks whether the next scene search can run. |
+| `findClearBlackClassList()` | void | 8 | Clears excluded classes. |
+| `findClearBlackEntityList()` | void | 8 | Clears excluded entities and players. |
+| `findClearBlackList()` | void | 8 | Clears all search exclusions. |
+| `findClearBlackModelList()` | void | 8 | Clears excluded models. |
+| `findClearBlackPlayerPropList()` | void | 8 | Clears excluded owners. |
+| `findClearWhiteClassList()` | void | 8 | Clears included classes. |
+| `findClearWhiteEntityList()` | void | 8 | Clears included entities and players. |
+| `findClearWhiteList()` | void | 8 | Clears all search inclusions. |
+| `findClearWhiteModelList()` | void | 8 | Clears included models. |
+| `findClearWhitePlayerPropList()` | void | 8 | Clears included owners. |
+| `findClipFromBox(Vector3, Vector3)` | float | 20 | Removes results between the given box corners. |
+| `findClipFromClass(string)` | float | 20 | Removes results matching the class. |
+| `findClipFromEntities(Array)` | float | 80 | Removes the supplied entities from the results. |
+| `findClipFromEntity(Entity)` | float | 20 | Removes the supplied entities from the results. |
+| `findClipFromModel(string)` | float | 20 | Removes results matching the model. |
+| `findClipFromName(string)` | float | 20 | Removes results matching the name. |
+| `findClipFromPlayerProps(Entity)` | float | 64 | Removes results owned by the player. |
+| `findClipFromSphere(Vector3, float)` | float | 20 | Removes results inside the sphere. |
+| `findClipToBox(Vector3, Vector3)` | float | 20 | Keeps results between the given box corners. |
+| `findClipToClass(string)` | float | 20 | Keeps results matching the class. |
+| `findClipToEntities(Array)` | float | 80 | Keeps only the supplied entities among current results. |
+| `findClipToEntity(Entity)` | float | 20 | Keeps only the supplied entities among current results. |
+| `findClipToModel(string)` | float | 20 | Keeps results matching the model. |
+| `findClipToName(string)` | float | 20 | Keeps results matching the name. |
+| `findClipToPlayerProps(Entity)` | float | 64 | Keeps results owned by the player. |
+| `findClipToRegion(Vector3, Vector3)` | float | 32 | Keeps results on the positive side of a plane defined by a point and normal. |
+| `findClipToSphere(Vector3, float)` | float | 20 | Keeps results inside the sphere. |
+| `findClosest(Vector3)` | Entity | 24 | Returns the result nearest to a world position. |
+| `findCount()` | float | 1 | Returns the current number of results. |
+| `findDisallowClass(string)` | void | 4 | Removes this class from the inclusion list. |
+| `findDisallowEntities(Array)` | void | 64 | Removes the supplied entities from the inclusion list. |
+| `findDisallowEntity(Entity)` | void | 4 | Removes the supplied entities from the inclusion list. |
+| `findDisallowModel(string)` | void | 4 | Removes this model from the inclusion list. |
+| `findDisallowPlayer(Entity)` | void | 4 | Removes the supplied entities from the inclusion list. |
+| `findDisallowPlayerProps(Entity)` | void | 4 | Removes this owner from the inclusion list. |
+| `findExcludeClass(string)` | void | 4 | Excludes this class from subsequent searches. |
+| `findExcludeEntities(Array)` | void | 64 | Excludes the supplied entities from subsequent searches. |
+| `findExcludeEntity(Entity)` | void | 4 | Excludes the supplied entities from subsequent searches. |
+| `findExcludeModel(string)` | void | 4 | Excludes this model from subsequent searches. |
+| `findExcludePlayer(Entity)` | void | 4 | Excludes the supplied entities from subsequent searches. |
+| `findExcludePlayerProps(Entity)` | void | 4 | Excludes objects owned by the given player. |
+| `findInBox(Vector3, Vector3)` | float | 160 | Searches between two opposite corners and returns the result count. |
+| `findIncludeClass(string)` | void | 4 | Adds this class to the inclusion list. |
+| `findIncludeEntities(Array)` | void | 64 | Adds the supplied entities to the inclusion list for future searches. |
+| `findIncludeEntity(Entity)` | void | 4 | Adds the supplied entities to the inclusion list for future searches. |
+| `findIncludeModel(string)` | void | 4 | Adds this model to the inclusion list. |
+| `findIncludePlayer(Entity)` | void | 4 | Adds the supplied entities to the inclusion list for future searches. |
+| `findIncludePlayerProps(Entity)` | void | 4 | Adds this owner to the inclusion list. |
+| `findInCone(Vector3, Vector3, float, float)` | float | 160 | Searches by origin, direction, distance and half-angle in degrees. Returns the result count. |
+| `findInSphere(Vector3, float)` | float | 160 | Searches around a center within the given radius and returns the result count. |
+| `findMax()` | float | 1 | Returns the maximum number of results. |
+| `findPlayerByName(string)` | Entity | 32 | Returns the first player whose display name contains the text. |
+| `findPlayerBySteamID64(string)` | Entity | 32 | Looks up a player by their full Steam ID string. |
+| `findResult(float)` | Entity | 1 | Reads a result by one-based position. |
+| `findSortByDistance(Vector3)` | float | 64 | Orders results nearest first relative to a position and returns the count. |
+| `findToArray()` | Array | 32 | Copies current results to an array. |
+| `findToTable()` | Table | 32 | Copies current results to a table. |
+| `findUpdateRate()` | float | 1 | Returns the cooldown between searches in seconds. |
 
 ## Graphics
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `containsPoint(EgpObject, Vector2)` | float | 16 |
-| `copyFrom(EgpObject, EgpObject)` | void | 16 |
-| `draw(EgpObject)` | void | 16 |
-| `egp3DTracker(Wirelink, float, Vector3)` | EgpObject | 12 |
-| `egp3DTracker(Wirelink, float, Vector3, float)` | EgpObject | 12 |
-| `egpAddVertices(Wirelink, float, Array)` | void | 12 |
-| `egpAlign(Wirelink, float, float)` | void | 8 |
-| `egpAlign(Wirelink, float, float, float)` | void | 8 |
-| `egpAlpha(Wirelink, float)` | float | 1 |
-| `egpAlpha(Wirelink, float, float)` | void | 8 |
-| `egpAngle(Wirelink, float)` | float | 1 |
-| `egpAngle(Wirelink, float, float)` | void | 8 |
-| `egpAngle(Wirelink, float, Vector2, Vector2, float)` | void | 8 |
-| `egpBox(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `egpBoxOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `egpBytesLeft()` | float | 4 |
-| `egpCanSendUmsg()` | float | 4 |
-| `egpCircle(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `egpCircleOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `egpClear(Wirelink)` | void | 16 |
-| `egpClearQueue()` | float | 4 |
-| `egpColor(Wirelink, float)` | Vector3 | 1 |
-| `egpColor(Wirelink, float, float, float, float)` | void | 8 |
-| `egpColor(Wirelink, float, float, float, float, float)` | void | 8 |
-| `egpColor(Wirelink, float, Vector3)` | void | 8 |
-| `egpColor(Wirelink, float, Vector4)` | void | 8 |
-| `egpColor4(Wirelink, float)` | Vector4 | 1 |
-| `egpConnectedUsers(Wirelink)` | Array | 32 |
-| `egpCopy(Wirelink, float, EgpObject)` | EgpObject | 32 |
-| `egpCopy(Wirelink, float, float)` | EgpObject | 32 |
-| `egpCursor(Wirelink, Entity)` | Vector2 | 12 |
-| `egpDrawTopLeft(Wirelink, float)` | void | 8 |
-| `egpFidelity(Wirelink, float)` | float | 1 |
-| `egpFidelity(Wirelink, float, float)` | void | 8 |
-| `egpFiltering(Wirelink, float, float)` | void | 8 |
-| `egpFont(Wirelink, float, string)` | void | 8 |
-| `egpFont(Wirelink, float, string, float)` | void | 8 |
-| `egpGlobalFiltering(Wirelink, float)` | void | 8 |
-| `egpGlobalPos(Wirelink, float)` | Vector3 | 1 |
-| `egpGlobalVertices(Wirelink, float)` | Array | 32 |
-| `egpHasObject(Wirelink, EgpObject)` | float | 1 |
-| `egpHasObject(Wirelink, float)` | float | 1 |
-| `egpHudEnable(Wirelink, float)` | void | 8 |
-| `egpHudToggle(Wirelink)` | void | 16 |
-| `egpLine(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `egpLineStrip(Wirelink, float, Array)` | EgpObject | 12 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2)` | EgpObject | 10 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 |
-| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 |
-| `egpLoadFrame(Wirelink, float)` | void | 96 |
-| `egpLoadFrame(Wirelink, string)` | void | 96 |
-| `egpMaterial(Wirelink, float)` | string | 1 |
-| `egpMaterial(Wirelink, float, string)` | void | 8 |
-| `egpMaterialFromScreen(Wirelink, float, Entity)` | void | 12 |
-| `egpMaxObjects()` | float | 4 |
-| `egpMaxUmsgPerSecond()` | float | 4 |
-| `egpNumObjects(Wirelink)` | float | 1 |
-| `egpObject(Wirelink, float)` | EgpObject | 1 |
-| `egpObjectContainsPoint(Wirelink, float, Vector2)` | float | 16 |
-| `egpObjectIndexes(Wirelink)` | Array | 32 |
-| `egpObjectType(Wirelink, float)` | string | 1 |
-| `egpObjectTypes(Wirelink)` | Array | 32 |
-| `egpOrder(Wirelink, float)` | float | 1 |
-| `egpOrder(Wirelink, float, float)` | void | 8 |
-| `egpOrderAbove(Wirelink, float, float)` | void | 8 |
-| `egpOrderBelow(Wirelink, float, float)` | void | 8 |
-| `egpOrigin(Wirelink)` | Vector2 | 1 |
-| `egpParent(Wirelink, EgpObject, EgpObject)` | void | 8 |
-| `egpParent(Wirelink, float)` | float | 1 |
-| `egpParent(Wirelink, float, Entity)` | void | 12 |
-| `egpParent(Wirelink, float, float)` | void | 8 |
-| `egpParentToCursor(Wirelink, float)` | void | 8 |
-| `egpPoly(Wirelink, float, Array)` | EgpObject | 12 |
-| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 |
-| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 |
-| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 |
-| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 |
-| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 |
-| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 |
-| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 |
-| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 |
-| `egpPolyOutline(Wirelink, float, Array)` | EgpObject | 12 |
-| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 |
-| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 |
-| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 |
-| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 |
-| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 |
-| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 |
-| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 |
-| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 |
-| `egpPos(Wirelink, float)` | Vector2 | 1 |
-| `egpPos(Wirelink, float, Vector2)` | void | 8 |
-| `egpPos(Wirelink, float, Vector3)` | void | 8 |
-| `egpQueue()` | float | 4 |
-| `egpQueueClk()` | float | 4 |
-| `egpQueueClk(Entity)` | float | 1 |
-| `egpQueueClk(Wirelink)` | float | 1 |
-| `egpQueueClkPly(Entity)` | float | 1 |
-| `egpQueuePlayer()` | Entity | 1 |
-| `egpQueueScreen()` | Entity | 1 |
-| `egpQueueScreenWirelink()` | Wirelink | 1 |
-| `egpRadius(Wirelink, float)` | float | 1 |
-| `egpRadius(Wirelink, float, float)` | void | 8 |
-| `egpRemove(Wirelink, EgpObject)` | void | 8 |
-| `egpRemove(Wirelink, float)` | void | 8 |
-| `egpResolution(Wirelink, Vector2, Vector2)` | void | 8 |
-| `egpRoundedBox(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `egpRoundedBoxOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `egpRunOnQueue(Wirelink, float)` | void | 8 |
-| `egpSaveFrame(Wirelink, float)` | void | 96 |
-| `egpSaveFrame(Wirelink, string)` | void | 96 |
-| `egpScale(Wirelink, Vector2, Vector2)` | void | 8 |
-| `egpScrH()` | float | 4 |
-| `egpScrH(Entity)` | float | 1 |
-| `egpScrSize()` | Vector2 | 1 |
-| `egpScrSize(Entity)` | Vector2 | 1 |
-| `egpScrW()` | float | 4 |
-| `egpScrW(Entity)` | float | 1 |
-| `egpSetText(Wirelink, float, string)` | void | 8 |
-| `egpSize(Wirelink)` | Vector2 | 1 |
-| `egpSize(Wirelink, float)` | Vector2 | 1 |
-| `egpSize(Wirelink, float, float)` | void | 8 |
-| `egpSize(Wirelink, float, Vector2)` | void | 8 |
-| `egpSizeNum(Wirelink, float)` | float | 1 |
-| `egpText(Wirelink, float, string, Vector2)` | EgpObject | 12 |
-| `egpTextLayout(Wirelink, float, string, Vector2, Vector2)` | EgpObject | 16 |
-| `egpToWorld(Wirelink, Vector2)` | Vector3 | 8 |
-| `egpTrackerParent(Wirelink, float)` | Entity | 1 |
-| `egpTriangle(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 10 |
-| `egpTriangleOutline(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 10 |
-| `egpUnParent(Wirelink, float)` | void | 8 |
-| `egpVertices(Wirelink, float)` | Array | 32 |
-| `egpWedge(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `egpWedgeOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 |
-| `getAlpha(EgpObject)` | float | 16 |
-| `getAngle(EgpObject)` | float | 16 |
-| `getColor(EgpObject)` | Vector3 | 16 |
-| `getColor4(EgpObject)` | Vector4 | 16 |
-| `getFidelity(EgpObject)` | float | 16 |
-| `getMaterial(EgpObject)` | string | 16 |
-| `getObjectType(EgpObject)` | string | 16 |
-| `getOrder(EgpObject)` | float | 16 |
-| `getPos(EgpObject)` | Vector2 | 16 |
-| `getPosAng(EgpObject)` | Vector3 | 16 |
-| `getRadius(EgpObject)` | float | 16 |
-| `getSize(EgpObject)` | Vector2 | 16 |
-| `getSizeNum(EgpObject)` | float | 16 |
-| `getVertices(EgpObject)` | Array | 16 |
-| `globalPos(EgpObject)` | Vector3 | 16 |
-| `globalVertices(EgpObject)` | Array | 16 |
-| `hide(EgpObject)` | void | 16 |
-| `isVisible(EgpObject)` | float | 16 |
-| `modify(EgpObject, Table)` | EgpObject | 128 |
-| `noEgpObject()` | EgpObject | 1 |
-| `parent(EgpObject)` | EgpObject | 16 |
-| `parentIndex(EgpObject)` | float | 16 |
-| `parentTo(EgpObject, EgpObject)` | void | 16 |
-| `parentTo(EgpObject, float)` | void | 16 |
-| `parentToCursor(EgpObject)` | void | 16 |
-| `remove(EgpObject)` | void | 16 |
-| `rotateAroundAxis(EgpObject, Vector2, Vector2, float)` | void | 16 |
-| `setAlign(EgpObject, float)` | void | 16 |
-| `setAlign(EgpObject, float, float)` | void | 16 |
-| `setAlpha(EgpObject, float)` | void | 16 |
-| `setAngle(EgpObject, float)` | void | 16 |
-| `setColor(EgpObject, float, float, float, float)` | void | 16 |
-| `setColor(EgpObject, Vector3)` | void | 16 |
-| `setColor(EgpObject, Vector4)` | void | 16 |
-| `setFidelity(EgpObject, float)` | void | 16 |
-| `setFiltering(EgpObject, float)` | void | 16 |
-| `setFont(EgpObject, string)` | void | 16 |
-| `setFont(EgpObject, string, float)` | void | 16 |
-| `setMaterial(EgpObject, string)` | void | 16 |
-| `setMaterialFromScreen(EgpObject, Entity)` | void | 16 |
-| `setOrder(EgpObject, float)` | void | 16 |
-| `setOrderAbove(EgpObject, EgpObject)` | void | 16 |
-| `setOrderBelow(EgpObject, EgpObject)` | void | 16 |
-| `setPos(EgpObject, float, float)` | void | 16 |
-| `setPos(EgpObject, float, float, float)` | void | 16 |
-| `setPos(EgpObject, float, float, float, float)` | void | 16 |
-| `setPos(EgpObject, Vector2)` | void | 16 |
-| `setPos(EgpObject, Vector3)` | void | 16 |
-| `setSize(EgpObject, float)` | void | 16 |
-| `setSize(EgpObject, float, float)` | void | 16 |
-| `setSize(EgpObject, Vector2)` | void | 16 |
-| `setText(EgpObject, string)` | void | 16 |
-| `setText(EgpObject, string, string, float)` | void | 16 |
-| `setVertices(EgpObject, Array)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2, Vector2)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
-| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 |
-| `toString(EgpObject)` | string | 16 |
-| `trackerParent(EgpObject)` | Entity | 16 |
-| `trackerParent(EgpObject, Entity)` | void | 16 |
-| `unparent(EgpObject)` | void | 16 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `containsPoint(EgpObject, Vector2)` | float | 16 | Tests whether a screen point lies inside the transformed object. |
+| `copyFrom(EgpObject, EgpObject)` | void | 16 | Copies the source object into this object's slot. |
+| `draw(EgpObject)` | void | 16 | Makes a hidden object visible again. |
+| `egp3DTracker(Wirelink, float, Vector3)` | EgpObject | 12 | Tracks a world point on the screen. The optional final value selects the projection direction. |
+| `egp3DTracker(Wirelink, float, Vector3, float)` | EgpObject | 12 | Tracks a world point on the screen. The optional final value selects the projection direction. |
+| `egpAddVertices(Wirelink, float, Array)` | void | 12 | Appends an array of points to a polygon or line strip. |
+| `egpAlign(Wirelink, float, float)` | void | 8 | Sets horizontal and optional vertical text alignment. Use 0 for start, 1 for center or 2 for end. |
+| `egpAlign(Wirelink, float, float, float)` | void | 8 | Sets horizontal and optional vertical text alignment. Use 0 for start, 1 for center or 2 for end. |
+| `egpAlpha(Wirelink, float)` | float | 1 | Returns the object's opacity from 0 to 255. |
+| `egpAlpha(Wirelink, float, float)` | void | 8 | Sets opacity from 0 for transparent to 255 for opaque. |
+| `egpAngle(Wirelink, float)` | float | 1 | Returns the local rotation in degrees. |
+| `egpAngle(Wirelink, float, float)` | void | 8 | Sets the local rotation in degrees. |
+| `egpAngle(Wirelink, float, Vector2, Vector2, float)` | void | 8 | Sets the angle and places the object at a pivot plus the rotated offset. |
+| `egpBox(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws a filled rectangle by object ID, position and size. |
+| `egpBoxOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws a rectangular border by ID, position and size. |
+| `egpBytesLeft()` | float | 4 | Returns the remaining graphics byte budget. |
+| `egpCanSendUmsg()` | float | 4 | Checks whether at least 64 graphics bytes remain. |
+| `egpCircle(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws a filled ellipse at a position with the specified radii. |
+| `egpCircleOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws the outline of an ellipse. |
+| `egpClear(Wirelink)` | void | 16 | Removes all objects from the screen. |
+| `egpClearQueue()` | float | 4 | Cancels eligible pending screen updates. Returns 1 if any were queued. |
+| `egpColor(Wirelink, float)` | Vector3 | 1 | Returns the object's RGB channels from 0 to 255. |
+| `egpColor(Wirelink, float, float, float, float)` | void | 8 | Sets RGB and optional alpha channels from 0 to 255. |
+| `egpColor(Wirelink, float, float, float, float, float)` | void | 8 | Sets RGB and optional alpha channels from 0 to 255. |
+| `egpColor(Wirelink, float, Vector3)` | void | 8 | Sets RGB and optional alpha channels from 0 to 255. |
+| `egpColor(Wirelink, float, Vector4)` | void | 8 | Sets RGB and optional alpha channels from 0 to 255. |
+| `egpColor4(Wirelink, float)` | Vector4 | 1 | Returns the object's RGBA channels from 0 to 255. |
+| `egpConnectedUsers(Wirelink)` | Array | 32 | Lists the active HUD viewer when the overlay is enabled. |
+| `egpCopy(Wirelink, float, EgpObject)` | EgpObject | 32 | Copies an object into the destination ID supplied before the source and returns its handle. |
+| `egpCopy(Wirelink, float, float)` | EgpObject | 32 | Copies an object into the destination ID supplied before the source and returns its handle. |
+| `egpCursor(Wirelink, Entity)` | Vector2 | 12 | Returns the player's aim position in screen coordinates. |
+| `egpDrawTopLeft(Wirelink, float)` | void | 8 | Uses top-left positioning for new boxes when enabled. Use 0 for centered boxes. |
+| `egpFidelity(Wirelink, float)` | float | 1 | Returns the segment count used to draw curves. |
+| `egpFidelity(Wirelink, float, float)` | void | 8 | Sets curve detail from 3 to 180 segments. |
+| `egpFiltering(Wirelink, float, float)` | void | 8 | Sets the object's texture filtering mode from 0 to 3. |
+| `egpFont(Wirelink, float, string)` | void | 8 | Selects a font by name with an optional size. |
+| `egpFont(Wirelink, float, string, float)` | void | 8 | Selects a font by name with an optional size. |
+| `egpGlobalFiltering(Wirelink, float)` | void | 8 | Sets filtering for the whole screen and all current objects. |
+| `egpGlobalPos(Wirelink, float)` | Vector3 | 1 | Returns X, Y and rotation after applying parent transforms. |
+| `egpGlobalVertices(Wirelink, float)` | Array | 32 | Returns the vertices in screen coordinates after parent transforms. |
+| `egpHasObject(Wirelink, EgpObject)` | float | 1 | Checks whether the given ID or handle belongs to this screen. |
+| `egpHasObject(Wirelink, float)` | float | 1 | Checks whether the given ID or handle belongs to this screen. |
+| `egpHudEnable(Wirelink, float)` | void | 8 | Shows the HUD overlay for nonzero values or hides it for 0. |
+| `egpHudToggle(Wirelink)` | void | 16 | Toggles the screen's HUD overlay. |
+| `egpLine(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws a line between two points. |
+| `egpLineStrip(Wirelink, float, Array)` | EgpObject | 12 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2)` | EgpObject | 10 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 | Draws connected line segments through the supplied vertices. |
+| `egpLineStrip(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 | Draws connected line segments through the supplied vertices. |
+| `egpLoadFrame(Wirelink, float)` | void | 96 | Restores a saved snapshot by name or number. |
+| `egpLoadFrame(Wirelink, string)` | void | 96 | Restores a saved snapshot by name or number. |
+| `egpMaterial(Wirelink, float)` | string | 1 | Returns the selected built-in material name. |
+| `egpMaterial(Wirelink, float, string)` | void | 8 | Selects a built-in material by name and disconnects any screen texture. |
+| `egpMaterialFromScreen(Wirelink, float, Entity)` | void | 12 | Uses another eligible screen with the same owner as the texture source. |
+| `egpMaxObjects()` | float | 4 | Returns the object limit per screen. |
+| `egpMaxUmsgPerSecond()` | float | 4 | Returns the chip's graphics budget in bytes per second. |
+| `egpNumObjects(Wirelink)` | float | 1 | Counts objects on this screen. |
+| `egpObject(Wirelink, float)` | EgpObject | 1 | Returns a handle to an existing object by ID. |
+| `egpObjectContainsPoint(Wirelink, float, Vector2)` | float | 16 | Tests whether a screen point lies inside the transformed object. |
+| `egpObjectIndexes(Wirelink)` | Array | 32 | Lists object IDs in drawing order. |
+| `egpObjectType(Wirelink, float)` | string | 1 | Returns the shape or object type name. |
+| `egpObjectTypes(Wirelink)` | Array | 32 | Lists all object types in drawing order. |
+| `egpOrder(Wirelink, float)` | float | 1 | Returns the object's position in the drawing order. |
+| `egpOrder(Wirelink, float, float)` | void | 8 | Moves this object to the specified drawing position. |
+| `egpOrderAbove(Wirelink, float, float)` | void | 8 | Draws this object above the referenced object. |
+| `egpOrderBelow(Wirelink, float, float)` | void | 8 | Draws this object below the referenced object. |
+| `egpOrigin(Wirelink)` | Vector2 | 1 | Returns the midpoint of the screen's coordinate range. |
+| `egpParent(Wirelink, EgpObject, EgpObject)` | void | 8 | Attaches the object to a parent on the same screen. |
+| `egpParent(Wirelink, float)` | float | 1 | Returns the parent ID, or -1 for the cursor. |
+| `egpParent(Wirelink, float, Entity)` | void | 12 | Attaches a 3D tracker to an entity. |
+| `egpParent(Wirelink, float, float)` | void | 8 | Attaches the object to a parent on the same screen. |
+| `egpParentToCursor(Wirelink, float)` | void | 8 | Makes an object follow the screen cursor. |
+| `egpPoly(Wirelink, float, Array)` | EgpObject | 12 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPoly(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 | Draws a filled polygon from a vertex array or individual points. |
+| `egpPolyOutline(Wirelink, float, Array)` | EgpObject | 12 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 11 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 12 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 13 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 14 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 15 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 16 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 17 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPolyOutline(Wirelink, float, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | EgpObject | 18 | Draws a closed polygon outline through the supplied vertices. |
+| `egpPos(Wirelink, float)` | Vector2 | 1 | Returns the object's position relative to its parent. |
+| `egpPos(Wirelink, float, Vector2)` | void | 8 | Sets the object's position or a tracker's 3D point. |
+| `egpPos(Wirelink, float, Vector3)` | void | 8 | Sets the object's position or a tracker's 3D point. |
+| `egpQueue()` | float | 4 | Counts screens with pending changes from this chip. |
+| `egpQueueClk()` | float | 4 | Checks for OnEgpQueue, optionally matching a screen link or entity. |
+| `egpQueueClk(Entity)` | float | 1 | Checks for OnEgpQueue, optionally matching a screen link or entity. |
+| `egpQueueClk(Wirelink)` | float | 1 | Checks for OnEgpQueue, optionally matching a screen link or entity. |
+| `egpQueueClkPly(Entity)` | float | 1 | Checks whether the given player owns the chip during OnEgpQueue. |
+| `egpQueuePlayer()` | Entity | 1 | Returns the chip owner during OnEgpQueue. |
+| `egpQueueScreen()` | Entity | 1 | Returns the screen entity during OnEgpQueue. |
+| `egpQueueScreenWirelink()` | Wirelink | 1 | Returns the screen link during OnEgpQueue. |
+| `egpRadius(Wirelink, float)` | float | 1 | Returns the rounded corner radius. |
+| `egpRadius(Wirelink, float, float)` | void | 8 | Sets the rounded corner radius. |
+| `egpRemove(Wirelink, EgpObject)` | void | 8 | Deletes a screen object. |
+| `egpRemove(Wirelink, float)` | void | 8 | Deletes a screen object. |
+| `egpResolution(Wirelink, Vector2, Vector2)` | void | 8 | Sets the screen's minimum and maximum coordinate pairs. |
+| `egpRoundedBox(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws a filled rounded rectangle. Set the corner radius with egpRadius. |
+| `egpRoundedBoxOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws a rounded rectangular border. |
+| `egpRunOnQueue(Wirelink, float)` | void | 8 | Enables OnEgpQueue after this screen publishes. Pass 0 to unsubscribe. |
+| `egpSaveFrame(Wirelink, float)` | void | 96 | Stores a snapshot of the screen under a name or number. A chip holds up to eight snapshots. |
+| `egpSaveFrame(Wirelink, string)` | void | 96 | Stores a snapshot of the screen under a name or number. A chip holds up to eight snapshots. |
+| `egpScale(Wirelink, Vector2, Vector2)` | void | 8 | Sets the horizontal range and vertical range as separate vectors. |
+| `egpScrH()` | float | 4 | Returns the virtual display height of 512. |
+| `egpScrH(Entity)` | float | 1 | Returns the virtual display height of 512. |
+| `egpScrSize()` | Vector2 | 1 | Returns the virtual display size of 512 by 512. |
+| `egpScrSize(Entity)` | Vector2 | 1 | Returns the virtual display size of 512 by 512. |
+| `egpScrW()` | float | 4 | Returns the virtual display width of 512. |
+| `egpScrW(Entity)` | float | 1 | Returns the virtual display width of 512. |
+| `egpSetText(Wirelink, float, string)` | void | 8 | Replaces an object's text, up to 256 characters. |
+| `egpSize(Wirelink)` | Vector2 | 1 | Returns the width and height of the screen coordinate range. |
+| `egpSize(Wirelink, float)` | Vector2 | 1 | Returns the object's two-dimensional size. |
+| `egpSize(Wirelink, float, float)` | void | 8 | Sets the stroke width, font size or wedge gap angle, depending on the object. |
+| `egpSize(Wirelink, float, Vector2)` | void | 8 | Sets the object's two-dimensional size. |
+| `egpSizeNum(Wirelink, float)` | float | 1 | Returns the stroke width, font size or wedge gap angle. |
+| `egpText(Wirelink, float, string, Vector2)` | EgpObject | 12 | Places a text label at a screen position. |
+| `egpTextLayout(Wirelink, float, string, Vector2, Vector2)` | EgpObject | 16 | Places text inside a rectangle given its position and size. |
+| `egpToWorld(Wirelink, Vector2)` | Vector3 | 8 | Transforms a screen coordinate into a world position. |
+| `egpTrackerParent(Wirelink, float)` | Entity | 1 | Returns the entity followed by the tracker. |
+| `egpTriangle(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 10 | Draws a filled triangle from three points. |
+| `egpTriangleOutline(Wirelink, float, Vector2, Vector2, Vector2)` | EgpObject | 10 | Draws three connected edges forming a triangle. |
+| `egpUnParent(Wirelink, float)` | void | 8 | Detaches an object from its parent or tracking target. |
+| `egpVertices(Wirelink, float)` | Array | 32 | Returns the object's vertices before applying parent transforms. |
+| `egpWedge(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws a filled circular sector. Numeric size sets the missing angle in degrees. |
+| `egpWedgeOutline(Wirelink, float, Vector2, Vector2)` | EgpObject | 8 | Draws the border of a circular sector. |
+| `getAlpha(EgpObject)` | float | 16 | Returns the object's opacity from 0 to 255. |
+| `getAngle(EgpObject)` | float | 16 | Returns the local rotation in degrees. |
+| `getColor(EgpObject)` | Vector3 | 16 | Returns the object's RGB channels from 0 to 255. |
+| `getColor4(EgpObject)` | Vector4 | 16 | Returns the object's RGBA channels from 0 to 255. |
+| `getFidelity(EgpObject)` | float | 16 | Returns the segment count used to draw curves. |
+| `getMaterial(EgpObject)` | string | 16 | Returns the selected built-in material name. |
+| `getObjectType(EgpObject)` | string | 16 | Returns the shape or object type name. |
+| `getOrder(EgpObject)` | float | 16 | Returns the object's position in the drawing order. |
+| `getPos(EgpObject)` | Vector2 | 16 | Returns the object's position relative to its parent. |
+| `getPosAng(EgpObject)` | Vector3 | 16 | Returns local X, Y and rotation in degrees as a vector. |
+| `getRadius(EgpObject)` | float | 16 | Returns the rounded corner radius. |
+| `getSize(EgpObject)` | Vector2 | 16 | Returns the object's two-dimensional size. |
+| `getSizeNum(EgpObject)` | float | 16 | Returns the stroke width, font size or wedge gap angle. |
+| `getVertices(EgpObject)` | Array | 16 | Returns the object's vertices before applying parent transforms. |
+| `globalPos(EgpObject)` | Vector3 | 16 | Returns X, Y and rotation after applying parent transforms. |
+| `globalVertices(EgpObject)` | Array | 16 | Returns the vertices in screen coordinates after parent transforms. |
+| `hide(EgpObject)` | void | 16 | Hides the object without deleting it. |
+| `isVisible(EgpObject)` | float | 16 | Checks whether the object is marked visible. |
+| `modify(EgpObject, Table)` | EgpObject | 128 | Applies a table of property changes and returns the object handle. |
+| `noEgpObject()` | EgpObject | 1 | Returns an invalid graphics object handle. |
+| `parent(EgpObject)` | EgpObject | 16 | Returns the parent object handle. |
+| `parentIndex(EgpObject)` | float | 16 | Returns the parent ID, or -1 for the cursor. |
+| `parentTo(EgpObject, EgpObject)` | void | 16 | Attaches the object to a parent on the same screen. |
+| `parentTo(EgpObject, float)` | void | 16 | Attaches the object to a parent on the same screen. |
+| `parentToCursor(EgpObject)` | void | 16 | Makes an object follow the screen cursor. |
+| `remove(EgpObject)` | void | 16 | Deletes a screen object. |
+| `rotateAroundAxis(EgpObject, Vector2, Vector2, float)` | void | 16 | Sets the angle and places the object at a pivot plus the rotated offset. |
+| `setAlign(EgpObject, float)` | void | 16 | Sets horizontal and optional vertical text alignment. Use 0 for start, 1 for center or 2 for end. |
+| `setAlign(EgpObject, float, float)` | void | 16 | Sets horizontal and optional vertical text alignment. Use 0 for start, 1 for center or 2 for end. |
+| `setAlpha(EgpObject, float)` | void | 16 | Sets opacity from 0 for transparent to 255 for opaque. |
+| `setAngle(EgpObject, float)` | void | 16 | Sets the local rotation in degrees. |
+| `setColor(EgpObject, float, float, float, float)` | void | 16 | Sets RGB and optional alpha channels from 0 to 255. |
+| `setColor(EgpObject, Vector3)` | void | 16 | Sets RGB and optional alpha channels from 0 to 255. |
+| `setColor(EgpObject, Vector4)` | void | 16 | Sets RGB and optional alpha channels from 0 to 255. |
+| `setFidelity(EgpObject, float)` | void | 16 | Sets curve detail from 3 to 180 segments. |
+| `setFiltering(EgpObject, float)` | void | 16 | Sets the object's texture filtering mode from 0 to 3. |
+| `setFont(EgpObject, string)` | void | 16 | Selects a font by name with an optional size. |
+| `setFont(EgpObject, string, float)` | void | 16 | Selects a font by name with an optional size. |
+| `setMaterial(EgpObject, string)` | void | 16 | Selects a built-in material by name and disconnects any screen texture. |
+| `setMaterialFromScreen(EgpObject, Entity)` | void | 16 | Uses another eligible screen with the same owner as the texture source. |
+| `setOrder(EgpObject, float)` | void | 16 | Moves this object to the specified drawing position. |
+| `setOrderAbove(EgpObject, EgpObject)` | void | 16 | Draws this object above the referenced object. |
+| `setOrderBelow(EgpObject, EgpObject)` | void | 16 | Draws this object below the referenced object. |
+| `setPos(EgpObject, float, float)` | void | 16 | Sets the object's position or a tracker's 3D point. |
+| `setPos(EgpObject, float, float, float)` | void | 16 | Sets X, Y and rotation in degrees. |
+| `setPos(EgpObject, float, float, float, float)` | void | 16 | Sets X, Y, width and height. |
+| `setPos(EgpObject, Vector2)` | void | 16 | Sets the object's position or a tracker's 3D point. |
+| `setPos(EgpObject, Vector3)` | void | 16 | Sets the object's position or a tracker's 3D point. |
+| `setSize(EgpObject, float)` | void | 16 | Sets the stroke width, font size or wedge gap angle, depending on the object. |
+| `setSize(EgpObject, float, float)` | void | 16 | Sets the object's two-dimensional size. |
+| `setSize(EgpObject, Vector2)` | void | 16 | Sets the object's two-dimensional size. |
+| `setText(EgpObject, string)` | void | 16 | Replaces an object's text, up to 256 characters. |
+| `setText(EgpObject, string, string, float)` | void | 16 | Replaces text and sets the font name and size. |
+| `setVertices(EgpObject, Array)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `setVertices(EgpObject, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2, Vector2)` | void | 16 | Replaces the points of a polygon or line strip. |
+| `toString(EgpObject)` | string | 16 | Formats an object as its type and bracketed ID. |
+| `trackerParent(EgpObject)` | Entity | 16 | Returns the entity followed by the tracker. |
+| `trackerParent(EgpObject, Entity)` | void | 16 | Attaches a 3D tracker to an entity. |
+| `unparent(EgpObject)` | void | 16 | Detaches an object from its parent or tracking target. |
 
 ## Math
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `abs(float)` | float | 1 |
-| `acos(float)` | float | 1 |
-| `acosr(float)` | float | 1 |
-| `asin(float)` | float | 1 |
-| `asinr(float)` | float | 1 |
-| `atan(float)` | float | 1 |
-| `atan(float, float)` | float | 1 |
-| `atan2(float, float)` | float | 1 |
-| `atan2r(float, float)` | float | 1 |
-| `atanr(float)` | float | 1 |
-| `atanr(float, float)` | float | 1 |
-| `cbrt(float)` | float | 1 |
-| `ceil(float)` | float | 1 |
-| `ceil(float, float)` | float | 1 |
-| `ceiling(float)` | float | 1 |
-| `clamp(float, float, float)` | float | 1 |
-| `cos(float)` | float | 1 |
-| `cosh(float)` | float | 1 |
-| `coshr(float)` | float | 1 |
-| `cosr(float)` | float | 1 |
-| `cot(float)` | float | 1 |
-| `coth(float)` | float | 1 |
-| `cothr(float)` | float | 1 |
-| `cotr(float)` | float | 1 |
-| `csc(float)` | float | 1 |
-| `csch(float)` | float | 1 |
-| `cschr(float)` | float | 1 |
-| `cscr(float)` | float | 1 |
-| `e()` | float | 1 |
-| `exp(float)` | float | 1 |
-| `factorial(float)` | float | 1 |
-| `finite(float)` | float | 1 |
-| `floor(float)` | float | 1 |
-| `floor(float, float)` | float | 1 |
-| `frac(float)` | float | 1 |
-| `inrange(float, float, float)` | float | 1 |
-| `int(float)` | float | 1 |
-| `isFinite(float)` | float | 1 |
-| `isinf(float)` | float | 1 |
-| `isnan(float)` | float | 1 |
-| `lerp(float, float, float)` | float | 1 |
-| `ln(float)` | float | 1 |
-| `log(float)` | float | 1 |
-| `log(float, float)` | float | 1 |
-| `log10(float)` | float | 1 |
-| `log2(float)` | float | 1 |
-| `math.Acos(float)` | float | 1 |
-| `math.Asin(float)` | float | 1 |
-| `math.Atan(float)` | float | 1 |
-| `math.Atan2(float, float)` | float | 1 |
-| `math.Cos(float)` | float | 1 |
-| `math.Cosh(float)` | float | 1 |
-| `math.Lerp(float, float, float)` | float | 1 |
-| `math.Sin(float)` | float | 1 |
-| `math.Sinh(float)` | float | 1 |
-| `math.Tan(float)` | float | 1 |
-| `math.Tanh(float)` | float | 1 |
-| `max(float, float)` | float | 1 |
-| `max(float, float, float)` | float | 1 |
-| `max(float, float, float, float)` | float | 1 |
-| `min(float, float)` | float | 1 |
-| `min(float, float, float)` | float | 1 |
-| `min(float, float, float, float)` | float | 1 |
-| `mix(float, float, float)` | float | 1 |
-| `mod(float, float)` | float | 1 |
-| `pi()` | float | 1 |
-| `pow(float, float)` | float | 1 |
-| `randint(float)` | float | 1 |
-| `randint(float, float)` | float | 1 |
-| `random()` | float | 1 |
-| `random(float)` | float | 1 |
-| `random(float, float)` | float | 1 |
-| `remap(float, float, float, float, float)` | float | 1 |
-| `root(float, float)` | float | 1 |
-| `round(float)` | float | 1 |
-| `round(float, float)` | float | 1 |
-| `sec(float)` | float | 1 |
-| `sech(float)` | float | 1 |
-| `sechr(float)` | float | 1 |
-| `secr(float)` | float | 1 |
-| `sign(float)` | float | 1 |
-| `sin(float)` | float | 1 |
-| `sinh(float)` | float | 1 |
-| `sinhr(float)` | float | 1 |
-| `sinr(float)` | float | 1 |
-| `sqrt(float)` | float | 1 |
-| `tan(float)` | float | 1 |
-| `tanh(float)` | float | 1 |
-| `tanhr(float)` | float | 1 |
-| `tanr(float)` | float | 1 |
-| `toDeg(float)` | float | 1 |
-| `toRad(float)` | float | 1 |
-| `trunc(float)` | float | 1 |
-| `wrap(float, float)` | float | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `abs(float)` | float | 1 | Returns the magnitude of a number. |
+| `acos(float)` | float | 1 | Returns the inverse cosine in degrees. |
+| `acosr(float)` | float | 1 | Returns the inverse cosine in radians. |
+| `asin(float)` | float | 1 | Returns the inverse sine in degrees. |
+| `asinr(float)` | float | 1 | Returns the inverse sine in radians. |
+| `atan(float)` | float | 1 | Returns the inverse tangent in degrees. |
+| `atan(float, float)` | float | 1 | Returns the signed angle in degrees from the Y and X components, in that order. |
+| `atan2(float, float)` | float | 1 | Returns the signed angle in degrees from the Y and X components, in that order. |
+| `atan2r(float, float)` | float | 1 | Returns the signed angle in radians from the Y and X components, in that order. |
+| `atanr(float)` | float | 1 | Returns the inverse tangent in radians. |
+| `atanr(float, float)` | float | 1 | Returns the signed angle in radians from the Y and X components, in that order. |
+| `cbrt(float)` | float | 1 | Returns the real cube root, including for negative numbers. |
+| `ceil(float)` | float | 1 | Rounds up, optionally to a given number of decimal places. |
+| `ceil(float, float)` | float | 1 | Rounds up, optionally to a given number of decimal places. |
+| `ceiling(float)` | float | 1 | Rounds up, optionally to a given number of decimal places. |
+| `clamp(float, float, float)` | float | 1 | Limits the first number to the range between the other two. |
+| `cos(float)` | float | 1 | Returns the cosine of an angle in degrees. |
+| `cosh(float)` | float | 1 | Returns the hyperbolic cosine after converting degrees to radians. |
+| `coshr(float)` | float | 1 | Returns the hyperbolic cosine of the input. |
+| `cosr(float)` | float | 1 | Returns the cosine of an angle in radians. |
+| `cot(float)` | float | 1 | Returns the cotangent of an angle in degrees. |
+| `coth(float)` | float | 1 | Returns the hyperbolic cotangent after converting degrees to radians. |
+| `cothr(float)` | float | 1 | Returns the hyperbolic cotangent of the input. |
+| `cotr(float)` | float | 1 | Returns the cotangent of an angle in radians. |
+| `csc(float)` | float | 1 | Returns the cosecant of an angle in degrees. |
+| `csch(float)` | float | 1 | Returns the hyperbolic cosecant after converting degrees to radians. |
+| `cschr(float)` | float | 1 | Returns the hyperbolic cosecant of the input. |
+| `cscr(float)` | float | 1 | Returns the cosecant of an angle in radians. |
+| `e()` | float | 1 | Returns Euler's number, the base of natural logarithms. |
+| `exp(float)` | float | 1 | Raises Euler's number to the given power. |
+| `factorial(float)` | float | 1 | Multiplies the integers from 1 to the input. Returns 0 outside 0 through 34. |
+| `finite(float)` | float | 1 | Checks whether the number is finite. |
+| `floor(float)` | float | 1 | Rounds down, optionally to a given number of decimal places. |
+| `floor(float, float)` | float | 1 | Rounds down, optionally to a given number of decimal places. |
+| `frac(float)` | float | 1 | Returns the signed fractional part of a number. |
+| `inrange(float, float, float)` | float | 1 | Checks whether the value lies between the lower and upper bounds, inclusive. |
+| `int(float)` | float | 1 | Truncates a number toward zero. |
+| `isFinite(float)` | float | 1 | Checks whether the number is finite. |
+| `isinf(float)` | float | 1 | Checks for any nonfinite value. Chip numbers are normally sanitized. |
+| `isnan(float)` | float | 1 | Checks for any nonfinite value. Chip numbers are normally sanitized. |
+| `lerp(float, float, float)` | float | 1 | Interpolates from the second number to the third using the first as the fraction. |
+| `ln(float)` | float | 1 | Returns the natural logarithm or the logarithm in the supplied base. |
+| `log(float)` | float | 1 | Returns the natural logarithm or the logarithm in the supplied base. |
+| `log(float, float)` | float | 1 | Returns the natural logarithm or the logarithm in the supplied base. |
+| `log10(float)` | float | 1 | Returns the base-10 logarithm. |
+| `log2(float)` | float | 1 | Returns the base-2 logarithm. |
+| `Math.Acos(float)` | float | 1 | Returns the inverse cosine in radians. |
+| `Math.Asin(float)` | float | 1 | Returns the inverse sine in radians. |
+| `Math.Atan(float)` | float | 1 | Returns the inverse tangent in radians. |
+| `Math.Atan2(float, float)` | float | 1 | Returns the signed angle in radians from the Y and X components, in that order. |
+| `Math.Cos(float)` | float | 1 | Returns the cosine of an angle in radians. |
+| `Math.Cosh(float)` | float | 1 | Returns the hyperbolic cosine of the input. |
+| `Math.Lerp(float, float, float)` | float | 1 | Interpolates from the first number to the second using the third as the fraction. |
+| `Math.Sin(float)` | float | 1 | Returns the sine of an angle in radians. |
+| `Math.Sinh(float)` | float | 1 | Returns the hyperbolic sine of the input. |
+| `Math.Tan(float)` | float | 1 | Returns the tangent of an angle in radians. |
+| `Math.Tanh(float)` | float | 1 | Returns the hyperbolic tangent of the input. |
+| `max(float, float)` | float | 1 | Returns the largest argument. |
+| `max(float, float, float)` | float | 1 | Returns the largest argument. |
+| `max(float, float, float, float)` | float | 1 | Returns the largest argument. |
+| `min(float, float)` | float | 1 | Returns the smallest argument. |
+| `min(float, float, float)` | float | 1 | Returns the smallest argument. |
+| `min(float, float, float, float)` | float | 1 | Returns the smallest argument. |
+| `mix(float, float, float)` | float | 1 | Interpolates from the second number to the third using the first as the fraction. |
+| `mod(float, float)` | float | 1 | Returns the remainder after division. |
+| `pi()` | float | 1 | Returns the ratio of a circle's circumference to its diameter. |
+| `pow(float, float)` | float | 1 | Raises the first number to the power of the second. |
+| `randint(float)` | float | 1 | Returns a random integer between inclusive bounds. One bound starts the range at 0. |
+| `randint(float, float)` | float | 1 | Returns a random integer between inclusive bounds. One bound starts the range at 0. |
+| `random()` | float | 1 | Returns a random number from 0 to 1, from 0 to one bound or between two bounds. |
+| `random(float)` | float | 1 | Returns a random number from 0 to 1, from 0 to one bound or between two bounds. |
+| `random(float, float)` | float | 1 | Returns a random number from 0 to 1, from 0 to one bound or between two bounds. |
+| `remap(float, float, float, float, float)` | float | 1 | Maps a value from the first pair of bounds to the second pair. |
+| `root(float, float)` | float | 1 | Returns the specified root of the first number. |
+| `round(float)` | float | 1 | Rounds to the nearest value, with ties away from zero. The optional second argument sets decimal places. |
+| `round(float, float)` | float | 1 | Rounds to the nearest value, with ties away from zero. The optional second argument sets decimal places. |
+| `sec(float)` | float | 1 | Returns the secant of an angle in degrees. |
+| `sech(float)` | float | 1 | Returns the hyperbolic secant after converting degrees to radians. |
+| `sechr(float)` | float | 1 | Returns the hyperbolic secant of the input. |
+| `secr(float)` | float | 1 | Returns the secant of an angle in radians. |
+| `sign(float)` | float | 1 | Returns -1, 0 or 1 for a negative, zero or positive input. |
+| `sin(float)` | float | 1 | Returns the sine of an angle in degrees. |
+| `sinh(float)` | float | 1 | Returns the hyperbolic sine after converting degrees to radians. |
+| `sinhr(float)` | float | 1 | Returns the hyperbolic sine of the input. |
+| `sinr(float)` | float | 1 | Returns the sine of an angle in radians. |
+| `sqrt(float)` | float | 1 | Returns the square root. |
+| `tan(float)` | float | 1 | Returns the tangent of an angle in degrees. |
+| `tanh(float)` | float | 1 | Returns the hyperbolic tangent after converting degrees to radians. |
+| `tanhr(float)` | float | 1 | Returns the hyperbolic tangent of the input. |
+| `tanr(float)` | float | 1 | Returns the tangent of an angle in radians. |
+| `toDeg(float)` | float | 1 | Converts radians to degrees. |
+| `toRad(float)` | float | 1 | Converts degrees to radians. |
+| `trunc(float)` | float | 1 | Truncates a number toward zero. |
+| `wrap(float, float)` | float | 1 | Wraps a value around zero with the given period. |
 
 ## NPC
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `npcFace(Entity, Vector3)` | float | 64 |
-| `npcGoRun(Entity, Vector3)` | float | 64 |
-| `npcGoWalk(Entity, Vector3)` | float | 64 |
-| `npcStop(Entity)` | float | 24 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `npcFace(Entity, Vector3)` | float | 64 | Requests that an eligible NPC look at a world position. |
+| `npcGoRun(Entity, Vector3)` | float | 64 | Requests that an eligible NPC run to a world position. |
+| `npcGoWalk(Entity, Vector3)` | float | 64 | Requests that an eligible NPC walk to a world position. |
+| `npcStop(Entity)` | float | 24 | Stops the NPC movement request. |
 
 ## Physics
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `applyAngForce(Angles)` | float | 20 |
-| `applyAngForce(Entity, Angles)` | float | 20 |
-| `applyAngForce(Entity, Vector3)` | float | 20 |
-| `applyForce(Entity, Vector3)` | float | 20 |
-| `applyForce(Vector3)` | float | 20 |
-| `applyOffsetForce(Entity, Vector3, Vector3)` | float | 20 |
-| `applyOffsetForce(Vector3, Vector3)` | float | 20 |
-| `applyTorque(Entity, Vector3)` | float | 20 |
-| `applyTorque(Vector3)` | float | 20 |
-| `axis(Entity, Entity)` | float | 120 |
-| `ballsocket(Entity, Entity)` | float | 120 |
-| `constraintBreak(Entity, Entity)` | float | 30 |
-| `hasConstraints(Entity)` | float | 1 |
-| `isConstrained(Entity)` | float | 1 |
-| `isConstrainedTo(Entity, Entity)` | float | 30 |
-| `propDrag(Entity, float)` | float | 20 |
-| `propDraw(Entity, float)` | float | 20 |
-| `propFreeze(Entity, float)` | float | 20 |
-| `propGravity(Entity, float)` | float | 20 |
-| `propSetAngVelocity(Entity, Vector3)` | float | 20 |
-| `propSetAngVelocityInstant(Entity, Vector3)` | float | 20 |
-| `propSetVelocity(Entity, Vector3)` | float | 20 |
-| `propSetVelocityInstant(Entity, Vector3)` | float | 20 |
-| `propSleep(Entity, float)` | float | 20 |
-| `rope(Entity, Entity)` | float | 120 |
-| `setAlpha(Entity, float)` | float | 20 |
-| `setAng(Entity, Angles)` | float | 20 |
-| `setAngVelocity(Entity, Vector3)` | float | 20 |
-| `setAngVelocityInstant(Entity, Vector3)` | float | 20 |
-| `setColor(Entity, float, float, float)` | float | 20 |
-| `setColor(Entity, float, float, float, float)` | float | 20 |
-| `setColor(Entity, Vector3)` | float | 20 |
-| `setColor(Entity, Vector3, float)` | float | 20 |
-| `setColor(Entity, Vector4)` | float | 20 |
-| `setColor(float, float, float)` | float | 20 |
-| `setDrag(Entity, float)` | float | 20 |
-| `setLocalAng(Entity, Angles)` | float | 20 |
-| `setLocalPos(Entity, Vector3)` | float | 20 |
-| `setMass(Entity, float)` | float | 20 |
-| `setMass(float)` | float | 20 |
-| `setPos(Entity, Vector3)` | float | 20 |
-| `setVelocity(Entity, Vector3)` | float | 20 |
-| `setVelocityInstant(Entity, Vector3)` | float | 20 |
-| `weld(Entity, Entity)` | float | 120 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `applyAngForce(Angles)` | float | 20 | Applies torque to the body, defaulting to the chip. |
+| `applyAngForce(Entity, Angles)` | float | 20 | Applies torque to the body, defaulting to the chip. |
+| `applyAngForce(Entity, Vector3)` | float | 20 | Applies torque to the body, defaulting to the chip. |
+| `applyForce(Entity, Vector3)` | float | 20 | Applies a world force to the body, defaulting to the chip. |
+| `applyForce(Vector3)` | float | 20 | Applies a world force to the body, defaulting to the chip. |
+| `applyOffsetForce(Entity, Vector3, Vector3)` | float | 20 | Applies a force at the given world position. Omit the entity to target the chip. |
+| `applyOffsetForce(Vector3, Vector3)` | float | 20 | Applies a force at the given world position. Omit the entity to target the chip. |
+| `applyTorque(Entity, Vector3)` | float | 20 | Applies torque to the body, defaulting to the chip. |
+| `applyTorque(Vector3)` | float | 20 | Applies torque to the body, defaulting to the chip. |
+| `axis(Entity, Entity)` | float | 120 | Creates a hinge joint between two eligible bodies. |
+| `ballsocket(Entity, Entity)` | float | 120 | Creates a ball joint between two eligible bodies. |
+| `constraintBreak(Entity, Entity)` | float | 30 | Removes the chip-managed joint between the two entities. |
+| `hasConstraints(Entity)` | float | 1 | Checks for joints on the entity. |
+| `isConstrained(Entity)` | float | 1 | Checks for joints on the entity. |
+| `isConstrainedTo(Entity, Entity)` | float | 30 | Checks for a joint between the two entities. |
+| `propDrag(Entity, float)` | float | 20 | Sets linear damping between 0 and 100. |
+| `propDraw(Entity, float)` | float | 20 | Shows the model for nonzero values. Use 0 to hide it. |
+| `propFreeze(Entity, float)` | float | 20 | Disables body motion for nonzero values. Use 0 to unfreeze. |
+| `propGravity(Entity, float)` | float | 20 | Enables gravity for nonzero values. |
+| `propSetAngVelocity(Entity, Vector3)` | float | 20 | Sets angular velocity in degrees per second, capped at 1800. |
+| `propSetAngVelocityInstant(Entity, Vector3)` | float | 20 | Sets angular velocity in degrees per second, capped at 1800. |
+| `propSetVelocity(Entity, Vector3)` | float | 20 | Sets linear velocity, capped at 2000 units per second. |
+| `propSetVelocityInstant(Entity, Vector3)` | float | 20 | Sets linear velocity, capped at 2000 units per second. |
+| `propSleep(Entity, float)` | float | 20 | Puts the body to sleep for nonzero values. Use 0 to wake it. |
+| `rope(Entity, Entity)` | float | 120 | Connects two eligible bodies with a distance joint. |
+| `setAlpha(Entity, float)` | float | 20 | Sets model opacity from 0 to 255. |
+| `setAng(Entity, Angles)` | float | 20 | Sets the world rotation of the body. |
+| `setAngVelocity(Entity, Vector3)` | float | 20 | Sets angular velocity in degrees per second, capped at 1800. |
+| `setAngVelocityInstant(Entity, Vector3)` | float | 20 | Sets angular velocity in degrees per second, capped at 1800. |
+| `setColor(Entity, float, float, float)` | float | 20 | Sets model RGB tint and optional alpha from 0 to 255. Omit the entity to tint the chip. |
+| `setColor(Entity, float, float, float, float)` | float | 20 | Sets model RGB tint and optional alpha from 0 to 255. Omit the entity to tint the chip. |
+| `setColor(Entity, Vector3)` | float | 20 | Sets model RGB tint and optional alpha from 0 to 255. Omit the entity to tint the chip. |
+| `setColor(Entity, Vector3, float)` | float | 20 | Sets model RGB tint and optional alpha from 0 to 255. Omit the entity to tint the chip. |
+| `setColor(Entity, Vector4)` | float | 20 | Sets model RGB tint and optional alpha from 0 to 255. Omit the entity to tint the chip. |
+| `setColor(float, float, float)` | float | 20 | Sets model RGB tint and optional alpha from 0 to 255. Omit the entity to tint the chip. |
+| `setDrag(Entity, float)` | float | 20 | Sets linear damping between 0 and 100. |
+| `setLocalAng(Entity, Angles)` | float | 20 | Sets the body rotation relative to its parent. |
+| `setLocalPos(Entity, Vector3)` | float | 20 | Moves the body relative to its parent. |
+| `setMass(Entity, float)` | float | 20 | Overrides body mass from 0.1 to 10000. Omit the entity to target the chip. |
+| `setMass(float)` | float | 20 | Overrides body mass from 0.1 to 10000. Omit the entity to target the chip. |
+| `setPos(Entity, Vector3)` | float | 20 | Moves the body to a nearby world position. |
+| `setVelocity(Entity, Vector3)` | float | 20 | Sets linear velocity, capped at 2000 units per second. |
+| `setVelocityInstant(Entity, Vector3)` | float | 20 | Sets linear velocity, capped at 2000 units per second. |
+| `weld(Entity, Entity)` | float | 120 | Creates a fixed joint between two eligible bodies. |
 
 ## Player
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `deathClk()` | float | 1 |
-| `lastDeathAttacker()` | Entity | 1 |
-| `lastDeathInflictor()` | Entity | 1 |
-| `lastDeathTime()` | float | 1 |
-| `lastDeathVictim()` | Entity | 1 |
-| `lastSpawnedPlayer()` | Entity | 1 |
-| `lastSpawnTime()` | float | 1 |
-| `spawnClk()` | float | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `deathClk()` | float | 1 | Returns 1 during OnDeath. |
+| `lastDeathAttacker()` | Entity | 1 | Returns the instigator of the most recent player death. |
+| `lastDeathInflictor()` | Entity | 1 | Returns the weapon involved in the most recent player death. |
+| `lastDeathTime()` | float | 1 | Returns the game time of the last player death in seconds. |
+| `lastDeathVictim()` | Entity | 1 | Returns the player who most recently died. |
+| `lastSpawnedPlayer()` | Entity | 1 | Returns the player in the most recent spawn event. |
+| `lastSpawnTime()` | float | 1 | Returns the game time of the last spawn in seconds. |
+| `spawnClk()` | float | 1 | Returns 1 during OnSpawn. |
 
 ## Server
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `gamemode()` | string | 1 |
-| `gravity()` | float | 1 |
-| `hostname()` | string | 1 |
-| `isDedicated()` | float | 1 |
-| `isSinglePlayer()` | float | 1 |
-| `keyAttack1(Entity)` | float | 1 |
-| `keyAttack2(Entity)` | float | 1 |
-| `keyBack(Entity)` | float | 1 |
-| `keyDuck(Entity)` | float | 1 |
-| `keyForward(Entity)` | float | 1 |
-| `keyJump(Entity)` | float | 1 |
-| `keyLeft(Entity)` | float | 1 |
-| `keyPressed(Entity, string)` | float | 1 |
-| `keyReload(Entity)` | float | 1 |
-| `keyRight(Entity)` | float | 1 |
-| `keySprint(Entity)` | float | 1 |
-| `keyUse(Entity)` | float | 1 |
-| `keyWalk(Entity)` | float | 1 |
-| `map()` | string | 1 |
-| `maxPlayers()` | float | 1 |
-| `numPlayers()` | float | 1 |
-| `players()` | Array | 32 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `gamemode()` | string | 1 | Returns the Sandbox game identifier. |
+| `gravity()` | float | 1 | Returns the magnitude of the scene's gravity. |
+| `hostname()` | string | 1 | Returns the server name. |
+| `isDedicated()` | float | 1 | Checks whether this is a dedicated server. |
+| `isSinglePlayer()` | float | 1 | Checks whether networking is inactive. |
+| `keyAttack1(Entity)` | float | 1 | Checks whether the creator holds primary attack. |
+| `keyAttack2(Entity)` | float | 1 | Checks whether the creator holds secondary attack. |
+| `keyBack(Entity)` | float | 1 | Checks whether the creator holds backward. |
+| `keyDuck(Entity)` | float | 1 | Checks whether the creator holds crouch. |
+| `keyForward(Entity)` | float | 1 | Checks whether the creator holds forward. |
+| `keyJump(Entity)` | float | 1 | Checks whether the creator holds jump. |
+| `keyLeft(Entity)` | float | 1 | Checks whether the creator holds left. |
+| `keyPressed(Entity, string)` | float | 1 | Checks a named action held by the chip creator. |
+| `keyReload(Entity)` | float | 1 | Checks whether the creator holds reload. |
+| `keyRight(Entity)` | float | 1 | Checks whether the creator holds right. |
+| `keySprint(Entity)` | float | 1 | Checks whether the creator holds run. |
+| `keyUse(Entity)` | float | 1 | Checks whether the creator holds use. |
+| `keyWalk(Entity)` | float | 1 | Checks whether the creator holds walk. |
+| `map()` | string | 1 | Returns the current map name. |
+| `maxPlayers()` | float | 1 | Returns the server's connection limit. |
+| `numPlayers()` | float | 1 | Counts current player connections. |
+| `players()` | Array | 32 | Lists player entities in the scene. |
 
 ## Signal
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `gDelete(string)` | void | 1 |
-| `gDelete(string, string)` | void | 1 |
-| `gDeleteAll()` | void | 1 |
-| `gDeleteAll(string)` | void | 1 |
-| `gGetAngles(string)` | Angles | 5 |
-| `gGetAngles(string, string)` | Angles | 5 |
-| `gGetComplex(string)` | Complex | 5 |
-| `gGetComplex(string, string)` | Complex | 5 |
-| `gGetEntity(string)` | Entity | 5 |
-| `gGetEntity(string, string)` | Entity | 5 |
-| `gGetGroup()` | string | 1 |
-| `gGetMatrix(string)` | Matrix | 5 |
-| `gGetMatrix(string, string)` | Matrix | 5 |
-| `gGetNumber(string)` | float | 1 |
-| `gGetNumber(string, string)` | float | 5 |
-| `gGetQuaternion(string)` | Quaternion | 5 |
-| `gGetQuaternion(string, string)` | Quaternion | 5 |
-| `gGetRanger(string)` | Ranger | 5 |
-| `gGetRanger(string, string)` | Ranger | 5 |
-| `gGetString(string)` | string | 1 |
-| `gGetstring(string, string)` | string | 5 |
-| `gGetVector(string)` | Vector3 | 1 |
-| `gGetVector(string, string)` | Vector3 | 5 |
-| `gGetVector2(string)` | Vector2 | 5 |
-| `gGetVector2(string, string)` | Vector2 | 5 |
-| `gGetVector4(string)` | Vector4 | 5 |
-| `gGetVector4(string, string)` | Vector4 | 5 |
-| `gGetWirelink(string)` | Wirelink | 5 |
-| `gGetWirelink(string, string)` | Wirelink | 5 |
-| `gRemoveAll()` | void | 1 |
-| `gResetGroup()` | void | 1 |
-| `gSetAngles(string, Angles)` | void | 5 |
-| `gSetAngles(string, string, Angles)` | void | 5 |
-| `gSetComplex(string, Complex)` | void | 5 |
-| `gSetComplex(string, string, Complex)` | void | 5 |
-| `gSetEntity(string, Entity)` | void | 5 |
-| `gSetEntity(string, string, Entity)` | void | 5 |
-| `gSetGroup(string)` | void | 1 |
-| `gSetMatrix(string, Matrix)` | void | 5 |
-| `gSetMatrix(string, string, Matrix)` | void | 5 |
-| `gSetNumber(string, float)` | void | 1 |
-| `gSetNumber(string, string, float)` | void | 5 |
-| `gSetQuaternion(string, Quaternion)` | void | 5 |
-| `gSetQuaternion(string, string, Quaternion)` | void | 5 |
-| `gSetRanger(string, Ranger)` | void | 5 |
-| `gSetRanger(string, string, Ranger)` | void | 5 |
-| `gSetString(string, string)` | void | 1 |
-| `gSetstring(string, string, string)` | void | 5 |
-| `gSetVector(string, string, Vector3)` | void | 5 |
-| `gSetVector(string, Vector3)` | void | 1 |
-| `gSetVector2(string, string, Vector2)` | void | 5 |
-| `gSetVector2(string, Vector2)` | void | 5 |
-| `gSetVector4(string, string, Vector4)` | void | 5 |
-| `gSetVector4(string, Vector4)` | void | 5 |
-| `gSetWirelink(string, string, Wirelink)` | void | 5 |
-| `gSetWirelink(string, Wirelink)` | void | 5 |
-| `signalClk()` | float | 1 |
-| `signalClk(string)` | float | 1 |
-| `signalGetGroup()` | string | 1 |
-| `signalGroup()` | string | 1 |
-| `signalName()` | string | 1 |
-| `signalSend(string, float)` | void | 50 |
-| `signalSendDirect(Entity, string, float)` | void | 20 |
-| `signalSendDirect(string, Entity)` | void | 20 |
-| `signalSender()` | Entity | 1 |
-| `signalSetGroup(string)` | void | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `gDelete(string)` | void | 1 | Removes a shared key from the default or specified group. |
+| `gDelete(string, string)` | void | 1 | Removes a shared key from the default or specified group. |
+| `gDeleteAll()` | void | 1 | Deletes all variables in the default or specified group. |
+| `gDeleteAll(string)` | void | 1 | Deletes all variables in the default or specified group. |
+| `gGetAngles(string)` | Angles | 5 | Reads a value of type Angles from a shared key. An optional leading group overrides the default. |
+| `gGetAngles(string, string)` | Angles | 5 | Reads a value of type Angles from a shared key. An optional leading group overrides the default. |
+| `gGetComplex(string)` | Complex | 5 | Reads a value of type Complex from a shared key. An optional leading group overrides the default. |
+| `gGetComplex(string, string)` | Complex | 5 | Reads a value of type Complex from a shared key. An optional leading group overrides the default. |
+| `gGetEntity(string)` | Entity | 5 | Reads a value of type Entity from a shared key. An optional leading group overrides the default. |
+| `gGetEntity(string, string)` | Entity | 5 | Reads a value of type Entity from a shared key. An optional leading group overrides the default. |
+| `gGetGroup()` | string | 1 | Returns the default shared-variable group. |
+| `gGetMatrix(string)` | Matrix | 5 | Reads a value of type Matrix from a shared key. An optional leading group overrides the default. |
+| `gGetMatrix(string, string)` | Matrix | 5 | Reads a value of type Matrix from a shared key. An optional leading group overrides the default. |
+| `gGetNumber(string)` | float | 1 | Reads a value of type Number from a shared key. An optional leading group overrides the default. |
+| `gGetNumber(string, string)` | float | 5 | Reads a value of type Number from a shared key. An optional leading group overrides the default. |
+| `gGetQuaternion(string)` | Quaternion | 5 | Reads a value of type Quaternion from a shared key. An optional leading group overrides the default. |
+| `gGetQuaternion(string, string)` | Quaternion | 5 | Reads a value of type Quaternion from a shared key. An optional leading group overrides the default. |
+| `gGetRanger(string)` | Ranger | 5 | Reads a value of type Ranger from a shared key. An optional leading group overrides the default. |
+| `gGetRanger(string, string)` | Ranger | 5 | Reads a value of type Ranger from a shared key. An optional leading group overrides the default. |
+| `gGetString(string)` | string | 1 | Reads a value of type string from a shared key. An optional leading group overrides the default. |
+| `gGetstring(string, string)` | string | 5 | Reads a value of type string from a shared key. An optional leading group overrides the default. |
+| `gGetVector(string)` | Vector3 | 1 | Reads a value of type Vector from a shared key. An optional leading group overrides the default. |
+| `gGetVector(string, string)` | Vector3 | 5 | Reads a value of type Vector from a shared key. An optional leading group overrides the default. |
+| `gGetVector2(string)` | Vector2 | 5 | Reads a value of type Vector2 from a shared key. An optional leading group overrides the default. |
+| `gGetVector2(string, string)` | Vector2 | 5 | Reads a value of type Vector2 from a shared key. An optional leading group overrides the default. |
+| `gGetVector4(string)` | Vector4 | 5 | Reads a value of type Vector4 from a shared key. An optional leading group overrides the default. |
+| `gGetVector4(string, string)` | Vector4 | 5 | Reads a value of type Vector4 from a shared key. An optional leading group overrides the default. |
+| `gGetWirelink(string)` | Wirelink | 5 | Reads a value of type Wirelink from a shared key. An optional leading group overrides the default. |
+| `gGetWirelink(string, string)` | Wirelink | 5 | Reads a value of type Wirelink from a shared key. An optional leading group overrides the default. |
+| `gRemoveAll()` | void | 1 | Deletes all variables in the default or specified group. |
+| `gResetGroup()` | void | 1 | Resets the shared-variable group name to empty text. |
+| `gSetAngles(string, Angles)` | void | 5 | Stores a value of type Angles under a shared key. An optional leading group overrides the default. |
+| `gSetAngles(string, string, Angles)` | void | 5 | Stores a value of type Angles under a shared key. An optional leading group overrides the default. |
+| `gSetComplex(string, Complex)` | void | 5 | Stores a value of type Complex under a shared key. An optional leading group overrides the default. |
+| `gSetComplex(string, string, Complex)` | void | 5 | Stores a value of type Complex under a shared key. An optional leading group overrides the default. |
+| `gSetEntity(string, Entity)` | void | 5 | Stores a value of type Entity under a shared key. An optional leading group overrides the default. |
+| `gSetEntity(string, string, Entity)` | void | 5 | Stores a value of type Entity under a shared key. An optional leading group overrides the default. |
+| `gSetGroup(string)` | void | 1 | Selects the default group for shared variables. |
+| `gSetMatrix(string, Matrix)` | void | 5 | Stores a value of type Matrix under a shared key. An optional leading group overrides the default. |
+| `gSetMatrix(string, string, Matrix)` | void | 5 | Stores a value of type Matrix under a shared key. An optional leading group overrides the default. |
+| `gSetNumber(string, float)` | void | 1 | Stores a value of type Number under a shared key. An optional leading group overrides the default. |
+| `gSetNumber(string, string, float)` | void | 5 | Stores a value of type Number under a shared key. An optional leading group overrides the default. |
+| `gSetQuaternion(string, Quaternion)` | void | 5 | Stores a value of type Quaternion under a shared key. An optional leading group overrides the default. |
+| `gSetQuaternion(string, string, Quaternion)` | void | 5 | Stores a value of type Quaternion under a shared key. An optional leading group overrides the default. |
+| `gSetRanger(string, Ranger)` | void | 5 | Stores a value of type Ranger under a shared key. An optional leading group overrides the default. |
+| `gSetRanger(string, string, Ranger)` | void | 5 | Stores a value of type Ranger under a shared key. An optional leading group overrides the default. |
+| `gSetString(string, string)` | void | 1 | Stores a value of type string under a shared key. An optional leading group overrides the default. |
+| `gSetstring(string, string, string)` | void | 5 | Stores a value of type string under a shared key. An optional leading group overrides the default. |
+| `gSetVector(string, string, Vector3)` | void | 5 | Stores a value of type Vector under a shared key. An optional leading group overrides the default. |
+| `gSetVector(string, Vector3)` | void | 1 | Stores a value of type Vector under a shared key. An optional leading group overrides the default. |
+| `gSetVector2(string, string, Vector2)` | void | 5 | Stores a value of type Vector2 under a shared key. An optional leading group overrides the default. |
+| `gSetVector2(string, Vector2)` | void | 5 | Stores a value of type Vector2 under a shared key. An optional leading group overrides the default. |
+| `gSetVector4(string, string, Vector4)` | void | 5 | Stores a value of type Vector4 under a shared key. An optional leading group overrides the default. |
+| `gSetVector4(string, Vector4)` | void | 5 | Stores a value of type Vector4 under a shared key. An optional leading group overrides the default. |
+| `gSetWirelink(string, string, Wirelink)` | void | 5 | Stores a value of type Wirelink under a shared key. An optional leading group overrides the default. |
+| `gSetWirelink(string, Wirelink)` | void | 5 | Stores a value of type Wirelink under a shared key. An optional leading group overrides the default. |
+| `signalClk()` | float | 1 | Checks for OnSignal, optionally matching the signal name. |
+| `signalClk(string)` | float | 1 | Checks for OnSignal, optionally matching the signal name. |
+| `signalGetGroup()` | string | 1 | Returns the current numeric signal group. |
+| `signalGroup()` | string | 1 | Returns the current numeric signal group. |
+| `signalName()` | string | 1 | Returns the current numeric signal name during OnSignal. |
+| `signalSend(string, float)` | void | 50 | Sends a named number to other chips in this signal group with the same owner. |
+| `signalSendDirect(Entity, string, float)` | void | 20 | Sends the target chip a named number. Both chips must share an owner. |
+| `signalSendDirect(string, Entity)` | void | 20 | Sends a named signal with value zero to the target chip. |
+| `signalSender()` | Entity | 1 | Returns the entity that sent the signal. |
+| `signalSetGroup(string)` | void | 1 | Selects the group used to send and receive numeric broadcasts. |
 
 ## Sound
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `soundPitch(float, float)` | void | 1 |
-| `soundPlay(float, float, string)` | void | 48 |
-| `soundPlaying(float)` | float | 1 |
-| `soundPurge()` | void | 1 |
-| `soundStop(float)` | void | 1 |
-| `soundVolume(float, float)` | void | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `soundPitch(float, float)` | void | 1 | Changes the pitch of a playing slot. |
+| `soundPlay(float, float, string)` | void | 48 | Plays an allowed sound in slot 0 to 3 for the given seconds. A nonpositive duration uses five seconds. |
+| `soundPlaying(float)` | float | 1 | Checks whether the sound slot still has time remaining. |
+| `soundPurge()` | void | 1 | Stops all four sound slots. |
+| `soundStop(float)` | void | 1 | Stops the sound in a slot. |
+| `soundVolume(float, float)` | void | 1 | Changes the volume of a playing slot. |
 
 ## Spawn
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `holoAlpha(float, float)` | void | 1 |
-| `holoAmount()` | float | 1 |
-| `holoAng(float)` | Angles | 1 |
-| `holoAng(float, Angles)` | void | 1 |
-| `holoCanCreate()` | float | 1 |
-| `holoColor(float)` | Vector3 | 1 |
-| `holoColor(float, Vector3)` | void | 8 |
-| `holoColor(float, Vector3, float)` | void | 8 |
-| `holoColor(float, Vector4)` | void | 1 |
-| `holoCreate(float)` | Entity | 200 |
-| `holoCreate(float, Vector3)` | Entity | 200 |
-| `holoCreate(float, Vector3, Vector3)` | Entity | 200 |
-| `holoCreate(float, Vector3, Vector3, Angles)` | Entity | 200 |
-| `holoCreate(float, Vector3, Vector3, Angles, Vector3)` | Entity | 200 |
-| `holoCreate(float, Vector3, Vector3, Angles, Vector3, string)` | Entity | 200 |
-| `holoCreate(float, Vector3, Vector3, Angles, Vector4)` | Entity | 200 |
-| `holoCreate(float, Vector3, Vector3, Angles, Vector4, string)` | Entity | 200 |
-| `holoDelete(float)` | void | 32 |
-| `holoDeleteAll()` | void | 200 |
-| `holoEntity(float)` | Entity | 1 |
-| `holoLocalAng(float)` | Angles | 1 |
-| `holoLocalAng(float, Angles)` | void | 1 |
-| `holoLocalPos(float)` | Vector3 | 1 |
-| `holoLocalPos(float, Vector3)` | void | 8 |
-| `holoMaxAmount()` | float | 1 |
-| `holoModel(float)` | string | 1 |
-| `holoModel(float, string)` | void | 12 |
-| `holoModelList()` | Array | 1 |
-| `holoParent(float, Entity)` | void | 1 |
-| `holoParent(float, float)` | void | 8 |
-| `holoPos(float)` | Vector3 | 1 |
-| `holoPos(float, Vector3)` | void | 8 |
-| `holoRemainingSpawns()` | float | 1 |
-| `holoReset(float)` | void | 8 |
-| `holoScale(float)` | Vector3 | 1 |
-| `holoScale(float, Vector3)` | void | 8 |
-| `holoScaleUnits(float)` | Vector3 | 1 |
-| `holoScaleUnits(float, Vector3)` | void | 8 |
-| `holoUnparent(float)` | void | 1 |
-| `holoVisible(float, float)` | void | 1 |
-| `propCanCreate()` | float | 1 |
-| `propDelete(Entity)` | float | 60 |
-| `propDeleteAll()` | void | 200 |
-| `propSpawn(string, Vector3, Angles, float)` | Entity | 300 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `holoAlpha(float, float)` | void | 1 | Sets hologram opacity from 0 to 255. |
+| `holoAmount()` | float | 1 | Counts this chip's active holograms. |
+| `holoAng(float)` | Angles | 1 | Reads or sets the hologram's world rotation. |
+| `holoAng(float, Angles)` | void | 1 | Reads or sets the hologram's world rotation. |
+| `holoCanCreate()` | float | 1 | Checks for a free slot and an expired spawn cooldown. |
+| `holoColor(float)` | Vector3 | 1 | Reads RGB tint or sets RGB and optional opacity from 0 to 255. |
+| `holoColor(float, Vector3)` | void | 8 | Reads RGB tint or sets RGB and optional opacity from 0 to 255. |
+| `holoColor(float, Vector3, float)` | void | 8 | Reads RGB tint or sets RGB and optional opacity from 0 to 255. |
+| `holoColor(float, Vector4)` | void | 1 | Reads RGB tint or sets RGB and optional opacity from 0 to 255. |
+| `holoCreate(float)` | Entity | 200 | Creates or retrieves a hologram by one-based slot. Optional values set position, scale, angles, color and model. |
+| `holoCreate(float, Vector3)` | Entity | 200 | Creates or retrieves a hologram by one-based slot. Optional values set position, scale, angles, color and model. |
+| `holoCreate(float, Vector3, Vector3)` | Entity | 200 | Creates or retrieves a hologram by one-based slot. Optional values set position, scale, angles, color and model. |
+| `holoCreate(float, Vector3, Vector3, Angles)` | Entity | 200 | Creates or retrieves a hologram by one-based slot. Optional values set position, scale, angles, color and model. |
+| `holoCreate(float, Vector3, Vector3, Angles, Vector3)` | Entity | 200 | Creates or retrieves a hologram by one-based slot. Optional values set position, scale, angles, color and model. |
+| `holoCreate(float, Vector3, Vector3, Angles, Vector3, string)` | Entity | 200 | Creates or retrieves a hologram by one-based slot. Optional values set position, scale, angles, color and model. |
+| `holoCreate(float, Vector3, Vector3, Angles, Vector4)` | Entity | 200 | Creates or retrieves a hologram by one-based slot. Optional values set position, scale, angles, color and model. |
+| `holoCreate(float, Vector3, Vector3, Angles, Vector4, string)` | Entity | 200 | Creates or retrieves a hologram by one-based slot. Optional values set position, scale, angles, color and model. |
+| `holoDelete(float)` | void | 32 | Removes the hologram in a given slot. |
+| `holoDeleteAll()` | void | 200 | Removes all holograms created by this chip. |
+| `holoEntity(float)` | Entity | 1 | Returns the hologram entity for a slot. |
+| `holoLocalAng(float)` | Angles | 1 | Reads or sets the hologram's rotation relative to its parent. |
+| `holoLocalAng(float, Angles)` | void | 1 | Reads or sets the hologram's rotation relative to its parent. |
+| `holoLocalPos(float)` | Vector3 | 1 | Reads or sets the hologram's position relative to its parent. |
+| `holoLocalPos(float, Vector3)` | void | 8 | Reads or sets the hologram's position relative to its parent. |
+| `holoMaxAmount()` | float | 1 | Returns the chip's hologram slot limit. |
+| `holoModel(float)` | string | 1 | Reads the hologram model or selects a cube or sphere. |
+| `holoModel(float, string)` | void | 12 | Reads the hologram model or selects a cube or sphere. |
+| `holoModelList()` | Array | 1 | Lists available hologram models. |
+| `holoParent(float, Entity)` | void | 1 | Attaches the hologram to another hologram slot or entity. |
+| `holoParent(float, float)` | void | 8 | Attaches the hologram to another hologram slot or entity. |
+| `holoPos(float)` | Vector3 | 1 | Reads or sets the hologram's world position. |
+| `holoPos(float, Vector3)` | void | 8 | Reads or sets the hologram's world position. |
+| `holoRemainingSpawns()` | float | 1 | Counts free hologram slots. |
+| `holoReset(float)` | void | 8 | Restores a hologram's transform and appearance defaults. |
+| `holoScale(float)` | Vector3 | 1 | Reads or sets the hologram's per-axis scale factors. |
+| `holoScale(float, Vector3)` | void | 8 | Reads or sets the hologram's per-axis scale factors. |
+| `holoScaleUnits(float)` | Vector3 | 1 | Reads or sets hologram dimensions in world units. |
+| `holoScaleUnits(float, Vector3)` | void | 8 | Reads or sets hologram dimensions in world units. |
+| `holoUnparent(float)` | void | 1 | Detaches the hologram from its parent. |
+| `holoVisible(float, float)` | void | 1 | Shows the hologram for nonzero values or hides it for 0. |
+| `propCanCreate()` | float | 1 | Checks the spawn cooldown and the limit of eight props. |
+| `propDelete(Entity)` | float | 60 | Removes a prop created by this chip and reports success. |
+| `propDeleteAll()` | void | 200 | Removes all props created by this chip. |
+| `propSpawn(string, Vector3, Angles, float)` | Entity | 300 | Creates a cube or sphere at a position and orientation. A nonzero last argument freezes it. |
 
 ## Storage
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `fileAppend(string, string)` | float | 80 |
-| `fileCanList()` | float | 1 |
-| `fileCanLoad()` | float | 1 |
-| `fileCanWrite()` | float | 1 |
-| `fileClk()` | float | 1 |
-| `fileClk(string)` | float | 1 |
-| `fileList(string)` | float | 40 |
-| `fileListClk()` | float | 1 |
-| `fileListClk(string)` | float | 1 |
-| `fileListQueued()` | float | 1 |
-| `fileListTable()` | Table | 20 |
-| `fileLoad(string)` | float | 40 |
-| `fileLoading()` | float | 1 |
-| `fileLoadingList()` | float | 1 |
-| `fileLoadQueued()` | float | 1 |
-| `fileMaxSize()` | float | 1 |
-| `fileName()` | string | 1 |
-| `fileRead()` | string | 1 |
-| `fileReadList()` | Array | 20 |
-| `fileStatus()` | float | 1 |
-| `fileWrite(string, string)` | float | 80 |
-| `fileWriteQueued()` | float | 1 |
-| `runOnFile(float)` | void | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `fileAppend(string, string)` | float | 80 | Queues text to append to a chip-local file. Returns 1 if queued. |
+| `fileCanList()` | float | 1 | Checks whether the chip can queue a file request now. |
+| `fileCanLoad()` | float | 1 | Checks whether the chip can queue a file request now. |
+| `fileCanWrite()` | float | 1 | Checks whether the chip can queue a file request now. |
+| `fileClk()` | float | 1 | Checks for OnFile, optionally matching the name. |
+| `fileClk(string)` | float | 1 | Checks for OnFile, optionally matching the name. |
+| `fileList(string)` | float | 40 | Queues a listing of names starting with the prefix. Use empty text for all files. |
+| `fileListClk()` | float | 1 | Checks for OnFileList, optionally matching the prefix. |
+| `fileListClk(string)` | float | 1 | Checks for OnFileList, optionally matching the prefix. |
+| `fileListQueued()` | float | 1 | Checks whether a listing is pending. |
+| `fileListTable()` | Table | 20 | Returns a table of names from the last listing. |
+| `fileLoad(string)` | float | 40 | Queues a chip-local file read. Check the return value for acceptance and read the result in OnFile. |
+| `fileLoading()` | float | 1 | Checks whether a file read is pending. |
+| `fileLoadingList()` | float | 1 | Checks whether a listing is pending. |
+| `fileLoadQueued()` | float | 1 | Checks whether a file read is pending. |
+| `fileMaxSize()` | float | 1 | Returns the maximum characters per chip file. |
+| `fileName()` | string | 1 | Returns the last requested file name or prefix. |
+| `fileRead()` | string | 1 | Returns text from the last completed load. |
+| `fileReadList()` | Array | 20 | Returns an array of names from the last listing. |
+| `fileStatus()` | float | 1 | Returns 0 while pending, 1 on success, -1 if missing or -2 if full. |
+| `fileWrite(string, string)` | float | 80 | Queues text to create or overwrite a chip-local file. Returns 1 if queued. |
+| `fileWriteQueued()` | float | 1 | Checks whether a write or append is pending. |
+| `runOnFile(float)` | void | 1 | Enables OnFile and OnFileList notifications for nonzero values. Use 0 to suppress them. |
 
 ## Text
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `contains(string, string)` | float | 5 |
-| `convertUnit(string, string, float)` | float | 1 |
-| `endsWith(string, string)` | float | 5 |
-| `explode(string, string)` | Array | 12 |
-| `find(string, string)` | float | 5 |
-| `find(string, string, float)` | float | 5 |
-| `fromUnit(string, float)` | float | 1 |
-| `index(string, float)` | float | 1 |
-| `indexOf(string, string)` | float | 5 |
-| `indexOf(string, string, float)` | float | 5 |
-| `jsonDecode(string)` | Table | 60 |
-| `jsonDecodeArray(string)` | Array | 60 |
-| `jsonDecodeTable(string)` | Table | 60 |
-| `jsonEncode(Array)` | string | 40 |
-| `jsonEncode(Table)` | string | 40 |
-| `jsonError()` | string | 1 |
-| `left(string, float)` | string | 5 |
-| `length(string)` | float | 1 |
-| `lower(string)` | string | 5 |
-| `repeat(string, float)` | string | 5 |
-| `replace(string, string, string)` | string | 12 |
-| `reverse(string)` | string | 5 |
-| `right(string, float)` | string | 5 |
-| `split(string, string)` | Array | 12 |
-| `startsWith(string, string)` | float | 5 |
-| `sub(string, float)` | string | 5 |
-| `sub(string, float, float)` | string | 5 |
-| `substring(string, float)` | string | 5 |
-| `substring(string, float, float)` | string | 5 |
-| `toByte(string)` | float | 1 |
-| `toByte(string, float)` | float | 1 |
-| `toChar(float)` | string | 1 |
-| `toLower(string)` | string | 5 |
-| `toNumber(string)` | float | 1 |
-| `toNumber(string, float)` | float | 1 |
-| `toString(Angles)` | string | 1 |
-| `toString(Array)` | string | 1 |
-| `toString(Complex)` | string | 1 |
-| `toString(Entity)` | string | 1 |
-| `toString(float)` | string | 1 |
-| `toString(float, float)` | string | 1 |
-| `toString(Matrix)` | string | 1 |
-| `toString(Quaternion)` | string | 1 |
-| `toString(Ranger)` | string | 1 |
-| `toString(string)` | string | 1 |
-| `toString(Table)` | string | 1 |
-| `toString(Vector2)` | string | 1 |
-| `toString(Vector3)` | string | 1 |
-| `toString(Vector4)` | string | 1 |
-| `toString(Wirelink)` | string | 1 |
-| `toUnicodeByte(string)` | float | 1 |
-| `toUnicodeByte(string, float)` | float | 1 |
-| `toUnicodeChar(float)` | string | 1 |
-| `toUnit(string, float)` | float | 1 |
-| `toUpper(string)` | string | 5 |
-| `trim(string)` | string | 5 |
-| `trimLeft(string)` | string | 5 |
-| `trimRight(string)` | string | 5 |
-| `type(Angles)` | string | 1 |
-| `type(Array)` | string | 1 |
-| `type(Complex)` | string | 1 |
-| `type(Entity)` | string | 1 |
-| `type(float)` | string | 1 |
-| `type(Matrix)` | string | 1 |
-| `type(Quaternion)` | string | 1 |
-| `type(Ranger)` | string | 1 |
-| `type(string)` | string | 1 |
-| `type(Table)` | string | 1 |
-| `type(Vector2)` | string | 1 |
-| `type(Vector3)` | string | 1 |
-| `type(Vector4)` | string | 1 |
-| `type(Wirelink)` | string | 1 |
-| `unicodeLength(string)` | float | 1 |
-| `upper(string)` | string | 5 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `contains(string, string)` | float | 5 | Checks whether the first string contains the second. |
+| `convertUnit(string, string, float)` | float | 1 | Converts a value from the first unit to the second. Unknown units return -1. |
+| `endsWith(string, string)` | float | 5 | Checks whether the text ends with the given suffix. |
+| `explode(string, string)` | Array | 12 | Splits the text at the given separator and returns an array of strings. |
+| `find(string, string)` | float | 5 | Returns the first one-based match or 0 if absent. An optional start position skips earlier matches. |
+| `find(string, string, float)` | float | 5 | Returns the first one-based match or 0 if absent. An optional start position skips earlier matches. |
+| `fromUnit(string, float)` | float | 1 | Converts a value from the named unit to engine units. |
+| `index(string, float)` | float | 1 | Reads a Unicode code point at a one-based UTF-16 position, defaulting to the first. |
+| `indexOf(string, string)` | float | 5 | Returns the first zero-based match or -1 if absent. An optional start position skips earlier matches. |
+| `indexOf(string, string, float)` | float | 5 | Returns the first zero-based match or -1 if absent. An optional start position skips earlier matches. |
+| `jsonDecode(string)` | Table | 60 | Parses a flat JSON object into a table. Check jsonError() for failures. |
+| `jsonDecodeArray(string)` | Array | 60 | Parses a flat JSON array. Check jsonError() for failures. |
+| `jsonDecodeTable(string)` | Table | 60 | Parses a flat JSON object into a table. Check jsonError() for failures. |
+| `jsonEncode(Array)` | string | 40 | Serializes a flat array or table as JSON text. |
+| `jsonEncode(Table)` | string | 40 | Serializes a flat array or table as JSON text. |
+| `jsonError()` | string | 1 | Returns the last JSON error or empty text on success. |
+| `left(string, float)` | string | 5 | Takes the given number of characters from the beginning. |
+| `length(string)` | float | 1 | Counts UTF-16 code units in the string. |
+| `lower(string)` | string | 5 | Converts the string to lowercase. |
+| `repeat(string, float)` | string | 5 | Repeats a string the given number of times. |
+| `replace(string, string, string)` | string | 12 | Replaces occurrences of the second string with the third. |
+| `reverse(string)` | string | 5 | Reverses the order of UTF-16 code units. |
+| `right(string, float)` | string | 5 | Takes the given number of characters from the end. |
+| `split(string, string)` | Array | 12 | Splits the text at the given separator and returns an array of strings. |
+| `startsWith(string, string)` | float | 5 | Checks whether the text begins with the given prefix. |
+| `sub(string, float)` | string | 5 | Extracts from a one-based start through an optional inclusive end. Negative positions count from the end. |
+| `sub(string, float, float)` | string | 5 | Extracts from a one-based start through an optional inclusive end. Negative positions count from the end. |
+| `substring(string, float)` | string | 5 | Extracts from a zero-based start for an optional length. |
+| `substring(string, float, float)` | string | 5 | Extracts from a zero-based start for an optional length. |
+| `toByte(string)` | float | 1 | Reads the UTF-16 code unit at a one-based position, defaulting to the first. |
+| `toByte(string, float)` | float | 1 | Reads the UTF-16 code unit at a one-based position, defaulting to the first. |
+| `toChar(float)` | string | 1 | Builds a character from a number clamped to 0 through 55295. |
+| `toLower(string)` | string | 5 | Converts the string to lowercase. |
+| `toNumber(string)` | float | 1 | Parses a number or an integer in the given base from 2 to 36. Returns 0 on failure. |
+| `toNumber(string, float)` | float | 1 | Parses a number or an integer in the given base from 2 to 36. Returns 0 on failure. |
+| `toString(Angles)` | string | 1 | Formats a value for display. |
+| `toString(Array)` | string | 1 | Formats a value for display. |
+| `toString(Complex)` | string | 1 | Formats a value for display. |
+| `toString(Entity)` | string | 1 | Formats a value for display. |
+| `toString(float)` | string | 1 | Formats a value for display. |
+| `toString(float, float)` | string | 1 | Formats an integer in a base from 2 to 36. |
+| `toString(Matrix)` | string | 1 | Formats a value for display. |
+| `toString(Quaternion)` | string | 1 | Formats a value for display. |
+| `toString(Ranger)` | string | 1 | Formats a value for display. |
+| `toString(string)` | string | 1 | Formats a value for display. |
+| `toString(Table)` | string | 1 | Formats a value for display. |
+| `toString(Vector2)` | string | 1 | Formats a value for display. |
+| `toString(Vector3)` | string | 1 | Formats a value for display. |
+| `toString(Vector4)` | string | 1 | Formats a value for display. |
+| `toString(Wirelink)` | string | 1 | Formats a value for display. |
+| `toUnicodeByte(string)` | float | 1 | Reads a Unicode code point at a one-based UTF-16 position, defaulting to the first. |
+| `toUnicodeByte(string, float)` | float | 1 | Reads a Unicode code point at a one-based UTF-16 position, defaulting to the first. |
+| `toUnicodeChar(float)` | string | 1 | Builds a string from a Unicode code point. Invalid codes yield empty text. |
+| `toUnit(string, float)` | float | 1 | Converts a value from engine units to the named unit, such as m, mph or rad. |
+| `toUpper(string)` | string | 5 | Converts the string to uppercase. |
+| `trim(string)` | string | 5 | Strips whitespace from both ends. |
+| `trimLeft(string)` | string | 5 | Strips leading whitespace. |
+| `trimRight(string)` | string | 5 | Strips trailing whitespace. |
+| `type(Angles)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Array)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Complex)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Entity)` | string | 1 | Returns the chip language type name of the value. |
+| `type(float)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Matrix)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Quaternion)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Ranger)` | string | 1 | Returns the chip language type name of the value. |
+| `type(string)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Table)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Vector2)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Vector3)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Vector4)` | string | 1 | Returns the chip language type name of the value. |
+| `type(Wirelink)` | string | 1 | Returns the chip language type name of the value. |
+| `unicodeLength(string)` | float | 1 | Counts Unicode code points, counting surrogate pairs once. |
+| `upper(string)` | string | 5 | Converts the string to uppercase. |
 
 ## Time
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `clk()` | float | 1 |
-| `clk(string)` | float | 1 |
-| `clkName()` | string | 1 |
-| `getTimers()` | Array | 1 |
-| `interval(float)` | void | 1 |
-| `runOnTick(float)` | void | 1 |
-| `stopAllTimers()` | void | 1 |
-| `stoptimer(string)` | void | 1 |
-| `timer(string, float)` | void | 1 |
-| `timer(string, float, float)` | void | 1 |
-| `timerAdjust(string, float, float)` | void | 1 |
-| `timerExists(string)` | float | 1 |
-| `timerGetDelay(string)` | float | 1 |
-| `timerGetReps(string)` | float | 1 |
-| `timerPause(string)` | void | 1 |
-| `timerRemove(string)` | void | 1 |
-| `timerRepsLeft(string)` | float | 1 |
-| `timerRestart(string)` | void | 1 |
-| `timerResume(string)` | void | 1 |
-| `timerSetDelay(string, float)` | void | 1 |
-| `timerSetReps(string, float)` | void | 1 |
-| `timerStop(string)` | void | 1 |
-| `timerTimeLeft(string)` | float | 1 |
-| `timerToggle(string)` | void | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `clk()` | float | 1 | Checks for OnTimer, optionally for a specific timer name. |
+| `clk(string)` | float | 1 | Checks for OnTimer, optionally for a specific timer name. |
+| `clkName()` | string | 1 | Returns the timer name during OnTimer. |
+| `getTimers()` | Array | 1 | Lists names of all current timers, including paused ones. |
+| `interval(float)` | void | 1 | Runs OnInterval repeatedly at the given delay in milliseconds. Use 0 to stop. |
+| `runOnTick(float)` | void | 1 | Enables OnTick for nonzero values. Pass 0 to stop ticking. |
+| `stopAllTimers()` | void | 1 | Removes all named timers. |
+| `stoptimer(string)` | void | 1 | Removes the named timer. |
+| `timer(string, float)` | void | 1 | Starts a named one-shot timer in milliseconds. Handle it in OnTimer. |
+| `timer(string, float, float)` | void | 1 | Starts or replaces a timer by name, delay in milliseconds and repetition count. Zero repeats forever. |
+| `timerAdjust(string, float, float)` | void | 1 | Starts or replaces a timer by name, delay in milliseconds and repetition count. Zero repeats forever. |
+| `timerExists(string)` | float | 1 | Checks whether a named timer exists, even if paused. |
+| `timerGetDelay(string)` | float | 1 | Returns the timer's configured delay in milliseconds. |
+| `timerGetReps(string)` | float | 1 | Returns the configured repetition count. |
+| `timerPause(string)` | void | 1 | Pauses a timer and preserves its remaining time. |
+| `timerRemove(string)` | void | 1 | Removes the named timer. |
+| `timerRepsLeft(string)` | float | 1 | Returns the remaining repetition count. |
+| `timerRestart(string)` | void | 1 | Restarts the countdown with the original repetition count. |
+| `timerResume(string)` | void | 1 | Continues a paused countdown. |
+| `timerSetDelay(string, float)` | void | 1 | Changes the named timer's delay in milliseconds and resets its countdown. |
+| `timerSetReps(string, float)` | void | 1 | Sets the total and remaining repetitions. Zero repeats forever. |
+| `timerStop(string)` | void | 1 | Removes the named timer. |
+| `timerTimeLeft(string)` | float | 1 | Returns milliseconds until the timer next fires. |
+| `timerToggle(string)` | void | 1 | Switches the timer between running and paused. |
 
 ## Trace
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `distance(Ranger)` | float | 1 |
-| `entity(Ranger)` | Entity | 1 |
-| `eyeTrace(Entity)` | Ranger | 40 |
-| `fraction(Ranger)` | float | 1 |
-| `hit(Ranger)` | float | 1 |
-| `hitEntity(Ranger)` | Entity | 1 |
-| `hitNormal(Ranger)` | Vector3 | 1 |
-| `hitPos(Ranger)` | Vector3 | 1 |
-| `hitSky(Ranger)` | float | 1 |
-| `hitWorld(Ranger)` | float | 1 |
-| `noranger()` | Ranger | 1 |
-| `pos(Ranger)` | Vector3 | 1 |
-| `position(Ranger)` | Vector3 | 1 |
-| `ranger(float)` | Ranger | 40 |
-| `rangerAngle(float, float, float)` | Ranger | 40 |
-| `rangerAngleHull(float, float, float, Vector3)` | Ranger | 60 |
-| `rangerFilter(Entity)` | void | 1 |
-| `rangerHitEntities(float)` | void | 1 |
-| `rangerHull(float, Vector3)` | Ranger | 60 |
-| `rangerIgnoreWorld(float)` | void | 1 |
-| `rangerOffset(float, Vector3, Vector3)` | Ranger | 40 |
-| `rangerOffset(Vector3, Vector3)` | Ranger | 40 |
-| `rangerOffsetHull(float, Vector3, Vector3, Vector3)` | Ranger | 60 |
-| `rangerOffsetHull(Vector3, Vector3, Vector3)` | Ranger | 60 |
-| `rangerPersist(float)` | void | 1 |
-| `rangerReset()` | void | 1 |
-| `startSolid(Ranger)` | float | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `distance(Ranger)` | float | 1 | Returns distance traveled along the trace. |
+| `entity(Ranger)` | Entity | 1 | Returns the entity hit by the trace. |
+| `eyeTrace(Entity)` | Ranger | 40 | Traces along the entity's view direction. |
+| `fraction(Ranger)` | float | 1 | Returns the fraction of the full trace traveled. |
+| `hit(Ranger)` | float | 1 | Checks whether the trace hit anything. |
+| `hitEntity(Ranger)` | Entity | 1 | Returns the entity hit by the trace. |
+| `hitNormal(Ranger)` | Vector3 | 1 | Returns the surface normal at the hit. |
+| `hitPos(Ranger)` | Vector3 | 1 | Returns the trace end position in world space. |
+| `hitSky(Ranger)` | float | 1 | Checks whether the trace hit a sky surface. |
+| `hitWorld(Ranger)` | float | 1 | Checks whether the trace hit world geometry. |
+| `noranger()` | Ranger | 1 | Returns an empty trace result. |
+| `pos(Ranger)` | Vector3 | 1 | Returns the trace end position in world space. |
+| `position(Ranger)` | Vector3 | 1 | Returns the trace end position in world space. |
+| `ranger(float)` | Ranger | 40 | Traces the given distance along the chip's up axis. |
+| `rangerAngle(float, float, float)` | Ranger | 40 | Traces a distance along the chip's up axis after applying pitch and yaw. |
+| `rangerAngleHull(float, float, float, Vector3)` | Ranger | 60 | Sweeps a box along the angled trace. The last vector sets the size. |
+| `rangerFilter(Entity)` | void | 1 | Ignores this entity and its children on the next trace. |
+| `rangerHitEntities(float)` | void | 1 | Includes dynamic and keyframed objects when enabled. |
+| `rangerHull(float, Vector3)` | Ranger | 60 | Sweeps a box of the supplied size along the chip's up axis. |
+| `rangerIgnoreWorld(float)` | void | 1 | Skips static geometry when enabled. |
+| `rangerOffset(float, Vector3, Vector3)` | Ranger | 40 | Traces from start to end, or takes a distance, start point and direction. |
+| `rangerOffset(Vector3, Vector3)` | Ranger | 40 | Traces from start to end, or takes a distance, start point and direction. |
+| `rangerOffsetHull(float, Vector3, Vector3, Vector3)` | Ranger | 60 | Sweeps from start to end or by distance, start and direction. The final vector sets box size. |
+| `rangerOffsetHull(Vector3, Vector3, Vector3)` | Ranger | 60 | Sweeps from start to end or by distance, start and direction. The final vector sets box size. |
+| `rangerPersist(float)` | void | 1 | Keeps trace settings between traces when enabled. |
+| `rangerReset()` | void | 1 | Restores default trace filters and disables persistence. |
+| `startSolid(Ranger)` | float | 1 | Checks whether the trace began inside a solid. |
 
 ## Vector
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `abs(Angles)` | float | 1 |
-| `abs(Complex)` | float | 1 |
-| `abs(Quaternion)` | float | 1 |
-| `abs(Vector2)` | float | 1 |
-| `abs(Vector3)` | float | 1 |
-| `abs(Vector4)` | float | 1 |
-| `ang()` | Angles | 1 |
-| `ang(float)` | Angles | 1 |
-| `ang(float, float, float)` | Angles | 1 |
-| `ang(Vector3)` | Angles | 1 |
-| `Angles()` | Angles | 1 |
-| `Angles(float)` | Angles | 1 |
-| `Angles(float, float, float)` | Angles | 1 |
-| `Angles(Vector3)` | Angles | 1 |
-| `angnorm(Angles)` | Angles | 1 |
-| `angnorm(float)` | float | 1 |
-| `bearing(Vector3, Angles, Vector3)` | float | 1 |
-| `ceil(Angles)` | Angles | 1 |
-| `ceil(Angles, float)` | Angles | 1 |
-| `ceil(Complex)` | Complex | 1 |
-| `ceil(Quaternion)` | Quaternion | 1 |
-| `ceil(Vector2)` | Vector2 | 1 |
-| `ceil(Vector2, float)` | Vector2 | 1 |
-| `ceil(Vector3)` | Vector3 | 1 |
-| `ceil(Vector3, float)` | Vector3 | 1 |
-| `ceil(Vector4)` | Vector4 | 1 |
-| `ceil(Vector4, float)` | Vector4 | 1 |
-| `clamp(Angles, Angles, Angles)` | Angles | 1 |
-| `clamp(Angles, float, float)` | Angles | 1 |
-| `clamp(Complex, Complex, Complex)` | Complex | 1 |
-| `clamp(Quaternion, Quaternion, Quaternion)` | Quaternion | 1 |
-| `clamp(Vector2, float, float)` | Vector2 | 1 |
-| `clamp(Vector2, Vector2, Vector2)` | Vector2 | 1 |
-| `clamp(Vector3, float, float)` | Vector3 | 1 |
-| `clamp(Vector3, Vector3, Vector3)` | Vector3 | 1 |
-| `clamp(Vector4, float, float)` | Vector4 | 1 |
-| `clamp(Vector4, Vector4, Vector4)` | Vector4 | 1 |
-| `cross(Vector2, Vector2)` | float | 1 |
-| `cross(Vector3, Vector3)` | Vector3 | 1 |
-| `distance(Angles, Angles)` | float | 1 |
-| `distance(Complex, Complex)` | float | 1 |
-| `distance(Quaternion, Quaternion)` | float | 1 |
-| `distance(Vector2, Vector2)` | float | 1 |
-| `distance(Vector3, Vector3)` | float | 1 |
-| `distance(Vector4, Vector4)` | float | 1 |
-| `distance2(Angles, Angles)` | float | 1 |
-| `distance2(Complex, Complex)` | float | 1 |
-| `distance2(Quaternion, Quaternion)` | float | 1 |
-| `distance2(Vector2, Vector2)` | float | 1 |
-| `distance2(Vector3, Vector3)` | float | 1 |
-| `distance2(Vector4, Vector4)` | float | 1 |
-| `dot(Angles, Angles)` | float | 1 |
-| `dot(Complex, Complex)` | float | 1 |
-| `dot(Quaternion, Quaternion)` | float | 1 |
-| `dot(Vector2, Vector2)` | float | 1 |
-| `dot(Vector3, Vector3)` | float | 1 |
-| `dot(Vector4, Vector4)` | float | 1 |
-| `elevation(Vector3, Angles, Vector3)` | float | 1 |
-| `floor(Angles)` | Angles | 1 |
-| `floor(Angles, float)` | Angles | 1 |
-| `floor(Complex)` | Complex | 1 |
-| `floor(Quaternion)` | Quaternion | 1 |
-| `floor(Vector2)` | Vector2 | 1 |
-| `floor(Vector2, float)` | Vector2 | 1 |
-| `floor(Vector3)` | Vector3 | 1 |
-| `floor(Vector3, float)` | Vector3 | 1 |
-| `floor(Vector4)` | Vector4 | 1 |
-| `floor(Vector4, float)` | Vector4 | 1 |
-| `forward(Angles)` | Vector3 | 1 |
-| `heading(Vector3, Angles, Vector3)` | Angles | 1 |
-| `hsl2rgb(float, float, float)` | Vector3 | 1 |
-| `hsl2rgb(Vector3)` | Vector3 | 1 |
-| `hsv2rgb(float, float, float)` | Vector3 | 1 |
-| `hsv2rgb(Vector3)` | Vector3 | 1 |
-| `inrange(Angles, Angles, Angles)` | float | 1 |
-| `inrange(Vector2, Vector2, Vector2)` | float | 1 |
-| `inrange(Vector3, Vector3, Vector3)` | float | 1 |
-| `inrange(Vector4, Vector4, Vector4)` | float | 1 |
-| `length(Angles)` | float | 1 |
-| `length(Complex)` | float | 1 |
-| `length(Quaternion)` | float | 1 |
-| `length(Vector2)` | float | 1 |
-| `length(Vector3)` | float | 1 |
-| `length(Vector4)` | float | 1 |
-| `length2(Angles)` | float | 1 |
-| `length2(Complex)` | float | 1 |
-| `length2(Quaternion)` | float | 1 |
-| `length2(Vector2)` | float | 1 |
-| `length2(Vector3)` | float | 1 |
-| `length2(Vector4)` | float | 1 |
-| `lerp(Angles, Angles, float)` | Angles | 1 |
-| `lerp(float, Angles, Angles)` | Angles | 1 |
-| `lerp(float, Complex, Complex)` | Complex | 1 |
-| `lerp(float, Quaternion, Quaternion)` | Quaternion | 1 |
-| `lerp(float, Vector2, Vector2)` | Vector2 | 1 |
-| `lerp(float, Vector3, Vector3)` | Vector3 | 1 |
-| `lerp(float, Vector4, Vector4)` | Vector4 | 1 |
-| `lerp(Vector2, Vector2, float)` | Vector2 | 1 |
-| `lerp(Vector3, Vector3, float)` | Vector3 | 1 |
-| `lerp(Vector4, Vector4, float)` | Vector4 | 1 |
-| `max(Angles, Angles)` | Angles | 1 |
-| `max(Vector2, Vector2)` | Vector2 | 1 |
-| `max(Vector3, Vector3)` | Vector3 | 1 |
-| `max(Vector4, Vector4)` | Vector4 | 1 |
-| `maxVec(Angles, Angles)` | Angles | 1 |
-| `maxVec(Complex, Complex)` | Complex | 1 |
-| `maxVec(Quaternion, Quaternion)` | Quaternion | 1 |
-| `maxVec(Vector2, Vector2)` | Vector2 | 1 |
-| `maxVec(Vector3, Vector3)` | Vector3 | 1 |
-| `maxVec(Vector4, Vector4)` | Vector4 | 1 |
-| `min(Angles, Angles)` | Angles | 1 |
-| `min(Vector2, Vector2)` | Vector2 | 1 |
-| `min(Vector3, Vector3)` | Vector3 | 1 |
-| `min(Vector4, Vector4)` | Vector4 | 1 |
-| `minVec(Angles, Angles)` | Angles | 1 |
-| `minVec(Complex, Complex)` | Complex | 1 |
-| `minVec(Quaternion, Quaternion)` | Quaternion | 1 |
-| `minVec(Vector2, Vector2)` | Vector2 | 1 |
-| `minVec(Vector3, Vector3)` | Vector3 | 1 |
-| `minVec(Vector4, Vector4)` | Vector4 | 1 |
-| `mix(Angles, Angles, float)` | Angles | 1 |
-| `mix(float, Angles, Angles)` | Angles | 1 |
-| `mix(float, Complex, Complex)` | Complex | 1 |
-| `mix(float, Quaternion, Quaternion)` | Quaternion | 1 |
-| `mix(float, Vector2, Vector2)` | Vector2 | 1 |
-| `mix(float, Vector3, Vector3)` | Vector3 | 1 |
-| `mix(float, Vector4, Vector4)` | Vector4 | 1 |
-| `mix(Vector2, Vector2, float)` | Vector2 | 1 |
-| `mix(Vector3, Vector3, float)` | Vector3 | 1 |
-| `mix(Vector4, Vector4, float)` | Vector4 | 1 |
-| `mod(Angles, Angles)` | Angles | 1 |
-| `mod(Angles, float)` | Angles | 1 |
-| `mod(Vector2, float)` | Vector2 | 1 |
-| `mod(Vector2, Vector2)` | Vector2 | 1 |
-| `mod(Vector3, float)` | Vector3 | 1 |
-| `mod(Vector3, Vector3)` | Vector3 | 1 |
-| `mod(Vector4, float)` | Vector4 | 1 |
-| `mod(Vector4, Vector4)` | Vector4 | 1 |
-| `normal(Angles)` | Angles | 1 |
-| `normal(Complex)` | Complex | 1 |
-| `normal(Quaternion)` | Quaternion | 1 |
-| `normal(Vector2)` | Vector2 | 1 |
-| `normal(Vector3)` | Vector3 | 1 |
-| `normal(Vector4)` | Vector4 | 1 |
-| `normalized(Angles)` | Angles | 1 |
-| `normalized(Complex)` | Complex | 1 |
-| `normalized(Quaternion)` | Quaternion | 1 |
-| `normalized(Vector2)` | Vector2 | 1 |
-| `normalized(Vector3)` | Vector3 | 1 |
-| `normalized(Vector4)` | Vector4 | 1 |
-| `pitch(Angles)` | float | 1 |
-| `positive(Angles)` | Angles | 1 |
-| `positive(Complex)` | Complex | 1 |
-| `positive(Quaternion)` | Quaternion | 1 |
-| `positive(Vector2)` | Vector2 | 1 |
-| `positive(Vector3)` | Vector3 | 1 |
-| `positive(Vector4)` | Vector4 | 1 |
-| `randvec()` | Vector3 | 1 |
-| `randvec(float, float)` | Vector3 | 1 |
-| `randvec(Vector3, Vector3)` | Vector3 | 1 |
-| `randvec2()` | Vector2 | 1 |
-| `randvec2(float, float)` | Vector2 | 1 |
-| `randvec2(Vector2, Vector2)` | Vector2 | 1 |
-| `randvec4()` | Vector4 | 1 |
-| `randvec4(float, float)` | Vector4 | 1 |
-| `randvec4(Vector4, Vector4)` | Vector4 | 1 |
-| `rgb2digi(Vector3)` | float | 1 |
-| `rgb2hsl(float, float, float)` | Vector3 | 1 |
-| `rgb2hsl(Vector3)` | Vector3 | 1 |
-| `rgb2hsv(float, float, float)` | Vector3 | 1 |
-| `rgb2hsv(Vector3)` | Vector3 | 1 |
-| `right(Angles)` | Vector3 | 1 |
-| `roll(Angles)` | float | 1 |
-| `rotate(Vector2, float)` | Vector2 | 1 |
-| `rotate(Vector3, Angles)` | Vector3 | 1 |
-| `rotate(Vector3, float, float, float)` | Vector3 | 1 |
-| `rotateAroundAxis(Angles, Vector3, float)` | Angles | 1 |
-| `rotateAroundAxis(Vector3, Vector3, float)` | Vector3 | 1 |
-| `round(Angles)` | Angles | 1 |
-| `round(Angles, float)` | Angles | 1 |
-| `round(Complex)` | Complex | 1 |
-| `round(Quaternion)` | Quaternion | 1 |
-| `round(Vector2)` | Vector2 | 1 |
-| `round(Vector2, float)` | Vector2 | 1 |
-| `round(Vector3)` | Vector3 | 1 |
-| `round(Vector3, float)` | Vector3 | 1 |
-| `round(Vector4)` | Vector4 | 1 |
-| `round(Vector4, float)` | Vector4 | 1 |
-| `setPitch(Angles, float)` | Angles | 1 |
-| `setRoll(Angles, float)` | Angles | 1 |
-| `setW(Quaternion, float)` | Quaternion | 1 |
-| `setW(Vector4, float)` | Vector4 | 1 |
-| `setX(Angles, float)` | Angles | 1 |
-| `setX(Complex, float)` | Complex | 1 |
-| `setX(Quaternion, float)` | Quaternion | 1 |
-| `setX(Vector2, float)` | Vector2 | 1 |
-| `setX(Vector3, float)` | Vector3 | 1 |
-| `setX(Vector4, float)` | Vector4 | 1 |
-| `setY(Angles, float)` | Angles | 1 |
-| `setY(Complex, float)` | Complex | 1 |
-| `setY(Quaternion, float)` | Quaternion | 1 |
-| `setY(Vector2, float)` | Vector2 | 1 |
-| `setY(Vector3, float)` | Vector3 | 1 |
-| `setY(Vector4, float)` | Vector4 | 1 |
-| `setYaw(Angles, float)` | Angles | 1 |
-| `setZ(Angles, float)` | Angles | 1 |
-| `setZ(Quaternion, float)` | Quaternion | 1 |
-| `setZ(Vector3, float)` | Vector3 | 1 |
-| `setZ(Vector4, float)` | Vector4 | 1 |
-| `shiftL(Angles)` | Angles | 1 |
-| `shiftL(Complex)` | Complex | 1 |
-| `shiftL(Quaternion)` | Quaternion | 1 |
-| `shiftL(Vector2)` | Vector2 | 1 |
-| `shiftL(Vector3)` | Vector3 | 1 |
-| `shiftL(Vector4)` | Vector4 | 1 |
-| `shiftR(Angles)` | Angles | 1 |
-| `shiftR(Complex)` | Complex | 1 |
-| `shiftR(Quaternion)` | Quaternion | 1 |
-| `shiftR(Vector2)` | Vector2 | 1 |
-| `shiftR(Vector3)` | Vector3 | 1 |
-| `shiftR(Vector4)` | Vector4 | 1 |
-| `toAngle(Vector2)` | Angles | 1 |
-| `toAngle(Vector3)` | Angles | 1 |
-| `toAngle(Vector3, Vector3)` | Angles | 1 |
-| `toDeg(Angles)` | Angles | 1 |
-| `toDeg(Vector2)` | Vector2 | 1 |
-| `toDeg(Vector3)` | Vector3 | 1 |
-| `toDeg(Vector4)` | Vector4 | 1 |
-| `toRad(Angles)` | Angles | 1 |
-| `toRad(Vector2)` | Vector2 | 1 |
-| `toRad(Vector3)` | Vector3 | 1 |
-| `toRad(Vector4)` | Vector4 | 1 |
-| `up(Angles)` | Vector3 | 1 |
-| `vec()` | Vector3 | 1 |
-| `vec(Angles)` | Vector3 | 1 |
-| `vec(float)` | Vector3 | 1 |
-| `vec(float, float, float)` | Vector3 | 1 |
-| `vec(Vector2, float)` | Vector3 | 1 |
-| `vec(Vector4)` | Vector3 | 1 |
-| `vec2()` | Vector2 | 1 |
-| `vec2(float)` | Vector2 | 1 |
-| `vec2(float, float)` | Vector2 | 1 |
-| `vec2(Vector3)` | Vector2 | 1 |
-| `vec2(Vector4)` | Vector2 | 1 |
-| `vec4()` | Vector4 | 1 |
-| `vec4(float, float, float, float)` | Vector4 | 1 |
-| `vec4(Vector3, float)` | Vector4 | 1 |
-| `Vector2()` | Vector2 | 1 |
-| `Vector2(float)` | Vector2 | 1 |
-| `Vector2(float, float)` | Vector2 | 1 |
-| `Vector2(Vector3)` | Vector2 | 1 |
-| `Vector2(Vector4)` | Vector2 | 1 |
-| `Vector3()` | Vector3 | 1 |
-| `Vector3(Angles)` | Vector3 | 1 |
-| `Vector3(float)` | Vector3 | 1 |
-| `Vector3(float, float, float)` | Vector3 | 1 |
-| `Vector3(Vector2, float)` | Vector3 | 1 |
-| `Vector3(Vector4)` | Vector3 | 1 |
-| `Vector4()` | Vector4 | 1 |
-| `Vector4(float, float, float, float)` | Vector4 | 1 |
-| `Vector4(Vector3, float)` | Vector4 | 1 |
-| `w(Quaternion)` | float | 1 |
-| `w(Vector4)` | float | 1 |
-| `x(Angles)` | float | 1 |
-| `x(Complex)` | float | 1 |
-| `x(Quaternion)` | float | 1 |
-| `x(Vector2)` | float | 1 |
-| `x(Vector3)` | float | 1 |
-| `x(Vector4)` | float | 1 |
-| `y(Angles)` | float | 1 |
-| `y(Complex)` | float | 1 |
-| `y(Quaternion)` | float | 1 |
-| `y(Vector2)` | float | 1 |
-| `y(Vector3)` | float | 1 |
-| `y(Vector4)` | float | 1 |
-| `yaw(Angles)` | float | 1 |
-| `z(Angles)` | float | 1 |
-| `z(Quaternion)` | float | 1 |
-| `z(Vector3)` | float | 1 |
-| `z(Vector4)` | float | 1 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `abs(Angles)` | float | 1 | Returns the Euclidean magnitude. |
+| `abs(Complex)` | float | 1 | Returns the Euclidean magnitude. |
+| `abs(Quaternion)` | float | 1 | Returns the Euclidean magnitude. |
+| `abs(Vector2)` | float | 1 | Returns the Euclidean magnitude. |
+| `abs(Vector3)` | float | 1 | Returns the Euclidean magnitude. |
+| `abs(Vector4)` | float | 1 | Returns the Euclidean magnitude. |
+| `ang()` | Angles | 1 | Builds pitch, yaw and roll in degrees. One number fills all components. No arguments gives zero. |
+| `ang(float)` | Angles | 1 | Builds pitch, yaw and roll in degrees. One number fills all components. No arguments gives zero. |
+| `ang(float, float, float)` | Angles | 1 | Builds pitch, yaw and roll in degrees. One number fills all components. No arguments gives zero. |
+| `ang(Vector3)` | Angles | 1 | Builds pitch, yaw and roll in degrees. One number fills all components. No arguments gives zero. |
+| `Angles()` | Angles | 1 | Builds pitch, yaw and roll in degrees. One number fills all components. No arguments gives zero. |
+| `Angles(float)` | Angles | 1 | Builds pitch, yaw and roll in degrees. One number fills all components. No arguments gives zero. |
+| `Angles(float, float, float)` | Angles | 1 | Builds pitch, yaw and roll in degrees. One number fills all components. No arguments gives zero. |
+| `Angles(Vector3)` | Angles | 1 | Builds pitch, yaw and roll in degrees. One number fills all components. No arguments gives zero. |
+| `angnorm(Angles)` | Angles | 1 | Wraps each angle around zero with a period of 360 degrees. |
+| `angnorm(float)` | float | 1 | Wraps each angle around zero with a period of 360 degrees. |
+| `bearing(Vector3, Angles, Vector3)` | float | 1 | Returns the horizontal angle to the target in degrees relative to a position and orientation. |
+| `ceil(Angles)` | Angles | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Angles, float)` | Angles | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Complex)` | Complex | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Quaternion)` | Quaternion | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Vector2)` | Vector2 | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Vector2, float)` | Vector2 | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Vector3)` | Vector3 | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Vector3, float)` | Vector3 | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Vector4)` | Vector4 | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `ceil(Vector4, float)` | Vector4 | 1 | Rounds each component up, optionally to a given decimal precision. |
+| `clamp(Angles, Angles, Angles)` | Angles | 1 | Limits each component to the given bounds. |
+| `clamp(Angles, float, float)` | Angles | 1 | Limits each component to the given bounds. |
+| `clamp(Complex, Complex, Complex)` | Complex | 1 | Limits each component to the given bounds. |
+| `clamp(Quaternion, Quaternion, Quaternion)` | Quaternion | 1 | Limits each component to the given bounds. |
+| `clamp(Vector2, float, float)` | Vector2 | 1 | Limits each component to the given bounds. |
+| `clamp(Vector2, Vector2, Vector2)` | Vector2 | 1 | Limits each component to the given bounds. |
+| `clamp(Vector3, float, float)` | Vector3 | 1 | Limits each component to the given bounds. |
+| `clamp(Vector3, Vector3, Vector3)` | Vector3 | 1 | Limits each component to the given bounds. |
+| `clamp(Vector4, float, float)` | Vector4 | 1 | Limits each component to the given bounds. |
+| `clamp(Vector4, Vector4, Vector4)` | Vector4 | 1 | Limits each component to the given bounds. |
+| `cross(Vector2, Vector2)` | float | 1 | Returns the signed 2D cross product, X1 times Y2 minus Y1 times X2. |
+| `cross(Vector3, Vector3)` | Vector3 | 1 | Returns the vector perpendicular to both inputs using the cross product. |
+| `distance(Angles, Angles)` | float | 1 | Returns the distance between two values. |
+| `distance(Complex, Complex)` | float | 1 | Returns the distance between two values. |
+| `distance(Quaternion, Quaternion)` | float | 1 | Returns the distance between two values. |
+| `distance(Vector2, Vector2)` | float | 1 | Returns the distance between two values. |
+| `distance(Vector3, Vector3)` | float | 1 | Returns the distance between two values. |
+| `distance(Vector4, Vector4)` | float | 1 | Returns the distance between two values. |
+| `distance2(Angles, Angles)` | float | 1 | Returns the squared distance between two values. |
+| `distance2(Complex, Complex)` | float | 1 | Returns the squared distance between two values. |
+| `distance2(Quaternion, Quaternion)` | float | 1 | Returns the squared distance between two values. |
+| `distance2(Vector2, Vector2)` | float | 1 | Returns the squared distance between two values. |
+| `distance2(Vector3, Vector3)` | float | 1 | Returns the squared distance between two values. |
+| `distance2(Vector4, Vector4)` | float | 1 | Returns the squared distance between two values. |
+| `dot(Angles, Angles)` | float | 1 | Returns the scalar dot product. |
+| `dot(Complex, Complex)` | float | 1 | Returns the scalar dot product. |
+| `dot(Quaternion, Quaternion)` | float | 1 | Returns the scalar dot product. |
+| `dot(Vector2, Vector2)` | float | 1 | Returns the scalar dot product. |
+| `dot(Vector3, Vector3)` | float | 1 | Returns the scalar dot product. |
+| `dot(Vector4, Vector4)` | float | 1 | Returns the scalar dot product. |
+| `elevation(Vector3, Angles, Vector3)` | float | 1 | Returns the vertical angle to the target in degrees relative to a position and orientation. |
+| `floor(Angles)` | Angles | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Angles, float)` | Angles | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Complex)` | Complex | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Quaternion)` | Quaternion | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Vector2)` | Vector2 | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Vector2, float)` | Vector2 | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Vector3)` | Vector3 | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Vector3, float)` | Vector3 | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Vector4)` | Vector4 | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `floor(Vector4, float)` | Vector4 | 1 | Rounds each component down, optionally to a given decimal precision. |
+| `forward(Angles)` | Vector3 | 1 | Returns the forward direction of this orientation. |
+| `heading(Vector3, Angles, Vector3)` | Angles | 1 | Returns the local angles toward the target from a position and orientation. |
+| `hsl2rgb(float, float, float)` | Vector3 | 1 | Converts hue in degrees, saturation and lightness into RGB channels from 0 to 255. |
+| `hsl2rgb(Vector3)` | Vector3 | 1 | Converts hue in degrees, saturation and lightness into RGB channels from 0 to 255. |
+| `hsv2rgb(float, float, float)` | Vector3 | 1 | Converts hue in degrees, saturation and value into RGB channels from 0 to 255. |
+| `hsv2rgb(Vector3)` | Vector3 | 1 | Converts hue in degrees, saturation and value into RGB channels from 0 to 255. |
+| `inrange(Angles, Angles, Angles)` | float | 1 | Checks that every component lies within its inclusive bounds. |
+| `inrange(Vector2, Vector2, Vector2)` | float | 1 | Checks that every component lies within its inclusive bounds. |
+| `inrange(Vector3, Vector3, Vector3)` | float | 1 | Checks that every component lies within its inclusive bounds. |
+| `inrange(Vector4, Vector4, Vector4)` | float | 1 | Checks that every component lies within its inclusive bounds. |
+| `length(Angles)` | float | 1 | Returns the Euclidean magnitude. |
+| `length(Complex)` | float | 1 | Returns the Euclidean magnitude. |
+| `length(Quaternion)` | float | 1 | Returns the Euclidean magnitude. |
+| `length(Vector2)` | float | 1 | Returns the Euclidean magnitude. |
+| `length(Vector3)` | float | 1 | Returns the Euclidean magnitude. |
+| `length(Vector4)` | float | 1 | Returns the Euclidean magnitude. |
+| `length2(Angles)` | float | 1 | Returns the squared magnitude without taking a square root. |
+| `length2(Complex)` | float | 1 | Returns the squared magnitude without taking a square root. |
+| `length2(Quaternion)` | float | 1 | Returns the squared magnitude without taking a square root. |
+| `length2(Vector2)` | float | 1 | Returns the squared magnitude without taking a square root. |
+| `length2(Vector3)` | float | 1 | Returns the squared magnitude without taking a square root. |
+| `length2(Vector4)` | float | 1 | Returns the squared magnitude without taking a square root. |
+| `lerp(Angles, Angles, float)` | Angles | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(float, Angles, Angles)` | Angles | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(float, Complex, Complex)` | Complex | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(float, Quaternion, Quaternion)` | Quaternion | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(float, Vector2, Vector2)` | Vector2 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(float, Vector3, Vector3)` | Vector3 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(float, Vector4, Vector4)` | Vector4 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(Vector2, Vector2, float)` | Vector2 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(Vector3, Vector3, float)` | Vector3 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `lerp(Vector4, Vector4, float)` | Vector4 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `max(Angles, Angles)` | Angles | 1 | Takes the larger value on each axis. |
+| `max(Vector2, Vector2)` | Vector2 | 1 | Takes the larger value on each axis. |
+| `max(Vector3, Vector3)` | Vector3 | 1 | Takes the larger value on each axis. |
+| `max(Vector4, Vector4)` | Vector4 | 1 | Takes the larger value on each axis. |
+| `maxVec(Angles, Angles)` | Angles | 1 | Takes the larger value on each axis. |
+| `maxVec(Complex, Complex)` | Complex | 1 | Takes the larger value on each axis. |
+| `maxVec(Quaternion, Quaternion)` | Quaternion | 1 | Takes the larger value on each axis. |
+| `maxVec(Vector2, Vector2)` | Vector2 | 1 | Takes the larger value on each axis. |
+| `maxVec(Vector3, Vector3)` | Vector3 | 1 | Takes the larger value on each axis. |
+| `maxVec(Vector4, Vector4)` | Vector4 | 1 | Takes the larger value on each axis. |
+| `min(Angles, Angles)` | Angles | 1 | Takes the smaller value on each axis. |
+| `min(Vector2, Vector2)` | Vector2 | 1 | Takes the smaller value on each axis. |
+| `min(Vector3, Vector3)` | Vector3 | 1 | Takes the smaller value on each axis. |
+| `min(Vector4, Vector4)` | Vector4 | 1 | Takes the smaller value on each axis. |
+| `minVec(Angles, Angles)` | Angles | 1 | Takes the smaller value on each axis. |
+| `minVec(Complex, Complex)` | Complex | 1 | Takes the smaller value on each axis. |
+| `minVec(Quaternion, Quaternion)` | Quaternion | 1 | Takes the smaller value on each axis. |
+| `minVec(Vector2, Vector2)` | Vector2 | 1 | Takes the smaller value on each axis. |
+| `minVec(Vector3, Vector3)` | Vector3 | 1 | Takes the smaller value on each axis. |
+| `minVec(Vector4, Vector4)` | Vector4 | 1 | Takes the smaller value on each axis. |
+| `mix(Angles, Angles, float)` | Angles | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(float, Angles, Angles)` | Angles | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(float, Complex, Complex)` | Complex | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(float, Quaternion, Quaternion)` | Quaternion | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(float, Vector2, Vector2)` | Vector2 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(float, Vector3, Vector3)` | Vector3 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(float, Vector4, Vector4)` | Vector4 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(Vector2, Vector2, float)` | Vector2 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(Vector3, Vector3, float)` | Vector3 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mix(Vector4, Vector4, float)` | Vector4 | 1 | Interpolates between the two values. The scalar argument is the fraction. |
+| `mod(Angles, Angles)` | Angles | 1 | Returns the remainder of each component divided by the scalar or matching component. |
+| `mod(Angles, float)` | Angles | 1 | Returns the remainder of each component divided by the scalar or matching component. |
+| `mod(Vector2, float)` | Vector2 | 1 | Returns the remainder of each component divided by the scalar or matching component. |
+| `mod(Vector2, Vector2)` | Vector2 | 1 | Returns the remainder of each component divided by the scalar or matching component. |
+| `mod(Vector3, float)` | Vector3 | 1 | Returns the remainder of each component divided by the scalar or matching component. |
+| `mod(Vector3, Vector3)` | Vector3 | 1 | Returns the remainder of each component divided by the scalar or matching component. |
+| `mod(Vector4, float)` | Vector4 | 1 | Returns the remainder of each component divided by the scalar or matching component. |
+| `mod(Vector4, Vector4)` | Vector4 | 1 | Returns the remainder of each component divided by the scalar or matching component. |
+| `normal(Angles)` | Angles | 1 | Scales to unit length. A zero value stays zero. |
+| `normal(Complex)` | Complex | 1 | Scales to unit length. A zero value stays zero. |
+| `normal(Quaternion)` | Quaternion | 1 | Scales to unit length. A zero value stays zero. |
+| `normal(Vector2)` | Vector2 | 1 | Scales to unit length. A zero value stays zero. |
+| `normal(Vector3)` | Vector3 | 1 | Scales to unit length. A zero value stays zero. |
+| `normal(Vector4)` | Vector4 | 1 | Scales to unit length. A zero value stays zero. |
+| `normalized(Angles)` | Angles | 1 | Scales to unit length. A zero value stays zero. |
+| `normalized(Complex)` | Complex | 1 | Scales to unit length. A zero value stays zero. |
+| `normalized(Quaternion)` | Quaternion | 1 | Scales to unit length. A zero value stays zero. |
+| `normalized(Vector2)` | Vector2 | 1 | Scales to unit length. A zero value stays zero. |
+| `normalized(Vector3)` | Vector3 | 1 | Scales to unit length. A zero value stays zero. |
+| `normalized(Vector4)` | Vector4 | 1 | Scales to unit length. A zero value stays zero. |
+| `pitch(Angles)` | float | 1 | Returns the X component or pitch. |
+| `positive(Angles)` | Angles | 1 | Returns the absolute value of each component. |
+| `positive(Complex)` | Complex | 1 | Returns the absolute value of each component. |
+| `positive(Quaternion)` | Quaternion | 1 | Returns the absolute value of each component. |
+| `positive(Vector2)` | Vector2 | 1 | Returns the absolute value of each component. |
+| `positive(Vector3)` | Vector3 | 1 | Returns the absolute value of each component. |
+| `positive(Vector4)` | Vector4 | 1 | Returns the absolute value of each component. |
+| `randvec()` | Vector3 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `randvec(float, float)` | Vector3 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `randvec(Vector3, Vector3)` | Vector3 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `randvec2()` | Vector2 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `randvec2(float, float)` | Vector2 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `randvec2(Vector2, Vector2)` | Vector2 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `randvec4()` | Vector4 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `randvec4(float, float)` | Vector4 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `randvec4(Vector4, Vector4)` | Vector4 | 1 | Picks each component independently between the bounds. Defaults to -1 through 1. |
+| `rgb2digi(Vector3)` | float | 1 | Packs red, green and blue into decimal groups of three digits. |
+| `rgb2hsl(float, float, float)` | Vector3 | 1 | Converts RGB channels from 0 to 255 into hue in degrees, saturation and lightness. |
+| `rgb2hsl(Vector3)` | Vector3 | 1 | Converts RGB channels from 0 to 255 into hue in degrees, saturation and lightness. |
+| `rgb2hsv(float, float, float)` | Vector3 | 1 | Converts RGB channels from 0 to 255 into hue in degrees, saturation and value. |
+| `rgb2hsv(Vector3)` | Vector3 | 1 | Converts RGB channels from 0 to 255 into hue in degrees, saturation and value. |
+| `right(Angles)` | Vector3 | 1 | Returns the right direction of this orientation. |
+| `roll(Angles)` | float | 1 | Returns the Z component or roll. |
+| `rotate(Vector2, float)` | Vector2 | 1 | Rotates the vector by the given angles. A single number specifies yaw in degrees. |
+| `rotate(Vector3, Angles)` | Vector3 | 1 | Rotates the vector by the given angles. A single number specifies yaw in degrees. |
+| `rotate(Vector3, float, float, float)` | Vector3 | 1 | Rotates the vector by the given angles. A single number specifies yaw in degrees. |
+| `rotateAroundAxis(Angles, Vector3, float)` | Angles | 1 | Rotates a vector or orientation around an axis by the given degrees. |
+| `rotateAroundAxis(Vector3, Vector3, float)` | Vector3 | 1 | Rotates a vector or orientation around an axis by the given degrees. |
+| `round(Angles)` | Angles | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Angles, float)` | Angles | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Complex)` | Complex | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Quaternion)` | Quaternion | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Vector2)` | Vector2 | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Vector2, float)` | Vector2 | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Vector3)` | Vector3 | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Vector3, float)` | Vector3 | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Vector4)` | Vector4 | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `round(Vector4, float)` | Vector4 | 1 | Rounds each component to the nearest value, optionally to a given decimal precision. |
+| `setPitch(Angles, float)` | Angles | 1 | Returns a copy with X or pitch replaced. |
+| `setRoll(Angles, float)` | Angles | 1 | Returns a copy with Z or roll replaced. |
+| `setW(Quaternion, float)` | Quaternion | 1 | Returns a copy with the fourth component replaced. |
+| `setW(Vector4, float)` | Vector4 | 1 | Returns a copy with the fourth component replaced. |
+| `setX(Angles, float)` | Angles | 1 | Returns a copy with X or pitch replaced. |
+| `setX(Complex, float)` | Complex | 1 | Returns a copy with X or pitch replaced. |
+| `setX(Quaternion, float)` | Quaternion | 1 | Returns a copy with X or pitch replaced. |
+| `setX(Vector2, float)` | Vector2 | 1 | Returns a copy with X or pitch replaced. |
+| `setX(Vector3, float)` | Vector3 | 1 | Returns a copy with X or pitch replaced. |
+| `setX(Vector4, float)` | Vector4 | 1 | Returns a copy with X or pitch replaced. |
+| `setY(Angles, float)` | Angles | 1 | Returns a copy with Y or yaw replaced. |
+| `setY(Complex, float)` | Complex | 1 | Returns a copy with Y or yaw replaced. |
+| `setY(Quaternion, float)` | Quaternion | 1 | Returns a copy with Y or yaw replaced. |
+| `setY(Vector2, float)` | Vector2 | 1 | Returns a copy with Y or yaw replaced. |
+| `setY(Vector3, float)` | Vector3 | 1 | Returns a copy with Y or yaw replaced. |
+| `setY(Vector4, float)` | Vector4 | 1 | Returns a copy with Y or yaw replaced. |
+| `setYaw(Angles, float)` | Angles | 1 | Returns a copy with Y or yaw replaced. |
+| `setZ(Angles, float)` | Angles | 1 | Returns a copy with Z or roll replaced. |
+| `setZ(Quaternion, float)` | Quaternion | 1 | Returns a copy with Z or roll replaced. |
+| `setZ(Vector3, float)` | Vector3 | 1 | Returns a copy with Z or roll replaced. |
+| `setZ(Vector4, float)` | Vector4 | 1 | Returns a copy with Z or roll replaced. |
+| `shiftL(Angles)` | Angles | 1 | Cycles XYZ components to YZX. |
+| `shiftL(Complex)` | Complex | 1 | Cycles XYZ components to YZX. |
+| `shiftL(Quaternion)` | Quaternion | 1 | Cycles XYZ components to YZX. |
+| `shiftL(Vector2)` | Vector2 | 1 | Cycles XYZ components to YZX. |
+| `shiftL(Vector3)` | Vector3 | 1 | Cycles XYZ components to YZX. |
+| `shiftL(Vector4)` | Vector4 | 1 | Cycles XYZ components to YZX. |
+| `shiftR(Angles)` | Angles | 1 | Cycles XYZ components to ZXY. |
+| `shiftR(Complex)` | Complex | 1 | Cycles XYZ components to ZXY. |
+| `shiftR(Quaternion)` | Quaternion | 1 | Cycles XYZ components to ZXY. |
+| `shiftR(Vector2)` | Vector2 | 1 | Cycles XYZ components to ZXY. |
+| `shiftR(Vector3)` | Vector3 | 1 | Cycles XYZ components to ZXY. |
+| `shiftR(Vector4)` | Vector4 | 1 | Cycles XYZ components to ZXY. |
+| `toAngle(Vector2)` | Angles | 1 | Builds an orientation looking along the vector, with an optional up direction. |
+| `toAngle(Vector3)` | Angles | 1 | Builds an orientation looking along the vector, with an optional up direction. |
+| `toAngle(Vector3, Vector3)` | Angles | 1 | Builds an orientation looking along the vector, with an optional up direction. |
+| `toDeg(Angles)` | Angles | 1 | Converts each component from radians to degrees. |
+| `toDeg(Vector2)` | Vector2 | 1 | Converts each component from radians to degrees. |
+| `toDeg(Vector3)` | Vector3 | 1 | Converts each component from radians to degrees. |
+| `toDeg(Vector4)` | Vector4 | 1 | Converts each component from radians to degrees. |
+| `toRad(Angles)` | Angles | 1 | Converts each component from degrees to radians. |
+| `toRad(Vector2)` | Vector2 | 1 | Converts each component from degrees to radians. |
+| `toRad(Vector3)` | Vector3 | 1 | Converts each component from degrees to radians. |
+| `toRad(Vector4)` | Vector4 | 1 | Converts each component from degrees to radians. |
+| `up(Angles)` | Vector3 | 1 | Returns the up direction of this orientation. |
+| `vec()` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `vec(Angles)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `vec(float)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `vec(float, float, float)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `vec(Vector2, float)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `vec(Vector4)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `vec2()` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `vec2(float)` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `vec2(float, float)` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `vec2(Vector3)` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `vec2(Vector4)` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `vec4()` | Vector4 | 1 | Builds a four-component vector from X, Y, Z and W, from a vector and W, or all zeros. |
+| `vec4(float, float, float, float)` | Vector4 | 1 | Builds a four-component vector from X, Y, Z and W, from a vector and W, or all zeros. |
+| `vec4(Vector3, float)` | Vector4 | 1 | Builds a four-component vector from X, Y, Z and W, from a vector and W, or all zeros. |
+| `Vector2()` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `Vector2(float)` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `Vector2(float, float)` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `Vector2(Vector3)` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `Vector2(Vector4)` | Vector2 | 1 | Builds a 2D vector from X and Y. One number fills both axes. No arguments gives zero. |
+| `Vector3()` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `Vector3(Angles)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `Vector3(float)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `Vector3(float, float, float)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `Vector3(Vector2, float)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `Vector3(Vector4)` | Vector3 | 1 | Builds a 3D vector from components or a converted value. One number fills all axes. No arguments gives zero. |
+| `Vector4()` | Vector4 | 1 | Builds a four-component vector from X, Y, Z and W, from a vector and W, or all zeros. |
+| `Vector4(float, float, float, float)` | Vector4 | 1 | Builds a four-component vector from X, Y, Z and W, from a vector and W, or all zeros. |
+| `Vector4(Vector3, float)` | Vector4 | 1 | Builds a four-component vector from X, Y, Z and W, from a vector and W, or all zeros. |
+| `w(Quaternion)` | float | 1 | Returns the fourth component. |
+| `w(Vector4)` | float | 1 | Returns the fourth component. |
+| `x(Angles)` | float | 1 | Returns the X component or pitch. |
+| `x(Complex)` | float | 1 | Returns the X component or pitch. |
+| `x(Quaternion)` | float | 1 | Returns the X component or pitch. |
+| `x(Vector2)` | float | 1 | Returns the X component or pitch. |
+| `x(Vector3)` | float | 1 | Returns the X component or pitch. |
+| `x(Vector4)` | float | 1 | Returns the X component or pitch. |
+| `y(Angles)` | float | 1 | Returns the Y component or yaw. |
+| `y(Complex)` | float | 1 | Returns the Y component or yaw. |
+| `y(Quaternion)` | float | 1 | Returns the Y component or yaw. |
+| `y(Vector2)` | float | 1 | Returns the Y component or yaw. |
+| `y(Vector3)` | float | 1 | Returns the Y component or yaw. |
+| `y(Vector4)` | float | 1 | Returns the Y component or yaw. |
+| `yaw(Angles)` | float | 1 | Returns the Y component or yaw. |
+| `z(Angles)` | float | 1 | Returns the Z component or roll. |
+| `z(Quaternion)` | float | 1 | Returns the Z component or roll. |
+| `z(Vector3)` | float | 1 | Returns the Z component or roll. |
+| `z(Vector4)` | float | 1 | Returns the Z component or roll. |
 
 ## Wire
 
-| Call | Returns | Cost |
-| --- | --- | ---: |
-| `createWire(Entity, string, Entity, string)` | float | 150 |
-| `createWirelink(Entity)` | Wirelink | 1 |
-| `deleteWire(Entity, string)` | float | 80 |
-| `entity(Wirelink)` | Entity | 1 |
-| `getWireInputs(Entity)` | Array | 24 |
-| `getWireOutputs(Entity)` | Array | 24 |
-| `hasInput(Wirelink, string)` | float | 1 |
-| `hasOutput(Wirelink, string)` | float | 1 |
-| `inputs(Wirelink)` | Array | 24 |
-| `inputType(Wirelink, string)` | string | 1 |
-| `ioGetInput(string)` | float | 1 |
-| `ioInputEntity(string)` | Entity | 4 |
-| `ioOutputEntities(string)` | Array | 32 |
-| `ioSetOutput(string, float)` | float | 1 |
-| `isHiSpeed(Wirelink)` | float | 1 |
-| `isValid(Wirelink)` | float | 1 |
-| `nowirelink()` | Wirelink | 1 |
-| `outputs(Wirelink)` | Array | 24 |
-| `outputType(Wirelink, string)` | string | 1 |
-| `readArray(Wirelink, float, float)` | Array | 32 |
-| `readCell(Wirelink, float)` | float | 4 |
-| `readOutput(Wirelink, string)` | float | 1 |
-| `readString(Wirelink, float)` | string | 32 |
-| `wirelink()` | Wirelink | 1 |
-| `wirelink(Entity)` | Wirelink | 1 |
-| `writeArray(Wirelink, float, Array)` | float | 32 |
-| `writeArray(Wirelink, float, float[])` | float | 32 |
-| `writeArray(Wirelink, float, int[])` | float | 32 |
-| `writeCell(Wirelink, float, float)` | float | 8 |
-| `writeInput(Wirelink, string, float)` | float | 12 |
-| `writePixels(Wirelink, int[])` | float | 64 |
-| `writeString(Wirelink, float, string)` | float | 32 |
-| `writeUnicodeString(Wirelink, float, string)` | float | 32 |
+| Call | Returns | Cost | Description |
+| --- | --- | ---: | --- |
+| `createWire(Entity, string, Entity, string)` | float | 150 | Connects a destination entity and input name to a source entity and output name. Returns 1 on success. |
+| `createWirelink(Entity)` | Wirelink | 1 | Gets a Wirelink to the entity's Wire device. |
+| `deleteWire(Entity, string)` | float | 80 | Disconnects the named input of an entity and reports success. |
+| `entity(Wirelink)` | Entity | 1 | Returns the linked device's entity. |
+| `getWireInputs(Entity)` | Array | 24 | Lists input port names on a device. |
+| `getWireOutputs(Entity)` | Array | 24 | Lists output port names on a device. |
+| `hasInput(Wirelink, string)` | float | 1 | Checks whether a named input exists. |
+| `hasOutput(Wirelink, string)` | float | 1 | Checks whether a named output exists. |
+| `inputs(Wirelink)` | Array | 24 | Lists input port names on a device. |
+| `inputType(Wirelink, string)` | string | 1 | Returns the named input's wire type, or empty text if missing. |
+| `ioGetInput(string)` | float | 1 | Reads the current value of this chip's named numeric input. |
+| `ioInputEntity(string)` | Entity | 4 | Returns the entity driving this chip's named input. |
+| `ioOutputEntities(string)` | Array | 32 | Lists entities wired to this chip's named output. |
+| `ioSetOutput(string, float)` | float | 1 | Sets this chip's named numeric output and reports success. |
+| `isHiSpeed(Wirelink)` | float | 1 | Checks whether the linked device supports memory cells. |
+| `isValid(Wirelink)` | float | 1 | Checks whether the linked device is active in this scene. |
+| `nowirelink()` | Wirelink | 1 | Returns an invalid Wirelink. |
+| `outputs(Wirelink)` | Array | 24 | Lists output port names on a device. |
+| `outputType(Wirelink, string)` | string | 1 | Returns the named output's wire type, or empty text if missing. |
+| `readArray(Wirelink, float, float)` | Array | 32 | Reads up to 128 consecutive cells from a starting address for the requested count. |
+| `readCell(Wirelink, float)` | float | 4 | Reads a numeric cell at the given memory address. |
+| `readOutput(Wirelink, string)` | float | 1 | Reads a linked output by name as a number. |
+| `readString(Wirelink, float)` | string | 32 | Reads up to 256 character cells from an address, stopping at zero or an unsupported code. |
+| `wirelink()` | Wirelink | 1 | Returns a link to this chip. |
+| `wirelink(Entity)` | Wirelink | 1 | Gets a Wirelink to the entity's Wire device. |
+| `writeArray(Wirelink, float, Array)` | float | 32 | Writes consecutive values from a starting address. Returns the number of cells written. |
+| `writeArray(Wirelink, float, float[])` | float | 32 | Writes consecutive values from a starting address. Returns the number of cells written. |
+| `writeArray(Wirelink, float, int[])` | float | 32 | Writes consecutive values from a starting address. Returns the number of cells written. |
+| `writeCell(Wirelink, float, float)` | float | 8 | Writes a value at the given memory address and returns 1 on success. |
+| `writeInput(Wirelink, string, float)` | float | 12 | Drives an unwired numeric input by name and reports success. |
+| `writePixels(Wirelink, int[])` | float | 64 | Submits one complete row-major packed RGB frame to a Digital Screen in mode 2. Returns 1 if accepted. |
+| `writeString(Wirelink, float, string)` | float | 32 | Writes up to 256 UTF-16 units from an address, then a zero terminator where possible. Returns the character count. |
+| `writeUnicodeString(Wirelink, float, string)` | float | 32 | Writes up to 256 UTF-16 units from an address, then a zero terminator where possible. Returns the character count. |

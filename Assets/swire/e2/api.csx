@@ -8,21 +8,48 @@ public sealed class SW2Signature
 	public string Group;
 	public string GraphicsOp;
 	public int Cost;
-	public string Label()
+	// Static qualifiers are case sensitive even though API names are not.
+	public string DisplayName => Name.StartsWith("math.") ? "Math."+Name.Substring(5) : Name;
+	public string Label( bool member = false )
 	{
-		string label = Name + "(";
-		for ( int i = 0; i < Args.Length; i++ )
-			label += (i == 0 ? "" : ", ") + SW2Api.TypeName( Args.Substring( i, 1 ) );
+		string label = DisplayName + "(";
+		int first = member ? 1 : 0;
+		for ( int i = first; i < Args.Length; i++ )
+			label += (i == first ? "" : ", ") + SW2Api.TypeName( Args.Substring( i, 1 ) );
 		return label + ") → " + SW2Api.TypeName( Result );
 	}
 }
 
+// Host callbacks have declarations, never callable entries. The compiler also
+// accepts () when a program does not need the event arguments.
+public sealed class SW2Event
+{
+	public string Name;
+	public string Args;
+	public string Parameters;
+	public string Description;
+	public string Declaration => "void "+Name+"("+Parameters+")";
+}
+
 public sealed class SW2Api
 {
-	const int Version = 14;
+	const int Version = 15;
 	int _version;
 	static readonly List<SW2Api> Libraries = new List<SW2Api>();
 	public Dictionary<string, SW2Signature> Entries = new Dictionary<string, SW2Signature>();
+	public Dictionary<string, SW2Event> Events = new Dictionary<string, SW2Event>();
+	void Event( string name, string args, string names, string description )
+	{
+		var handler = new SW2Event();
+		handler.Name = name;
+		handler.Args = args;
+		handler.Description = description;
+		handler.Parameters = "";
+		var parameters = names.Split(' ');
+		for ( int i=0; i<args.Length; i++ )
+			handler.Parameters += (i==0 ? "" : ", ")+TypeName(args.Substring(i,1))+" "+parameters[i];
+		Events.Add(name,handler);
+	}
 	public static string TypeName( string k )
 	{
 		switch ( k )
@@ -90,6 +117,30 @@ public sealed class SW2Api
 	}
 	void Define()
 	{
+		Event("OnStart","","","Runs once on the first running step after placement, upload or restart. Initialize state and timers here.");
+		Event("OnTick","","","Runs at the end of each running fixed step. Call RunOnTick(0) to disable it.");
+		Event("OnInput","s","name","Runs for each changed input. The name identifies the port. Use Rising(name) or Falling(name) to detect edges.");
+		Event("OnInterval","","","Runs repeatedly after Interval(milliseconds) sets a positive delay.");
+		Event("OnTimer","s","name","Runs when a named timer expires. The name identifies which timer fired.");
+		Event("OnStop","","","Runs before a healthy program is replaced, restarted or disabled. Release program state here.");
+		Event("OnUse","e","player","Runs when a nearby player uses the chip and the host confirms their aim.");
+		Event("OnTouch","e","other","Runs when a collider enters the chip trigger, up to eight entries per step.");
+		Event("OnKey","s","action","Runs when the chip creator presses a supported input action.");
+		Event("OnDamage","n","amount","Reports health lost by the supporting prop since the previous sample.");
+		Event("OnPlayerConnect","e","player","Reports a new player in the half-second connection sample.");
+		Event("OnPlayerDisconnect","e","player","Reports a player who left. Their entity may already be invalid.");
+		Event("OnSpawn","e","player","Runs when a player spawns.");
+		Event("OnDeath","e","player","Runs when a player dies. Use lastDeathAttacker() and lastDeathInflictor() for details.");
+		Event("OnPlayerDamage","en","player amount","Reports a player and the damage they took.");
+		Event("OnJump","e","player","Runs when a player jumps.");
+		Event("OnLand","en","player distance","Reports the landing player and fall distance.");
+		Event("OnSignal","sn","name value","Receives a named number from a chip with the same owner.");
+		Event("OnDataSignal","s","name","Receives a typed message. Check dsGetType() and read it with the matching getter, such as dsGetVector().");
+		Event("OnRemote","e","sender","Receives a remote event from another chip. Read its table with dsGetTable().");
+		Event("OnFile","sn","name status","Reports a load, write or append. Status is 1 on success, -1 if missing or -2 if full. Use fileRead() after a load.");
+		Event("OnFileList","sn","prefix status","Reports a completed file listing. Use fileReadList() for names matching the prefix.");
+		Event("OnEgpQueue","","","Runs after a subscribed Graphics Screen publishes changes. Subscribe with Display.egpRunOnQueue(1).");
+
 		Add( "min max", "nnnn", "n", "Math" );
 		Add( "isFinite", "n", "n", "Math" );
 		Add( "ang Angles", "n", "a", "Vector" );

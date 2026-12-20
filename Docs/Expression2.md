@@ -39,16 +39,21 @@ The host validates uploaded source again, checks caller, ownership, range and re
 
 ### Editor
 
+![Expression 2 editor with OnTick help and member suggestions](expression2-editor.png)
+
 - **Save** or **Ctrl+S** writes the current text to the local library. Use a name such as `Vehicles/Cruise`. Rename, duplicate and delete are available in the left pane. Confirm a destructive action by clicking it again. Deleting a file keeps the open draft.
 - Up to 12 tabs and 128 named files are supported. After an idle period the editor saves recovery copies, including unsaved edits. Closing also saves the session. Restored tabs are local drafts. Reconnect to a chip explicitly before using **Upload**.
-- **Ctrl+F** opens literal search and replace. **Ctrl+Space** lists completions. Accept the first match with **Tab** or click a candidate. The Reference pane filters by API name or category. Its signatures include the receiver as the first argument.
+- **Reference** opens a searchable tree. Expand **Events** for `OnStart`, `OnTick` and the other host callbacks. Expand a function to read its description, overloads, return type and base operation cost. Click a signature to insert a call or an event declaration. The tree shows the receiver as the first argument, so `writeCell(Wirelink, float, float)` can be written as `Screen.writeCell(address, value)`.
+- Search by name, category, type or words in the description. **Collapse** closes the branches. Clearing a search restores the branches you had open.
+- Suggestions appear by the caret as you type. Try `void OnSta` at file scope, or type `Screen.` inside a method after declaring `[Input] Wirelink Screen;`. **Ctrl+Space** opens the list manually. Use **↑** and **↓** to choose, **Tab** or **Enter** to accept, or click a suggestion. The popup shows the arguments you still need to supply. It works with the Reference pane hidden.
+- **Ctrl+F** opens literal search and replace.
 - **Ctrl+Enter** uploads to the linked chip. **Esc** dismisses completion, closes search, or closes the editor. The close button and tool switching also close the panel. Undo and redo apply to the current editing session. Switching tabs resets the native undo history.
 - **A−**, **A+** and **Theme** control the code area. Hide Library or Reference to gain editing space. A dot marks a changed document. Save and Upload have separate effects.
 - Local JSON files are `swire-programs-v1.json` and `swire-recovery-v1.json` in the game's data filesystem. Player programs have no API to access either file.
 
 ## Language
 
-Write fields and methods directly at file scope. Use `//` or `/* ... */` comments, semicolons and braces. Variable and method names are case sensitive. API calls ignore case. There is no class wrapper, CLR member lookup, namespace import, reflection, general allocation, tasks, dynamic evaluation or Lua execution. Existing Garry’s Mod E2 source needs rewriting.
+Write fields and methods directly at file scope. Use `//` or `/* ... */` comments, semicolons and braces. Variable, method and event names are case sensitive. API calls ignore case except for static qualifiers such as `Math` and `MathF`. There is no class wrapper, CLR member lookup, namespace import, reflection, general allocation, tasks, dynamic evaluation or Lua execution. Existing Garry’s Mod E2 source needs rewriting.
 
 | Declaration | Behavior |
 | --- | --- |
@@ -187,6 +192,6 @@ The tool follows the [Wiremod tool](https://github.com/wiremod/wire/blob/master/
 
 Missing features include upstream language support, includes and the Lua extension system, collaborative editing, debugger breakpoints, general HTTP and OS file access, server console commands, full chat interception, unrestricted weapon and NPC control, most damage and ragdoll operations, arbitrary models, full sound and particle control, and many legacy overloads. Server policies, engine identifiers and units can differ. The editor supports local files and host-owned uploads. It has no remote code execution API for other players' chips.
 
-Run `python3 Tools/check.py` for asset checks. With this project open and Play stopped, run `python3 Tools/check.py --editor "/path/to/sbox"` for detached runtime tests. The suite dispatches every registered signature with neutral arguments and checks specific behaviors separately. When a new prefab is mounted but missing from the open editor's resource list, the placement tool clones its source in a temporary scene and logs this path. Packaged games use the registered prefab.
+See [editor checks](Expression2-Editor.md) for the help and autocomplete workflows. Run `python3 Tools/check.py` for asset checks. With this project open and Play stopped, run `python3 Tools/check.py --editor "/path/to/sbox"` for detached runtime tests. The suite dispatches every registered signature with neutral arguments and checks specific behaviors separately. When a new prefab is mounted but missing from the open editor's resource list, the placement tool clones its source in a temporary scene and logs this path. Packaged games use the registered prefab.
 
 In live Play, check that the pointer reaches the panel, typing W and Q edits code, text selects and scrolls, and Escape or switching tools restores movement and the menu. Reopen after restarting the game to check draft recovery. In a two-player session verify ownership rejection, revision conflicts, input isolation, cable updates and cleanup. Check spawning from the Tools and Entities tabs in a freshly loaded package.
