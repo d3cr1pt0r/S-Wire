@@ -183,3 +183,12 @@ public sealed class SWMeasure : SWNumber
 		if ( p.Link( "B", SWLink.Vector ) ) B = p.Source as SWVectorSource;
 	}
 }
+
+// Additional typed outputs sample the owning device's last host selection.
+public sealed class SWChannelSource : SWVectorSource
+{
+	public SWDevice Device { get; set; }
+	public int Slot { get; set; }
+	public override GameObject Marked => Device.IsValid() && Device.Active ? Device.EntityAt( Slot ) : null;
+	public override Vector3 Calculate( float dt ) => Device.IsValid() && Device.Active ? Device.PositionAt( Slot ) : Vector3.Zero;
+}

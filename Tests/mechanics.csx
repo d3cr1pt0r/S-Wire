@@ -43,6 +43,32 @@ void CheckMechanics( SWChecks t )
 	{
 		using ( scene.Push() )
 		{
+			var damage = new GameObject().AddComponent<SWDamage>();
+			var watched = new GameObject().AddComponent<SWMarkerList>();
+			var first = new GameObject().AddComponent<Prop>();
+			var second = new GameObject().AddComponent<Prop>();
+			first.Health = second.Health = 100f;
+			watched.Items.Add( first.GameObject );
+			watched.Items.Add( second.GameObject );
+			SWCable.Connect( watched, "Entities", damage, "Entities" );
+			damage.Evaluate( 0.02f );
+			first.Health = 91f;
+			second.Health = 96f;
+			t.Near( damage.Evaluate( 0.02f ), 13f, "damage on two marked props" );
+			t.Check( damage.Entities.Count == 2 && damage.Marked == second.GameObject, "damage victims" );
+			var hit = new Component.IDamageable.DamageEvent();
+			hit.Victim = first.GameObject;
+			hit.Instigator = second.GameObject;
+			hit.AcceptedDamage = 8f;
+			hit.DamageInfo = new DamageInfo( 8f, second.GameObject, null );
+			first.Health = 83f;
+			scene.RunEvent<Component.IDamageable.IEvents>( x => x.OnDamaged( hit ) );
+			t.Near( damage.Evaluate( 0.02f ), 8f, "event and prop health loss counted once" );
+			t.Check( damage.EntityAt( 1 ) == second.GameObject, "damage event attacker" );
+			damage.Reset();
+			t.Check( damage.Entities.Count == 0 && damage.Evaluate( 0.02f ) == 0f, "damage reset" );
+			first.GameObject.Destroy();
+			second.GameObject.Destroy();
 			var prop = new GameObject();
 			prop.AddComponent<BoxCollider>();
 			var body = prop.AddComponent<Rigidbody>();
@@ -102,7 +128,20 @@ void CheckMechanics( SWChecks t )
 			ram.Length = 32f;
 			ram.Evaluate( 0.02f );
 			t.Near( (ram.Link as SpringJoint).MaxLength, 32f, "hydraulic length" );
+			var setLength = new GameObject().AddComponent<SWValue>();
+			SWCable.Connect( setLength, "Out", ram, "Length" );
+			setLength.Out.Emit( setLength, 40f );
+			ram.Extend = 1f;
+			ram.Evaluate( 0.1f );
+			setLength.Out.Emit( setLength, 40f );
+			ram.Evaluate( 0.1f );
+			t.Near( ram.TargetLength.Value, 60f, "hydraulic extends with constant setpoint" );
+			ram.Retract = 2f;
+			ram.Evaluate( 0.1f );
+			t.Near( ram.TargetLength.Value, 50f, "hydraulic retracts" );
+			t.Check( ram.Stiffness.Value == 8f && ram.Damper.Value == 0.8f, "spring feedback" );
 			ram.Enabled = false;
+			t.Near( ram.TargetLength.Value, 0f, "hydraulic feedback clears" );
 			var grabber = GameObject.Clone( "swire/mechanics/grabber.prefab" ).GetComponent<SWGrabber>();
 			grabber.Grab = 1f;
 			grabber.Target = marker;

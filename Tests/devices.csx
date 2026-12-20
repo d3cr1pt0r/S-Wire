@@ -186,13 +186,17 @@ void CheckDevices( SWChecks t )
 			t.Check( finder.BeamOffset == Vector3.Zero, "undirected search clears the beam" );
 			foreach ( string name in new string[] { "keypad", "numpad" } )
 			{
-				var pad = GameObject.Clone( "swire/controls/" + name + ".prefab" ).GetComponent<SWKeySurface>();
+				// Inspect the saved layout even when the editor caches an older prefab.
+				var layout = Json.ParseToJsonObject( FileSystem.Mounted.ReadAllText( "swire/controls/" + name + ".prefab" ) );
+				var panel = new GameObject();
+				panel.Deserialize( layout["RootObject"].AsObject() );
+				var pad = panel.GetComponent<SWKeySurface>();
 				pad.GetComponent<Rigidbody>().MotionEnabled = false;
 				pad.WorldPosition = Vector3.Right * (name == "keypad" ? 100f : 200f);
 				pad.WorldRotation = Rotation.LookAt( Vector3.Up, Vector3.Forward );
 				scene.GameTick( 0.04 );
-				string keys = name == "keypad" ? "123456789*0#" : "123456789 0 ";
-				for ( int i = 0; i < 12; i++ )
+				string keys = name == "keypad" ? "123456789*0#" : "123+456-789*0.E/";
+				for ( int i = 0; i < keys.Length; i++ )
 				{
 					if ( keys[i] == ' ' ) continue;
 					var cap = pad.GameObject.Children.First( x => x.Name == "Key" + i );
@@ -204,7 +208,7 @@ void CheckDevices( SWChecks t )
 					if ( i == 0 ) t.Check( pad.Display.Text == "1", name + " LCD" );
 					pad.Contact( hit.EndPosition, false );
 				}
-				t.Check( pad.KeyAt( 1f/3f, 0.1f ) == "" && pad.KeyAt( 0.5f, -0.2f ) == "", "no ghost key on bezel or gap" );
+				t.Check( pad.KeyAt( 4f/keys.Length, 0.1f ) == "" && pad.KeyAt( 0.5f, -0.2f ) == "", "no ghost key on bezel or gap" );
 			}
 		}
 	}

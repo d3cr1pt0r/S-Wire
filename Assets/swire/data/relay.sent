@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/data/relay.prefab",
   "Title": "Wire Relay",
-  "Description": "Route one pair to A and B. Switch selects 1 through 4 or 0 for off.",
+  "Description": "Route up to eight poles across ten positions. Wire Switch or bind keys. Zero turns off, unplugging restores Normal Position.",
   "Category": "Wire/Input, Output/Data Transfer",
   "__references": [],
   "__version": 0

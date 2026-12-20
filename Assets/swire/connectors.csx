@@ -16,12 +16,26 @@ public class SWConnector : SWMemory
 	const float PullDistance = 4f;
 	public bool Seated { get; set; }
 	public SWConnector Released { get; set; }
+	FixedJoint _joint;
+	bool _latched;
+	public void Unseat()
+	{
+		if ( _joint.IsValid() ) _joint.Destroy();
+		_joint = null;
+		_latched = false;
+		Seated = false;
+	}
 	// Both model origins sit at their mounting face. Seat the plug above the socket.
 	public Vector3 Seat => WorldPosition + WorldRotation.Up * (GetComponent<BoxCollider>().IsValid() ? GetComponent<BoxCollider>().Scale.z * WorldScale.z + 0.1f : 0f);
 
 	public void SeatPlug()
 	{
 		if ( !Plug || !Peer.IsValid() ) return;
+		if ( _latched )
+		{
+			if ( !_joint.IsValid() ) { Released = Peer; Unpair(); }
+			return;
+		}
 		var body = GetComponent<Rigidbody>();
 		if ( !body.IsValid() || body.IsProxy || !body.MotionEnabled || GetComponent<FixedJoint>().IsValid() ) return;
 		var goal = Peer.Seat;
@@ -39,6 +53,14 @@ public class SWConnector : SWMemory
 		var socket = Peer.GetComponent<Rigidbody>();
 		body.Velocity = socket.IsValid() ? socket.Velocity : Vector3.Zero;
 		body.AngularVelocity = socket.IsValid() ? socket.AngularVelocity : Vector3.Zero;
+		if ( Peer is SWSocketDevice jack && jack.BreakForce > 0f && socket.IsValid() )
+		{
+			_joint = GameObject.AddComponent<FixedJoint>();
+			_joint.Body = jack.GameObject;
+			_joint.BreakForce = SWMath.Limit( jack.BreakForce, 1f, 1000000f );
+			_joint.EnableCollision = false;
+			_latched = true;
+		}
 	}
 
 	bool InRange( SWConnector other )
@@ -59,10 +81,10 @@ public class SWConnector : SWMemory
 
 	void Unpair()
 	{
-		Seated = false;
+		Unseat();
 		if ( Peer.IsValid() && Peer.Peer == this )
 		{
-			Peer.Seated = false;
+			Peer.Unseat();
 			Peer.Peer = null;
 		}
 		Peer = null;
@@ -110,7 +132,7 @@ public class SWConnector : SWMemory
 	public override float Evaluate( float dt )
 	{
 		if ( Released.IsValid() && !InRange( Released ) ) Released = null;
-		if ( Peer.IsValid() && !Matches( Peer ) ) Unpair();
+		if ( (Seated && !Peer.IsValid()) || (Peer.IsValid() && !Matches( Peer )) ) Unpair();
 		if ( Seated ) SeatPlug();
 		_scan -= dt;
 		if ( _scan <= 0f )
@@ -183,6 +205,7 @@ public sealed class SWPlug : SWConnector
 public sealed class SWSocketDevice : SWConnector
 {
 	public override string DeviceName => "Socket";
+	[Property, ClientEditable] public float BreakForce { get; set; }
 }
 
 [Icon( "memory" ), Title( "Wire Two-way Radio" )]

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/ranger.prefab",
   "Title": "Wire Ranger",
-  "Description": "Aim the face or wire a Direction vector. Read Dist, Hit and Hit position. Turn off Show laser to hide the beam.",
+  "Description": "Aim the face or wire a direction or target position. Read hit position, distance, normal, entity and velocity. Ignore an entity or a list.",
   "Category": "Wire/Detection",
   "__references": [],
   "__version": 0

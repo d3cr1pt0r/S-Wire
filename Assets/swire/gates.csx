@@ -63,23 +63,124 @@ public enum SWBinaryOp
 	BitAnd, BitOr, BitXor, ShiftLeft, ShiftRight, Atan2, AngleDifference, AngleDifferenceDegrees, Random
 }
 
-[Icon( "calculate" ), Title( "Wire Gate" )]
-public sealed class SWGate : SWNumber
+// Both picker entries share the same A-H reduction. Select always uses
+// the original letter positions. Only reductions skip unconnected letters.
+public class SWFoldGate : SWNumber
 {
-	[Property, ClientEditable] public SWBinaryOp Operation { get; set; }
 	public float A { get; set; }
 	public float B { get; set; }
+	public float C { get; set; }
+	public float D { get; set; }
+	public float E { get; set; }
+	public float F { get; set; }
+	public float G { get; set; }
+	public float H { get; set; }
+
+	int _wired;
+	public override void WireChanged( string name, bool connected )
+	{
+		base.WireChanged( name, connected );
+		if ( name.Length != 1 || name[0] < 'A' || name[0] > 'H' ) return;
+		int bit = 1 << (name[0] - 'A');
+		_wired = connected ? _wired | bit : _wired & ~bit;
+	}
+
+	protected float Channel( int i )
+	{
+		switch ( i )
+		{
+			case 1: return A;
+			case 2: return B;
+			case 3: return C;
+			case 4: return D;
+			case 5: return E;
+			case 6: return F;
+			case 7: return G;
+			case 8: return H;
+		}
+		return 0f;
+	}
+
+	protected float Reduce( SWFold op, int manualInputs )
+	{
+		// Unwired instances can also be evaluated directly by other scripts.
+		int mask = _wired == 0 ? (1 << Math.Clamp( manualInputs, 2, 8 )) - 1 : _wired;
+		int count = 0;
+		int high = 0;
+		float total = 0f;
+		float product = 1f;
+		float min = 0f;
+		float max = 0f;
+		for ( int i = 1; mask != 0; i++ )
+		{
+			bool present = (mask & 1) != 0;
+			mask >>= 1;
+			if ( !present ) continue;
+			float v = Channel( i );
+			if ( v > 0f ) high++;
+			total += v;
+			product *= v;
+			if ( count == 0 || v < min ) min = v;
+			if ( count == 0 || v > max ) max = v;
+			count++;
+		}
+		// Wiremod supplies a default zero until the two-input minimum is met.
+		if ( count < 2 )
+		{
+			count = 2;
+			product = 0f;
+			min = MathF.Min( min, 0f );
+			max = MathF.Max( max, 0f );
+		}
+		switch ( op )
+		{
+			case SWFold.Multiply: return product;
+			case SWFold.Average: return total / count;
+			case SWFold.Min: return min;
+			case SWFold.Max: return max;
+			case SWFold.And: return high == count ? 1f : 0f;
+			case SWFold.Or: return high > 0 ? 1f : 0f;
+			case SWFold.Xor: return high % 2;
+			case SWFold.Nand: return high == count ? 0f : 1f;
+			case SWFold.Nor: return high == 0 ? 1f : 0f;
+			case SWFold.Xnor: return 1 - high % 2;
+		}
+		return total;
+	}
+
+	protected virtual bool Extended => true;
+	protected override int Layout => Extended ? 1 : 0;
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "A" ) ) A = p.Value;
+		if ( p.Number( "B" ) ) B = p.Value;
+		if ( p.Registering && !Extended ) return;
+		if ( p.Number( "C" ) ) C = p.Value;
+		if ( p.Number( "D" ) ) D = p.Value;
+		if ( p.Number( "E" ) ) E = p.Value;
+		if ( p.Number( "F" ) ) F = p.Value;
+		if ( p.Number( "G" ) ) G = p.Value;
+		if ( p.Number( "H" ) ) H = p.Value;
+	}
+}
+
+[Icon( "calculate" ), Title( "Wire Gate" )]
+public sealed class SWGate : SWFoldGate
+{
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWBinaryOp Operation { get; set; }
 	public override string DeviceName => Operation.ToString();
 
 	public override float Evaluate( float dt )
 	{
+		var fold = Fold;
+		if ( fold != SWFold.Select ) return Reduce( fold, 2 );
 		bool a = A > 0f;
 		bool b = B > 0f;
 		switch ( Operation )
 		{
-			case SWBinaryOp.Add: return A + B;
 			case SWBinaryOp.Subtract: return A - B;
-			case SWBinaryOp.Multiply: return A * B;
 			case SWBinaryOp.Divide: return SWMath.Divide( A, B );
 			case SWBinaryOp.Modulo: return B == 0f ? 0f : A % B;
 			case SWBinaryOp.Power: return MathF.Pow( A, B );
@@ -88,15 +189,6 @@ public sealed class SWGate : SWNumber
 				return MathF.Round( A * scale, MidpointRounding.AwayFromZero ) / scale;
 			case SWBinaryOp.Percent: return SWMath.Divide( A, B ) * 100f;
 			case SWBinaryOp.AndAdd: return a && b ? A + B : 0f;
-			case SWBinaryOp.Min: return MathF.Min( A, B );
-			case SWBinaryOp.Max: return MathF.Max( A, B );
-			case SWBinaryOp.Average: return (A + B) * 0.5f;
-			case SWBinaryOp.And: return a && b ? 1f : 0f;
-			case SWBinaryOp.Or: return a || b ? 1f : 0f;
-			case SWBinaryOp.Xor: return a != b ? 1f : 0f;
-			case SWBinaryOp.Nand: return a && b ? 0f : 1f;
-			case SWBinaryOp.Nor: return a || b ? 0f : 1f;
-			case SWBinaryOp.Xnor: return a == b ? 1f : 0f;
 			case SWBinaryOp.Equal: return MathF.Abs( A - B ) < 0.001f ? 1f : 0f;
 			case SWBinaryOp.NotEqual: return MathF.Abs( A - B ) < 0.001f ? 0f : 1f;
 			case SWBinaryOp.Less: return A < B ? 1f : 0f;
@@ -116,12 +208,28 @@ public sealed class SWGate : SWNumber
 		return 0f;
 	}
 
-	protected override void DefinePorts( SWPorts p )
+	SWFold Fold
 	{
-		base.DefinePorts( p );
-		if ( p.Number( "A" ) ) A = p.Value;
-		if ( p.Number( "B" ) ) B = p.Value;
+		get
+		{
+			switch ( Operation )
+			{
+				case SWBinaryOp.Add: return SWFold.Add;
+				case SWBinaryOp.Multiply: return SWFold.Multiply;
+				case SWBinaryOp.Min: return SWFold.Min;
+				case SWBinaryOp.Max: return SWFold.Max;
+				case SWBinaryOp.Average: return SWFold.Average;
+				case SWBinaryOp.And: return SWFold.And;
+				case SWBinaryOp.Or: return SWFold.Or;
+				case SWBinaryOp.Xor: return SWFold.Xor;
+				case SWBinaryOp.Nand: return SWFold.Nand;
+				case SWBinaryOp.Nor: return SWFold.Nor;
+				case SWBinaryOp.Xnor: return SWFold.Xnor;
+			}
+			return SWFold.Select;
+		}
 	}
+	protected override bool Extended => Fold != SWFold.Select;
 }
 
 public enum SWRangeOp { Clamp, Inclusive, Exclusive }
@@ -173,82 +281,21 @@ public sealed class SWIf : SWNumber
 public enum SWFold { Add, Multiply, Average, Min, Max, And, Or, Xor, Nand, Nor, Xnor, Select }
 
 [Icon( "merge" ), Title( "Wire Multi Gate" )]
-public sealed class SWMulti : SWNumber
+public sealed class SWMulti : SWFoldGate
 {
 	[Property, ClientEditable] public SWFold Operation { get; set; }
-	[Property, ClientEditable, Range( 2, 8 )] public int Inputs { get; set; } = 2;
+	[Property, Hide] public int Inputs { get; set; } = 2;
 	public float Choice { get; set; }
-	public float A { get; set; }
-	public float B { get; set; }
-	public float C { get; set; }
-	public float D { get; set; }
-	public float E { get; set; }
-	public float F { get; set; }
-	public float G { get; set; }
-	public float H { get; set; }
 	public override string DeviceName => Operation.ToString();
-
-	float Channel( int i )
-	{
-		switch ( i )
-		{
-			case 1: return A;
-			case 2: return B;
-			case 3: return C;
-			case 4: return D;
-			case 5: return E;
-			case 6: return F;
-			case 7: return G;
-			case 8: return H;
-		}
-		return 0f;
-	}
-
 	public override float Evaluate( float dt )
 	{
 		if ( Operation == SWFold.Select ) return Channel( (int)MathF.Floor( Choice ) );
-		int count = Math.Clamp( Inputs, 2, 8 );
-		int high = 0;
-		float total = 0f;
-		float product = 1f;
-		float min = A;
-		float max = A;
-		for ( int i = 1; i <= count; i++ )
-		{
-			float v = Channel( i );
-			if ( v > 0f ) high++;
-			total += v;
-			product *= v;
-			min = MathF.Min( min, v );
-			max = MathF.Max( max, v );
-		}
-		switch ( Operation )
-		{
-			case SWFold.Multiply: return product;
-			case SWFold.Average: return total / count;
-			case SWFold.Min: return min;
-			case SWFold.Max: return max;
-			case SWFold.And: return high == count ? 1f : 0f;
-			case SWFold.Or: return high > 0 ? 1f : 0f;
-			case SWFold.Xor: return high % 2;
-			case SWFold.Nand: return high == count ? 0f : 1f;
-			case SWFold.Nor: return high == 0 ? 1f : 0f;
-			case SWFold.Xnor: return 1 - high % 2;
-		}
-		return total;
+		return Reduce( Operation, Inputs );
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Choice" ) ) Choice = p.Value;
-		if ( p.Number( "A" ) ) A = p.Value;
-		if ( p.Number( "B" ) ) B = p.Value;
-		if ( p.Number( "C" ) ) C = p.Value;
-		if ( p.Number( "D" ) ) D = p.Value;
-		if ( p.Number( "E" ) ) E = p.Value;
-		if ( p.Number( "F" ) ) F = p.Value;
-		if ( p.Number( "G" ) ) G = p.Value;
-		if ( p.Number( "H" ) ) H = p.Value;
 	}
 }

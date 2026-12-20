@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/hydraulic.prefab",
   "Title": "Wire Hydraulic",
-  "Description": "Set the target length between the chip and a marked body. Constant and Damping tune spring response.",
+  "Description": "Set Length or hold Out to extend and In to retract. Read actual and target length, spring frequency and damping.",
   "Category": "Wire/Physics/Constraints",
   "__references": [],
   "__version": 0

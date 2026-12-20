@@ -85,7 +85,7 @@ public sealed class SWPlaceTrigger : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/trigger.prefab";
 	public override string ToolId => "SWPlaceTrigger";
-	public override string Description => "Count physics objects in a world-aligned box and pulse Entered or Exited on crossings.";
+	public override string Description => "Read Entities and EntCount. Entered and Exited pulse on crossings. Filter 0 selects all, 1 players and 2 nonplayers.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 300;
@@ -104,12 +104,14 @@ public sealed class SWPlaceBeacon : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/beacon.prefab";
 	public override string ToolId => "SWPlaceBeacon";
-	public override string Description => "Use a GPS position as Target to measure displacement, distance, bearing and elevation.";
+	public override string Description => "Connect Target to a position or a finder channel such as 2_Pos. Read distance, bearing, elevation, direction and target velocity.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 300;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool LocalAxes { get; set; }
+	[Property] public bool NormalizeDirection { get; set; }
+	[Property] public bool NormalizeVelocity { get; set; }
 	public override string Settings() => WriteConfiguration<SWBeacon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBeacon>();
 }
@@ -120,7 +122,7 @@ public sealed class SWPlaceRanger : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/ranger.prefab";
 	public override string ToolId => "SWPlaceRanger";
-	public override string Description => "Aim the face or wire a Direction vector. Read Dist, Hit and Hit position. Turn off Show laser to hide the beam.";
+	public override string Description => "Aim the face or wire a direction or target position. Read hit position, distance, normal, entity and velocity. Ignore an entity or a list.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 300;
@@ -128,6 +130,8 @@ public sealed class SWPlaceRanger : SWPlacement
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public float Distance { get; set; } = 1024f;
 	[Property] public bool ZeroOnMiss { get; set; }
+	[Property] public bool IgnoreWorld { get; set; }
+	[Property] public bool TraceWater { get; set; }
 	public override string Settings() => WriteConfiguration<SWRanger>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRanger>();
 }

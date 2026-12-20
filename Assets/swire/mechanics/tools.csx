@@ -40,7 +40,7 @@ public sealed class SWPlaceMotor : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/motor.prefab";
 	public override string ToolId => "SWPlaceMotor";
-	public override string Description => "Link Target to an Entity Marker. Mul drives a hinge at the configured angular speed.";
+	public override string Description => "Link a marked body. Mul controls signed speed. Torque limits the drive and Friction resists rotation.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 309;
@@ -49,6 +49,7 @@ public sealed class SWPlaceMotor : SWPlacement
 	[Property] public float Reach { get; set; } = 128f;
 	[Property] public float Speed { get; set; } = 120f;
 	[Property] public float Torque { get; set; } = 10000f;
+	[Property] public float Friction { get; set; }
 	public override string Settings() => WriteConfiguration<SWMotor>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWMotor>();
 }
@@ -76,13 +77,14 @@ public sealed class SWPlaceHydraulic : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/hydraulic.prefab";
 	public override string ToolId => "SWPlaceHydraulic";
-	public override string Description => "Set the target length between the chip and a marked body. Constant and Damping tune spring response.";
+	public override string Description => "Set Length or hold Out to extend and In to retract. Read actual and target length, spring frequency and damping.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 309;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public float Reach { get; set; } = 128f;
+	[Property] public float Speed { get; set; } = 100f;
 	public override string Settings() => WriteConfiguration<SWHydraulic>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHydraulic>();
 }
@@ -110,12 +112,13 @@ public sealed class SWPlaceForcer : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/forcer.prefab";
 	public override string ToolId => "SWPlaceForcer";
-	public override string Description => "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for a speed along the beam.";
+	public override string Description => "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for speed along the beam. Enable Reaction for recoil.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 301;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	[Property] public bool Reaction { get; set; }
 	public override string Settings() => WriteConfiguration<SWForcer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWForcer>();
 }
@@ -172,11 +175,13 @@ public sealed class SWPlaceBalloondeployer : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/balloondeployer.prefab";
 	public override string ToolId => "SWPlaceBalloondeployer";
-	public override string Description => "Pulse Deploy for a tethered balloon. Set Length, Force and BalloonType. Retract removes only that balloon.";
+	public override string Description => "Pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool Weld { get; set; }
+	[Property] public bool Popable { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWBalloon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBalloon>();
 }

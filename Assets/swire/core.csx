@@ -51,11 +51,31 @@ public class SWDevice : Component
 	}
 	protected virtual void OnHousingChanged( BoxCollider box ) {}
 	protected virtual void AnimateBody( SWModel model, float dt ) {}
+	// Cache layout per device. A layout change keeps existing output objects and
+	// cables alive, so temporarily hidden ports resume when a mode is restored.
 	SWPorts _pins;
+	int _layout;
+	protected virtual int Layout => 0;
+	public int PortLayout => Layout;
+
+	// Host cable bindings, independent of signal levels. Zero is a valid signal.
+	HashSet<string> _connections;
+	public bool Wired( string name ) => _connections != null && _connections.Contains( name );
+	public virtual void WireChanged( string name, bool connected )
+	{
+		if ( connected )
+		{
+			if ( _connections == null ) _connections = new HashSet<string>();
+			_connections.Add( name );
+		}
+		else if ( _connections != null ) _connections.Remove( name );
+	}
+
 	public virtual SWPorts Pins()
 	{
-		if ( _pins == null )
+		if ( _pins == null || _layout != Layout )
 		{
+			_layout = Layout;
 			_pins = new SWPorts();
 			DefinePorts( _pins );
 		}
@@ -66,6 +86,13 @@ public class SWDevice : Component
 	protected virtual void DefinePorts( SWPorts p ) {}
 	public virtual string DeviceName => "Wire";
 	public virtual GameObject Marked => Support;
+	public virtual List<GameObject> Entities => null;
+	public virtual GameObject EntityAt( int slot ) => Marked;
+	public virtual Vector3 PositionAt( int slot )
+	{
+		var obj = EntityAt( slot );
+		return obj.IsValid() ? obj.WorldPosition : Vector3.Zero;
+	}
 	bool _resolving;
 	public static GameObject Resolve( SWDevice source ) => source.IsValid() && source.Active ? source.ResolveMarked() : null;
 	public GameObject ResolveMarked()

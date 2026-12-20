@@ -6,7 +6,7 @@ public sealed class SWPlacePod : SWPlacement
 {
 	public override string AssetPath => "swire/vehicles/pod.prefab";
 	public override string ToolId => "SWPlacePod";
-	public override string Description => "Mount on a chair or link a marked vehicle. Read occupancy, driver, heading, movement and speed.";
+	public override string Description => "Read the driver, movement, key states and aim. Pulse Eject to release the driver. Lock prevents entry while the seat is empty.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 4;
@@ -21,13 +21,15 @@ public sealed class SWPlaceEyepod : SWPlacement
 {
 	public override string AssetPath => "swire/vehicles/eyepod.prefab";
 	public override string ToolId => "SWPlaceEyepod";
-	public override string Description => "Read driver yaw and pitch changes. Choose absolute angles or per-step movement.";
+	public override string Description => "Choose absolute yaw and pitch or per-step movement. Set axis limits. Pulse Reset to center the current view.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Absolute { get; set; }
 	[Property] public float Scale { get; set; } = 1f;
+	[Property] public float LimitX { get; set; }
+	[Property] public float LimitY { get; set; }
 	public override string Settings() => WriteConfiguration<SWEyePod>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEyePod>();
 }
@@ -38,11 +40,12 @@ public sealed class SWPlaceExitPoint : SWPlacement
 {
 	public override string AssetPath => "swire/vehicles/exit_point.prefab";
 	public override string ToolId => "SWPlaceExitPoint";
-	public override string Description => "Mark the seat and place this chip at its exit. Disable to restore the previous exit points.";
+	public override string Description => "Mark a seat and set Position and Angle in world or seat-local coordinates. Disable to restore the previous exits.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 334;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool Local { get; set; }
 	public override string Settings() => WriteConfiguration<SWExit>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExit>();
 }

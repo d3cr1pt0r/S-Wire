@@ -6,7 +6,7 @@ public sealed class SWPlaceGate : SWPlacement
 {
 	public override string AssetPath => "swire/gates/gate.prefab";
 	public override string ToolId => "SWPlaceGate";
-	public override string Description => "Choose an operation, then connect its named inputs. Read Out for the result.";
+	public override string Description => "Add, Multiply, Min, Max, Average and logic gates use connected inputs A through H. A lone input is paired with zero.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 43;
@@ -44,13 +44,12 @@ public sealed class SWPlaceMulti : SWPlacement
 {
 	public override string AssetPath => "swire/gates/multi.prefab";
 	public override string ToolId => "SWPlaceMulti";
-	public override string Description => "Set Inputs to use A through H. Select mode reads Choice from 1 to 8.";
+	public override string Description => "Use any sockets A through H. Unwired inputs are skipped. Select keeps fixed positions 1 through 8.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 43;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Hide] public SWFold Operation { get; set; }
-	[Property, Range( 2, 8 )] public int Inputs { get; set; } = 2;
 	public override string Name => "Wire Gate";
 	public override bool IsGate => true;
 	public override int GateIndex { get => (int)Operation; set => Operation = (SWFold)value; }

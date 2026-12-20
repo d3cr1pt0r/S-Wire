@@ -23,13 +23,14 @@ public sealed class SWPlaceSocket : SWPlacement
 {
 	public override string AssetPath => "swire/connectors/socket.prefab";
 	public override string ToolId => "SWPlaceSocket";
-	public override string Description => "Receives a nearby Plug. A through H travel both ways. Eject disconnects the pair.";
+	public override string Description => "Match the Plug channel. A through H travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 333;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 28f;
+	[Property] public float BreakForce { get; set; }
 	public override string Settings() => WriteConfiguration<SWSocketDevice>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSocketDevice>();
 }

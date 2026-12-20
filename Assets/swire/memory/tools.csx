@@ -6,7 +6,7 @@ public sealed class SWPlaceLatch : SWPlacement
 {
 	public override string AssetPath => "swire/memory/latch.prefab";
 	public override string ToolId => "SWPlaceLatch";
-	public override string Description => "In Latch mode pulse Clk to store Data. Use S and R in SR or RS mode, or pulse Clk in Toggle mode.";
+	public override string Description => "Pulse Clk to sample Data or toggle between two levels. Transparent follows Data while Clk is high. Toggle While needs a positive While.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;
@@ -24,7 +24,7 @@ public sealed class SWPlaceCounter : SWPlacement
 {
 	public override string AssetPath => "swire/memory/counter.prefab";
 	public override string ToolId => "SWPlaceCounter";
-	public override string Description => "Count rising edges up or down. Reset clears the count.";
+	public override string Description => "Count rising edges up or down. Connect Clk to sample the direction on each clock pulse. Reset clears the count.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;

@@ -105,3 +105,113 @@ void CheckLogic( SWChecks t )
 	text.Index = 50000f;
 	t.Check( text.TransformText( "abc", "" ).Length <= 256, "string cap" );
 }
+
+void CheckBasicGates( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var a = new GameObject().AddComponent<SWValue>();
+			var b = new GameObject().AddComponent<SWValue>();
+			var zero = new GameObject().AddComponent<SWValue>();
+			a.Out.Emit( a, 10f );
+			b.Out.Emit( b, 20f );
+			var multi = new GameObject().AddComponent<SWMulti>();
+			multi.Operation = SWFold.Average;
+			multi.Inputs = 4;
+			SWCable.Connect( a, "Out", multi, "C" );
+			t.Near( multi.Evaluate( 0f ), 5f, "two inputs minimum" );
+			var cable = SWCable.Connect( b, "Out", multi, "H" );
+			t.Near( multi.Evaluate( 0f ), 15f, "average skips empty sockets" );
+			SWCable.Connect( zero, "Out", multi, "A" );
+			t.Near( multi.Evaluate( 0f ), 10f, "connected zero counts" );
+			multi.Operation = SWFold.Multiply;
+			t.Near( multi.Evaluate( 0f ), 0f, "connected zero multiplies" );
+			SWCable.Unlink( multi, "A" );
+			t.Near( multi.Evaluate( 0f ), 200f, "disconnect zero" );
+			multi.Operation = SWFold.Select;
+			multi.Choice = 8f;
+			t.Near( multi.Evaluate( 0f ), 20f, "selector keeps fixed positions" );
+			cable.Enabled = false;
+			multi.Operation = SWFold.Min;
+			t.Near( multi.Evaluate( 0f ), 0f, "disabled cable unbinds" );
+			cable.Enabled = true;
+			t.Near( multi.Evaluate( 0f ), 10f, "minimum starts with first connected pin" );
+			var gate = new GameObject().AddComponent<SWGate>();
+			SWCable.Connect( a, "Out", gate, "B" );
+			SWCable.Connect( b, "Out", gate, "H" );
+			t.Near( gate.Evaluate( 0f ), 30f, "ordinary add uses spare sockets" );
+			gate.Operation = SWBinaryOp.And;
+			t.Near( gate.Evaluate( 0f ), 1f, "automatic AND" );
+			gate.Operation = SWBinaryOp.Xnor;
+			t.Near( gate.Evaluate( 0f ), 1f, "XNOR even parity" );
+			SWCable.Connect( a, "Out", gate, "D" );
+			t.Near( gate.Evaluate( 0f ), 0f, "XNOR odd parity" );
+			gate.Operation = SWBinaryOp.Xor;
+			t.Near( gate.Evaluate( 0f ), 1f, "XOR three positives" );
+			SWCable.Unlink( gate, "D" );
+			gate.Operation = SWBinaryOp.Divide;
+			t.Check( gate.Pins().Inputs.Count == 2, "binary operation layout" );
+			b.Out.Emit( b, 12f );
+			gate.Operation = SWBinaryOp.Average;
+			t.Near( gate.Evaluate( 0f ), 11f, "restore live extra inputs after edit" );
+			var counter = new GameObject().AddComponent<SWCounter>();
+			SWCable.Connect( zero, "Out", counter, "Clk" );
+			counter.Increment( 1f );
+			t.Near( counter.Evaluate( 0f ), 0f, "wait for clock" );
+			zero.Out.Emit( zero ); zero.Out.Emit( zero );
+			t.Near( counter.Evaluate( 0f ), 2f, "count short clock pulses" );
+			var timer = new GameObject().AddComponent<SWTimer>();
+			timer.Mode = SWTimeMode.Monostable;
+			timer.Duration = 0.1f;
+			SWCable.Connect( zero, "Out", timer, "Run" );
+			zero.Out.Emit( zero );
+			t.Near( timer.Evaluate( 0.05f ), 1f, "monostable captures pulse" );
+			t.Near( timer.Evaluate( 0.1f ), 0f, "monostable expires" );
+			var toggle = new GameObject().AddComponent<SWLatch>();
+			toggle.Mode = SWLatchMode.Toggle;
+			SWCable.Connect( a, "Out", toggle, "OnValue" );
+			toggle.Clk( 1f );
+			t.Near( toggle.Evaluate( 0f ), 10f, "wired toggle level" );
+			var clock = new GameObject().AddComponent<SWClock>();
+			var period = new GameObject().AddComponent<SWValue>();
+			period.Out.Emit( period, 0.125f );
+			SWCable.Connect( period, "Out", clock, "PulseTime" );
+			SWCable.Connect( period, "Out", clock, "GapTime" );
+			t.Near( clock.Evaluate( 0.125f ), 1f, "square high through pulse endpoint" );
+			t.Near( clock.Evaluate( 0.125f ), 0f, "square gap endpoint" );
+			SWCable.Connect( zero, "Out", clock, "Run" );
+			t.Near( clock.Evaluate( 0.02f ), 0f, "clock stops on wired zero" );
+			var delayed = new GameObject().AddComponent<SWDelay>();
+			var trigger = new GameObject().AddComponent<SWValue>();
+			SWCable.Connect( zero, "Out", delayed, "Delay" );
+			SWCable.Connect( zero, "Out", delayed, "Hold" );
+			SWCable.Connect( trigger, "Out", delayed, "Clk" );
+			trigger.Out.Emit( trigger, 0.1f );
+			trigger.Out.Emit( trigger, 0f );
+			t.Near( delayed.Evaluate( 0.02f ), 1f, "zero delay sees short positive pulse" );
+			t.Near( delayed.Evaluate( 0.02f ), 0f, "zero hold releases" );
+			trigger.Out.Emit( trigger );
+			delayed.Reset( 1f );
+			t.Near( delayed.Evaluate( 0.02f ), 0f, "delay reset cancels pending pulse" );
+			var button = new GameObject().AddComponent<SWButton>();
+			var clicks = new GameObject().AddComponent<SWCounter>();
+			var relay = new GameObject().AddComponent<SWRelay>();
+			var bulb = GameObject.Clone( "entities/sents/lights/bulblight.prefab" ).GetComponent<PointLightEntity>();
+			relay.NormalPosition = 1;
+			SWCable.Connect( button, "Pressed", clicks, "Increment" );
+			SWCable.Connect( clicks, "Out", relay, "A1" );
+			SWCable.Connect( relay, "A", bulb, "On" );
+			button.Contact( Vector3.Zero, true );
+			for ( int i = 0; i < 6; i++ ) scene.GameTick( 0.02 );
+			t.Check( bulb.On && clicks.Out.Value == 1f, "held button counts once through relay to light" );
+			button.Contact( Vector3.Zero, false );
+			clicks.Reset( 1f );
+			for ( int i = 0; i < 4; i++ ) scene.GameTick( 0.02 );
+			t.Check( !bulb.On && clicks.Out.Value == 0f, "reset turns light off" );
+		}
+	}
+	finally { scene.Destroy(); }
+}

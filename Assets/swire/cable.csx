@@ -53,6 +53,7 @@ public sealed class SWCable : Component
 	[Property, Hide] public List<Vector3> Offsets { get; set; } = new List<Vector3>();
 
 	SWPin _input;
+	SWChannelSource _channel;
 	SWPorts _delivery = new SWPorts();
 	SWOutput _output;
 	bool _down;
@@ -97,7 +98,24 @@ public sealed class SWCable : Component
 		var output = SWPorts.Find( Source, Output, true );
 		if ( pin == null || !pin.Compatible( output, Source ) ) return;
 		_input = pin;
-		if ( output.Reference ) _delivery.Deliver( Target, pin, 0f, false, output.Provider ?? Source );
+		if ( Target is SWDevice device ) device.WireChanged( pin.Name, true );
+		if ( output.Reference )
+		{
+			// A cable owns its indexed view. Save the original device and port name
+			// so copies reconnect to their own channel, never a transient helper.
+			Component provider = output.Provider ?? Source;
+			if ( output.Slot > 0 && Source is SWDevice owner )
+			{
+				var view = new GameObject( true, "Wire channel" );
+				view.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
+				view.NetworkMode = NetworkMode.Never;
+				_channel = view.AddComponent<SWChannelSource>();
+				_channel.Device = owner;
+				_channel.Slot = output.Slot;
+				provider = _channel;
+			}
+			_delivery.Deliver( Target, pin, 0f, false, provider );
+		}
 		else if ( output.Port != null )
 		{
 			_output = output.Port;
@@ -131,6 +149,11 @@ public sealed class SWCable : Component
 		if ( _input == null ) Bind();
 		var button = Source as ButtonEntity;
 		if ( button != null ) Deliver( button.Active && button.IsPressed ? 1f : 0f );
+		else if ( Source is HoverballEntity ball )
+		{
+			float z = ball.WorldPosition.z;
+			Deliver( !ball.Active ? 0f : Output == "Z" ? z : Output == "TargetZ" ? ball.TargetZ : ball.TargetZ - z );
+		}
 	}
 
 	// Keep the end of a cable on its device after a smaller case is fitted.
@@ -170,8 +193,11 @@ public sealed class SWCable : Component
 		if ( _output != null ) _output.Connections.Remove( this );
 		if ( _input != null && Target.IsValid() )
 		{
+			if ( Target is SWDevice device ) device.WireChanged( _input.Name, false );
 			_delivery.Deliver( Target, _input, 0f, false, null );
 		}
+		if ( _channel.IsValid() ) _channel.GameObject.Destroy();
+		_channel = null;
 		_output = null;
 		_input = null;
 		_down = false;

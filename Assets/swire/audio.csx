@@ -3,6 +3,8 @@ public sealed class SWSound : SWDevice
 {
 	[Property, ClientEditable] public SoundEvent Sample { get; set; }
 	[Property, ClientEditable, Range( 0, 1 )] public float Gain { get; set; } = 0.5f;
+	[Property, ClientEditable] public bool RelativeInputs { get; set; }
+	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public bool Repeat { get; set; }
 	public float Volume { get; set; } = 100f;
 	public float PitchRelative { get; set; } = 100f;
@@ -29,8 +31,8 @@ public sealed class SWSound : SWDevice
 
 	protected override void Step( float dt )
 	{
-		Level = SWMath.Limit( SWMath.Clean( Gain * Volume / 100f ), 0f, 1f );
-		Speed = SWMath.Limit( SWMath.Clean( PitchRelative / 100f ), 0.25f, 4f );
+		Level = SWMath.Limit( SWMath.Clean( Gain * Volume * (RelativeInputs && Wired( "Volume" ) ? 1f : 0.01f) ), 0f, 1f );
+		Speed = SWMath.Limit( SWMath.Clean( PitchRelative * (RelativeInputs && Wired( "PitchRelative" ) ? 1f : 0.01f) ), 0.25f, 4f );
 	}
 
 	protected override void OnUpdate()
@@ -65,11 +67,13 @@ public sealed class SWSound : SWDevice
 		Quiet();
 		if ( Networking.IsHost ) Stop();
 		_active = false;
+		base.OnDisabled();
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Number( "Repeat" ) ) Repeat = p.Value > 0f;
 		if ( p.Number( "Volume" ) ) Volume = p.Value;
 		if ( p.Number( "PitchRelative" ) ) PitchRelative = p.Value;
 		if ( p.Pulse( "Play" ) ) Play();

@@ -13,6 +13,14 @@ void CheckVehicles( SWChecks t )
 			point.WorldPosition = Vector3.Up * 120f;
 			t.Near( point.Evaluate( 0.02f ), 1f, "attach seat exit" );
 			t.Near( seat.ExitPoints[0].WorldPosition.z, 124f, "seat exit coordinates" );
+			var offset = new GameObject().AddComponent<SWVector>();
+			offset.Offset = Vector3.Forward * 48f;
+			scene.GameTick( 0.04 );
+			point.Position = offset;
+			point.Local = true;
+			seat.WorldPosition = Vector3.Left * 39f;
+			point.Evaluate( 0.02f );
+			t.Check( seat.ExitPoints[0].WorldPosition == seat.WorldPosition + offset.Offset, "local exit follows vehicle" );
 			point.Enable = 0f;
 			point.Evaluate( 0.02f );
 			t.Check( seat.ExitPoints == before, "restore seat exits" );
@@ -50,8 +58,22 @@ void CheckVehicles( SWChecks t )
 			driver.Controller.EyeAngles = new Angles( 0f, 25f, 0f );
 			eyes.Evaluate( 0.02f );
 			t.Near( eyes.X.Value, 25f, "eye pod yaw change" );
-			seat.Eject( driver.Controller );
+			eyes.Absolute = true;
+			eyes.LimitX = 12f;
+			eyes.Evaluate( 0.02f );
+			t.Near( eyes.X.Value, 12f, "eye pod limit" );
+			eyes.Reset();
+			eyes.Evaluate( 0.02f );
+			t.Near( eyes.X.Value, 0f, "eye pod reset" );
+			var exitKey = new GameObject().AddComponent<SWValue>();
+			SWCable.Connect( exitKey, "Out", pod, "Eject" );
+			exitKey.Out.Emit( exitKey );
+			pod.Lock = 1f;
 			t.Near( pod.Evaluate( 0.02f ), 0f, "seat vacated" );
+			t.Check( !seat.IsOccupied && !seat.Enabled && pod.PositionAt( 1 ) == Vector3.Zero, "lock vacant seat and clear aim" );
+			pod.Lock = 0f;
+			pod.Evaluate( 0.02f );
+			t.Check( seat.Enabled, "unlock seat" );
 		}
 	}
 	finally { scene.Destroy(); }

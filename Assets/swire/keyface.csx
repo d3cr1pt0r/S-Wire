@@ -7,20 +7,29 @@ public class SWKeySurface : SWInteractive
 	[Sync( SyncFlags.FromHost )] public int Flash { get; set; }
 	protected override Vector2 Surface => new Vector2( 12f, 14f );
 	protected override float CenterX => -2f;
-	GameObject[] _tops = new GameObject[12];
-	ModelRenderer[] _faces = new ModelRenderer[12];
+	GameObject[] _tops = new GameObject[16];
+	ModelRenderer[] _faces = new ModelRenderer[16];
 	int _shown = -1;
 	float _until;
 	string _previous;
-	string Labels => this is SWNumpad ? "123456789 0 " : "123456789*0#";
+	// Old saves still have ten caps on a three-column grid.
+	bool _legacy;
+	protected override void OnEnabled()
+	{
+		base.OnEnabled();
+		_legacy = this is SWNumpad && GameObject.Children.Any( x => x.Name == "Key10" )
+			&& !GameObject.Children.Any( x => x.Name == "Key15" );
+	}
+	int Columns => this is SWNumpad && !_legacy ? 4 : 3;
+	protected string Labels => _legacy ? "123456789 0 " : this is SWNumpad ? "123+456-789*0.E/" : "123456789*0#";
 
 	public string KeyAt( float x, float y )
 	{
 		if ( !(x >= 0 && x < 1 && y >= 0 && y < 1) ) return "";
-		float col = x * 3;
+		float col = x * Columns;
 		float row = y * 4;
 		if ( MathF.Abs( col - (int)col - 0.5f ) > 0.44f || MathF.Abs( row - (int)row - 0.5f ) > 0.44f ) return "";
-		string key = Labels.Substring( (int)row * 3 + (int)col, 1 );
+		string key = Labels.Substring( (int)row * Columns + (int)col, 1 );
 		return key == " " ? "" : key;
 	}
 	protected string PressKey( float x, float y )
@@ -49,7 +58,7 @@ public class SWKeySurface : SWInteractive
 		}
 		int mask = Lit | Flash;
 		if ( mask == _shown ) return;
-		for ( int i = 0; i < 12; i++ )
+		for ( int i = 0; i < Labels.Length; i++ )
 		{
 			if ( !_tops[i].IsValid() )
 			{
@@ -59,9 +68,9 @@ public class SWKeySurface : SWInteractive
 				_faces[i] = _tops[i].GetComponentInChildren<ModelRenderer>();
 			}
 			bool down = (mask & (1 << i)) != 0;
-			_tops[i].LocalPosition = new Vector3( CenterX + (1.5f - i / 3) * 3.5f, (1 - i % 3) * 4f, down ? 2.58f : 2.8f );
-			_faces[i].Tint = down ? new Color(0.01f,0.72f,0.56f) : i == 9 ? new Color(0.65f,0.14f,0.05f)
-				: i == 11 ? new Color(0.02f,0.36f,0.20f) : new Color(0.12f,0.17f,0.23f);
+			_tops[i].LocalPosition = new Vector3( CenterX + (1.5f - i / Columns) * 3.5f, (0.5f * (Columns - 1) - i % Columns) * (12f / Columns), down ? 2.58f : 2.8f );
+			_faces[i].Tint = down ? new Color(0.01f,0.72f,0.56f) : Labels[i] == '*' ? new Color(0.65f,0.14f,0.05f)
+				: Labels[i] == '#' || Labels[i] == 'E' ? new Color(0.02f,0.36f,0.20f) : new Color(0.12f,0.17f,0.23f);
 		}
 		_shown = mask;
 	}

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/vehicles/pod.prefab",
   "Title": "Wire Pod Controller",
-  "Description": "Mount on a chair or link a marked vehicle. Read occupancy, driver, heading, movement and speed.",
+  "Description": "Read the driver, movement, key states and aim. Pulse Eject to release the driver. Lock prevents entry while the seat is empty.",
   "Category": "Wire/Vehicle Control",
   "__references": [],
   "__version": 0

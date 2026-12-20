@@ -4,7 +4,8 @@ public class SWConstraint : SWNumber
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	protected override bool LaserEnabled => ShowLaser && !Target.IsValid();
-	protected override float AimRange => Reach;
+	protected override float AimRange => Wired( "Range" ) ? _range : Reach;
+	float _range;
 
 	public SWDevice Target { get; set; }
 	public float Strength { get; set; }
@@ -24,7 +25,7 @@ public class SWConstraint : SWNumber
 		if ( !on ) return false;
 		if ( !Link.IsValid() )
 		{
-			var obj = Target.IsValid() ? Resolve( Target ) : TraceUp( Reach ).GameObject;
+			var obj = Target.IsValid() ? Resolve( Target ) : TraceUp( AimRange ).GameObject;
 			if ( !obj.IsValid() ) return false;
 			var body = obj.GetComponentInParent<Rigidbody>();
 			if ( !body.IsValid() || body.GameObject == GameObject || body.GameObject == Support || !CanChange( body.GameObject ) ) return false;
@@ -51,6 +52,7 @@ public class SWConstraint : SWNumber
 		base.DefinePorts( p );
 		if ( p.Link( "Target", SWLink.Entity ) ) Target = p.Source as SWDevice;
 		if ( p.Number( "Strength" ) ) Strength = p.Value;
+		if ( p.Number( "Range" ) ) _range = SWMath.Limit( p.Value, 0f, 4096f );
 		if ( p.Number( "NoCollide" ) ) NoCollide = p.Value;
 	}
 }
@@ -60,11 +62,16 @@ public sealed class SWLatchJoint : SWConstraint
 {
 	public override string DeviceName => "Constraint Latch";
 	public float Activate { get; set; }
+	bool _engaged;
+	bool _broken;
 	public SWOutput Welded { get; set; } = new SWOutput();
 
 	public override float Evaluate( float dt )
 	{
-		bool active = Engage( Activate > 0f, 0 );
+		if ( Activate <= 0f ) _broken = false;
+		else if ( _engaged && !Link.IsValid() ) _broken = true;
+		bool active = Engage( Activate > 0f && !_broken, 0 );
+		_engaged = active;
 		Send( Welded, active ? 1f : 0f );
 		return active ? 1f : 0f;
 	}
@@ -72,6 +79,7 @@ public sealed class SWLatchJoint : SWConstraint
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		_engaged = _broken = false;
 		Send( Welded, 0f );
 	}
 
@@ -88,11 +96,16 @@ public sealed class SWGrabber : SWConstraint
 {
 	public override string DeviceName => "Grabber";
 	public float Grab { get; set; }
+	bool _holding;
+	bool _broken;
 	public SWOutput Holding { get; set; } = new SWOutput();
 
 	public override float Evaluate( float dt )
 	{
-		bool active = Engage( Grab > 0f, 0 );
+		if ( Grab <= 0f ) _broken = false;
+		else if ( _holding && !Link.IsValid() ) _broken = true;
+		bool active = Engage( Grab > 0f && !_broken, 0 );
+		_holding = active;
 		Send( Holding, active ? 1f : 0f );
 		return active ? 1f : 0f;
 	}
@@ -100,6 +113,7 @@ public sealed class SWGrabber : SWConstraint
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		_holding = _broken = false;
 		Send( Holding, 0f );
 	}
 
@@ -118,6 +132,9 @@ public sealed class SWMotor : SWConstraint
 	public override string DeviceName => "Motor";
 	[Property, ClientEditable] public float Speed { get; set; } = 120f;
 	[Property, ClientEditable] public float Torque { get; set; } = 10000f;
+	[Property, ClientEditable] public float Friction { get; set; }
+	float _torque;
+	float _friction;
 	public float Mul { get; set; }
 	public SWOutput Angle { get; set; } = new SWOutput();
 
@@ -127,7 +144,8 @@ public sealed class SWMotor : SWConstraint
 		var hinge = Link as HingeJoint;
 		hinge.Motor = HingeJoint.MotorMode.TargetVelocity;
 		hinge.TargetVelocity = SWMath.Limit( Speed * Mul, -1800f, 1800f );
-		hinge.MaxTorque = SWMath.Limit( Torque, 0f, 100000f );
+		hinge.MaxTorque = SWMath.Limit( Wired( "Torque" ) ? _torque : Torque, 0f, 100000f );
+		hinge.Friction = SWMath.Limit( Wired( "Friction" ) ? _friction : Friction, 0f, 100000f );
 		Send( Angle, hinge.Angle );
 		return 1f;
 	}
@@ -142,6 +160,8 @@ public sealed class SWMotor : SWConstraint
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Mul" ) ) Mul = p.Value;
+		if ( p.Number( "Torque" ) ) _torque = p.Value;
+		if ( p.Number( "Friction" ) ) _friction = p.Value;
 		p.Output( "Angle", Angle );
 	}
 }
@@ -176,39 +196,59 @@ public sealed class SWHydraulic : SWConstraint
 	public float Length { get; set; } = 48f;
 	public float Constant { get; set; } = 8f;
 	public float Damping { get; set; } = 0.8f;
+	[Property, ClientEditable] public float Speed { get; set; } = 100f;
+	public float Extend { get; set; }
+	public float Retract { get; set; }
+	public SWOutput TargetLength { get; set; } = new SWOutput();
+	public SWOutput Stiffness { get; set; } = new SWOutput();
+	public SWOutput Damper { get; set; } = new SWOutput();
 	public SWOutput Current { get; set; } = new SWOutput();
 
 	public override float Evaluate( float dt )
 	{
-		if ( !Engage( Target.IsValid() && Length > 0f, 2 ) ) { Send( Current, 0f ); return 0f; }
+		if ( !Engage( Target.IsValid(), 2 ) ) { Report( 0f, 0f, 0f, 0f ); return 0f; }
+		float rate = SWMath.Limit( Speed * (Extend - Retract), -4096f, 4096f );
+		Length = SWMath.Limit( Length + rate * dt, 1f, 4096f );
 		var spring = Link as SpringJoint;
-		float n = SWMath.Limit( Length, 1f, 4096f );
+		float n = Length;
 		if ( spring.MaxLength != n )
 		{
 			spring.MinLength = 0f;
 			spring.MaxLength = n;
 			spring.MinLength = n;
 		}
-		spring.Frequency = SWMath.Limit( Constant, 0.1f, 30f );
-		spring.Damping = SWMath.Limit( Damping, 0f, 1f );
+		spring.Frequency = Constant == 0f ? 8f : SWMath.Limit( Constant, 0.1f, 30f );
+		spring.Damping = Damping == 0f ? 0.8f : SWMath.Limit( Damping, 0f, 1f );
 		float distance = (Marked.WorldPosition - WorldPosition).Length;
-		Send( Current, distance );
+		Report( distance, n, spring.Frequency, spring.Damping );
 		return distance;
+	}
+	void Report( float actual, float target, float stiffness, float damping )
+	{
+		Send( Current, actual );
+		Send( TargetLength, target );
+		Send( Stiffness, stiffness );
+		Send( Damper, damping );
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
-		Send( Current, 0f );
+		Report( 0f, 0f, 0f, 0f );
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Length" ) ) Length = p.Value;
+		if ( p.Number( "Length" ) && p.Changed && Wired( "Length" ) ) Length = p.Value;
+		if ( p.Number( "In" ) ) Retract = p.Value;
+		if ( p.Number( "Out" ) ) Extend = p.Value;
 		if ( p.Number( "Constant" ) ) Constant = p.Value;
 		if ( p.Number( "Damping" ) ) Damping = p.Value;
 		p.Output( "Length", Current );
+		p.Output( "Target Length", TargetLength );
+		p.Output( "Constant", Stiffness );
+		p.Output( "Damping", Damper );
 	}
 }
 
@@ -243,6 +283,7 @@ public sealed class SWForcer : SWNumber
 	protected override float AimRange => Length;
 
 	public override string DeviceName => "Forcer";
+	[Property, ClientEditable] public bool Reaction { get; set; }
 	public float Force { get; set; }
 	public float OffsetForce { get; set; }
 	public float Velocity { get; set; }
@@ -260,8 +301,15 @@ public sealed class SWForcer : SWNumber
 		if ( !body.IsValid() || body.IsProxy || !CanChange( body.GameObject ) ) return 0f;
 		_hit = body.GameObject;
 		var axis = WorldRotation.Up;
-		body.ApplyForce( axis * SWMath.Limit( Force, -100000f, 100000f ) );
-		body.ApplyForceAt( tr.EndPosition, axis * SWMath.Limit( OffsetForce, -100000f, 100000f ) );
+		var central = axis * SWMath.Limit( Force, -100000f, 100000f );
+		var offset = axis * SWMath.Limit( OffsetForce, -100000f, 100000f );
+		body.ApplyForce( central );
+		body.ApplyForceAt( tr.EndPosition, offset );
+		if ( Reaction )
+		{
+			var mount = GetComponent<Rigidbody>();
+			if ( mount.IsValid() && !mount.IsProxy ) mount.ApplyForce( -central - offset );
+		}
 		if ( Velocity != 0f ) body.Velocity += axis * (SWMath.Limit( Velocity, -2000f, 2000f ) - body.Velocity.Dot( axis ));
 		return 1f;
 	}

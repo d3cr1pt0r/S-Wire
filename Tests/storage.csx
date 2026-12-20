@@ -54,6 +54,16 @@ void CheckStorage( SWChecks t )
 			plug.WorldPosition = Vector3.Right * 80f;
 			socket.Evaluate( 0.2f );
 			t.Near( screen.B, 0f, "pulling plug clears signal" );
+			var jack = GameObject.Clone( "swire/connectors/socket.prefab" ).GetComponent<SWSocketDevice>();
+			var lead = GameObject.Clone( "swire/connectors/plug.prefab" ).GetComponent<SWPlug>();
+			jack.Channel = lead.Channel = 21;
+			jack.BreakForce = 50f;
+			lead.WorldPosition = jack.Seat;
+			lead.Evaluate( 0.2f );
+			t.Check( lead.Seated && lead.GetComponent<FixedJoint>().BreakForce == 50f, "optional socket break force" );
+			lead.GetComponent<FixedJoint>().Destroy();
+			lead.Evaluate( 0.2f );
+			t.Check( !lead.Seated && !jack.Peer.IsValid(), "broken socket releases both ends" );
 			var data = new GameObject().AddComponent<SWDataPlug>();
 			var peer = new GameObject().AddComponent<SWDataSocket>();
 			SWCable.Connect( drive, "Memory", peer, "Memory" );

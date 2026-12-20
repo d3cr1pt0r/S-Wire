@@ -137,12 +137,13 @@ public sealed class SWPlaceSound : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/sound.prefab";
 	public override string ToolId => "SWPlaceSound";
-	public override string Description => "Pulse Play, Stop or Toggle. Set volume and relative pitch in percent.";
+	public override string Description => "Pulse Play, Stop or Toggle. Set Volume and PitchRelative as percentages or enable Relative Inputs to use 1 for 100 percent.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 320;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range( 0, 1 )] public float Gain { get; set; } = 0.5f;
+	[Property] public bool RelativeInputs { get; set; }
 	[Property] public bool Repeat { get; set; }
 	public override string Settings() => WriteConfiguration<SWSound>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSound>();
@@ -154,7 +155,7 @@ public sealed class SWPlaceLight : SWPlacement
 {
 	public override string AssetPath => "entities/sents/lights/bulblight.prefab";
 	public override string ToolId => "SWPlaceLight";
-	public override string Description => "Wire On to a switch, or pulse TurnOn and TurnOff independently.";
+	public override string Description => "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Red, Green and Blue range from 0 to 255.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 }
@@ -165,7 +166,7 @@ public sealed class SWPlaceLamp : SWPlacement
 {
 	public override string AssetPath => "entities/sents/lights/spotlight.prefab";
 	public override string ToolId => "SWPlaceLamp";
-	public override string Description => "Wire On to a switch, or pulse Toggle to change the light state.";
+	public override string Description => "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Red, Green and Blue range from 0 to 255.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 }

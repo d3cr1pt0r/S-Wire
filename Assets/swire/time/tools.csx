@@ -6,13 +6,14 @@ public sealed class SWPlaceTimer : SWPlacement
 {
 	public override string AssetPath => "swire/time/timer.prefab";
 	public override string ToolId => "SWPlaceTimer";
-	public override string Description => "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Other modes process A.";
+	public override string Description => "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Monostable produces a pulse lasting Time seconds. Other modes process A.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 3;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWTimeMode Mode { get; set; }
 	[Property] public float DefaultRate { get; set; } = 1f;
+	[Property] public float Duration { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWTimer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTimer>();
 }
@@ -23,7 +24,7 @@ public sealed class SWPlaceClock : SWPlacement
 {
 	public override string AssetPath => "swire/time/clock.prefab";
 	public override string ToolId => "SWPlaceClock";
-	public override string Description => "Adjust period, duty, waveform and levels. Turn off Free Running to use Run.";
+	public override string Description => "Adjust period, duty, waveform and levels. Connecting Run overrides Free Running. Use TickTime for Pulse or PulseTime and GapTime for Square.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 3;

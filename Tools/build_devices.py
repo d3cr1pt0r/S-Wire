@@ -23,23 +23,23 @@ PALETTE = {
 DEVICES = [
     ("value", "SWValue", "Value", "Inputs", "Set Value in the Wire Value tool. Click a placed chip with that tool to change its output."),
     ("switch", "SWSwitch", "Switch", "Inputs", "Choose On and the two levels in the tool settings, or wire Set and Toggle."),
-    ("input", "SWInput", "Key Input", "Inputs", "Bind positive and negative keys for the creator or driver. Supports analog input and toggling."),
+    ("input", "SWInput", "Key Input", "Inputs", "Bind creator or driver input. Scale sets the full positive value and Off Value sets the idle level."),
     ("advanced", "SWAdvancedInput", "Advanced Input", "Inputs", "Adjust a bounded value over time with two keys or Direction. Pulse Reset to restore Start Value."),
-    ("gate", "SWGate", "Gate", "Gates", "Choose an operation, then connect its named inputs. Read Out for the result."),
+    ("gate", "SWGate", "Gate", "Gates", "Add, Multiply, Min, Max, Average and logic gates use connected inputs A through H. A lone input is paired with zero."),
     ("function", "SWFunction", "Function", "Gates", "Wire a number into A. Out carries the result of the selected function, including NOT.", {"Operation":"Abs"}),
-    ("multi", "SWMulti", "Multi Gate", "Gates", "Set Inputs to use A through H. Select mode reads Choice from 1 to 8."),
+    ("multi", "SWMulti", "Multi Gate", "Gates", "Use any sockets A through H. Unwired inputs are skipped. Select keeps fixed positions 1 through 8."),
     ("range", "SWRange", "Range", "Gates", "Connect Value, Min and Max. Clamp returns a limited value. Inclusive and Exclusive return 1 for a match."),
     ("if", "SWIf", "If", "Gates", "Select IfTrue or IfFalse using Condition."),
     ("router", "SWRouter", "Router", "Gates", "Route Data to outputs A through H using Path 1 through 8."),
     ("decoder", "SWDecoder", "Seven Segment", "Gates", "Display the last digit, or turn on Manual to light segments A through G individually."),
-    ("latch", "SWLatch", "Latch", "Memory", "In Latch mode pulse Clk to store Data. Use S and R in SR or RS mode, or pulse Clk in Toggle mode."),
-    ("counter", "SWCounter", "Counter", "Memory", "Count rising edges up or down. Reset clears the count."),
+    ("latch", "SWLatch", "Latch", "Memory", "Pulse Clk to sample Data or toggle between two levels. Transparent follows Data while Clk is high. Toggle While needs a positive While."),
+    ("counter", "SWCounter", "Counter", "Memory", "Count rising edges up or down. Connect Clk to sample the direction on each clock pulse. Reset clears the count."),
     ("ram", "SWRam", "RAM", "Memory", "Write Data at AddrWrite while Clk is positive. Read AddrRead. Cell numbering starts at zero."),
     ("read_port", "SWReadPort", "Read Port", "Memory", "Connect a Memory socket and supply an Address."),
     ("rom", "SWRom", "ROM", "Memory", "Enter space or comma separated numbers in Values. Read from address zero. Size gives the cell count."),
     ("bus", "SWAddressBus", "Address Bus", "Memory", "Map four memory devices by start address, size and local offset. Rate counts external accesses per second."),
-    ("timer", "SWTimer", "Timer", "Time", "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Other modes process A."),
-    ("clock", "SWClock", "Clock", "Time", "Adjust period, duty, waveform and levels. Turn off Free Running to use Run."),
+    ("timer", "SWTimer", "Timer", "Time", "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Monostable produces a pulse lasting Time seconds. Other modes process A."),
+    ("clock", "SWClock", "Clock", "Time", "Adjust period, duty, waveform and levels. Connecting Run overrides Free Running. Use TickTime for Pulse or PulseTime and GapTime for Square."),
     ("delay", "SWDelay", "Delay", "Time", "A pulse on Clk triggers the delay then the hold. Set zero delay for a one-shot."),
     ("screen", "SWScreen", "Screen", "Outputs", "Display A and optionally B. Hold freezes the reading."),
     ("indicator", "SWIndicator", "Indicator", "Outputs", "Interpolate between two colors using A."),
@@ -52,15 +52,15 @@ DEVICES = [
     ("speed", "SWSpeedometer", "Speedometer", "Sensors", "Read velocity in world or local space, angular velocity and speed in mph and km/h."),
     ("locator", "SWLocator", "Locator", "Sensors", "Output a beacon position and VX, VY and VZ velocity components."),
     ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Link the following waypoint to Next. A Beacon Sensor advances within Radius."),
-    ("trigger", "SWTrigger", "Trigger", "Sensors", "Count physics objects in a world-aligned box and pulse Entered or Exited on crossings."),
-    ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Use a GPS position as Target to measure displacement, distance, bearing and elevation."),
-    ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a Direction vector. Read Dist, Hit and Hit position. Turn off Show laser to hide the beam."),
+    ("trigger", "SWTrigger", "Trigger", "Sensors", "Read Entities and EntCount. Entered and Exited pulse on crossings. Filter 0 selects all, 1 players and 2 nonplayers."),
+    ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Connect Target to a position or a finder channel such as 2_Pos. Read distance, bearing, elevation, direction and target velocity."),
+    ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read hit position, distance, normal, entity and velocity. Ignore an entity or a list."),
     ("probe", "SWEntityProbe", "Entity Probe", "Sensors", "Inspect the object under a Ranger. Read mass, frozen state and a vector property."),
     ("water", "SWWater", "Water Sensor", "Sensors", "Detect whether the device is inside water."),
-    ("vthruster", "SWVectorThruster", "Vector Thruster", "Physics", "Set direction by vector or XYZ inputs. Mul sets signed force. Link Entity to push a marked prop."),
+    ("vthruster", "SWVectorThruster", "Vector Thruster", "Physics", "Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length."),
     ("weight", "SWWeight", "Weight", "Physics", "Adjust mass in kilograms on this module or a linked Entity. Zero uses the configured default."),
-    ("freezer", "SWFreezer", "Freezer", "Physics", "Freeze this module or a linked Entity on positive input. Release to unfreeze."),
-    ("radio", "SWRadio", "Radio", "Data", "Enable Transmit on one radio and match channels on your receivers. Feed InA through InD and read A through D."),
+    ("freezer", "SWFreezer", "Freezer", "Physics", "Freeze the module or linked Entity. Disable Collisions changes solid contacts independently. Release to restore both."),
+    ("radio", "SWRadio", "Radio", "Data", "Enable Transmit on one radio and match channels on your receivers. Match Secure on both ends. Use A through D and 5 through 32 for extra signals."),
     ("text", "SWText", "Text Gate", "Data", "Set literal text or process linked strings. Out carries length, comparison or conversion results."),
     ("text_screen", "SWTextScreen", "Text Screen", "Outputs", "Display a string from a Text Gate or an editable message."),
     ("expression2", "SW2Chip", "Expression 2", "Computing", "Right-click to open the editor. Choose an example or type a program, then place the chip or upload changes."),
@@ -74,9 +74,9 @@ DEVICES = [
     ("dish", "SWDish", "Satellite Dish", "Data", "Link the Receiver socket to a Data Transferer. Aim a second transferer at this dish."),
     ("meter", "SWDataRate", "Data Rate", "Data", "Pass Input to Out. Measure signal changes and addressed transactions per second."),
     ("data_port", "SWDataPort", "Data Port", "Data", "Read In0 through In7 or write to Port0 through Port7 using addressed ports."),
-    ("relay", "SWRelay", "Relay", "Data", "Route one pair to A and B. Switch selects 1 through 4 or 0 for off."),
+    ("relay", "SWRelay", "Relay", "Data", "Route up to eight poles across ten positions. Wire Switch or bind keys. Zero turns off, unplugging restores Normal Position."),
     ("units", "SWUnits", "Unit Converter", "Gates", "Convert between length, speed or mass units. Set From and To or use text links."),
-    ("sound", "SWSound", "Sound Emitter", "Outputs", "Pulse Play, Stop or Toggle. Set volume and relative pitch in percent.", {"Sample":"sounds/flashlight/flashlight-on.sound"}),
+    ("sound", "SWSound", "Sound Emitter", "Outputs", "Pulse Play, Stop or Toggle. Set Volume and PitchRelative as percentages or enable Relative Inputs to use 1 for 100 percent.", {"Sample":"sounds/flashlight/flashlight-on.sound"}),
     # storage
     ("array", "SWArray", "Array Gate", "Memory", "Create, read, write and search a one-based numeric array. Count and Found report the length and first matching index."),
     ("dhdd", "SWDupeDrive", "Dupe Drive", "Memory", "Capture an Array into saved device storage. Enable AllowWrite and pulse Store to snapshot the data."),
@@ -87,27 +87,27 @@ DEVICES = [
     # end storage
     # connectors
     ("plug", "SWPlug", "Plug", "Connectors", "Bring this plug within range of a Socket on the same channel for eight bidirectional lines."),
-    ("socket", "SWSocketDevice", "Socket", "Connectors", "Receives a nearby Plug. A through H travel both ways. Eject disconnects the pair."),
+    ("socket", "SWSocketDevice", "Socket", "Connectors", "Match the Plug channel. A through H travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug."),
     ("twoway_radio", "SWDuplex", "Two-way Radio", "Connectors", "Two matching radios exchange A through D in both directions. Use one pair per channel."),
     ("dataplug", "SWDataPlug", "Data Plug", "Connectors", "Move the loose plug to a matching Data Socket. Use Memory to access the remote bank. Pull away to release."),
     ("datasocket", "SWDataSocket", "Data Socket", "Connectors", "Connect a local bank to Memory. The opposite Data Plug can read or write it."),
     # end connectors
     # detection
     ("emarker", "SWMarker", "Entity Marker", "Detection", "Place on a prop to publish its entity and world position. A Ranger can supply the marked object instead."),
-    ("marker_list", "SWMarkerList", "Advanced Marker", "Detection", "Store entities from a marker, select by one-based Index, remove one or clear the list."),
-    ("target_finder", "SWFinder", "Target Finder", "Detection", "Choose a search volume. The laser marks the center of the cone. Hold locks the current prop. Pulse Next to cycle matches."),
-    ("damage_detector", "SWDamage", "Damage Detector", "Detection", "Reports health lost by a mounted or linked prop, with a pulse for each sample."),
+    ("marker_list", "SWMarkerList", "Advanced Marker", "Detection", "Add marked objects and read the full Entities list or the first ten numbered outputs. Index selects the entry to remove."),
+    ("target_finder", "SWFinder", "Target Finder", "Detection", "Select target types and range. Enable Players to track people. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles."),
+    ("damage_detector", "SWDamage", "Damage Detector", "Detection", "Wire an entity or list. Clk pulses for each reported hit. Damage totals the sample. Health-only changes lack attacker and impulse data."),
     ("friendslist", "SWFriends", "Friends List", "Detection", "Count connected friends of the host or matching names from a comma-separated list. Index selects a player."),
     ("serverinfo", "SWServer", "Server Info", "Detection", "Read Players, MaxPlayers and Uptime. Connect ServerName to the Source input of a Text Screen."),
     # end detection
     # mechanics
     ("latch_joint", "SWLatchJoint", "Constraint Latch", "Mechanics", "Hold Activate to weld to a marked or traced prop. Lower Activate to release."),
     ("grabber", "SWGrabber", "Grabber", "Mechanics", "Hold Grab to lock the first prop in front of this chip. Release to drop it."),
-    ("motor", "SWMotor", "Motor", "Mechanics", "Link Target to an Entity Marker. Mul drives a hinge at the configured angular speed."),
+    ("motor", "SWMotor", "Motor", "Mechanics", "Link a marked body. Mul controls signed speed. Torque limits the drive and Friction resists rotation."),
     ("clutch", "SWClutch", "Clutch", "Mechanics", "Use Friction to resist relative rotation around the hinge axis."),
-    ("hydraulic", "SWHydraulic", "Hydraulic", "Mechanics", "Set the target length between the chip and a marked body. Constant and Damping tune spring response."),
+    ("hydraulic", "SWHydraulic", "Hydraulic", "Mechanics", "Set Length or hold Out to extend and In to retract. Read actual and target length, spring frequency and damping."),
     ("nailer", "SWFastener", "Fastener", "Mechanics", "Pulse Weld, Axis or Ballsocket to attach an aimed prop. Pulse Release to remove the joint."),
-    ("forcer", "SWForcer", "Forcer", "Mechanics", "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for a speed along the beam."),
+    ("forcer", "SWForcer", "Forcer", "Mechanics", "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for speed along the beam. Enable Reaction for recoil."),
     ("buoyancy", "SWBuoyancy", "Buoyancy", "Mechanics", "Mount on a prop or link an Entity. Percent controls how much gravity to counteract while in water."),
     ("gimbal", "SWGimbal", "Gimbal", "Mechanics", "Turn a mounted body toward a position or vector. Angle overrides direction and AngleOffset adjusts alignment."),
     ("teleporter", "SWTeleporter", "Teleporter", "Mechanics", "Pulse Jump to relocate the mounted prop to XYZ or a linked Position. Angle optionally rotates it."),
@@ -118,9 +118,9 @@ DEVICES = [
     ("lever", "SWLever", "Lever", "Controls", "Drag the handle with Use or the physics gun. Set the angle and value limits. Connect Value or Angle to your device."),
     ("graphics_tablet", "SWTablet", "Graphics Tablet", "Controls", "Set Width and Height in world units. Aim at the surface for normalized X and Y. Hold Use to draw."),
     ("interactiveprop", "SWInteractiveProp", "Interactive Panel", "Controls", "Use the top half to toggle two switches. Hold Use across the bottom half to adjust a slider."),
-    ("keypad", "SWKeypad", "Keypad", "Controls", "Press digits on the face. The star clears the entry and the hash confirms. Valid and Invalid pulse separately."),
-    ("numpad", "SWNumpad", "Numpad", "Controls", "Use digits on the pad or drive Key0 through Key9. Each key has a corresponding output. Channel matches Numpad Output."),
-    ("output", "SWKeyOutput", "Numpad Output", "Controls", "Send A to one key on the creator’s matching Wire Numpads. No operating system input is sent."),
+    ("keypad", "SWKeypad", "Keypad", "Controls", "Press digits on the face. The star clears the entry and the hash confirms. Mask digits with Secure Mode. Valid or Invalid stays high for two seconds."),
+    ("numpad", "SWNumpad", "Numpad", "Controls", "Press digits, decimal, E for Enter or arithmetic keys. Toggle latches each key independently. Match the Numpad Output channel."),
+    ("output", "SWKeyOutput", "Numpad Output", "Controls", "Hold A to press a key on matching owned pads. Keys 0–9 are digits, 10–15 are decimal, Enter, +, -, * and /."),
     ("user", "SWUser", "User", "Controls", "Pulse Fire to press an interactive Wire device in front of this chip."),
     # end controls
     # entry
@@ -129,14 +129,14 @@ DEVICES = [
     ("textreceiver", "SWTextReceiver", "Text Receiver", "Controls", "Receive submitted Wire messages on the same channel, optionally filtered by prefix."),
     # end entry
     # vehicles
-    ("pod", "SWPod", "Pod Controller", "Vehicles", "Mount on a chair or link a marked vehicle. Read occupancy, driver, heading, movement and speed."),
-    ("eyepod", "SWEyePod", "Eye Pod", "Vehicles", "Read driver yaw and pitch changes. Choose absolute angles or per-step movement."),
-    ("exit_point", "SWExit", "Exit Point", "Vehicles", "Mark the seat and place this chip at its exit. Disable to restore the previous exit points."),
+    ("pod", "SWPod", "Pod Controller", "Vehicles", "Read the driver, movement, key states and aim. Pulse Eject to release the driver. Lock prevents entry while the seat is empty."),
+    ("eyepod", "SWEyePod", "Eye Pod", "Vehicles", "Choose absolute yaw and pitch or per-step movement. Set axis limits. Pulse Reset to center the current view."),
+    ("exit_point", "SWExit", "Exit Point", "Vehicles", "Mark a seat and set Position and Angle in world or seat-local coordinates. Disable to restore the previous exits."),
     ("vehicle", "SWVehicle", "Vehicle Controller", "Vehicles", "Mount on an empty buggy or wire its marker. Raise Engine to enable throttle, steering and handbrake."),
     ("cam", "SWCameraControl", "Camera Controller", "Vehicles", "Link Camera to a Wire Camera Video output. While Activated, set lens position, rotation and field of view. HitPos follows the view ray."),
     # end vehicles
     # worldtools
-    ("balloondeployer", "SWBalloon", "Balloon Deployer", "Mechanics", "Pulse Deploy for a tethered balloon. Set Length, Force and BalloonType. Retract removes only that balloon."),
+    ("balloondeployer", "SWBalloon", "Balloon Deployer", "Mechanics", "Pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon."),
     ("spawner", "SWSpawner", "Prop Spawner", "Mechanics", "Sample a marked or mounted prop model. Pulse Spawn or Undo. The limit caps the number of live copies."),
     ("colorer", "SWColorer", "Colorer", "Effects", "Read RGBA from the surface in front. Raise Fire to tint it with four channels or a vector."),
     ("materializer", "SWMaterial", "Materializer", "Effects", "Pulse Paint to change the hit prop material. Choose Steel, Tiles, White, Glow or Restore."),
@@ -147,7 +147,7 @@ DEVICES = [
     ("consolescreen", "SWConsole", "Console Screen", "Media", "Pulse Clk to store Char and CharParam at CharX and CharY. For Expression 2 connect a Wirelink input to Memory. Character and color pairs start at 2048."),
     ("gpulib_switcher", "SWVideoSwitch", "Display Switcher", "Media", "Link a marked Camera Monitor to Target. Select switches its video between cameras A and B."),
     ("hudindicator", "SWHudIndicator", "HUD Indicator", "Media", "Displays A and a percentage bar on the creator’s HUD. Choose a slot, range and label. HideHUD hides the readout."),
-    ("las_receiver", "SWLaserReceiver", "Pointer Receiver", "Media", "Choose the Wire Pointer tool and hold primary to send a world position to your matching channel."),
+    ("las_receiver", "SWLaserReceiver", "Pointer Receiver", "Media", "Match your Wire Pointer channel. Hold primary to send position, normal, distance and hit entity. Active drops on release."),
     # end media
     # effects
     ("hologrid", "SWHoloGrid", "Holo Grid", "Effects", "Transform Holo Emitter coordinates relative to the grid, a marked prop, or world coordinates."),
@@ -159,7 +159,7 @@ DEVICES = [
     # end effects
     # constants
     ("dual_input", "SWDualInput", "Dual Input", "Controls", "Choose independent values for positive, negative and idle states. Bind keys for the creator or driver."),
-    ("values", "SWConstants", "Value Bank", "Controls", "Set eight values and a message. Wire outputs A through H to numeric inputs and String to a Text Screen."),
+    ("values", "SWConstants", "Value Bank", "Controls", "Set eight values. Output Names adds comma-separated labels in A through H order without changing existing wires."),
     # end constants
 ]
 # These are references to installed parent content. Sandbox owns their behavior.
@@ -175,11 +175,11 @@ NATIVE = {
 
 HELP = {key: description for key, _, _, _, description, *_ in DEVICES}
 HELP.update({
-    "light": "Wire On to a switch, or pulse TurnOn and TurnOff independently.",
-    "lamp": "Wire On to a switch, or pulse Toggle to change the light state.",
-    "thruster": "Connect Activate and Reverse to control the Sandbox thruster.",
-    "hoverball": "Wire Up and Down to change altitude. Pulse Toggle to switch hovering.",
-    "wheel": "Wire Forward, Reverse and Brake to drive the wheel. TurnLeft and TurnRight steer it.",
+    "light": "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Red, Green and Blue range from 0 to 255.",
+    "lamp": "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Red, Green and Blue range from 0 to 255.",
+    "thruster": "Connect Activate and Reverse or supply signed Mul. Set Power from 0 to 4.",
+    "hoverball": "Wire Up and Down or set TargetZ. Adjust Speed and Resistance. Z and Error report altitude and height error.",
+    "wheel": "Wire Forward, Reverse and Brake. TurnLeft and TurnRight steer. Set Speed and Torque from 0 to 1.",
     "camera": "Select Display on a Camera Monitor, then connect this camera's Video output.",
     "tv": "Connect Display to a Camera's Video output. Wire On to control power.",
 })
@@ -298,13 +298,15 @@ def key_surface(go, kind):
     box(go, "Rim", "0,0,2.4", (19.5, 13.5, 0.18), "0.055,0.083,0.116,1")
     box(go, "LCD", "7.4,0,2.57", (3.4, 12, 0.25), "0.004,0.038,0.033,1")
     display = legend(go, "Readout", "READY", "7.4,0,2.74", "0.24,1,0.74,1")
-    labels = "123456789*0#" if kind == "SWKeypad" else "123456789 0 "
+    labels = "123456789*0#" if kind == "SWKeypad" else "123+456-789*0.E/"
+    cols = len(labels) // 4
+    pitch = 12 // cols
     for i, label in enumerate(labels):
         if label == " ":
             continue
-        key = obj(go["__guid"] + "/key" + label, "Key" + str(i), f"{3.25-i//3*3.5},{(1-i%3)*4},2.8")
+        key = obj(go["__guid"] + "/key" + label, "Key" + str(i), f"{3.25-i//cols*3.5},{((cols-1)/2-i%cols)*pitch:g},2.8")
         go["Children"].append(key)
-        box(key, "Cap", "0,0,0", (3.08, 3.52, 0.6), "0.12,0.17,0.23,1")
+        box(key, "Cap", "0,0,0", (3.08, pitch * 0.88, 0.6), "0.12,0.17,0.23,1")
         legend(key, "Legend", label, "0,0,0.34")
     return go, add(go, kind, Display=display)
 

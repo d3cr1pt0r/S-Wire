@@ -107,15 +107,17 @@ Camera, Camera Monitor, Light, Lamp, Thruster, Hoverball and Wheel use the insta
 
 Open **Chips, Gates → Gate**. Click a category to expand or collapse it, then select an operation. The checkmark shows the equipped gate. Click its name at the top to find it in the tree.
 
-Type a gate or category name into **Search gates**. Matching branches open automatically. Clear the search to restore your open categories. To edit a placed gate in place, choose an operation with the same socket layout.
+Type a gate or category name into **Search gates**. Matching branches open automatically. Clear the search to restore your open categories. To change a placed gate, choose another operation on the same device. Returning to an eight-input operation restores access to its connected C through H sockets.
 
 <img src="Docs/gate-tree.png" width="360" alt="Wire Gate tree with Logic expanded and XOR selected">
 
 - **Buttons and pulses.** Click Counter’s `Increment` and then Button’s `Pressed`. Click Seven Segment’s `Digit` and then Counter’s `Out`. Holding the button counts once. Select `Reset` and click another button. Key Input and Advanced Input accept creator or driver bindings.
 - **Signals over time.** Set Clock to **Sine**, **Min** to `-1`, **Max** to `1` and **Seconds** to `1`. Select Oscilloscope’s `Y` and then Clock’s `Out`. Enable **Sweep**, or turn it off and wire both axes for an XY plot. A positive `Hold` pauses acquisition.
-- **Selection.** In Gate → Multi-input choose **Select** and set **Inputs** to the number of active sockets. Choice `1` selects A, `2` selects B and so on up to H. Router sends `Data` to the corresponding output according to `Path`. Use a separate input on a gate for each source you want to combine.
+- **Combining inputs.** Add, Multiply, Average, Min, Max and multi-input logic gates use the connected sockets from A through H. One connected value is paired with zero. With `10` on C and `20` on H, Average gives `15`. Connecting `0` to A changes the result to `10`. Disconnecting A restores `15`.
+- **Clocked circuits.** With no wire on Counter’s `Clk`, each rising edge of `Increment` or `Decrement` counts once. Wire `Clk` to control when to count. Clock’s `Run` overrides Free Running. Use `TickTime` for Pulse or `PulseTime` and `GapTime` for Square. Delay accepts a zero-length delay and gives a single high tick for zero hold.
+- **Selection.** In Gate → Multi-input choose **Select**. Choice `1` selects A, `2` selects B and so on up to H. Router sends `Data` to the corresponding output according to `Path`. Use a separate input on a gate for each source you want to combine.
 - **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Position`. Select Screen’s `A`, then the sensor’s `Magnitude`. X, Y and Z are separate numeric outputs. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Its component output can feed Entity Probe.
-- **Wireless.** Set two radios belonging to one player to the same channel. Enable **Transmit** on one. Wire values into `InA` through `InD` on that unit and read `A` through `D` on the receiver. Use one transmitter per channel. A disconnected receiver searches twice per second.
+- **Wireless.** Set two radios belonging to one player to the same channel. Enable **Transmit** on one. Wire values into `InA` through `InD` on that unit and read `A` through `D` on the receiver. Set **Signals** up to 32 on both ends for extra lines `In5` through `In32`. **Secure** defaults to owner-only. Turn it off on both ends to share a public channel. Use one transmitter per channel. A disconnected receiver searches twice per second.
 - **Text.** In Gate → Text choose **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. The `Out` port carries a numeric result such as length. Text operations are capped at 256 characters and Text Screen shows up to 128.
 - On Character LCD, pulse `Clk` with `CharAddress` from 0 to 31 and `Character` from 32 to 126.
 - In **Visuals / Screens → Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
@@ -135,19 +137,27 @@ Trigger counts distinct physics object roots within a world-aligned box ten time
 ![Keypad and Numpad with pressed keys and LCD readouts, beside the hinged Lever](Docs/controls.png)
 
 - Press **Use** (default **E**) on a Dynamic Button. Grab the hinged Lever with the physics gun or hold Use and drag across its travel. Adjust Min Angle and Max Angle in degrees and Minimum and Maximum for the output levels. SetValue drives the handle. Graphics Tablet Width and Height are outside dimensions in world units. The surface reports normalized X and Y, with a separate `Use` signal while held. Interactive Panel has two switches above a slider.
-- Set a Keypad’s **Combination**, press the digits on its face and press `#` to confirm. Press `*` to clear. Wire a Counter to `Valid` or `Invalid` to count attempts. The LCD shows the typed digits and confirmation result. Numpad lights each active digit and shows the held keys on its LCD. Numpad Output drives a digit on the same creator’s Wire Numpads by channel.
+- Set a Keypad’s **Combination**, press the digits on its face and press `#` to confirm. Press `*` to clear. Wire a Counter to `Valid` or `Invalid` to count attempts. **Secure Mode** masks the digits on the keypad. The result lasts two seconds, during which the keypad ignores further presses.
+- Numpad has 16 keys. Numpad Output drives keys on the same creator’s matching channel. Keys 0–9 are digits. Keys 10–15 correspond to `Decimal`, `Enter` (E), `Plus`, `Minus`, `Multiply` and `Divide`. A positive `A` holds the key. Toggle mode latches each key independently. Older ten-key models retain their physical layout and accept all 16 signals.
 - Place Text Entry and Text Receiver with the same **Channel**. Select Text Screen’s `Source`, then Text Receiver’s `Message`. Use the entry and press Enter to submit. **Prefix** on the receiver filters submissions. Keyboard also publishes its live `String` and the most recent character code. These devices only read text entered in their own fields.
-- Dual Input sets independent levels for positive, negative and idle states. Value Bank supplies eight fixed numbers and a string from one chip. Its `Out` repeats `A`.
+- Dual Input sets independent levels for positive, negative and idle states. Value Bank supplies eight fixed numbers and a string from one chip. Its `Out` repeats `A`. **Output Names** accepts comma-separated labels such as `Speed, Turn, Brake`. Changing labels preserves the connections.
+
+### Player-tracking spotlight
+
+1. Place a **Target Finder**. Enable **Players**, disable **Props**, and set **Radius**. Optional name and SteamID64 lists accept comma-separated entries. Enable **Ignore Owner** to exclude yourself.
+2. Place a **Gimbal** on the body you want to rotate. Connect its `Target` to the finder’s `1_Pos` and its `On` to `Valid`. Connect the Lamp’s `On` to the same `Valid`. Connect a Beacon Sensor’s `Target` to `1_Pos` to read distance and direction.
+3. An unlocked single channel follows the closest matching target. Raise `Hold` to freeze the scan. Pulse `Next` to cycle. Use **Max Targets** for up to ten channels. Each has a validity signal, entity and position, with independent controls such as `2-HoldTarget` and `2-NextTarget`. The original `Position`, `Entity` and `Valid` follow channel one.
+4. To ignore several objects, connect the finder’s `IgnoreList` to the `Entities` output on an Advanced Marker or Trigger. The Trigger also exposes `EnteredEntity` and `ExitedEntity` alongside the crossing pulses.
 
 ### Markers, joints and vehicles
 
 1. Place an **Entity Marker** directly on the movable prop. It publishes the prop through `Entity` and its world coordinates through `Position`. For a changing target, link the marker’s `Ranger` to a Ranger’s `Hit position`.
 2. Place **Constraint Latch** on a different body or a fixed surface. Select the latch’s `Target` and then the marker’s `Entity`. Select `Activate` and then a Dynamic Button’s `Out`. Holding the button joins the bodies. Releasing it removes the joint.
-3. Try a **Motor** using the same marker. Set `Mul` to `1` or `-1` to change direction. Hydraulic uses `Length` to control a spring. Fastener offers separate `Weld`, `Axis`, `Ballsocket` and `Release` pulses.
+3. Try a **Motor** using the same marker. Set `Mul` to `1` or `-1` to change direction. Hydraulic accepts a new target via `Length`. Hold `Out` to extend or `In` to retract. Compare `Length` and `Target Length` on the output side. Fastener offers separate `Weld`, `Axis`, `Ballsocket` and `Release` pulses.
 
 Weight, Freezer and Vector Thruster act on their own bodies unless their `Entity` input is linked. A Teleporter moves one body. Prop Spawner accepts a marker on `Template` and copies the model and tint with `Spawn`. Pulse `Undo` to remove its latest copy. The limit is 16 live copies per spawner.
 
-Place Pod Controller or Eye Pod on a chair or link `Seat` to its marker. Exit Point can temporarily override the chair’s exit. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
+Place Pod Controller or Eye Pod on a chair or link `Seat` to its marker. Pod Controller exposes the driver’s aim, movement and buttons. Pulse `Eject` to release the driver. `Lock` prevents entry into a vacant seat. Eye Pod’s `Reset` centers the view. Exit Point’s **Local** option makes wired positions and angles relative to the chair. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
 
 ### Media and effects
 
@@ -198,7 +208,9 @@ Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for R
 
 Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs. Hold `Eject` high to prevent pairing. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Two-way Radio exchanges four numeric lines in both directions without the distance check.
 
-Plugs start loose. Attach the socket to a surface, match channels and bring the plug to the socket or release it inside the join radius. Pull it away and clear the join radius before reconnecting. Pulse Eject to push a seated plug out.
+**Relay** switches up to eight lines together across ten positions. With two poles, switch position 3 routes `A3` and `B3` to `A` and `B`. A zero on `Switch` turns it off. Disconnect the wire to return to **Normal Position**, or use key bindings to override the selection.
+
+Plugs start loose. Set the Socket’s **Break Force** above zero to use a breakable joint. Attach the socket to a surface, match channels and bring the plug to the socket or release it inside the join radius. Pull it away and clear the join radius before reconnecting. Pulse Eject to push a seated plug out.
 
 Aim the face of a Data Transferer at a Data Store. The transferer reads the store into `Port0` through `Port7`. Hold `Send` high to write `In0` through `In7` back after each read. For direct transmission, aim at a second transferer. The receiving device presents the values on its eight output ports. You can also aim at a Satellite Dish whose `Receiver` input is linked to the receiving transferer’s `Memory` output.
 

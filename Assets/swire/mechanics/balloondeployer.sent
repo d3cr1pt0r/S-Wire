@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/balloondeployer.prefab",
   "Title": "Wire Balloon Deployer",
-  "Description": "Pulse Deploy for a tethered balloon. Set Length, Force and BalloonType. Retract removes only that balloon.",
+  "Description": "Pulse Deploy for a tethered balloon. Set Length and Force during flight. Weld replaces the tether on deployment. Retract removes the balloon.",
   "Category": "Wire/Physics",
   "__references": [],
   "__version": 0

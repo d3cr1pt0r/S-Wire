@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/data/radio.prefab",
   "Title": "Wire Radio",
-  "Description": "Enable Transmit on one radio and match channels on your receivers. Feed InA through InD and read A through D.",
+  "Description": "Enable Transmit on one radio and match channels on your receivers. Match Secure on both ends. Use A through D and 5 through 32 for extra signals.",
   "Category": "Wire/Input, Output/Data Transfer",
   "__references": [],
   "__version": 0

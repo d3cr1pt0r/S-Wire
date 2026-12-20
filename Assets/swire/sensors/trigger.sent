@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/trigger.prefab",
   "Title": "Wire Trigger",
-  "Description": "Count physics objects in a world-aligned box and pulse Entered or Exited on crossings.",
+  "Description": "Read Entities and EntCount. Entered and Exited pulse on crossings. Filter 0 selects all, 1 players and 2 nonplayers.",
   "Category": "Wire/Detection",
   "__references": [],
   "__version": 0

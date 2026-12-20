@@ -132,47 +132,66 @@ public class SWDataPort : SWMemoryEndpoint
 }
 
 [Icon( "alt_route" ), Title( "Wire Relay" )]
-public sealed class SWRelay : SWDevice
+public sealed class SWRelay : SWDevice, IPlayerControllable
 {
-	public float Switch { get; set; }
-	public float A1 { get; set; }
-	public float B1 { get; set; }
-	public float A2 { get; set; }
-	public float B2 { get; set; }
-	public float A3 { get; set; }
-	public float B3 { get; set; }
-	public float A4 { get; set; }
-	public float B4 { get; set; }
-	public SWOutput A { get; set; } = new SWOutput();
-	public SWOutput B { get; set; } = new SWOutput();
 	public override string DeviceName => "Relay";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public int Poles { get; set; } = 2;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public int Throws { get; set; } = 4;
+	[Property, ClientEditable] public int NormalPosition { get; set; }
+	[Property, ClientEditable] public bool Toggle { get; set; }
+	[Property, ClientEditable] public ClientInput Key1 { get; set; }
+	[Property, ClientEditable] public ClientInput Key2 { get; set; }
+	[Property, ClientEditable] public ClientInput Key3 { get; set; }
+	[Property, ClientEditable] public ClientInput Key4 { get; set; }
+	[Property, ClientEditable] public ClientInput Key5 { get; set; }
+	[Property, ClientEditable] public ClientInput Off { get; set; }
+	public bool HasCreatorInput => Key1.UsesCreator || Key2.UsesCreator || Key3.UsesCreator || Key4.UsesCreator || Key5.UsesCreator || Off.UsesCreator;
+	public float Switch { get; set; }
+	int Lines => Math.Clamp( Poles, 1, 8 );
+	int Positions => Math.Clamp( Throws, 1, 10 );
+	protected override int Layout => Lines * 16 + Positions;
+	int _key = -1;
+	float[] _values = new float[80];
+	SWOutput[] _outputs = new SWOutput[8];
+
+	public void OnControl()
+	{
+		int key = Off.Pressed() ? 0 : Key1.Pressed() ? 1 : Key2.Pressed() ? 2 : Key3.Pressed() ? 3 :
+			Key4.Pressed() ? 4 : Key5.Pressed() ? 5 : -1;
+		if ( key >= 0 && key <= Positions ) _key = Toggle && _key == key ? -1 : key;
+		if ( Toggle || _key < 0 ) return;
+		float level = _key == 0 ? Off.GetAnalog() : _key == 1 ? Key1.GetAnalog() : _key == 2 ? Key2.GetAnalog() :
+			_key == 3 ? Key3.GetAnalog() : _key == 4 ? Key4.GetAnalog() : Key5.GetAnalog();
+		if ( level <= 0f ) _key = -1;
+	}
 	protected override void Step( float dt )
 	{
-		switch ( (int)MathF.Abs( Switch ) )
-		{
-			case 1: Send( A, A1 ); Send( B, B1 ); break;
-			case 2: Send( A, A2 ); Send( B, B2 ); break;
-			case 3: Send( A, A3 ); Send( B, B3 ); break;
-			case 4: Send( A, A4 ); Send( B, B4 ); break;
-			default: ReleaseOutputs(); break;
-		}
+		int pos = _key >= 0 ? _key : Wired( "Switch" ) ? (int)MathF.Abs( Switch ) : NormalPosition;
+		bool on = pos > 0 && pos <= Positions;
+		for ( int i = 0; i < _outputs.Length; i++ )
+			Send( _outputs[i], on && i < Lines ? _values[(pos-1)*8+i] : 0f );
 	}
-	protected override void ReleaseOutputs() { Send( A, 0f ); Send( B, 0f ); }
-
+	protected override void ReleaseOutputs()
+	{
+		_key = -1;
+		foreach ( var output in _outputs ) Send( output, 0f );
+	}
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Switch" ) ) Switch = p.Value;
-		if ( p.Number( "A1" ) ) A1 = p.Value;
-		if ( p.Number( "B1" ) ) B1 = p.Value;
-		if ( p.Number( "A2" ) ) A2 = p.Value;
-		if ( p.Number( "B2" ) ) B2 = p.Value;
-		if ( p.Number( "A3" ) ) A3 = p.Value;
-		if ( p.Number( "B3" ) ) B3 = p.Value;
-		if ( p.Number( "A4" ) ) A4 = p.Value;
-		if ( p.Number( "B4" ) ) B4 = p.Value;
-		p.Output( "A", A );
-		p.Output( "B", B );
+		if ( p.Number( "Switch" ) ) { Switch = p.Value; return; }
+		if ( !p.Registering ) { _values[p.Index] = p.Value; return; }
+		// Fixed stride preserves A1, B1 etc. when either dimension is edited.
+		for ( int j = 0; j < Positions; j++ )
+			for ( int i = 0; i < Lines; i++ )
+				p.Indexed( "ABCDEFGH".Substring( i, 1 ) + (j+1), j*8+i );
+		for ( int i = 0; i < Lines; i++ )
+		{
+			if ( _outputs[i] == null ) _outputs[i] = new SWOutput();
+			p.Output( "ABCDEFGH".Substring( i, 1 ), _outputs[i] );
+		}
 	}
 }
 

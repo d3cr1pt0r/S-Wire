@@ -90,11 +90,12 @@ public sealed class SWPlaceKeypad : SWPlacement
 {
 	public override string AssetPath => "swire/controls/keypad.prefab";
 	public override string ToolId => "SWPlaceKeypad";
-	public override string Description => "Press digits on the face. The star clears the entry and the hash confirms. Valid and Invalid pulse separately.";
+	public override string Description => "Press digits on the face. The star clears the entry and the hash confirms. Mask digits with Secure Mode. Valid or Invalid stays high for two seconds.";
 	public override float Depth => 20f;
 	public override float Span => 14f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public string Combination { get; set; } = "1234";
+	[Property] public bool SecureMode { get; set; }
 	public override string Settings() => WriteConfiguration<SWKeypad>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWKeypad>();
 }
@@ -105,11 +106,14 @@ public sealed class SWPlaceNumpad : SWPlacement
 {
 	public override string AssetPath => "swire/controls/numpad.prefab";
 	public override string ToolId => "SWPlaceNumpad";
-	public override string Description => "Use digits on the pad or drive Key0 through Key9. Each key has a corresponding output. Channel matches Numpad Output.";
+	public override string Description => "Press digits, decimal, E for Enter or arithmetic keys. Toggle latches each key independently. Match the Numpad Output channel.";
 	public override float Depth => 20f;
 	public override float Span => 14f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
+	[Property] public bool Toggle { get; set; }
+	[Property] public float OnValue { get; set; } = 1f;
+	[Property] public float OffValue { get; set; }
 	public override string Settings() => WriteConfiguration<SWNumpad>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWNumpad>();
 }
@@ -120,7 +124,7 @@ public sealed class SWPlaceOutput : SWPlacement
 {
 	public override string AssetPath => "swire/controls/output.prefab";
 	public override string ToolId => "SWPlaceOutput";
-	public override string Description => "Send A to one key on the creator’s matching Wire Numpads. No operating system input is sent.";
+	public override string Description => "Hold A to press a key on matching owned pads. Keys 0–9 are digits, 10–15 are decimal, Enter, +, -, * and /.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 306;
@@ -214,9 +218,9 @@ public sealed class SWPlaceDualInput : SWPlacement
 	[Property] public ClientInput Negative { get; set; }
 	[Property] public float Scale { get; set; } = 1f;
 	[Property] public bool ToggleMode { get; set; }
+	[Property] public float OffValue { get; set; }
 	[Property] public float PositiveValue { get; set; } = 1f;
 	[Property] public float NegativeValue { get; set; } = -1f;
-	[Property] public float OffValue { get; set; }
 	public override string Settings() => WriteConfiguration<SWDualInput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDualInput>();
 }
@@ -227,11 +231,12 @@ public sealed class SWPlaceValues : SWPlacement
 {
 	public override string AssetPath => "swire/controls/values.prefab";
 	public override string ToolId => "SWPlaceValues";
-	public override string Description => "Set eight values and a message. Wire outputs A through H to numeric inputs and String to a Text Screen.";
+	public override string Description => "Set eight values. Output Names adds comma-separated labels in A through H order without changing existing wires.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 70;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public string OutputNames { get; set; } = "";
 	[Property] public float ValueA { get; set; } = 1f;
 	[Property] public float ValueB { get; set; } = 2f;
 	[Property] public float ValueC { get; set; } = 3f;

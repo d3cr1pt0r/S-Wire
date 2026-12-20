@@ -11,6 +11,11 @@ public class SWColor
 public sealed class SWBalloon : SWNumber
 {
 	public override string DeviceName => "Balloon Deployer";
+	[Property, ClientEditable] public bool Weld { get; set; }
+	[Property, ClientEditable] public bool Popable { get; set; } = true;
+	float _lift;
+	BalloonEntity _entity;
+	SpringJoint _tether;
 	public float Length { get; set; } = 72f;
 	public float Force { get; set; } = 1f;
 	public float BalloonType { get; set; }
@@ -40,22 +45,55 @@ public sealed class SWBalloon : SWNumber
 			Balloon = Sandbox.GameObject.Clone( "entities/balloon/" + type + ".prefab" );
 			if ( !Balloon.IsValid() ) { _request = false; return 0f; }
 			Balloon.WorldPosition = WorldPosition + WorldRotation.Up * length;
-			var entity = Balloon.GetComponent<BalloonEntity>();
-			entity.LiftReferenceMass *= SWMath.Limit( Force, 0.01f, 10f );
-			var tether = Balloon.AddComponent<SpringJoint>();
-			tether.Body = GameObject;
-			tether.MinLength = 0f;
-			tether.MaxLength = length;
-			tether.Frequency = 0f;
-			var line = Balloon.AddComponent<LineRenderer>();
-			line.Points = new List<GameObject>();
-			line.Points.Add( Balloon );
-			line.Points.Add( GameObject );
-			line.Width = 0.3f;
-			line.Color = Color.White;
+			_entity = Balloon.GetComponent<BalloonEntity>();
+			_lift = _entity.LiftReferenceMass;
+			if ( Weld )
+			{
+				var joint = Balloon.AddComponent<FixedJoint>();
+				joint.Body = GameObject;
+				joint.EnableCollision = false;
+			}
+			else
+			{
+				_tether = Balloon.AddComponent<SpringJoint>();
+				_tether.Body = GameObject;
+				_tether.MinLength = 0f;
+				_tether.MaxLength = length;
+				_tether.Frequency = 0f;
+				var line = Balloon.AddComponent<LineRenderer>();
+				line.Points = new List<GameObject>();
+				line.Points.Add( Balloon );
+				line.Points.Add( GameObject );
+				line.Width = 0.3f;
+				line.Color = Color.White;
+			}
 			SpawnOwned( Balloon );
 		}
 		_request = false;
+		if ( Balloon.IsValid() )
+		{
+			if ( !_entity.IsValid() )
+			{
+				_entity = Balloon.GetComponent<BalloonEntity>( true );
+				_tether = Balloon.GetComponent<SpringJoint>();
+				if ( _entity.IsValid() ) _lift = _entity.LiftReferenceMass;
+			}
+			if ( _tether.IsValid() ) _tether.MaxLength = SWMath.Limit( Length, 20f, 1024f );
+			if ( _entity.IsValid() )
+			{
+				_entity.LiftReferenceMass = _lift * SWMath.Limit( Force, 0.01f, 10f );
+				if ( _entity.Enabled != Popable ) _entity.Enabled = Popable;
+				// The native component owns both popping and lift. Maintain the
+				// same mass scaling when its damage handler is disabled.
+				if ( !Popable )
+				{
+					var body = Balloon.GetComponent<Rigidbody>();
+					var physics = Balloon.GetComponent<PhysicalProperties>();
+					if ( body.IsValid() && !body.IsProxy && body.Mass > 0f && physics.IsValid() )
+						body.GravityScale = physics.GravityScale * _entity.LiftReferenceMass / body.Mass;
+				}
+			}
+		}
 		float deployed = Balloon.IsValid() ? 1f : 0f;
 		Send( Deployed, deployed );
 		return deployed;
@@ -72,6 +110,8 @@ public sealed class SWBalloon : SWNumber
 		base.DefinePorts( p );
 		if ( p.Number( "Length" ) ) Length = p.Value;
 		if ( p.Number( "Force" ) ) Force = p.Value;
+		if ( p.Number( "Weld?" ) ) Weld = p.Value > 0f;
+		if ( p.Number( "Popable?" ) ) Popable = p.Value > 0f;
 		if ( p.Number( "BalloonType" ) ) BalloonType = p.Value;
 		if ( p.Pulse( "Deploy" ) ) Deploy();
 		if ( p.Pulse( "Retract" ) ) Retract();

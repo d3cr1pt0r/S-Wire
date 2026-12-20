@@ -22,6 +22,13 @@ public class SWInteractive : SWTextSource, Component.IPressable
 		CursorY = SWMath.Limit( CursorY, 0f, 1f );
 	}
 	Player _user;
+	protected GameObject Operator => Held && _user.IsValid() ? _user.GameObject : null;
+	protected override void ReleaseOutputs()
+	{
+		Held = false;
+		_user = null;
+		base.ReleaseOutputs();
+	}
 	float _look;
 	float _timeout;
 	float _next;
@@ -95,6 +102,7 @@ public class SWInteractive : SWTextSource, Component.IPressable
 
 public class SWButtonBase : SWInteractive
 {
+	public override GameObject EntityAt( int slot ) => Operator;
 	public override string DeviceName => "Button";
 	[Property, ClientEditable] public bool Toggle { get; set; }
 	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
@@ -133,7 +141,8 @@ public class SWButtonBase : SWInteractive
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Set" ) ) SetState( p.Value );
+		p.Reference( "User", SWLink.Entity, 1 );
+		if ( p.Number( "Set" ) && p.Changed ) SetState( p.Value );
 		if ( p.Pulse( "Toggle" ) ) Flip();
 	}
 }
@@ -171,6 +180,7 @@ public sealed class SWDynamicButton : SWButtonBase
 [Icon( "memory" ), Title( "Wire Lever" )]
 public sealed class SWLever : SWInteractive
 {
+	public override GameObject EntityAt( int slot ) => Operator;
 	public override string DeviceName => "Lever";
 	[Property, ClientEditable] public float Minimum { get; set; }
 	[Property, ClientEditable] public float Maximum { get; set; } = 1f;
@@ -251,6 +261,7 @@ public sealed class SWLever : SWInteractive
 		base.DefinePorts( p );
 		if ( p.Number( "Min" ) ) From( p.Value );
 		if ( p.Number( "Max" ) ) To( p.Value );
+		p.Reference( "User", SWLink.Entity, 1 );
 		if ( p.Number( "SetValue" ) ) SetValue( p.Value );
 		p.Output( "Value", Position );
 		p.Output( "Angle", Angle );
@@ -360,31 +371,46 @@ public sealed class SWKeypad : SWKeySurface
 {
 	public override string DeviceName => "Keypad";
 	[Property, ClientEditable] public string Combination { get; set; } = "1234";
+	[Property, ClientEditable] public bool SecureMode { get; set; }
 	public SWOutput Valid { get; set; } = new SWOutput();
 	public SWOutput Invalid { get; set; } = new SWOutput();
 
 	string _digits = "";
 	int _result;
-	public void Clear() { _digits = ""; Readout = ""; }
+	float _remaining;
+	public void Clear()
+	{
+		_digits = "";
+		Readout = "";
+		_result = 0;
+		_remaining = 0f;
+	}
 	public override void Touch( float x, float y, bool down )
 	{
-		if ( !down || Held ) return;
+		if ( !down || Held || _result != 0 ) return;
 		string key = PressKey( x, y );
 		if ( key == "" ) return;
-		if ( key == "#" ) { _result = _digits == Combination ? 1 : -1; Clear(); Readout = _result > 0 ? "ACCEPTED" : "DENIED"; }
+		if ( key == "#" )
+		{
+			_result = _digits == Combination ? 1 : -1;
+			_digits = "";
+			_remaining = 2f;
+			Readout = _result > 0 ? "ACCEPTED" : "DENIED";
+		}
 		else if ( key == "*" ) Clear();
-		else if ( _digits.Length < 16 ) { _digits += key; Readout = _digits; }
+		else if ( _digits.Length < 16 ) { _digits += key; Readout = SecureMode ? new string( '*', _digits.Length ) : _digits; }
 	}
 	public override float Evaluate( float dt )
 	{
-		int n = _result; _result = 0;
-		if ( n > 0 ) Valid.Emit( this );
-		if ( n < 0 ) Invalid.Emit( this );
-		return n;
+		if ( _result != 0 && (_remaining -= dt) <= 0f ) Clear();
+		Send( Valid, _result > 0 ? 1f : 0f );
+		Send( Invalid, _result < 0 ? 1f : 0f );
+		return _result;
 	}
 
 	protected override void ReleaseOutputs()
 	{
+		Clear();
 		base.ReleaseOutputs();
 		Send( Valid, 0f );
 		Send( Invalid, 0f );
@@ -405,30 +431,51 @@ public sealed class SWNumpad : SWKeySurface
 	public override string DeviceName => "Numpad";
 	[Property, ClientEditable] public int Channel { get; set; }
 
-	float[] _inputs = new float[10];
-	float[] _signal = new float[10];
-	SWOutput[] _outputs = new SWOutput[10];
+	[Property, ClientEditable] public bool Toggle { get; set; }
+	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
+	[Property, ClientEditable] public float OffValue { get; set; }
+
+	const string Symbols = "0123456789.E+-*/";
+	string[] _names = new string[] { "Key0", "Key1", "Key2", "Key3", "Key4", "Key5", "Key6", "Key7", "Key8", "Key9", "Decimal", "Enter", "Plus", "Minus", "Multiply", "Divide" };
+	List<SWKeyOutput> _sources = new List<SWKeyOutput>();
+	SWOutput[] _outputs = new SWOutput[16];
 	int _key = -1;
-	public void Push( int key ) { if ( key >= 0 && key < 10 ) _signal[key] = 0.08f; }
+	int _inputs;
+	int _previous;
+	int _latched;
+	public void PressFrom( SWKeyOutput source )
+	{
+		if ( !_sources.Contains( source ) ) _sources.Add( source );
+	}
 	public override void Touch( float x, float y, bool down )
 	{
-		int key;
-		_key = down && int.TryParse( PressKey( x, y ), out key ) ? key : -1;
+		string symbol = down ? PressKey( x, y ) : "";
+		_key = symbol == "" ? -1 : Symbols.IndexOf( symbol );
 	}
 	public override float Evaluate( float dt )
 	{
+		int down = _inputs | (_key >= 0 ? 1 << _key : 0);
+		for ( int i = _sources.Count-1; i >= 0; i-- )
+		{
+			var source = _sources[i];
+			if ( !source.IsValid() || !source.Active || source.A <= 0f || source.Channel != Channel || !SharesOwner( source.GameObject ) )
+				_sources.RemoveAt( i );
+			else if ( source.Key >= 0 && source.Key < 16 ) down |= 1 << source.Key;
+		}
+		_latched = Toggle ? _latched ^ (down & ~_previous) : down;
+		_previous = down;
 		int active = 0;
 		string digits = "";
-		for ( int i = 0; i < 10; i++ )
+		for ( int i = 0; i < 16; i++ )
 		{
-			_signal[i] -= dt;
-			float value = i == _key || _signal[i] > 0f ? 1f : _inputs[i];
-			if ( value != 0f )
+			bool pressed = (_latched & (1 << i)) != 0;
+			if ( pressed )
 			{
-				active |= 1 << (i == 0 ? 10 : i - 1);
-				digits += i.ToString();
+				int cell = Labels.IndexOf( Symbols[i] );
+				if ( cell >= 0 ) active |= 1 << cell;
+				digits += Symbols[i];
 			}
-			Send( _outputs[i], value );
+			Send( _outputs[i], pressed ? OnValue : OffValue );
 		}
 		Lit = active;
 		Readout = digits;
@@ -437,18 +484,26 @@ public sealed class SWNumpad : SWKeySurface
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
-		for ( int i = 0; i < 10; i++ ) Send( _outputs[i], 0f );
+		_key = -1;
+		_sources.Clear();
+		_previous = _latched = Lit = Flash = 0;
+		Readout = "";
+		foreach ( var output in _outputs ) Send( output, 0f );
 	}
-
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		for ( int i = 0; i < 10; i++ )
+		if ( !p.Registering )
 		{
-			var name = "Key" + i;
-			if ( p.Number( name ) ) _inputs[i] = p.Value;
+			int bit = 1 << p.Index;
+			_inputs = p.Value > 0f ? _inputs | bit : _inputs & ~bit;
+			return;
+		}
+		for ( int i = 0; i < 16; i++ )
+		{
+			p.Indexed( _names[i], i );
 			if ( _outputs[i] == null ) _outputs[i] = new SWOutput();
-			p.Output( name, _outputs[i] );
+			p.Output( _names[i], _outputs[i] );
 		}
 	}
 }
@@ -468,9 +523,9 @@ public sealed class SWKeyOutput : SWNumber
 		_poll -= dt;
 		if ( _poll <= 0f )
 		{
-			_poll = 0.04f;
+			_poll = 0.25f;
 			foreach ( var pad in Scene.GetAllComponents<SWNumpad>() )
-				if ( pad.Channel == Channel && SharesOwner( pad.GameObject ) ) pad.Push( Key );
+				if ( pad.Channel == Channel && SharesOwner( pad.GameObject ) ) pad.PressFrom( this );
 		}
 		return 1f;
 	}

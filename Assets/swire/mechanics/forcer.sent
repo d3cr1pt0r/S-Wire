@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/forcer.prefab",
   "Title": "Wire Forcer",
-  "Description": "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for a speed along the beam.",
+  "Description": "Aim at a movable prop. Wire Force for a push, OffsetForce for a push at the hit point, or Velocity for speed along the beam. Enable Reaction for recoil.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

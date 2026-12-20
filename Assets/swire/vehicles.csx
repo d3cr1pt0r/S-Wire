@@ -1,3 +1,21 @@
+// Only prevent entry into vacant seats. Never trap an occupant or enable a seat
+// which another device had already disabled.
+public sealed class SWSeatLock
+{
+	BaseChair _locked;
+	public void Update( BaseChair chair, bool requested )
+	{
+		if ( _locked.IsValid() && (!requested || chair != _locked) )
+		{
+			_locked.Enabled = true;
+			_locked = null;
+		}
+		if ( !requested || !chair.IsValid() || !chair.Enabled || chair.IsOccupied ) return;
+		_locked = chair;
+		chair.Enabled = false;
+	}
+}
+
 public class SWSeatControl : SWNumber
 {
 	public SWDevice Seat { get; set; }
@@ -7,8 +25,8 @@ public class SWSeatControl : SWNumber
 		{
 			var obj = Seat.IsValid() ? Resolve( Seat ) : Support;
 			if ( !CanChange( obj ) ) return null;
-			var chair = obj.GetComponentInParent<BaseChair>();
-			return chair.IsValid() ? chair : obj.GetComponentInChildren<BaseChair>();
+			var chair = obj.GetComponentInParent<BaseChair>( true );
+			return chair.IsValid() ? chair : obj.GetComponentInChildren<BaseChair>( true );
 		}
 	}
 	public PlayerController Driver
@@ -39,15 +57,56 @@ public sealed class SWPod : SWSeatControl
 	public SWOutput Yaw { get; set; } = new SWOutput();
 	public SWOutput Speed { get; set; } = new SWOutput();
 
+	SWSeatLock _lock = new SWSeatLock();
+	public float Lock { get; set; }
+	bool _eject;
+	string[] _actions = new string[] { "jump", "run", "duck", "attack1", "attack2", "reload", "use", "flashlight" };
+	string[] _keys = new string[] { "Space", "Shift", "Ctrl", "Mouse1", "Mouse2", "R", "E", "F" };
+	SWOutput[] _buttons = new SWOutput[8];
+	public SWOutput Distance { get; set; } = new SWOutput();
+	Vector3 _aim;
+	Vector3 _direction;
+	GameObject _hit;
 	public override GameObject Marked => Driver.IsValid() ? Driver.GameObject : null;
+	public override GameObject EntityAt( int slot ) => _hit;
+	public override Vector3 PositionAt( int slot ) => slot == 1 ? _aim : _direction;
 	public override float Evaluate( float dt )
 	{
+		var chair = Chair;
 		var driver = Driver;
+		if ( _eject && driver.IsValid() )
+		{
+			chair.Eject( driver );
+			driver = null;
+		}
+		_eject = false;
+		_lock.Update( chair, Lock > 0f );
 		bool active = driver.IsValid();
-		var move = active ? WorldRotation.Inverse * driver.WishVelocity : Vector3.Zero;
+		var owner = active ? driver.Network.Owner : null;
+		var move = active ? chair.WorldRotation.Inverse * driver.WishVelocity : Vector3.Zero;
 		Send( ActiveOutput, active ? 1f : 0f );
-		Send( W, move.x > 0f ? 1f : 0f ); Send( S, move.x < 0f ? 1f : 0f );
-		Send( A, move.y > 0f ? 1f : 0f ); Send( D, move.y < 0f ? 1f : 0f );
+		Send( W, (owner == null ? move.x > 0f : owner.Down( "forward" )) ? 1f : 0f );
+		Send( S, (owner == null ? move.x < 0f : owner.Down( "backward" )) ? 1f : 0f );
+		Send( A, (owner == null ? move.y > 0f : owner.Down( "left" )) ? 1f : 0f );
+		Send( D, (owner == null ? move.y < 0f : owner.Down( "right" )) ? 1f : 0f );
+		for ( int i = 0; i < _buttons.Length; i++ )
+			Send( _buttons[i], owner != null && owner.Down( _actions[i] ) ? 1f : 0f );
+		if ( active )
+		{
+			var eye = driver.EyeTransform;
+			_direction = eye.Forward;
+			var trace = Scene.Trace.FromTo( eye.Position, eye.Position + _direction * 32768f )
+				.IgnoreGameObjectHierarchy( driver.GameObject ).IgnoreGameObjectHierarchy( chair.GameObject ).Run();
+			_hit = trace.Hit ? trace.GameObject : null;
+			_aim = trace.EndPosition;
+			Send( Distance, trace.Distance );
+		}
+		else
+		{
+			_hit = null;
+			_aim = _direction = Vector3.Zero;
+			Send( Distance, 0f );
+		}
 		Send( Pitch, active ? driver.EyeAngles.pitch : 0f );
 		Send( Yaw, active ? driver.EyeAngles.yaw : 0f );
 		var body = ControlledBody( Seat );
@@ -58,6 +117,12 @@ public sealed class SWPod : SWSeatControl
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		_lock.Update( null, false );
+		_eject = false;
+		_hit = null;
+		_aim = _direction = Vector3.Zero;
+		foreach ( var button in _buttons ) Send( button, 0f );
+		Send( Distance, 0f );
 		Send( ActiveOutput, 0f );
 		Send( W, 0f );
 		Send( S, 0f );
@@ -71,6 +136,18 @@ public sealed class SWPod : SWSeatControl
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Pulse( "Eject" ) ) _eject = true;
+		if ( p.Number( "Lock" ) ) Lock = p.Value;
+		if ( !p.Registering ) return;
+		for ( int i = 0; i < _buttons.Length; i++ )
+		{
+			if ( _buttons[i] == null ) _buttons[i] = new SWOutput();
+			p.Output( _keys[i], _buttons[i] );
+		}
+		p.Reference( "AimPos", SWLink.Vector, 1 );
+		p.Reference( "AimVector", SWLink.Vector, 2 );
+		p.Reference( "Entity", SWLink.Entity, 1 );
+		p.Output( "Distance", Distance );
 		p.Output( "Active", ActiveOutput );
 		p.Output( "W", W );
 		p.Output( "S", S );
@@ -93,17 +170,37 @@ public sealed class SWEyePod : SWSeatControl
 	public SWOutput X { get; set; } = new SWOutput();
 	public SWOutput Y { get; set; } = new SWOutput();
 
+	[Property, ClientEditable] public float LimitX { get; set; }
+	[Property, ClientEditable] public float LimitY { get; set; }
+	Angles _origin;
 	Angles _last;
+	float Axis( float delta, float limit )
+	{
+		float value = SWMath.Wrap( delta, 360f ) * Scale;
+		return limit > 0f ? SWMath.Limit( value, -limit, limit ) : value;
+	}
+	public override Vector3 PositionAt( int slot ) => new Vector3( X.Value, Y.Value, 0f );
+	public void Reset()
+	{
+		var driver = Driver;
+		_origin = _last = driver.IsValid() ? driver.EyeAngles : new Angles( 0f, 0f, 0f );
+		_previous = driver;
+	}
 	PlayerController _previous;
 	public override float Evaluate( float dt )
 	{
 		var driver = Driver;
 		bool valid = driver.IsValid() && Enable > 0f;
 		Angles angle = valid ? driver.EyeAngles : new Angles( 0f, 0f, 0f );
-		if ( driver != _previous ) _last = angle;
-		Send( X, !valid ? 0f : Scale * (Absolute ? angle.yaw : SWMath.Wrap( angle.yaw - _last.yaw, 360f )) );
-		Send( Y, !valid ? 0f : Scale * (Absolute ? angle.pitch : SWMath.Wrap( angle.pitch - _last.pitch, 360f )) );
-		_previous = driver;
+		if ( !valid || driver != _previous )
+		{
+			_last = angle;
+			_origin = new Angles( 0f, 0f, 0f );
+		}
+		var reference = Absolute ? _origin : _last;
+		Send( X, valid ? Axis( angle.yaw - reference.yaw, LimitX ) : 0f );
+		Send( Y, valid ? Axis( angle.pitch - reference.pitch, LimitY ) : 0f );
+		_previous = valid ? driver : null;
 		_last = angle;
 		return valid ? 1f : 0f;
 	}
@@ -111,6 +208,7 @@ public sealed class SWEyePod : SWSeatControl
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		_previous = null;
 		Send( X, 0f );
 		Send( Y, 0f );
 	}
@@ -119,6 +217,8 @@ public sealed class SWEyePod : SWSeatControl
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Enable" ) ) Enable = p.Value;
+		if ( p.Pulse( "Reset" ) ) Reset();
+		p.Reference( "XY", SWLink.Vector, 1 );
 		p.Output( "X", X );
 		p.Output( "Y", Y );
 	}
@@ -129,6 +229,8 @@ public sealed class SWExit : SWSeatControl
 {
 	public override string DeviceName => "Exit Point";
 	public float Enable { get; set; } = 1f;
+	[Property, ClientEditable] public bool Local { get; set; }
+	public SWVectorSource Facing { get; set; }
 	public SWVectorSource Position { get; set; }
 
 	BaseChair _chair;
@@ -155,8 +257,12 @@ public sealed class SWExit : SWSeatControl
 			_exit.NetworkMode = NetworkMode.Never;
 			_chair.ExitPoints = new GameObject[] { _exit };
 		}
-		_exit.WorldPosition = Position.IsValid() ? SWVectorSource.Read( Position ) : WorldPosition + WorldRotation.Up * 4f;
-		_exit.WorldRotation = WorldRotation;
+		var point = SWVectorSource.Read( Position );
+		_exit.WorldPosition = !Position.IsValid() ? WorldPosition + WorldRotation.Up * 4f :
+			Local ? chair.WorldTransform.PointToWorld( point ) : point;
+		var angle = SWVectorSource.Read( Facing );
+		var rotation = Rotation.From( angle.x, angle.y, angle.z );
+		_exit.WorldRotation = !Facing.IsValid() ? WorldRotation : Local ? chair.WorldRotation * rotation : rotation;
 		return 1f;
 	}
 	protected override void ReleaseOutputs() { Restore(); base.ReleaseOutputs(); }
@@ -165,6 +271,7 @@ public sealed class SWExit : SWSeatControl
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Enable" ) ) Enable = p.Value;
+		if ( p.Link( "Angle", SWLink.Vector ) ) Facing = p.Source as SWVectorSource;
 		if ( p.Link( "Position", SWLink.Vector ) ) Position = p.Source as SWVectorSource;
 	}
 }
@@ -173,6 +280,8 @@ public sealed class SWExit : SWSeatControl
 public sealed class SWVehicle : SWNumber
 {
 	public override string DeviceName => "Vehicle Controller";
+	SWSeatLock _lock = new SWSeatLock();
+	public float Lock { get; set; }
 	public float Engine { get; set; }
 	public float Throttle { get; set; }
 	public float Steering { get; set; }
@@ -214,6 +323,7 @@ public sealed class SWVehicle : SWNumber
 	{
 		var obj = Marked;
 		var car = CanChange( obj ) ? obj.GetComponentInParent<FourWheelVehicle>() : null;
+		_lock.Update( car.IsValid() && CanChange( car.GameObject ) ? car.Seat : null, Lock > 0f );
 		if ( !car.IsValid() ) { Send( Speed, 0f ); Send( Gear, 0f ); return 0f; }
 		if ( Engine > 0f && CanChange( car.GameObject ) ) Drive( car );
 		Send( Speed, car.Speed );
@@ -224,6 +334,7 @@ public sealed class SWVehicle : SWNumber
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		_lock.Update( null, false );
 		Send( Speed, 0f );
 		Send( Gear, 0f );
 	}
@@ -231,6 +342,7 @@ public sealed class SWVehicle : SWNumber
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		if ( p.Number( "Lock" ) ) Lock = p.Value;
 		if ( p.Number( "Engine" ) ) Engine = p.Value;
 		if ( p.Number( "Throttle" ) ) Throttle = p.Value;
 		if ( p.Number( "Steering" ) ) Steering = p.Value;

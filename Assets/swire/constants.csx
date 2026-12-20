@@ -4,7 +4,14 @@ public sealed class SWDualInput : SWInput
 	public override string DeviceName => "Dual Input";
 	[Property, ClientEditable] public float PositiveValue { get; set; } = 1f;
 	[Property, ClientEditable] public float NegativeValue { get; set; } = -1f;
-	[Property, ClientEditable] public float OffValue { get; set; }
+	public override void OnControl()
+	{
+		if ( ToggleMode ) { base.OnControl(); return; }
+		if ( Positive.Pressed() ) HeldInput = 1f;
+		else if ( Negative.Pressed() ) HeldInput = -1f;
+		else if ( Positive.Released() || Negative.Released() ) HeldInput = 0f;
+		else if ( HeldInput != 0f ) HeldInput = HeldInput > 0f ? Positive.GetAnalog() : -Negative.GetAnalog();
+	}
 
 	public float Level( float input )
 	{
@@ -12,13 +19,30 @@ public sealed class SWDualInput : SWInput
 		return OffValue + (end - OffValue) * MathF.Abs( input );
 	}
 
-	public override float Evaluate( float dt ) => Level( base.Evaluate( dt ) );
+	public override float Evaluate( float dt ) => Level( HeldInput * Scale );
 }
 
 [Icon( "pin" ), Title( "Wire Value Bank" )]
 public sealed class SWConstants : SWTextSource
 {
 	public override string DeviceName => "Value Bank";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public string OutputNames { get; set; } = "";
+	string _names;
+	string[] _labels;
+	// Display labels never change the saved A-H socket identifiers.
+	public string Label( string pin )
+	{
+		if ( string.IsNullOrEmpty( OutputNames ) || pin.Length != 1 ) return pin;
+		if ( OutputNames != _names )
+		{
+			_names = OutputNames;
+			_labels = SWText.Clip( _names, 256 ).Split( ',' );
+		}
+		int index = "ABCDEFGH".IndexOf( pin );
+		if ( index < 0 || index >= _labels.Length || string.IsNullOrWhiteSpace( _labels[index] ) ) return pin;
+		return pin + " " + SWText.Clip( _labels[index].Trim(), 20 );
+	}
 	[Property, ClientEditable] public float ValueA { get; set; } = 1f;
 	[Property, ClientEditable] public float ValueB { get; set; } = 2f;
 	[Property, ClientEditable] public float ValueC { get; set; } = 3f;

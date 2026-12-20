@@ -62,7 +62,11 @@ void CheckWorld( SWChecks t )
 			var pointer = new GameObject().AddComponent<SWLaserReceiver>();
 			pointer.Point( Vector3.Up * 22f );
 			t.Near( pointer.Calculate( 0.02f ).z, 22f, "pointer sample" );
+			pointer.Point( Vector3.Up, Vector3.Right, pointer.GameObject, 74f );
+			pointer.Calculate( 0.02f );
+			t.Check( pointer.Marked == pointer.GameObject && pointer.PositionAt( 1 ) == Vector3.Right && pointer.Distance.Value == 74f, "pointer hit detail" );
 			pointer.Calculate( 0.4f );
+			t.Check( pointer.Marked == null && pointer.Distance.Value == 0f, "pointer hit clears" );
 			t.Near( pointer.ActiveSignal.Value, 0f, "pointer timeout" );
 			var grid = new GameObject().AddComponent<SWHoloGrid>();
 			grid.WorldPosition = Vector3.Up * 80f;
@@ -100,6 +104,15 @@ void CheckWorld( SWChecks t )
 			t.Near( spawner.Evaluate( 0.02f ), 1f, "spawn cooldown" );
 			spawner.Undo();
 			t.Near( spawner.Evaluate( 0.02f ), 0f, "spawn undo" );
+			balloon.Length = 140f;
+			balloon.Evaluate( 0.02f );
+			t.Near( balloon.Balloon.GetComponent<SpringJoint>().MaxLength, 140f, "adjust tether in flight" );
+			balloon.Retract();
+			balloon.Weld = true;
+			balloon.Popable = false;
+			balloon.Deploy();
+			balloon.Evaluate( 0.8f );
+			t.Check( balloon.Balloon.GetComponent<FixedJoint>().Body == balloon.GameObject && !balloon.Balloon.GetComponent<BalloonEntity>( true ).Enabled, "welded balloon with popping disabled" );
 			balloon.Retract();
 			t.Check( !balloon.Balloon.IsValid(), "retract balloon" );
 			trail.Enabled = false;

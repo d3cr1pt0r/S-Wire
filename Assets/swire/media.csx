@@ -12,17 +12,20 @@ public sealed class SWPointer : ToolMode
 		IsValidState = hit.IsValid() && !hit.IsPlayer;
 		if ( !IsValidState || !Input.Down( "attack1" ) || Time.Now < _next ) return;
 		_next = Time.Now + 0.06f;
-		PointRequest( Channel, hit.WorldPosition() );
+		PointRequest( Channel );
 		ShootEffects( hit );
 	}
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PointRequest( int channel, Vector3 point )
+	public void PointRequest( int channel )
 	{
-		if ( !Active || !Player.IsValid() || !((Player.EyeTransform.Position - point).Length <= 4096f) ) return;
+		if ( !Active || !Player.IsValid() ) return;
+		var eye = Player.EyeTransform;
+		var hit = Scene.Trace.FromTo( eye.Position, eye.Position + eye.Forward * 4096f ).IgnoreGameObjectHierarchy( Player.GameObject ).Run();
+		if ( !hit.Hit || (hit.GameObject.IsValid() && hit.GameObject.GetComponentInParent<Player>().IsValid()) ) return;
 		foreach ( var receiver in Scene.GetAllComponents<SWLaserReceiver>() )
 		{
 			var own = receiver.GetComponentInParent<Ownable>();
-			if ( channel == receiver.Channel && own != null && own.Owner == Rpc.Caller ) receiver.Point( point );
+			if ( channel == receiver.Channel && own != null && own.Owner == Rpc.Caller ) receiver.Point( hit.EndPosition, hit.Normal, hit.GameObject, hit.Distance );
 		}
 	}
 }
@@ -434,26 +437,48 @@ public sealed class SWLaserReceiver : SWVectorSource
 	[Property, ClientEditable] public int Channel { get; set; }
 	public SWOutput ActiveSignal { get; set; } = new SWOutput();
 
+	public SWOutput Distance { get; set; } = new SWOutput();
 	Vector3 _point;
+	Vector3 _normal;
+	GameObject _hit;
+	float _distance;
 	float _life;
-	public void Point( Vector3 position ) { _point = position; _life = 0.25f; }
+	public override GameObject Marked => _life > 0f ? _hit : null;
+	public override Vector3 PositionAt( int slot ) => _life > 0f ? _normal : Vector3.Zero;
+	public void Point( Vector3 position ) { Point( position, Vector3.Zero, null, (position - WorldPosition).Length ); }
+	public void Point( Vector3 position, Vector3 normal, GameObject hit, float distance )
+	{
+		_point = position;
+		_normal = normal;
+		_hit = hit;
+		_distance = distance;
+		_life = 0.25f;
+	}
 	public override Vector3 Calculate( float dt )
 	{
 		_life -= dt;
 		Send( ActiveSignal, _life > 0f ? 1f : 0f );
+		Send( Distance, _life > 0f ? _distance : 0f );
+		if ( _life <= 0f ) _hit = null;
 		return _point;
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		_life = 0f;
+		_hit = null;
 		Send( ActiveSignal, 0f );
+		Send( Distance, 0f );
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
 		p.Output( "Active", ActiveSignal );
+		p.Output( "Distance", Distance );
 		p.Reference( "Pos" );
+		p.Reference( "Normal", SWLink.Vector, 1 );
+		p.Reference( "Entity", SWLink.Entity );
 	}
 }

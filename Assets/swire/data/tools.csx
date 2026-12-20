@@ -22,13 +22,15 @@ public sealed class SWPlaceRadio : SWPlacement
 {
 	public override string AssetPath => "swire/data/radio.prefab";
 	public override string ToolId => "SWPlaceRadio";
-	public override string Description => "Enable Transmit on one radio and match channels on your receivers. Feed InA through InD and read A through D.";
+	public override string Description => "Enable Transmit on one radio and match channels on your receivers. Match Secure on both ends. Use A through D and 5 through 32 for extra signals.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 317;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public bool Transmit { get; set; }
+	[Property] public int Signals { get; set; } = 4;
+	[Property] public bool Secure { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWRadio>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRadio>();
 }
@@ -140,11 +142,21 @@ public sealed class SWPlaceRelay : SWPlacement
 {
 	public override string AssetPath => "swire/data/relay.prefab";
 	public override string ToolId => "SWPlaceRelay";
-	public override string Description => "Route one pair to A and B. Switch selects 1 through 4 or 0 for off.";
+	public override string Description => "Route up to eight poles across ten positions. Wire Switch or bind keys. Zero turns off, unplugging restores Normal Position.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 71;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public int Poles { get; set; } = 2;
+	[Property] public int Throws { get; set; } = 4;
+	[Property] public int NormalPosition { get; set; }
+	[Property] public bool Toggle { get; set; }
+	[Property] public ClientInput Key1 { get; set; }
+	[Property] public ClientInput Key2 { get; set; }
+	[Property] public ClientInput Key3 { get; set; }
+	[Property] public ClientInput Key4 { get; set; }
+	[Property] public ClientInput Key5 { get; set; }
+	[Property] public ClientInput Off { get; set; }
 	public override string Settings() => WriteConfiguration<SWRelay>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRelay>();
 }

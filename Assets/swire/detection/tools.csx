@@ -21,7 +21,7 @@ public sealed class SWPlaceMarkerList : SWPlacement
 {
 	public override string AssetPath => "swire/detection/marker_list.prefab";
 	public override string ToolId => "SWPlaceMarkerList";
-	public override string Description => "Store entities from a marker, select by one-based Index, remove one or clear the list.";
+	public override string Description => "Add marked objects and read the full Entities list or the first ten numbered outputs. Index selects the entry to remove.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 334;
@@ -36,7 +36,7 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 {
 	public override string AssetPath => "swire/detection/target_finder.prefab";
 	public override string ToolId => "SWPlaceTargetFinder";
-	public override string Description => "Choose a search volume. The laser marks the center of the cone. Hold locks the current prop. Pulse Next to cycle matches.";
+	public override string Description => "Select target types and range. Enable Players to track people. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 310;
@@ -44,10 +44,33 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
 	[Property] public SWFindShape Shape { get; set; }
 	[Property] public float Radius { get; set; } = 512f;
+	[Property] public float MinRange { get; set; }
 	[Property] public float ConeDegrees { get; set; } = 45f;
 	[Property] public Vector3 Dimensions { get; set; } = new Vector3( 256f, 256f, 256f );
+	[Property, Range( 1, 10 )] public int MaxTargets { get; set; } = 1;
+	[Property, Range( 0, 128 )] public int MaxCandidates { get; set; }
+	[Property, Range( 0.1f, 5f )] public float ScanInterval { get; set; } = 0.15f;
+	[Property] public bool Players { get; set; }
+	[Property] public bool NPCs { get; set; }
+	[Property] public bool Props { get; set; } = true;
+	[Property] public bool Vehicles { get; set; }
+	[Property] public bool Locators { get; set; }
+	[Property] public bool Hoverballs { get; set; }
+	[Property] public bool Thrusters { get; set; }
+	[Property] public bool WireDevices { get; set; }
+	[Property] public bool IgnoreOwner { get; set; }
+	[Property] public bool IgnoreOwned { get; set; }
 	[Property] public bool OnlyOwned { get; set; }
 	[Property] public string NameFilter { get; set; } = "";
+	[Property] public string PlayerNames { get; set; } = "";
+	[Property] public string SteamIds { get; set; } = "";
+	[Property] public string NpcNames { get; set; } = "";
+	[Property] public string PropModels { get; set; } = "";
+	[Property] public bool CaseSensitive { get; set; }
+	[Property] public bool CheckPlayerColor { get; set; }
+	[Property] public Color PlayerColor { get; set; } = Color.White;
+	[Property] public bool ExcludePlayerColor { get; set; }
+	[Property] public bool HighlightTargets { get; set; }
 	public override string Settings() => WriteConfiguration<SWFinder>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFinder>();
 }
@@ -58,7 +81,7 @@ public sealed class SWPlaceDamageDetector : SWPlacement
 {
 	public override string AssetPath => "swire/detection/damage_detector.prefab";
 	public override string ToolId => "SWPlaceDamageDetector";
-	public override string Description => "Reports health lost by a mounted or linked prop, with a pulse for each sample.";
+	public override string Description => "Wire an entity or list. Clk pulses for each reported hit. Damage totals the sample. Health-only changes lack attacker and impulse data.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 334;

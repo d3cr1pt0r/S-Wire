@@ -180,6 +180,7 @@ if ( !Game.IsPlaying )
 {
     var t = new SWChecks();
     CheckLogic( t );
+    CheckBasicGates( t );
     CheckExpression2( t );
     CheckBreen( t );
     CheckGraphics( t );
@@ -189,6 +190,7 @@ if ( !Game.IsPlaying )
     CheckGuide( t );
     CheckTransfer( t );
     CheckBeacons( t );
+    CheckFinder( t );
     CheckCountingBoard( t );
     CheckTools( t );
     CheckModels( t );

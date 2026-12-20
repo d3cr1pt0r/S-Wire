@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/detection/damage_detector.prefab",
   "Title": "Wire Damage Detector",
-  "Description": "Reports health lost by a mounted or linked prop, with a pulse for each sample.",
+  "Description": "Wire an entity or list. Clk pulses for each reported hit. Damage totals the sample. Health-only changes lack attacker and impulse data.",
   "Category": "Wire/Detection",
   "__references": [],
   "__version": 0

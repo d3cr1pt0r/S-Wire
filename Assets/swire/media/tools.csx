@@ -56,7 +56,7 @@ public sealed class SWPlaceLasReceiver : SWPlacement
 {
 	public override string AssetPath => "swire/media/las_receiver.prefab";
 	public override string ToolId => "SWPlaceLasReceiver";
-	public override string Description => "Choose the Wire Pointer tool and hold primary to send a world position to your matching channel.";
+	public override string Description => "Match your Wire Pointer channel. Hold primary to send position, normal, distance and hit entity. Active drops on release.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 318;

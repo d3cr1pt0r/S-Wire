@@ -16,15 +16,26 @@ public sealed class SWLatch : SWNumber
 	bool _set;
 	bool _reset;
 
-	public void Clk( float value )
+	float _onValue;
+	float _offValue;
+	bool _requestedClock;
+
+	void RefreshClock()
 	{
-		bool high = value > 0f;
+		bool high = _requestedClock && (Mode != SWLatchMode.ToggleWhile || While > 0f);
+		if ( Mode == SWLatchMode.ToggleWhile && While <= 0f ) _toggle = false;
 		if ( high && !_clock )
 		{
 			if ( Mode == SWLatchMode.Latch || Mode == SWLatchMode.Transparent ) _stored = Data;
 			if ( Mode == SWLatchMode.Toggle || (Mode == SWLatchMode.ToggleWhile && While > 0f) ) _toggle = !_toggle;
 		}
 		_clock = high;
+	}
+
+	public void Clk( float value )
+	{
+		_requestedClock = value > 0f;
+		RefreshClock();
 	}
 
 	public void S( float value )
@@ -52,16 +63,23 @@ public sealed class SWLatch : SWNumber
 			if ( _set && !_reset ) _stored = 1f;
 			if ( _reset && (!_set || Mode == SWLatchMode.RS) ) _stored = 0f;
 		}
-		if ( Mode == SWLatchMode.ToggleWhile && While <= 0f ) _toggle = false;
-		if ( Mode == SWLatchMode.Toggle || Mode == SWLatchMode.ToggleWhile ) return _toggle ? OnValue : OffValue;
+		if ( Mode == SWLatchMode.ToggleWhile ) RefreshClock();
+		if ( Mode == SWLatchMode.Toggle || Mode == SWLatchMode.ToggleWhile )
+			return _toggle ? (Wired( "OnValue" ) ? _onValue : OnValue) : (Wired( "OffValue" ) ? _offValue : OffValue);
 		return _stored;
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Data" ) ) Data = p.Value;
-		if ( p.Number( "While" ) ) While = p.Value;
+		if ( p.Number( "Data" ) )
+		{
+			Data = p.Value;
+			if ( Mode == SWLatchMode.Transparent && _clock ) _stored = Data;
+		}
+		if ( p.Number( "OnValue" ) ) _onValue = p.Value;
+		if ( p.Number( "OffValue" ) ) _offValue = p.Value;
+		if ( p.Number( "While" ) ) { While = p.Value; RefreshClock(); }
 		if ( p.Number( "Clk" ) ) Clk( p.Value );
 		if ( p.Number( "S" ) ) S( p.Value );
 		if ( p.Number( "R" ) ) R( p.Value );
@@ -79,16 +97,37 @@ public sealed class SWCounter : SWNumber
 	bool _down;
 	bool _reset;
 
+	bool _clock;
+	void ChangeDirection( bool rising, float sign )
+	{
+		if ( _reset ) return;
+		if ( Wired( "Clk" ) )
+		{
+			if ( !_clock || _up == _down ) return;
+			sign = _up ? 1f : -1f;
+		}
+		else if ( !rising ) return;
+		_count = SWMath.Clean( _count + sign * (UseData ? Data : Amount) );
+	}
+	public void Clk( float v )
+	{
+		if ( v > 0f && !_clock && !_reset && _up != _down )
+			_count = SWMath.Clean( _count + (_up ? 1f : -1f) * (UseData ? Data : Amount) );
+		_clock = v > 0f;
+	}
+
 	public void Increment( float v )
 	{
-		if ( v > 0f && !_up && !_reset ) _count = SWMath.Clean( _count + (UseData ? Data : Amount) );
+		if ( _up == (v > 0f) ) return;
 		_up = v > 0f;
+		ChangeDirection( _up, 1f );
 	}
 
 	public void Decrement( float v )
 	{
-		if ( v > 0f && !_down && !_reset ) _count = SWMath.Clean( _count - (UseData ? Data : Amount) );
+		if ( _down == (v > 0f) ) return;
 		_down = v > 0f;
+		ChangeDirection( _down, -1f );
 	}
 
 	public void Reset( float v )
@@ -103,6 +142,7 @@ public sealed class SWCounter : SWNumber
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Data" ) ) Data = p.Value;
+		if ( p.Number( "Clk" ) ) Clk( p.Value );
 		if ( p.Number( "Increment" ) ) Increment( p.Value );
 		if ( p.Number( "Decrement" ) ) Decrement( p.Value );
 		if ( p.Number( "Reset" ) ) Reset( p.Value );
@@ -222,18 +262,24 @@ public class SWInput : SWNumber, IPlayerControllable
 	[Property, ClientEditable] public ClientInput Negative { get; set; }
 	[Property, ClientEditable] public float Scale { get; set; } = 1f;
 	[Property, ClientEditable] public bool ToggleMode { get; set; }
+	[Property, ClientEditable] public float OffValue { get; set; }
 	public bool HasCreatorInput => Positive.UsesCreator || Negative.UsesCreator;
 	public override string DeviceName => "Input";
-	float _held;
+	protected float HeldInput;
 
-	public void OnControl()
+	public virtual void OnControl()
 	{
-		if ( !ToggleMode ) _held = Positive.GetAnalog() - Negative.GetAnalog();
-		else if ( Positive.Pressed() ) _held = _held > 0f ? 0f : 1f;
-		else if ( Negative.Pressed() ) _held = _held < 0f ? 0f : -1f;
+		if ( !ToggleMode ) HeldInput = Positive.GetAnalog() - Negative.GetAnalog();
+		else if ( Positive.Pressed() ) HeldInput = HeldInput > 0f ? 0f : 1f;
+		else if ( Negative.Pressed() ) HeldInput = HeldInput < 0f ? 0f : -1f;
 	}
 
-	public override float Evaluate( float dt ) => _held * Scale;
+	public override float Evaluate( float dt ) => HeldInput == 0f ? OffValue : HeldInput * Scale;
+	protected override void ReleaseOutputs()
+	{
+		HeldInput = 0f;
+		base.ReleaseOutputs();
+	}
 }
 
 [Icon( "tune" ), Title( "Wire Advanced Input" )]
@@ -251,7 +297,7 @@ public sealed class SWAdvancedInput : SWInput
 	public override float Evaluate( float dt )
 	{
 		if ( _start ) _value = StartValue;
-		else _value += dt * Speed * (Direction + base.Evaluate( dt ));
+		else _value += dt * Speed * (Direction + HeldInput * Scale);
 		_start = false;
 		_value = SWMath.Limit( SWMath.Clean( _value ), MathF.Min( Minimum, Maximum ), MathF.Max( Minimum, Maximum ) );
 		return _value;

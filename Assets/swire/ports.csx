@@ -1,6 +1,6 @@
 // Breen discards delegates at script reload. Keep only the port description on a
 // chip and dispatch through the current device code, even for an existing cable.
-public enum SWLink { Number, Vector, Text, Memory, Bank, Graphics, Waypoint, Transfer, Ranger, Video, Entity, Grid, Array, Wire, Table, Matrix, Quaternion, Complex, Vector4, Trace }
+public enum SWLink { Number, Vector, Text, Memory, Bank, Graphics, Waypoint, Transfer, Ranger, Video, Entity, Grid, Array, Wire, Table, Matrix, Quaternion, Complex, Vector4, Trace, EntityList }
 
 public sealed class SWPin
 {
@@ -9,6 +9,9 @@ public sealed class SWPin
 	public SWOutput Port;
 	public bool Reference;
 	public Component Provider;
+	public int Slot;
+
+	public string Label( Component source ) => source is SWConstants bank ? bank.Label( Name ) : Name;
 
 	public bool Compatible( SWPin output, Component source )
 	{
@@ -72,6 +75,12 @@ public sealed class SWPorts
 	// Each cable owns a separate delivery context, so chips never share write state.
 	SWPin _input;
 	bool _pressed;
+	public int Index => _input == null ? -1 : _input.Slot - 1;
+	public void Indexed( string name, int index )
+	{
+		if ( Registering ) Add( Inputs, name ).Slot = index + 1;
+	}
+	public bool Registering => _input == null;
 	public bool Changed { get; private set; }
 	public float Value { get; private set; }
 	public Component Source { get; private set; }
@@ -102,11 +111,12 @@ public sealed class SWPorts
 	{
 		if ( _input == null ) Add( Outputs, name ).Port = port;
 	}
-	public void Reference( string name, SWLink kind = SWLink.Number )
+	public void Reference( string name, SWLink kind = SWLink.Number, int slot = 0 )
 	{
 		if ( _input != null ) return;
 		var pin = Add( Outputs, name );
 		pin.Reference = true;
+		pin.Slot = slot;
 		pin.Kind = kind;
 	}
 
@@ -146,6 +156,11 @@ public sealed class SWPorts
 		else if ( bulb != null )
 		{
 			if ( p.Number( "On" ) ) bulb.On = p.Value > 0f;
+			if ( p.Number( "Red" ) && p.Changed ) bulb.Color = bulb.Color.WithRed( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
+			if ( p.Number( "Green" ) && p.Changed ) bulb.Color = bulb.Color.WithGreen( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
+			if ( p.Number( "Blue" ) && p.Changed ) bulb.Color = bulb.Color.WithBlue( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
+			if ( p.Number( "Brightness" ) && p.Changed ) bulb.Brightness = SWMath.Limit( p.Value, 0f, 50f );
+			if ( p.Number( "Distance" ) && p.Changed ) bulb.Radius = SWMath.Limit( p.Value, 0f, 10000f );
 			if ( p.Number( "Trigger" ) ) bulb.ToggleSignal( p.Value > 0f );
 			if ( p.Pulse( "TurnOn" ) ) bulb.TurnOnSignal();
 			if ( p.Pulse( "TurnOff" ) ) bulb.TurnOffSignal();
@@ -153,23 +168,45 @@ public sealed class SWPorts
 		else if ( spot != null )
 		{
 			if ( p.Number( "On" ) ) spot.On = p.Value > 0f;
+			if ( p.Number( "Red" ) && p.Changed ) spot.Color = spot.Color.WithRed( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
+			if ( p.Number( "Green" ) && p.Changed ) spot.Color = spot.Color.WithGreen( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
+			if ( p.Number( "Blue" ) && p.Changed ) spot.Color = spot.Color.WithBlue( SWMath.Limit( p.Value / 255f, 0f, 1f ) );
+			if ( p.Number( "Brightness" ) && p.Changed ) spot.Brightness = SWMath.Limit( p.Value, 0f, 50f );
+			if ( p.Number( "Distance" ) && p.Changed ) spot.Radius = SWMath.Limit( p.Value, 0f, 10000f );
+			if ( p.Number( "Angle" ) && p.Changed ) spot.Angle = SWMath.Limit( p.Value, 0f, 90f );
 			if ( p.Pulse( "Toggle" ) ) spot.ToggleSignal();
 			if ( p.Pulse( "TurnOn" ) ) spot.TurnOnSignal();
 			if ( p.Pulse( "TurnOff" ) ) spot.TurnOffSignal();
 		}
 		else if ( jet != null )
 		{
+			if ( p.Number( "Power" ) && p.Changed ) jet.Power = SWMath.Limit( p.Value, 0f, 4f );
+			if ( p.Number( "Mul" ) ) jet.ActivateSignal( SWMath.Limit( p.Value, -1f, 1f ) );
 			if ( p.Number( "Activate" ) ) jet.ActivateSignal( p.Value );
 			if ( p.Number( "Reverse" ) ) jet.ReverseSignal( p.Value );
 		}
 		else if ( ball != null )
 		{
+			if ( p.Number( "On" ) && ball.IsEnabled != (p.Value > 0f) ) ball.ToggleSignal();
+			if ( p.Number( "Speed" ) && p.Changed ) ball.Speed = SWMath.Limit( p.Value, 0f, 20f );
+			if ( p.Number( "Resistance" ) && p.Changed ) ball.AirResistance = SWMath.Limit( p.Value, 0f, 10f );
+			if ( p.Number( "TargetZ" ) )
+			{
+				// Move through Sandbox's speed-limited control instead of writing its private target.
+				float step = Time.Delta * Time.Delta * 5000f * ball.Speed;
+				if ( step > 0f ) ball.UpSignal( SWMath.Limit( (p.Value - ball.TargetZ) / step, -1f, 1f ) );
+			}
+			p.Output( "Z", null );
+			p.Output( "TargetZ", null );
+			p.Output( "Error", null );
 			if ( p.Number( "Up" ) ) ball.UpSignal( p.Value );
 			if ( p.Number( "Down" ) ) ball.DownSignal( p.Value );
 			if ( p.Pulse( "Toggle" ) ) ball.ToggleSignal();
 		}
 		else if ( wheel != null )
 		{
+			if ( p.Number( "Speed" ) && p.Changed ) wheel.Speed = SWMath.Limit( p.Value, 0f, 1f );
+			if ( p.Number( "Torque" ) && p.Changed ) wheel.Power = SWMath.Limit( p.Value, 0f, 1f );
 			if ( p.Number( "Forward" ) ) wheel.ForwardSignal( p.Value );
 			if ( p.Number( "Reverse" ) ) wheel.ReverseSignal( p.Value );
 			if ( p.Number( "Brake" ) ) wheel.BrakeSignal( p.Value > 0f );

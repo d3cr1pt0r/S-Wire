@@ -135,6 +135,16 @@ public sealed class SWDebugger : ToolMode
 			int slot = chip.Machine.Find(pin.Name);
 			if ( slot >= 0 && chip.Machine.Program.Fields[slot].Mode == "Output" ) return Clean(chip.Machine.Fields[slot].Display());
 		}
+		if ( source is SWDevice device )
+		{
+			if ( pin.Kind == SWLink.Entity )
+			{
+				var obj = pin.Slot > 0 ? device.EntityAt( pin.Slot ) : device.Marked;
+				return obj.IsValid() ? Clean( obj.Name ) : "—";
+			}
+			if ( pin.Kind == SWLink.EntityList ) return device.Entities.Count.ToString();
+			if ( pin.Slot > 0 ) return device.PositionAt( pin.Slot ).ToString();
+		}
 		var provider = pin.Provider ?? source;
 		if ( provider is SWTextSource text ) return Clean(text.Text);
 		if ( provider is SWVectorSource vector ) return vector.Sample.ToString();
@@ -158,7 +168,7 @@ public sealed class SWDebugger : ToolMode
 				if ( cable.IsValid() ) value = Sample(cable.Source,SWPorts.Find(cable.Source,cable.Output,true));
 			}
 			string kind = pin.Kind == SWLink.Number ? "" : " ["+pin.Kind+"]";
-			line += (vertical ? "\n" : "   ") + Clean(pin.Name) + kind + " = " + value;
+			line += (vertical ? "\n" : "   ") + Clean(pin.Label(device)) + kind + " = " + value;
 		}
 		return line;
 	}

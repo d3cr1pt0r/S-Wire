@@ -114,11 +114,22 @@ public sealed class SWPortHud
 		return ports[0].DeviceLabel();
 	}
 
+	// Keep the cursor visible even for an eight-pole, ten-position relay.
+	const int VisibleRows = 16;
+	int FirstRow( int count, int index ) => Math.Clamp( index - VisibleRows / 2, 0, Math.Max( 0, count - VisibleRows ) );
+	string WindowHint( string hint, int first, int count )
+	{
+		if ( count <= VisibleRows ) return hint;
+		return (first + 1) + "–" + (first + VisibleRows) + " / " + count + "   " + hint;
+	}
 	void Inputs( List<SWSocket> inputs, int index, List<SWSocket> selected )
 	{
 		var chip = Heading( inputs );
-		_left.Show( "Inputs", chip, inputs.Count > 1 ? "Wheel / RMB to cycle" : "Click to select input", inputs.Count );
-		for ( int i = 0; i < inputs.Count; i++ )
+		int first = FirstRow( inputs.Count, index );
+		int count = Math.Min( VisibleRows, inputs.Count );
+		string hint = inputs.Count > 1 ? "Wheel / RMB to cycle" : "Click to select input";
+		_left.Show( "Inputs", chip, WindowHint( hint, first, inputs.Count ), count );
+		for ( int i = first; i < first + count; i++ )
 		{
 			var port = inputs[i];
 			bool picked = false;
@@ -127,7 +138,7 @@ public sealed class SWPortHud
 			bool wired = SWCable.At( port.Device, port.Pin.Name ) != null;
 			string state = picked ? "Selected" : (wired ? "Wired" : "");
 			if ( state == "" && port.Pin.Kind != SWLink.Number ) state = port.Pin.Kind.ToString();
-			_left.Row( i, port.Pin.Name, chip == "" ? port.DeviceLabel() + "  " + state : state, i == index, picked, wired, false );
+			_left.Row( i - first, port.Pin.Name, chip == "" ? port.DeviceLabel() + "  " + state : state, i == index, picked, wired, false );
 		}
 	}
 
@@ -145,15 +156,17 @@ public sealed class SWPortHud
 		string hint = "Select an input first";
 		if ( stage == SWStage.Source ) hint = index < 0 ? "No compatible output" : (outputs.Count == 1 ? "Click to connect" : "Click to choose output");
 		if ( stage == SWStage.Output ) hint = "Wheel / RMB to cycle";
-		_right.Show( "Outputs", chip, hint, outputs.Count );
-		for ( int i = 0; i < outputs.Count; i++ )
+		int first = FirstRow( outputs.Count, index );
+		int count = Math.Min( VisibleRows, outputs.Count );
+		_right.Show( "Outputs", chip, WindowHint( hint, first, outputs.Count ), count );
+		for ( int i = first; i < first + count; i++ )
 		{
 			var port = outputs[i];
 			bool blocked = stage != SWStage.Input;
 			foreach ( var pick in selected )
 				if ( pick.Pin.Compatible( port.Pin, port.Device ) ) blocked = false;
 			string state = blocked ? "Incompatible" : (port.Pin.Reference ? "Link" : "");
-			_right.Row( i, port.Pin.Name, chip == "" ? port.DeviceLabel() + "  " + state : state, i == index, false, false, blocked );
+			_right.Row( i - first, port.Pin.Label( port.Device ), chip == "" ? port.DeviceLabel() + "  " + state : state, i == index, false, false, blocked );
 		}
 	}
 

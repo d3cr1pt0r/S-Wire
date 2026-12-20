@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/detection/target_finder.prefab",
   "Title": "Wire Target Finder",
-  "Description": "Choose a search volume. The laser marks the center of the cone. Hold locks the current prop. Pulse Next to cycle matches.",
+  "Description": "Select target types and range. Enable Players to track people. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles.",
   "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0

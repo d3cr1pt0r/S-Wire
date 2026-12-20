@@ -40,7 +40,7 @@ public sealed class SWPlaceInput : SWPlacement
 {
 	public override string AssetPath => "swire/inputs/input.prefab";
 	public override string ToolId => "SWPlaceInput";
-	public override string Description => "Bind positive and negative keys for the creator or driver. Supports analog input and toggling.";
+	public override string Description => "Bind creator or driver input. Scale sets the full positive value and Off Value sets the idle level.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 305;
@@ -49,6 +49,7 @@ public sealed class SWPlaceInput : SWPlacement
 	[Property] public ClientInput Negative { get; set; }
 	[Property] public float Scale { get; set; } = 1f;
 	[Property] public bool ToggleMode { get; set; }
+	[Property] public float OffValue { get; set; }
 	public override string Settings() => WriteConfiguration<SWInput>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDualInput>() != null || obj.GetComponent<SWAdvancedInput>() != null ? null : obj.GetComponent<SWInput>();
 }
@@ -68,6 +69,7 @@ public sealed class SWPlaceAdvanced : SWPlacement
 	[Property] public ClientInput Negative { get; set; }
 	[Property] public float Scale { get; set; } = 1f;
 	[Property] public bool ToggleMode { get; set; }
+	[Property] public float OffValue { get; set; }
 	[Property] public float Minimum { get; set; }
 	[Property] public float Maximum { get; set; } = 100f;
 	[Property] public float StartValue { get; set; }

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/physics/freezer.prefab",
   "Title": "Wire Freezer",
-  "Description": "Freeze this module or a linked Entity on positive input. Release to unfreeze.",
+  "Description": "Freeze the module or linked Entity. Disable Collisions changes solid contacts independently. Release to restore both.",
   "Category": "Wire/Physics/Constraints",
   "__references": [],
   "__version": 0

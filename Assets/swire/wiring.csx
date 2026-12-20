@@ -10,7 +10,7 @@ public sealed class SWSocket
 		var chip = Device as SWDevice;
 		return chip == null ? Device.GameObject.Name : chip.SignalDisplayName;
 	}
-	public string Label() => DeviceLabel() + " / " + Pin.Name;
+	public string Label() => DeviceLabel() + " / " + Pin.Label( Device );
 }
 
 public enum SWStage { Input, Source, Output }
@@ -35,6 +35,7 @@ public sealed class SWWiringTool : ToolMode
 	GameObject _focus;
 	SWDevice _dynamic;
 	string _schema;
+	int _layout;
 	int _index;
 	int _outputIndex;
 	SWSocket Current => Stage == SWStage.Output ? Output : Receiver;
@@ -76,8 +77,9 @@ public sealed class SWWiringTool : ToolMode
 	public void Focus( GameObject obj )
 	{
 		if ( Stage == SWStage.Output ) return;
-		if ( obj == _focus && obj.IsValid() && (!_dynamic.IsValid() || CurrentSchema() == _schema) ) return;
-		_dynamic = obj.IsValid() ? obj.GetComponentInParent<SW2Chip>() : null;
+		if ( obj == _focus && obj.IsValid() && (!_dynamic.IsValid() || (_dynamic.PortLayout == _layout && CurrentSchema() == _schema)) ) return;
+		_dynamic = obj.IsValid() ? obj.GetComponentInParent<SWDevice>() : null;
+		_layout = _dynamic.IsValid() ? _dynamic.PortLayout : 0;
 		_schema = CurrentSchema();
 		_focus = obj;
 		_index = 0;
@@ -289,7 +291,7 @@ public sealed class SWWiringTool : ToolMode
 
 		IsValidState = false;
 		foreach ( var pick in _selected ) if ( pick.Pin.Compatible( Output.Pin, Output.Device ) ) IsValidState = true;
-		_screen = "OUT " + Output.Pin.Name;
+		_screen = "OUT " + Output.Pin.Label( Output.Device );
 		_info = "OUT " + (_outputIndex + 1) + "/" + _outputs.Count + "  " + Output.Label();
 		if ( !IsValidState ) _info += "  ·  Incompatible";
 	}

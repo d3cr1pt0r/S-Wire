@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/motor.prefab",
   "Title": "Wire Motor",
-  "Description": "Link Target to an Entity Marker. Mul drives a hinge at the configured angular speed.",
+  "Description": "Link a marked body. Mul controls signed speed. Torque limits the drive and Friction resists rotation.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

@@ -1,4 +1,4 @@
-public enum SWTimeMode { Timer, Accumulator, Smoother, Derivative, Delta, Delta360 }
+public enum SWTimeMode { Timer, Accumulator, Smoother, Derivative, Delta, Delta360, Monostable }
 
 [Icon( "timer" ), Title( "Wire Timer" )]
 public sealed class SWTimer : SWNumber
@@ -12,31 +12,42 @@ public sealed class SWTimer : SWNumber
 	float _state;
 	float _previous;
 	bool _reset;
+	bool _trigger;
+	float _time;
+	[Property, ClientEditable] public float Duration { get; set; } = 1f;
 
 	public void Reset( float value )
 	{
 		_reset = value > 0f;
-		if ( _reset ) { _state = 0f; _previous = A; }
+		if ( _reset ) { _state = 0f; _previous = A; _trigger = false; }
 	}
 
 	public override string DeviceName => Mode.ToString();
 	public override float Evaluate( float dt )
 	{
 		if ( _reset ) return 0f;
-		if ( Hold > 0f ) return _state;
+		if ( Hold > 0f ) return Mode == SWTimeMode.Monostable ? (_state > 0f ? 1f : 0f) : _state;
 		float delta = A - _previous;
 		_previous = A;
 		switch ( Mode )
 		{
+			case SWTimeMode.Monostable:
+				if ( Run > 0f || _state > 0f || _trigger )
+				{
+					_state += dt;
+					if ( _state > (Wired( "Time" ) ? _time : Duration) ) _state = 0f;
+				}
+				_trigger = false;
+				return _state > 0f ? 1f : 0f;
 			case SWTimeMode.Timer: if ( Run > 0f ) _state += dt; break;
 			case SWTimeMode.Accumulator: _state += A * dt; break;
 			case SWTimeMode.Smoother:
-				float step = MathF.Abs( Rate == 0f ? DefaultRate : Rate ) * dt;
+				float step = MathF.Abs( Rate == 0f && !Wired( "Rate" ) ? DefaultRate : Rate ) * dt;
 				_state += SWMath.Limit( A - _state, -step, step );
 				break;
 			case SWTimeMode.Derivative: _state = SWMath.Divide( delta, dt ); break;
 			case SWTimeMode.Delta: _state = delta; break;
-			case SWTimeMode.Delta360: _state = SWMath.Wrap( delta, 360f ); break;
+			case SWTimeMode.Delta360: _state = SWMath.Wrap( delta, 360f ); if ( _state == 180f ) _state = -180f; break;
 		}
 		_state = SWMath.Clean( _state );
 		return _state;
@@ -46,7 +57,12 @@ public sealed class SWTimer : SWNumber
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "A" ) ) A = p.Value;
-		if ( p.Number( "Run" ) ) Run = p.Value;
+		if ( p.Number( "Run" ) )
+		{
+			if ( Mode == SWTimeMode.Monostable && !_reset && _state <= 0f && Run <= 0f && p.Value > 0f ) _trigger = true;
+			Run = p.Value;
+		}
+		if ( p.Number( "Time" ) ) _time = p.Value;
 		if ( p.Number( "Hold" ) ) Hold = p.Value;
 		if ( p.Number( "Rate" ) ) Rate = p.Value;
 		if ( p.Number( "Reset" ) ) Reset( p.Value );
@@ -67,17 +83,56 @@ public sealed class SWClock : SWNumber
 	public float Run { get; set; }
 	public float Period { get; set; }
 	float _phase;
+	float _elapsed;
+	float _low;
+	float _high;
+	float _pulse;
+	float _gap;
+	float _rise;
+	float _fall;
+	float _tick;
 	bool _reset;
 	public void Reset( float value )
 	{
 		_reset = value > 0f;
-		if ( _reset ) _phase = 0f;
+		if ( _reset ) _phase = _elapsed = 0f;
 	}
 	public override string DeviceName => Wave.ToString();
 	public override float Evaluate( float dt )
 	{
-		if ( _reset || (!FreeRunning && Run <= 0f) ) return Min;
+		float low = Wired( "Min" ) ? _low : Min;
+		float high = Wired( "Max" ) ? _high : Max;
+		if ( _reset || ((!FreeRunning || Wired( "Run" )) && Run <= 0f) ) return low;
 		float seconds = SWMath.Limit( Period > 0f ? Period : Seconds, dt * 2f, 86400f );
+		if ( Wave == SWWave.Pulse && Wired( "TickTime" ) )
+		{
+			_elapsed += dt;
+			if ( _elapsed < _tick ) return low;
+			_elapsed = _tick > 0f ? _elapsed % _tick : 0f;
+			return high;
+		}
+		if ( (Wave == SWWave.Square || Wave == SWWave.Saw) &&
+			(Wired( "PulseTime" ) || Wired( "GapTime" ) || Wired( "SlopeRaiseTime" ) || Wired( "SlopeDescendTime" )) )
+		{
+			float rise = Wave == SWWave.Saw ? _rise : 0f;
+			float fall = Wave == SWWave.Saw ? _fall : 0f;
+			float length = rise + _pulse + fall + _gap;
+			if ( length <= 0f ) return low;
+			_elapsed += dt;
+			if ( Wave == SWWave.Square )
+			{
+				if ( _elapsed <= _pulse ) return high;
+				if ( _elapsed >= length ) _elapsed = 0f;
+				return low;
+			}
+			_elapsed %= length;
+			float t = _elapsed;
+			if ( t < rise ) return low + (high - low) * t / rise;
+			t -= rise;
+			if ( t < _pulse ) return high;
+			t -= _pulse;
+			return t < fall ? high + (low - high) * t / fall : low;
+		}
 		_phase += dt / seconds;
 		bool pulse = _phase >= 1f;
 		if ( pulse ) _phase -= 1f;
@@ -90,7 +145,7 @@ public sealed class SWClock : SWNumber
 			case SWWave.Triangle: n = 1f - MathF.Abs( _phase * 2f - 1f ); break;
 			case SWWave.Sine: n = 0.5f + 0.5f * MathF.Sin( 2f * MathF.PI * _phase ); break;
 		}
-		return Min + (Max - Min) * n;
+		return low + (high - low) * n;
 	}
 
 	protected override void DefinePorts( SWPorts p )
@@ -98,6 +153,13 @@ public sealed class SWClock : SWNumber
 		base.DefinePorts( p );
 		if ( p.Number( "Run" ) ) Run = p.Value;
 		if ( p.Number( "Period" ) ) Period = p.Value;
+		if ( p.Number( "TickTime" ) ) _tick = p.Value;
+		if ( p.Number( "Min" ) ) _low = p.Value;
+		if ( p.Number( "Max" ) ) _high = p.Value;
+		if ( p.Number( "PulseTime" ) ) _pulse = MathF.Max( 0f, p.Value );
+		if ( p.Number( "GapTime" ) ) _gap = MathF.Max( 0f, p.Value );
+		if ( p.Number( "SlopeRaiseTime" ) ) _rise = MathF.Max( 0f, p.Value );
+		if ( p.Number( "SlopeDescendTime" ) ) _fall = MathF.Max( 0f, p.Value );
 		if ( p.Number( "Reset" ) ) Reset( p.Value );
 	}
 }
@@ -112,47 +174,65 @@ public sealed class SWDelay : SWNumber
 	public SWOutput TimeElapsed { get; set; } = new SWOutput();
 	public SWOutput Remaining { get; set; } = new SWOutput();
 	bool _running;
+	bool _holding;
 	bool _reset;
 	float _elapsed;
-	float _wait;
-	float _duration;
+	bool _high;
+	float Wait => MathF.Max( 0f, Wired( "Delay" ) || Delay > 0f ? Delay : DelaySeconds );
+	float Duration => MathF.Max( 0f, Wired( "Hold" ) || Hold > 0f ? Hold : HoldSeconds );
 
 	public void Clk()
 	{
 		if ( _running || _reset ) return;
-		_wait = MathF.Max( 0f, Delay > 0f ? Delay : DelaySeconds );
-		_duration = MathF.Max( 0f, Hold > 0f ? Hold : HoldSeconds );
 		_running = true;
+		_holding = false;
 		_elapsed = 0f;
 	}
 
 	public void Reset( float value )
 	{
 		_reset = value > 0f;
-		if ( _reset ) _running = false;
+		if ( _reset ) { _running = _holding = false; _elapsed = 0f; }
 	}
 
 	public override string DeviceName => "Delay";
 	public override float Evaluate( float dt )
 	{
-		if ( !_running ) return 0f;
-		bool on = _elapsed >= _wait;
+		if ( !_running )
+		{
+			if ( _high ) Clk();
+			return 0f;
+		}
+		if ( !_holding )
+		{
+			if ( _elapsed < Wait ) { _elapsed += dt; return 0f; }
+			_holding = true;
+			_elapsed = 0f;
+			// A zero-duration hold still publishes one high tick.
+			if ( Duration <= 0f ) _running = false;
+		}
+		else if ( _elapsed >= Duration )
+		{
+			_running = _holding = false;
+			_elapsed = 0f;
+			return 0f;
+		}
 		_elapsed += dt;
-		if ( on && _elapsed >= _wait + _duration ) _running = false;
-		return on ? 1f : 0f;
+		return 1f;
 	}
 
 	protected override void Step( float dt )
 	{
 		base.Step( dt );
 		Send( TimeElapsed, _running ? _elapsed : 0f );
-		Send( Remaining, _running ? MathF.Max( 0f, _wait - _elapsed ) : 0f );
+		Send( Remaining, _running && !_holding ? MathF.Max( 0f, Wait - _elapsed ) : 0f );
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
-		_running = false;
+		_running = _holding = _high = false;
+		_elapsed = 0f;
 		Send( TimeElapsed, 0f );
 		Send( Remaining, 0f );
 	}
@@ -164,7 +244,11 @@ public sealed class SWDelay : SWNumber
 		if ( p.Number( "Hold" ) ) Hold = p.Value;
 		p.Output( "TimeElapsed", TimeElapsed );
 		p.Output( "Remaining", Remaining );
-		if ( p.Pulse( "Clk" ) ) Clk();
+		if ( p.Number( "Clk" ) )
+		{
+			if ( p.Value > 0f && !_high ) Clk();
+			_high = p.Value > 0f;
+		}
 		if ( p.Number( "Reset" ) ) Reset( p.Value );
 	}
 }
