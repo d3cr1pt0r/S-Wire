@@ -21,11 +21,13 @@ public sealed class SWPlaceEyepod : SWPlacement
 {
 	public override string AssetPath => "swire/vehicles/eyepod.prefab";
 	public override string ToolId => "SWPlaceEyepod";
-	public override string Description => "Choose absolute yaw and pitch or per-step movement. Set axis limits. Pulse Reset to center the current view.";
+	public override string Description => "Measure driver movement or angles. Set the view, freeze individual axes and pulse Reset to center.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool FreezePitch { get; set; }
+	[Property] public bool FreezeYaw { get; set; }
 	[Property] public bool Absolute { get; set; }
 	[Property] public float Scale { get; set; } = 1f;
 	[Property] public float LimitX { get; set; }
@@ -71,11 +73,12 @@ public sealed class SWPlaceCam : SWPlacement
 {
 	public override string AssetPath => "swire/vehicles/cam.prefab";
 	public override string ToolId => "SWPlaceCam";
-	public override string Description => "Link Camera to a Wire Camera Video output. While Activated, set lens position, rotation and field of view. HitPos follows the view ray.";
+	public override string Description => "Steer a Camera feed or enable Player View for the owner or linked seats while Activated. HitPos follows the view ray.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool PlayerView { get; set; }
 	public override string Settings() => WriteConfiguration<SWCameraControl>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCameraControl>();
 }

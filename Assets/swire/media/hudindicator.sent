@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/media/hudindicator.prefab",
   "Title": "Wire HUD Indicator",
-  "Description": "Displays A and a percentage bar on the creator’s HUD. Choose a slot, range and label. HideHUD hides the readout.",
+  "Description": "Choose a gauge and HUD slot. Use to toggle visibility or wire Seat or Seats for linked drivers. HideHUD hides the readout.",
   "Category": "Wire/Visuals/Indicators",
   "__references": [],
   "__version": 0

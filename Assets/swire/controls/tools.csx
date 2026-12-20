@@ -76,10 +76,14 @@ public sealed class SWPlaceInteractiveprop : SWPlacement
 {
 	public override string AssetPath => "swire/controls/interactiveprop.prefab";
 	public override string ToolId => "SWPlaceInteractiveprop";
-	public override string Description => "Use the top half to toggle two switches. Hold Use across the bottom half to adjust a slider.";
+	public override string Description => "Use to open a configurable panel of switches, knobs and buttons. Turn off Open Panel to use the physical face.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool OpenPanel { get; set; } = true;
+	[Property, Range(0,16)] public int SwitchCount { get; set; } = 2;
+	[Property, Range(0,16)] public int KnobCount { get; set; } = 1;
+	[Property, Range(0,16)] public int ButtonCount { get; set; } = 1;
 	public override string Settings() => WriteConfiguration<SWInteractiveProp>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWInteractiveProp>();
 }
@@ -142,7 +146,7 @@ public sealed class SWPlaceUser : SWPlacement
 {
 	public override string AssetPath => "swire/controls/user.prefab";
 	public override string ToolId => "SWPlaceUser";
-	public override string Description => "Pulse Fire to press an interactive Wire device in front of this chip.";
+	public override string Description => "Hold Fire to press a Wire control in front of this chip. Release Fire to let go, even if the target has moved.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 302;
@@ -159,7 +163,7 @@ public sealed class SWPlaceTextentry : SWPlacement
 {
 	public override string AssetPath => "swire/controls/textentry.prefab";
 	public override string ToolId => "SWPlaceTextentry";
-	public override string Description => "Use to open a text field. Enter publishes String and a Clk pulse to matching receivers.";
+	public override string Description => "Use or pulse Prompt near the owner to open the field. Block closes it. User and InUse identify active editing.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 305;
@@ -193,13 +197,17 @@ public sealed class SWPlaceTextreceiver : SWPlacement
 {
 	public override string AssetPath => "swire/controls/textreceiver.prefab";
 	public override string ToolId => "SWPlaceTextreceiver";
-	public override string Description => "Receive submitted Wire messages on the same channel, optionally filtered by prefix.";
+	public override string Description => "Receive Wire submissions by channel or enable public chat. Enter one search per line for up to 24 literal or Lua pattern matches.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 306;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public string Prefix { get; set; } = "";
+	[Property] public bool ListenToChat { get; set; }
+	[Property] public bool IgnoreCase { get; set; } = true;
+	[Property] public bool LuaPatterns { get; set; }
+	[Property, TextArea] public string Matches { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWTextReceiver>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTextReceiver>();
 }
@@ -232,12 +240,14 @@ public sealed class SWPlaceValues : SWPlacement
 {
 	public override string AssetPath => "swire/controls/values.prefab";
 	public override string ToolId => "SWPlaceValues";
-	public override string Description => "Set eight values. Output Names adds comma-separated labels in A through H order without changing existing wires.";
+	public override string Description => "Mix eight numbers with text, vectors and an angle. Output Names labels the numeric pins in A through H order.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 70;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public string OutputNames { get; set; } = "";
+	[Property] public Vector3 VectorValue { get; set; }
+	[Property, Title( "Angle (pitch, yaw, roll)" )] public Vector3 AngleValue { get; set; }
 	[Property] public float ValueA { get; set; } = 1f;
 	[Property] public float ValueB { get; set; } = 2f;
 	[Property] public float ValueC { get; set; } = 3f;
@@ -249,4 +259,19 @@ public sealed class SWPlaceValues : SWPlacement
 	[Property] public string Message { get; set; } = "Wire";
 	public override string Settings() => WriteConfiguration<SWConstants>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWConstants>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Signal Bridge" ), Group( "Wire / Input, Output/Data Transfer" ), Icon( "memory" )]
+public sealed class SWPlaceSignalBridge : SWPlacement
+{
+	public override string AssetPath => "swire/controls/signal_bridge.prefab";
+	public override string ToolId => "SWPlaceSignalBridge";
+	public override string Description => "Wire A drives the native To Sandbox output. The native From Sandbox input drives Wire Out.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	public override string Settings() => WriteConfiguration<SWSignalBridge>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSignalBridge>();
 }

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/textreceiver.prefab",
   "Title": "Wire Text Receiver",
-  "Description": "Receive submitted Wire messages on the same channel, optionally filtered by prefix.",
+  "Description": "Receive Wire submissions by channel or enable public chat. Enter one search per line for up to 24 literal or Lua pattern matches.",
   "Category": "Wire/Input, Output/Keyboard Interaction",
   "__references": [],
   "__version": 0

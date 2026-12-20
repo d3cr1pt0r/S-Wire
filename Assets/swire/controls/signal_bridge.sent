@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/controls/signal_bridge.prefab",
+  "Title": "Wire Signal Bridge",
+  "Description": "Wire A drives the native To Sandbox output. The native From Sandbox input drives Wire Out.",
+  "Category": "Wire/Input, Output/Data Transfer",
+  "__references": [],
+  "__version": 0
+}

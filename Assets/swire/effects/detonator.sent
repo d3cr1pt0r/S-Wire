@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/detonator.prefab",
+  "Title": "Wire Detonator",
+  "Description": "Pulse Trigger to damage the linked Entity or mounted prop and consume the detonator.",
+  "Category": "Wire/Physics",
+  "__references": [],
+  "__version": 0
+}

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/effects/holoemitter.prefab",
   "Title": "Wire Holo Emitter",
-  "Description": "Use local XYZ or a world Pos. Connect Grid to change the reference frame.",
+  "Description": "Use XYZ, Pos or Grid. Enable Keep Points to retain a sequence of colored points with fading and connecting beams.",
   "Category": "Wire/Visuals/Holographic",
   "__references": [],
   "__version": 0

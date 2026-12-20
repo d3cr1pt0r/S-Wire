@@ -87,11 +87,12 @@ public sealed class SWPlaceHoloemitter : SWPlacement
 {
 	public override string AssetPath => "swire/effects/holoemitter.prefab";
 	public override string ToolId => "SWPlaceHoloemitter";
-	public override string Description => "Use local XYZ or a world Pos. Connect Grid to change the reference frame.";
+	public override string Description => "Use XYZ, Pos or Grid. Enable Keep Points to retain a sequence of colored points with fading and connecting beams.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool KeepPoints { get; set; }
 	public override string Settings() => WriteConfiguration<SWHolo>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHolo>();
 }
@@ -155,4 +156,97 @@ public sealed class SWPlaceSpark : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWSpark>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSpark>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Detonator" ), Group( "Wire / Physics" ), Icon( "memory" )]
+public sealed class SWPlaceDetonator : SWPlacement
+{
+	public override string AssetPath => "swire/effects/detonator.prefab";
+	public override string ToolId => "SWPlaceDetonator";
+	public override string Description => "Pulse Trigger to damage the linked Entity or mounted prop and consume the detonator.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 307;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float Damage { get; set; } = 100f;
+	public override string Settings() => WriteConfiguration<SWDetonator>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDetonator>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Explosive" ), Group( "Wire / Physics" ), Icon( "memory" )]
+public sealed class SWPlaceExplosive : SWPlacement
+{
+	public override string AssetPath => "swire/effects/explosive.prefab";
+	public override string ToolId => "SWPlaceExplosive";
+	public override string Description => "Set Detonate to the trigger value to start a delayed blast. Choose a reload time or remove after use.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 307;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float Damage { get; set; } = 200f;
+	[Property] public float Radius { get; set; } = 300f;
+	[Property] public float TriggerValue { get; set; } = 1f;
+	[Property] public bool RemoveAfter { get; set; }
+	[Property] public float Delay { get; set; } = 1f;
+	[Property] public float ReloadTimeSeconds { get; set; } = 1f;
+	public override string Settings() => WriteConfiguration<SWExplosive>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWExplosive>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Simple Explosive" ), Group( "Wire / Physics" ), Icon( "memory" )]
+public sealed class SWPlaceSimpleExplosive : SWPlacement
+{
+	public override string AssetPath => "swire/effects/simple_explosive.prefab";
+	public override string ToolId => "SWPlaceSimpleExplosive";
+	public override string Description => "Trigger an immediate blast with Detonate. Return to zero to rearm or enable Remove After.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 307;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float Damage { get; set; } = 200f;
+	[Property] public float Radius { get; set; } = 300f;
+	[Property] public float TriggerValue { get; set; } = 1f;
+	[Property] public bool RemoveAfter { get; set; }
+	public override string Settings() => WriteConfiguration<SWSimpleExplosive>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSimpleExplosive>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Igniter" ), Group( "Wire / Physics" ), Icon( "memory" )]
+public sealed class SWPlaceIgniter : SWPlacement
+{
+	public override string AssetPath => "swire/effects/igniter.prefab";
+	public override string ToolId => "SWPlaceIgniter";
+	public override string Description => "Pulse A to ignite the target ahead for Length seconds. Pulse Extinguish to put the fire out.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 302;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float Range { get; set; } = 512f;
+	[Property] public float Duration { get; set; } = 10f;
+	public override string Settings() => WriteConfiguration<SWIgniter>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWIgniter>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Turret" ), Group( "Wire / Physics" ), Icon( "memory" )]
+public sealed class SWPlaceTurret : SWPlacement
+{
+	public override string AssetPath => "swire/effects/turret.prefab";
+	public override string ToolId => "SWPlaceTurret";
+	public override string Description => "Pulse Shoot once or hold Fire for repeated shots. HitEntity reports the target.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 302;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float Damage { get; set; } = 10f;
+	[Property] public float Delay { get; set; } = 0.1f;
+	[Property] public float Force { get; set; } = 1f;
+	[Property] public float Spread { get; set; }
+	[Property] public int Bullets { get; set; } = 1;
+	public override string Settings() => WriteConfiguration<SWTurret>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTurret>();
 }

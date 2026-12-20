@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "7903e2a3-ba2f-51a8-8398-d2359f6f8adb",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Grid RAM",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWGridRam",
+        "__guid": "57683827-d4ad-50d3-a990-5898ae3d22be",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 42
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "e45eafe5-cc90-5eb5-a9bc-0768dc537fe3",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "d29567cc-b63c-57c2-919b-5f5889d95eb2",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

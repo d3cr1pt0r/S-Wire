@@ -28,6 +28,9 @@ public sealed class SWConstants : SWTextSource
 	public override string DeviceName => "Value Bank";
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public string OutputNames { get; set; } = "";
+	[Property, ClientEditable] public Vector3 VectorValue { get; set; }
+	[Property, ClientEditable, Title( "Angle (pitch, yaw, roll)" )] public Vector3 AngleValue { get; set; }
+	public override Vector3 PositionAt( int slot ) => slot == 1 ? VectorValue : AngleValue;
 	string _names;
 	string[] _labels;
 	// Display labels never change the saved A-H socket identifiers.
@@ -100,5 +103,7 @@ public sealed class SWConstants : SWTextSource
 		p.Output( "G", G );
 		p.Output( "H", H );
 		p.Reference( "String", SWLink.Text );
+		p.Reference( "Vector", SWLink.Vector, 1 );
+		p.Reference( "Angle", SWLink.Angle, 2 );
 	}
 }

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/values.prefab",
   "Title": "Wire Value Bank",
-  "Description": "Set eight values. Output Names adds comma-separated labels in A through H order without changing existing wires.",
+  "Description": "Mix eight numbers with text, vectors and an angle. Output Names labels the numeric pins in A through H order.",
   "Category": "Wire/Input, Output",
   "__references": [],
   "__version": 0

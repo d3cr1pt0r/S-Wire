@@ -146,6 +146,24 @@ public sealed class SWPod : SWSeatControl
 public sealed class SWEyePod : SWSeatControl
 {
 	public override string DeviceName => "Eye Pod";
+	[Property, ClientEditable] public bool FreezePitch { get; set; }
+	[Property, ClientEditable] public bool FreezeYaw { get; set; }
+	[Sync( SyncFlags.FromHost )] public GameObject ViewDriver { get; set; }
+	[Sync( SyncFlags.FromHost )] public Vector3 LockAngles { get; set; }
+	SWVectorSource _setView;
+	float _setPitch, _setYaw, _freePitch, _freeYaw;
+	Angles _start;
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		var local = ViewDriver.IsValid() ? ViewDriver.GetComponent<PlayerController>() : null;
+		if ( !local.IsValid() || local.IsProxy || ViewDriver.Network.Owner != Connection.Local ) return;
+		var angles = local.EyeAngles;
+		int mask = (int)LockAngles.z;
+		if ( (mask & 1) != 0 ) angles.pitch = LockAngles.x;
+		if ( (mask & 2) != 0 ) angles.yaw = LockAngles.y;
+		if ( mask != 0 ) local.EyeAngles = angles;
+	}
 	[Property, ClientEditable] public bool Absolute { get; set; }
 	[Property, ClientEditable] public float Scale { get; set; } = 1f;
 	public float Enable { get; set; } = 1f;
@@ -179,6 +197,14 @@ public sealed class SWEyePod : SWSeatControl
 			_last = angle;
 			_origin = new Angles( 0f, 0f, 0f );
 		}
+		if ( !valid || driver != _previous ) _start = angle;
+		bool pitch = _freePitch <= 0f && (FreezePitch || Wired("SetPitch") || _setView.IsValid());
+		bool yaw = _freeYaw <= 0f && (FreezeYaw || Wired("SetYaw") || _setView.IsValid());
+		var view = SWVectorSource.Read( _setView );
+		float px = _setView.IsValid() ? view.x : Wired("SetPitch") ? _setPitch : _start.pitch;
+		float py = _setView.IsValid() ? view.y : Wired("SetYaw") ? _setYaw : _start.yaw;
+		ViewDriver = valid && (pitch || yaw) ? driver.GameObject : null;
+		LockAngles = new Vector3( SWMath.Limit(px,-89f,89f), SWMath.Wrap(py,360f), (pitch ? 1f : 0f) + (yaw ? 2f : 0f) );
 		var reference = Absolute ? _origin : _last;
 		Send( X, valid ? Axis( angle.yaw - reference.yaw, LimitX ) : 0f );
 		Send( Y, valid ? Axis( angle.pitch - reference.pitch, LimitY ) : 0f );
@@ -191,6 +217,7 @@ public sealed class SWEyePod : SWSeatControl
 	{
 		base.ReleaseOutputs();
 		_previous = null;
+		ViewDriver = null;
 		Send( X, 0f );
 		Send( Y, 0f );
 	}
@@ -200,6 +227,11 @@ public sealed class SWEyePod : SWSeatControl
 		base.DefinePorts( p );
 		if ( p.Number( "Enable" ) ) Enable = p.Value;
 		if ( p.Pulse( "Reset" ) ) Reset();
+		if ( p.Number( "SetPitch" ) ) _setPitch = p.Value;
+		if ( p.Number( "SetYaw" ) ) _setYaw = p.Value;
+		if ( p.Link( "SetViewAngle", SWLink.Vector ) ) _setView = p.Source as SWVectorSource;
+		if ( p.Number( "UnfreezePitch" ) ) _freePitch = p.Value;
+		if ( p.Number( "UnfreezeYaw" ) ) _freeYaw = p.Value;
 		p.Reference( "XY", SWLink.Vector, 1 );
 		p.Output( "X", X );
 		p.Output( "Y", Y );
@@ -341,6 +373,21 @@ public sealed class SWVehicle : SWNumber
 public sealed class SWCameraControl : SWVectorSource
 {
 	public override string DeviceName => "Camera Controller";
+	[Property, ClientEditable] public bool PlayerView { get; set; }
+	[Sync( SyncFlags.FromHost )] public string Viewers { get; set; } = "";
+	[Sync( SyncFlags.FromHost )] public Vector3 ViewPosition { get; set; }
+	[Sync( SyncFlags.FromHost )] public Rotation ViewRotation { get; set; }
+	[Sync( SyncFlags.FromHost )] public float ViewFov { get; set; }
+	SWViewers _viewers = new SWViewers();
+	protected override void OnPreRender()
+	{
+		if ( Scene != Game.ActiveScene || !SWViewers.Local(Viewers) ) return;
+		var camera = Scene.Camera;
+		if ( !camera.IsValid() ) return;
+		camera.WorldPosition = ViewPosition;
+		camera.WorldRotation = ViewRotation;
+		camera.FieldOfView = Screen.CreateVerticalFieldOfView( ViewFov, 9f / 16f );
+	}
 	public float Activated { get; set; }
 	public float PosX { get; set; }
 	public float PosY { get; set; }
@@ -358,26 +405,41 @@ public sealed class SWCameraControl : SWVectorSource
 	{
 		bool enabled = Activated > 0f && Camera.IsValid() && CanChange( Camera.GameObject );
 		var camera = enabled ? Camera.GetComponent<CameraEntity>() : null;
-		if ( !camera.IsValid() ) { Send( On, 0f ); return Vector3.Zero; }
+		bool direct = Activated > 0f && (PlayerView || _viewers.Linked);
+		if ( !direct ) Viewers = "";
+		if ( !direct && !camera.IsValid() ) { Send( On, 0f ); return Vector3.Zero; }
 		var position = Position.IsValid() ? SWVectorSource.Read( Position ) : new Vector3( PosX, PosY, PosZ );
 		var angle = Angle.IsValid() ? SWVectorSource.Read( Angle ) : new Vector3( Pitch, Yaw, Roll );
-		if ( !(position.Length < 100000f) ) { Send( On, 0f ); return Vector3.Zero; }
+		if ( !(position.Length < 100000f) ) { Viewers = ""; Send( On, 0f ); return Vector3.Zero; }
 		var view = new Transform( position, Rotation.From( angle.x, angle.y, angle.z ) );
-		camera.Fov = SWMath.Limit( FOV, 1f, 150f );
-		camera.AlignView( view );
+		if ( direct )
+		{
+			ViewPosition = position;
+			ViewRotation = view.Rotation;
+			ViewFov = SWMath.Limit( FOV, 1f, 150f );
+			var owner = SpawnOwner();
+			Viewers = _viewers.Linked ? _viewers.Occupants(this) : owner == null ? "" : "|" + owner.Id.ToString() + "|";
+		}
+		if ( camera.IsValid() )
+		{
+			camera.Fov = SWMath.Limit( FOV, 1f, 150f );
+			camera.AlignView( view );
+		}
 		Send( On, 1f );
-		return Scene.Trace.FromTo( position, position + view.Forward * 8192f ).IgnoreGameObjectHierarchy( camera.GameObject ).Run().EndPosition;
+		return Scene.Trace.FromTo( position, position + view.Forward * 8192f ).IgnoreGameObjectHierarchy( camera.IsValid() ? camera.GameObject : GameObject ).Run().EndPosition;
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		Viewers = "";
 		Send( On, 0f );
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		_viewers.Ports( p );
 		if ( p.Number( "Activated" ) ) Activated = p.Value;
 		if ( p.Number( "X" ) ) PosX = p.Value;
 		if ( p.Number( "Y" ) ) PosY = p.Value;

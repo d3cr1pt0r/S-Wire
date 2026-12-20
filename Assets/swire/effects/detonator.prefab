@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "4cebf5b7-140c-59fe-9b08-80629f9a68e5",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Detonator",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWDetonator",
+        "__guid": "08ec29c4-009a-57ce-81eb-3fdbc0954b9a",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 307
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "64ca901e-1771-5ba6-b077-1f7f54b5a29c",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "907dbca0-399c-55f2-a0b7-ca95e8f724d3",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

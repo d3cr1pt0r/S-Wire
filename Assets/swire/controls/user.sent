@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/user.prefab",
   "Title": "Wire User",
-  "Description": "Pulse Fire to press an interactive Wire device in front of this chip.",
+  "Description": "Hold Fire to press a Wire control in front of this chip. Release Fire to let go, even if the target has moved.",
   "Category": "Wire/Other",
   "__references": [],
   "__version": 0

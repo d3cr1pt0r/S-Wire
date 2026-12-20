@@ -69,6 +69,10 @@ void CheckStorage( SWChecks t )
 			SWCable.Connect( drive, "Memory", peer, "Memory" );
 			data.Evaluate( 0.2f );
 			t.Check( data.WriteCell( 2f, 68f ) && drive.Read( 2f ) == 68f && data.Read( 2f ) == 68f, "data socket routes memory" );
+			SWSendLevel( data, "A", 71f );
+			SWSendLevel( peer, "H", 42f );
+			data.Evaluate(0.02f); peer.Evaluate(0.02f);
+			t.Check( data.Lines[7].Value == 42f && peer.Lines[0].Value == 71f && data.Read(2f) == 68f, "eight-way data lines alongside memory" );
 			var left = new GameObject().AddComponent<SWDuplex>();
 			var right = new GameObject().AddComponent<SWDuplex>();
 			left.Input[1] = 3f;

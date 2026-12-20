@@ -183,3 +183,111 @@ public sealed class SWPlaceUnits : SWPlacement
 	public override string Settings() => WriteConfiguration<SWUnits>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWUnits>();
 }
+
+[HiddenToolMode]
+[Title( "Wire Calendar" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
+public sealed class SWPlaceCalendar : SWPlacement
+{
+	public override string AssetPath => "swire/gates/calendar.prefab";
+	public override string ToolId => "SWPlaceCalendar";
+	public override string Description => "Read time and date or decode a supplied pair. Server Time holds the last sample while Clk is low.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Hide] public SWCalendarOp Operation { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override int GateIndex { get => (int)Operation; set => Operation = (SWCalendarOp)value; }
+	public override string Settings() => WriteConfiguration<SWCalendar>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCalendar>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Quadratic Formula" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
+public sealed class SWPlaceQuadratic : SWPlacement
+{
+	public override string AssetPath => "swire/gates/quadratic.prefab";
+	public override string ToolId => "SWPlaceQuadratic";
+	public override string Description => "Solve A times x squared plus B times x plus C equals zero. Read both real roots.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override string Settings() => WriteConfiguration<SWQuadratic>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWQuadratic>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Grid RAM" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
+public sealed class SWPlaceGridRam : SWPlacement
+{
+	public override string AssetPath => "swire/gates/grid_ram.prefab";
+	public override string ToolId => "SWPlaceGridRam";
+	public override string Description => "Read and write a 64 by 64 memory with independent XY addresses. Clk enables writing.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override string Settings() => WriteConfiguration<SWGridRam>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGridRam>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Write Only Memory" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
+public sealed class SWPlaceWriteOnly : SWPlacement
+{
+	public override string AssetPath => "swire/gates/write_only.prefab";
+	public override string ToolId => "SWPlaceWriteOnly";
+	public override string Description => "Write Data at AddrWrite while Clk is high. The four cells have no read port and Out stays zero.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override string Settings() => WriteConfiguration<SWWriteOnly>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWriteOnly>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Angle Gate" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
+public sealed class SWPlaceAngleGate : SWPlacement
+{
+	public override string AssetPath => "swire/gates/angle_gate.prefab";
+	public override string ToolId => "SWPlaceAngleGate";
+	public override string Description => "Work with pitch, yaw and roll in degrees. Use Choice to select one of eight angles.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Hide] public SWAngleOp Operation { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override int GateIndex { get => (int)Operation; set => Operation = (SWAngleOp)value; }
+	public override string Settings() => WriteConfiguration<SWAngleGate>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWAngleGate>();
+}
+
+[HiddenToolMode]
+[Title( "Wire Entity Gate" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
+public sealed class SWPlaceEntityGate : SWPlacement
+{
+	public override string AssetPath => "swire/gates/entity_gate.prefab";
+	public override string ToolId => "SWPlaceEntityGate";
+	public override string Description => "Link an entity to A to inspect its motion or transform a vector. Choice selects among A through H.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Hide] public SWEntityOp Operation { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override int GateIndex { get => (int)Operation; set => Operation = (SWEntityOp)value; }
+	public override string Settings() => WriteConfiguration<SWEntityGate>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEntityGate>();
+}

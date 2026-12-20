@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "e794b657-5b6a-532b-a2cb-9929e120bd36",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Explosive",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWExplosive",
+        "__guid": "9e978dbe-3f9e-5988-a78a-711ddaad100b",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 307
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "c4094a07-9ba0-5af9-acd3-749bcb20d896",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "f8a3ca20-69af-525d-80a8-0d7429430fcc",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

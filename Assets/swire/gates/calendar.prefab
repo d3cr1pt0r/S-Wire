@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "5bac06a8-aadb-5103-88c8-0d9c962f7010",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Calendar",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWCalendar",
+        "__guid": "90052c32-6ff8-5bbb-92c5-87dfe8b1a528",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 42
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "24f86131-24a2-5537-8872-990886e60c12",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "a7f4bc70-58ea-523e-9180-db4959f00a71",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

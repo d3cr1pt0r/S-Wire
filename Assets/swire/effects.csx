@@ -97,14 +97,93 @@ public sealed class SWHolo : SWNumber
 	List<GameObject> _empty = new List<GameObject>();
 	List<Vector3> _points = new List<Vector3>();
 
-	public void Clear() { ResetId++; _visible = false; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool KeepPoints { get; set; }
+	[Sync( SyncFlags.FromHost )] public NetDictionary<int,Vector4> Dots { get; set; } = new NetDictionary<int,Vector4>();
+	[Sync( SyncFlags.FromHost )] public NetDictionary<int,Color> Colors { get; set; } = new NetDictionary<int,Color>();
+	[Sync( SyncFlags.FromHost )] public NetDictionary<int,Vector4> Styles { get; set; } = new NetDictionary<int,Vector4>();
+	[Sync( SyncFlags.FromHost )] public int LastPoint { get; set; }
+	const int Limit = 150;
+	SWHoloPoint[] _drawn = new SWHoloPoint[Limit];
+	bool _recording;
+	bool _sample;
+	void Forget( int id )
+	{
+		Dots.Remove( id );
+		Colors.Remove( id );
+		Styles.Remove( id );
+	}
+	void Record( bool active )
+	{
+		if ( !KeepPoints )
+		{
+			if ( _recording ) Clear();
+			_recording = false;
+			return;
+		}
+		_recording = true;
+		for ( int i = LastPoint; i > 0 && i > LastPoint-Limit; i-- )
+		{
+			if ( !Styles.ContainsKey(i) ) continue;
+			var style = Styles[i];
+			if ( style.y > 0 && Time.Now - style.x >= style.y ) Forget(i);
+		}
+		if ( !active ) { _sample = false; return; }
+		if ( LastPoint >= Limit ) Forget( LastPoint - Limit + 1 );
+		LastPoint++;
+		Dots[LastPoint] = new Vector4( Point.x, Point.y, Point.z, Shape.x );
+		Colors[LastPoint] = Ink;
+		Styles[LastPoint] = new Vector4( Time.Now, SWMath.Limit(FadeTime,0f,600f), LineBeam, GroundBeam );
+		_sample = false;
+	}
+	void PaintPoints()
+	{
+		for ( int i = 0; i < Limit; i++ )
+		{
+			int id = LastPoint - i;
+			int slot = (id + Limit) % Limit;
+			if ( id <= 0 || !Dots.ContainsKey(id) || !Colors.ContainsKey(id) || !Styles.ContainsKey(id) )
+			{
+				if ( _drawn[slot] != null ) { _drawn[slot].Clear(); _drawn[slot] = null; }
+				continue;
+			}
+			var style = Styles[id];
+			var dot = Dots[id];
+			var point = new Vector3( dot.x, dot.y, dot.z );
+			float fade = style.y <= 0 ? 1f : SWMath.Limit( 1f - (Time.Now-style.x)/style.y, 0f, 1f );
+			if ( _drawn[slot] == null ) _drawn[slot] = new SWHoloPoint();
+			var draw = _drawn[slot];
+			draw.Show( point, dot.w, Colors[id].WithAlpha(fade) );
+			if ( style.z > 0 && Dots.ContainsKey(id-1) )
+			{
+				var last = Dots[id-1];
+				draw.Link.Draw( new Vector3(last.x,last.y,last.z), point, null, null, Colors[id].WithAlpha(fade), 0.24f );
+			}
+			else draw.Link.Clear();
+			if ( style.w > 0 ) draw.Ground.Draw( WorldPosition, point, null, null, Colors[id].WithAlpha(fade), 0.24f );
+			else draw.Ground.Clear();
+		}
+	}
+	void ClearDrawings()
+	{
+		for ( int i = 0; i < Limit; i++ ) if ( _drawn[i] != null ) { _drawn[i].Clear(); _drawn[i] = null; }
+	}
+	public void Clear()
+	{
+		ResetId++;
+		Dots.Clear(); Colors.Clear(); Styles.Clear();
+		LastPoint = 0;
+		_sample = false;
+		_visible = false;
+	}
 	public override float Evaluate( float dt )
 	{
 		var local = Pos.IsValid() ? SWVectorSource.Read( Pos ) : new Vector3( X, Y, Z );
 		var point = Grid.IsValid() ? Grid.Project( local ) : Pos.IsValid() ? local : WorldTransform.PointToWorld( local );
-		if ( EnabledInput <= 0f ) { _visible = false; Shape = Vector3.Zero; return 0f; }
+		if ( EnabledInput <= 0f ) { _visible = false; Shape = Vector3.Zero; Record(false); return 0f; }
+		bool sample = _sample || !_visible || point != Point;
 		_time -= dt;
-		if ( !_visible || point != Point || _time <= 0f )
+		if ( sample || _time <= 0f )
 		{
 			_visible = true;
 			_time = 0.1f;
@@ -113,6 +192,7 @@ public sealed class SWHolo : SWNumber
 			Ink = SWColor.Make( c.x, c.y, c.z, 255f );
 			Shape = new Vector3( SWMath.Limit( Size, 0.1f, 32f ), LineBeam > 0f ? SWMath.Limit( FadeTime, 0.1f, 10f ) : 0f, GroundBeam );
 		}
+		Record( sample );
 		return 1f;
 	}
 	void RemoveDot()
@@ -124,7 +204,8 @@ public sealed class SWHolo : SWNumber
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
-		if ( _seen != ResetId ) { _seen = ResetId; RemoveDot(); }
+		if ( _seen != ResetId ) { _seen = ResetId; RemoveDot(); ClearDrawings(); }
+		if ( KeepPoints ) { RemoveDot(); PaintPoints(); return; }
 		if ( Shape.x <= 0f ) { RemoveDot(); return; }
 		if ( !_dot.IsValid() )
 		{
@@ -146,7 +227,7 @@ public sealed class SWHolo : SWNumber
 		if ( Shape.z > 0f ) _beam.Draw( WorldPosition, Point, _empty, _points, Ink, 0.24f );
 		else _beam.Clear();
 	}
-	protected override void OnDisabled() { RemoveDot(); base.OnDisabled(); }
+	protected override void OnDisabled() { RemoveDot(); ClearDrawings(); base.OnDisabled(); }
 
 	protected override void DefinePorts( SWPorts p )
 	{
@@ -155,6 +236,7 @@ public sealed class SWHolo : SWNumber
 		if ( p.Number( "Y" ) ) Y = p.Value;
 		if ( p.Number( "Z" ) ) Z = p.Value;
 		if ( p.Number( "Size" ) ) Size = p.Value;
+		if ( p.Pulse( "Draw" ) ) _sample = true;
 		if ( p.Number( "FadeTime" ) ) FadeTime = p.Value;
 		if ( p.Number( "LineBeam" ) ) LineBeam = p.Value;
 		if ( p.Number( "GroundBeam" ) ) GroundBeam = p.Value;
@@ -305,5 +387,33 @@ public sealed class SWSpark : SWBurst
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Lit" ) ) Lit = p.Value;
+	}
+}
+
+public sealed class SWHoloPoint
+{
+	public SWLine Link = new SWLine();
+	public SWLine Ground = new SWLine();
+	ModelRenderer _dot;
+	public void Show( Vector3 point, float size, Color ink )
+	{
+		if ( !_dot.IsValid() )
+		{
+			var obj = new GameObject( true, "Wire point" );
+			obj.NetworkMode = NetworkMode.Never;
+			obj.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
+			_dot = obj.AddComponent<ModelRenderer>();
+			_dot.Model = Model.Load( "models/dev/box.vmdl" );
+			_dot.MaterialOverride = Material.Load( "materials/dev/primary_white_emissive.vmat" );
+		}
+		_dot.WorldPosition = point;
+		_dot.WorldScale = Vector3.One * size / 50f;
+		_dot.Tint = ink;
+	}
+	public void Clear()
+	{
+		Link.Clear();
+		Ground.Clear();
+		if ( _dot.IsValid() ) _dot.GameObject.Destroy();
 	}
 }

@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "61f67a33-67a9-5b24-91df-a862d7711941",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire EGP HUD",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWGraphicsHud",
+        "__guid": "bec1662b-0269-5fbc-8f5e-ea110556ec0a",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 42
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "b42ea702-c6e3-5b96-b80e-d91bb0d8fd89",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "4f7fa6ab-08d7-5c7b-a6d1-a9d980cb46c5",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

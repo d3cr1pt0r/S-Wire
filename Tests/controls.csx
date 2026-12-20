@@ -118,6 +118,14 @@ void CheckControls( SWChecks t )
 			t.Near( screen.B, 1f, "user activation reaches another chip" );
 			for ( int i = 0; i < 24; i++ ) scene.GameTick( 0.02 );
 			t.Near( screen.B, 0f, "user activation released" );
+			SWSendLevel( user, "Fire", 1f );
+			scene.GameTick(0.04);
+			remote.WorldPosition += Vector3.Left * 140f;
+			for ( int i = 0; i < 30; i++ ) scene.GameTick(0.02);
+			t.Check( remote.Held && screen.B == 1f, "continuous User hold outlasts timeout" );
+			SWSendLevel( user, "Fire", 0f );
+			scene.GameTick(0.04);
+			t.Check( !remote.Held && screen.B == 0f, "User releases on low" );
 		}
 	}
 	finally { scene.Destroy(); }

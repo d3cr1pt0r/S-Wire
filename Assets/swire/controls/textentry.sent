@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/textentry.prefab",
   "Title": "Wire Text Entry",
-  "Description": "Use to open a text field. Enter publishes String and a Clk pulse to matching receivers.",
+  "Description": "Use or pulse Prompt near the owner to open the field. Block closes it. User and InUse identify active editing.",
   "Category": "Wire/Input, Output/Keyboard Interaction",
   "__references": [],
   "__version": 0

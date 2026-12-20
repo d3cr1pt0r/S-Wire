@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "c721e63f-eed6-5b7b-a6d1-0885536d95d0",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Write Only Memory",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWWriteOnly",
+        "__guid": "90867942-1f72-5782-b534-304cb1dd90c7",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 42
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "8c5e1ac5-fc1b-598c-ac70-ad5e2ab546cc",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "277d95d9-ffa4-5ac8-8f41-1a2ef070c4b5",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

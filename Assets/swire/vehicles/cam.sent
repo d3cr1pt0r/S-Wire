@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/vehicles/cam.prefab",
   "Title": "Wire Camera Controller",
-  "Description": "Link Camera to a Wire Camera Video output. While Activated, set lens position, rotation and field of view. HitPos follows the view ray.",
+  "Description": "Steer a Camera feed or enable Player View for the owner or linked seats while Activated. HitPos follows the view ray.",
   "Category": "Wire/Vehicle Control",
   "__references": [],
   "__version": 0

@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/simple_explosive.prefab",
+  "Title": "Wire Simple Explosive",
+  "Description": "Trigger an immediate blast with Detonate. Return to zero to rearm or enable Remove After.",
+  "Category": "Wire/Physics",
+  "__references": [],
+  "__version": 0
+}

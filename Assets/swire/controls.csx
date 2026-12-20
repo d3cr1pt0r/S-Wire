@@ -90,6 +90,7 @@ public class SWInteractive : SWTextSource
 	public virtual bool Press( Component.IPressable.Event e ) { UseRequest( e.Source.GetComponentInParent<Player>(), 1 ); return true; }
 	public bool Pressing( Component.IPressable.Event e )
 	{
+		if ( this is SWInteractiveProp panel && panel.OpenPanel ) return true;
 		if ( Time.Now >= _next ) { _next = Time.Now + 0.05f; UseRequest( e.Source.GetComponentInParent<Player>(), 1 ); }
 		return true;
 	}
@@ -329,48 +330,201 @@ public sealed class SWTablet : SWInteractive
 	}
 }
 
+public sealed class SWPanelControl : Sandbox.UI.Label
+{
+	public SWInteractiveProp Device;
+	public int Slot;
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( !Device.IsValid() ) return;
+		if ( Slot < 0 ) Device.ClosePanel();
+		else if ( Slot < 16 ) Device.Adjust( Slot, 1f );
+	}
+	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( Slot >= 32 && Device.IsValid() ) { SetMouseCapture( true ); Device.Adjust( Slot, 1f ); }
+	}
+	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( Slot >= 32 && Device.IsValid() ) { SetMouseCapture( false ); Device.Adjust( Slot, 0f ); }
+	}
+}
+
 [Icon( "memory" ), Title( "Wire Interactive Panel" )]
 public sealed class SWInteractiveProp : SWInteractive
 {
 	public override string DeviceName => "Interactive Panel";
-	public SWOutput Switch1 { get; set; } = new SWOutput();
-	public SWOutput Switch2 { get; set; } = new SWOutput();
-	public SWOutput Knob { get; set; } = new SWOutput();
-
-	bool _a;
-	bool _b;
-	float _level;
+	[Property, ClientEditable] public bool OpenPanel { get; set; } = true;
+	[Property, ClientEditable, Range(0,16)] public int SwitchCount { get; set; } = 2;
+	[Property, ClientEditable, Range(0,16)] public int KnobCount { get; set; } = 1;
+	[Property, ClientEditable, Range(0,16)] public int ButtonCount { get; set; } = 1;
+	[Sync( SyncFlags.FromHost )] public NetDictionary<int,float> State { get; set; } = new NetDictionary<int,float>();
+	SWOutput[] _pins = new SWOutput[48];
+	Player[] _holding = new Player[16];
+	float[] _expires = new float[16];
+	public SWOutput Switch1 => Pin( 0 );
+	public SWOutput Switch2 => Pin( 1 );
+	public SWOutput Knob => Pin( 16 );
+	protected override int Layout => Count(0) + Count(16)*32 + Count(32)*1024;
+	int Count( int slot ) => Math.Clamp( slot < 16 ? SwitchCount : slot < 32 ? KnobCount : ButtonCount, 0, 16 );
+	bool Valid( int slot ) => slot >= 0 && slot < 48 && slot % 16 < Count(slot);
+	string NameFor( int slot ) => slot < 16 ? "Switch" + (slot+1) : slot == 16 ? "Knob" : slot < 32 ? "Knob" + (slot-15) : "Button" + (slot-31);
+	SWOutput Pin( int slot )
+	{
+		if ( _pins[slot] == null ) _pins[slot] = new SWOutput();
+		return _pins[slot];
+	}
+	float Value( int slot ) => State.ContainsKey(slot) ? State[slot] : 0f;
 	public override void Touch( float x, float y, bool down )
 	{
 		if ( !down ) return;
-		if ( y > 0.5f ) _level = x;
-		else if ( !Held )
+		int slot = x < 0.5f ? 0 : 1;
+		if ( y > 0.5f ) { if ( Valid(16) ) State[16] = SWMath.Limit(x,0f,1f); }
+		else if ( !Held && Valid(slot) ) State[slot] = 1f - Value(slot);
+	}
+	bool Near( Player player ) => player.IsValid() && player.Scene == Scene && (player.EyeTransform.Position - WorldPosition).Length <= 192f;
+	[Rpc.Host]
+	public void SetControl( Player player, int slot, float value )
+	{
+		if ( !Active || !OpenPanel || !Valid(slot) || !float.IsFinite(value) || !Near(player) || player.Network.Owner != Rpc.Caller ) return;
+		if ( slot < 16 ) State[slot] = 1f - Value(slot);
+		else if ( slot < 32 ) State[slot] = SWMath.Limit( value, 0f, 1f );
+		else
 		{
-			if ( x < 0.5f ) _a = !_a;
-			else _b = !_b;
+			int i = slot-32;
+			if ( _holding[i].IsValid() && _holding[i] != player ) return;
+			_holding[i] = value > 0 ? player : null;
+			_expires[i] = 0.6f;
+			State[slot] = value > 0 ? 1f : 0f;
 		}
 	}
 	public override float Evaluate( float dt )
 	{
-		Send( Switch1, _a ? 1f : 0f ); Send( Switch2, _b ? 1f : 0f ); Send( Knob, _level );
-		return _level;
+		for ( int i = 0; i < 16; i++ )
+		{
+			if ( Value(32+i) == 0f ) continue;
+			_expires[i] -= dt;
+			if ( _expires[i] <= 0f || !Near(_holding[i]) || !Valid(32+i) )
+			{
+				State[32+i] = 0f;
+				_holding[i] = null;
+			}
+		}
+		for ( int i = 0; i < 48; i++ )
+			if ( Valid(i) ) Send( Pin(i), Value(i) );
+			else if ( _pins[i] != null ) Send( _pins[i], 0f );
+		return Valid(16) ? Value(16) : 0f;
 	}
-	protected override void OnUpdate() { Show( "SW1     SW2\n< " + SWMath.Format( Reading * 100f ) + " >" ); }
 
+	GameObject _window;
+	Player _viewer;
+	SWPanelControl[] _labels = new SWPanelControl[48];
+	Sandbox.UI.SliderControl[] _knobs = new Sandbox.UI.SliderControl[16];
+	float[] _last = new float[16];
+	int _down = -1;
+	float _refresh;
+	int _opened;
+	public void Adjust( int slot, float value )
+	{
+		if ( !_viewer.IsValid() ) return;
+		if ( slot >= 32 ) _down = value > 0 ? slot : -1;
+		SetControl( _viewer, slot, value );
+	}
+	public void ClosePanel()
+	{
+		if ( _down >= 0 && Active ) Adjust( _down, 0f );
+		_down = -1;
+		if ( _window.IsValid() ) _window.Destroy();
+		_window = null;
+		_viewer = null;
+	}
+	public override bool Press( Component.IPressable.Event e )
+	{
+		if ( !OpenPanel ) return base.Press(e);
+		var player = e.Source.GetComponentInParent<Player>();
+		if ( !Near(player) || player.IsProxy || SpawnMenuHost.IsOpen ) return false;
+		if ( _window.IsValid() ) { ClosePanel(); return true; }
+		_viewer = player;
+		_opened = Layout;
+		_window = new GameObject( true, "Wire interactive panel" );
+		_window.NetworkMode = NetworkMode.Never;
+		_window.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
+		var screen = _window.AddComponent<ScreenPanel>();
+		screen.ZIndex = 20;
+		var root = screen.GetPanel();
+		root.Style.Set( "align-items:center; justify-content:center; pointer-events:all;" );
+		var card = root.AddChild<Sandbox.UI.Panel>();
+		card.Style.Set( "width:480px; max-height:80%; padding:20px; border-radius:12px; background-color:#101a25; flex-direction:column; color:white; font-size:20px;" );
+		var header = card.AddChild<Sandbox.UI.Panel>();
+		header.Style.Set( "justify-content:space-between; align-items:center; flex-shrink:0; margin-bottom:8px;" );
+		var title = header.AddChild<Sandbox.UI.Label>();
+		title.Text = SWText.Clip( SignalDisplayName, 22 );
+		title.Style.Set( "font-weight:bold; font-size:22px;" );
+		var close = header.AddChild<SWPanelControl>();
+		close.Slot = -1;
+		close.Device = this;
+		close.Text = "Close ×";
+		close.Style.Set( "cursor:pointer; pointer-events:all; padding:8px 14px; background-color:#255275; border-radius:6px; flex-shrink:0;" );
+		var scroll = card.AddChild<Sandbox.UI.Panel>();
+		scroll.Style.Set( "overflow-y:scroll; flex-direction:column; width:100%;" );
+		for ( int i = 0; i < 48; i++ )
+		{
+			if ( !Valid(i) ) continue;
+			var row = scroll.AddChild<Sandbox.UI.Panel>();
+			row.Style.Set( "height:46px; flex-shrink:0; align-items:center; background-color:#1b3042; margin-top:5px;" );
+			var label = row.AddChild<SWPanelControl>();
+			label.Device = this;
+			label.Slot = i;
+			label.Style.Set( "padding:10px; cursor:pointer; pointer-events:all; flex-grow:1;" );
+			_labels[i] = label;
+			if ( i < 16 || i >= 32 ) continue;
+			var slider = row.AddChild<Sandbox.UI.SliderControl>();
+			slider.Style.Set( "width:240px; height:36px;" );
+			slider.Min = 0f; slider.Max = 1f; slider.Step = 0.01f;
+			slider.Value = Value(i);
+			_last[i-16] = slider.Value;
+			_knobs[i-16] = slider;
+		}
+		return true;
+	}
+	protected override void OnUpdate()
+	{
+		Show( OpenPanel ? "USE TO OPEN\n" + Count(0) + " SW    " + Count(16) + " KN    " + Count(32) + " BTN" : "SW1     SW2\n< " + SWMath.Format( Reading * 100f ) + " >" );
+		if ( !_window.IsValid() ) return;
+		if ( !Near(_viewer) || SpawnMenuHost.IsOpen || !OpenPanel || Layout != _opened || Input.EscapePressed ) { ClosePanel(); return; }
+		_refresh -= Time.Delta;
+		if ( _refresh > 0f ) return;
+		_refresh = 0.05f;
+		if ( _down >= 0 ) Adjust( _down, 1f );
+		for ( int i = 0; i < 48; i++ )
+		{
+			if ( !Valid(i) || !_labels[i].IsValid() ) continue;
+			float value = Value(i);
+			bool knob = i >= 16 && i < 32;
+			if ( knob )
+			{
+				var slider = _knobs[i-16];
+				if ( slider.Value != _last[i-16] ) Adjust( i, slider.Value );
+				else if ( !slider.HasHovered ) slider.Value = value;
+				_last[i-16] = slider.Value;
+			}
+			string kind = knob ? "Knob" : i < 16 ? "Switch" : "Button";
+			string status = knob ? SWMath.Format(value) : value > 0 ? "ON" : "OFF";
+			_labels[i].Text = kind + " " + (i % 16 + 1) + "  ·  " + status;
+			_labels[i].Style.FontColor = value > 0 ? new Color(0.35f,1f,0.8f) : Color.White;
+		}
+	}
+	protected override void OnDisabled() { ClosePanel(); base.OnDisabled(); }
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
-		Send( Switch1, 0f );
-		Send( Switch2, 0f );
-		Send( Knob, 0f );
+		for ( int i = 0; i < 48; i++ ) Send( _pins[i], 0f );
+		for ( int i = 0; i < 16; i++ ) { State.Remove(32+i); _holding[i] = null; }
 	}
-
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		p.Output( "Switch1", Switch1 );
-		p.Output( "Switch2", Switch2 );
-		p.Output( "Knob", Knob );
+		if ( p.Registering ) for ( int i = 0; i < 48; i++ ) if ( Valid(i) ) p.Output( NameFor(i), Pin(i) );
 	}
 }
 
@@ -689,27 +843,51 @@ public sealed class SWUser : SWNumber
 	[Property, ClientEditable] public float Range { get; set; } = 128f;
 
 	bool _fire;
+	bool _held;
 	float _wait;
+	SWInteractive _pressed;
+	Vector3 _point;
 	public void Fire() { _fire = true; }
+	void LetGo()
+	{
+		if ( _pressed.IsValid() && _pressed.Active && _pressed.Held ) _pressed.Contact( _pressed.WorldTransform.PointToWorld(_point), false );
+		_pressed = null;
+	}
 	public override float Evaluate( float dt )
 	{
 		_wait -= dt;
-		if ( !_fire ) return 0f;
+		bool pulse = _fire;
 		_fire = false;
-		if ( _wait > 0f ) return 0f;
+		if ( !_held && !pulse ) { LetGo(); return 0f; }
+		// Hold the original control through motion. Never transfer an
+		// outstanding press to the next device that crosses the ray.
+		if ( _held && _pressed.IsValid() )
+		{
+			if ( !_pressed.Active || !_pressed.AcceptsWriteFrom(this) ) { LetGo(); return 0f; }
+			_pressed.Contact( _pressed.WorldTransform.PointToWorld(_point), true );
+			return 1f;
+		}
+		if ( !pulse || (!_held && _wait > 0f) ) return 0f;
 		_wait = 0.1f;
 		var tr = TraceUp( Range );
-		if ( !tr.GameObject.IsValid() ) return 0f;
-		var target = tr.GameObject.GetComponentInParent<SWInteractive>();
-		if ( !target.IsValid() || !target.Active || target.Held || !target.AcceptsWriteFrom( this ) ) return 0f;
-		// Let the usual contact timeout release it after downstream chips sample the press.
+		var target = tr.GameObject.IsValid() ? tr.GameObject.GetComponentInParent<SWInteractive>() : null;
+		if ( target != _pressed ) LetGo();
+		if ( !target.IsValid() || !target.Active || !target.AcceptsWriteFrom( this ) ) { LetGo(); return 0f; }
+		if ( target.Held && target != _pressed ) return 0f;
 		target.Contact( tr.EndPosition, true );
+		_point = target.WorldTransform.PointToLocal( tr.EndPosition );
+		// Isolated pulses use the control's normal contact timeout.
+		_pressed = _held ? target : null;
 		return 1f;
 	}
-
+	protected override void ReleaseOutputs() { LetGo(); _fire = false; base.ReleaseOutputs(); }
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Pulse( "Fire" ) ) Fire();
+		if ( p.Number( "Fire" ) )
+		{
+			if ( !_held && p.Value != 0f ) Fire();
+			_held = p.Value != 0f;
+		}
 	}
 }

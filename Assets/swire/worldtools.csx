@@ -133,24 +133,48 @@ public sealed class SWSpawner : SWNumber
 	[Property, ClientEditable] public int Limit { get; set; } = 4;
 	[Property, ClientEditable] public float Cooldown { get; set; } = 1f;
 	[Property, ClientEditable] public float Distance { get; set; } = 64f;
+	[Property, ClientEditable] public bool SpawnFrozen { get; set; }
+	[Property, ClientEditable] public float UndoDelay { get; set; }
+	[Property, ClientEditable] public float SpawnDelay { get; set; }
+	public SWDevice UndoEntity;
+	float _delay;
 	public SWDevice Template { get; set; }
 
 	List<GameObject> _copies = new List<GameObject>();
 	float _wait;
 	bool _spawn;
 	public override GameObject Marked => _copies.Count > 0 ? _copies[_copies.Count - 1] : null;
-	public void Spawn() { _spawn = true; }
+	List<float> _expiry = new List<float>();
+	public void Spawn()
+	{
+		if ( _spawn ) return;
+		_delay = SWMath.Limit( SpawnDelay, 0f, 3600f );
+		_spawn = true;
+	}
+	void RemoveCopy( int index )
+	{
+		if ( index < 0 || index >= _copies.Count ) return;
+		var obj = _copies[index];
+		_copies.RemoveAt( index );
+		_expiry.RemoveAt( index );
+		if ( obj.IsValid() ) obj.Destroy();
+	}
+	public void UndoSpecific( GameObject obj )
+	{
+		if ( obj.IsValid() ) RemoveCopy( _copies.IndexOf( obj ) );
+	}
 	public void Undo()
 	{
-		if ( _copies.Count == 0 ) return;
-		if ( Marked.IsValid() ) Marked.Destroy();
-		_copies.RemoveAt( _copies.Count - 1 );
+		RemoveCopy( _copies.Count - 1 );
 	}
 	public override float Evaluate( float dt )
 	{
-		for ( int i = _copies.Count - 1; i >= 0; i-- ) if ( !_copies[i].IsValid() ) _copies.RemoveAt( i );
+		for ( int i = _copies.Count - 1; i >= 0; i-- )
+		{
+			if ( !_copies[i].IsValid() || (_expiry[i] > 0f && (_expiry[i] -= dt) <= 0f) ) RemoveCopy( i );
+		}
 		_wait -= dt;
-		if ( !_spawn ) return _copies.Count;
+		if ( !_spawn || (_delay -= dt) > 0f ) return _copies.Count;
 		_spawn = false;
 		if ( _wait > 0f || _copies.Count >= Math.Clamp( Limit, 1, 16 ) ) return _copies.Count;
 		var body = ControlledBody( Template );
@@ -170,11 +194,18 @@ public sealed class SWSpawner : SWNumber
 		}
 		_wait = SWMath.Limit( Cooldown, 0.25f, 60f );
 		obj.Tags.Add( "removable" );
-		if ( SWSpawn.PublishGenerated( obj, SpawnOwner(), source.Model.ResourcePath ) ) _copies.Add( obj );
+		if ( SWSpawn.PublishGenerated( obj, SpawnOwner(), source.Model.ResourcePath ) )
+		{
+			var copy = obj.GetComponent<Rigidbody>();
+			if ( SpawnFrozen && copy.IsValid() ) copy.MotionEnabled = false;
+			_copies.Add( obj );
+			_expiry.Add( SWMath.Limit( UndoDelay, 0f, 86400f ) );
+		}
 		return _copies.Count;
 	}
 	protected override void ReleaseOutputs()
 	{
+		_spawn = false;
 		while ( _copies.Count > 0 ) Undo();
 		base.ReleaseOutputs();
 	}
@@ -184,6 +215,8 @@ public sealed class SWSpawner : SWNumber
 		base.DefinePorts( p );
 		if ( p.Pulse( "Spawn" ) ) Spawn();
 		if ( p.Pulse( "Undo" ) ) Undo();
+		if ( p.Link( "UndoEnt", SWLink.Entity ) ) UndoEntity = p.Source as SWDevice;
+		if ( p.Pulse( "UndoSelected" ) ) UndoSpecific( Resolve( UndoEntity ) );
 		if ( p.Link( "Template", SWLink.Entity ) ) Template = p.Source as SWDevice;
 		p.Reference( "LastSpawned", SWLink.Entity );
 	}

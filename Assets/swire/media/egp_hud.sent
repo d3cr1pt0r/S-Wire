@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/media/egp_hud.prefab",
+  "Title": "Wire EGP HUD",
+  "Description": "Use to toggle an EGP overlay. Seat and Seats also show it to their drivers.",
+  "Category": "Wire/Visuals/Screens",
+  "__references": [],
+  "__version": 0
+}

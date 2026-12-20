@@ -56,7 +56,8 @@ public class SWDevice : Component
 	SWPorts _pins;
 	int _layout;
 	protected virtual int Layout => 0;
-	public int PortLayout => Layout;
+	[Property, Hide, Sync( SyncFlags.FromHost )] public bool ExposeWirelink { get; set; }
+	public int PortLayout => ExposeWirelink ? ~Layout : Layout;
 
 	// Host cable bindings, independent of signal levels. Zero is a valid signal.
 	HashSet<string> _connections;
@@ -73,11 +74,12 @@ public class SWDevice : Component
 
 	public virtual SWPorts Pins()
 	{
-		if ( _pins == null || _layout != Layout )
+		if ( _pins == null || _layout != PortLayout )
 		{
-			_layout = Layout;
+			_layout = PortLayout;
 			_pins = new SWPorts();
 			DefinePorts( _pins );
+			if ( ExposeWirelink ) _pins.Reference( "Wirelink", SWLink.Wire );
 		}
 		return _pins;
 	}

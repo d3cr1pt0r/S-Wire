@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/turret.prefab",
+  "Title": "Wire Turret",
+  "Description": "Pulse Shoot once or hold Fire for repeated shots. HitEntity reports the target.",
+  "Category": "Wire/Physics",
+  "__references": [],
+  "__version": 0
+}

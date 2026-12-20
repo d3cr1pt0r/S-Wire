@@ -172,8 +172,62 @@ public sealed class SWClutch : SWConstraint
 	public override string DeviceName => "Clutch";
 	public float Friction { get; set; }
 
+	// Adjacent entries in an Advanced Marker are one friction pair.
+	public SWDevice Pairs;
+	List<BallJoint> _joints = new List<BallJoint>();
+	public int PairCount => _joints.Count;
+
+	void Trim( int count )
+	{
+		while ( _joints.Count > count )
+		{
+			var last = _joints[_joints.Count - 1];
+			if ( last.IsValid() ) last.Destroy();
+			_joints.RemoveAt( _joints.Count - 1 );
+		}
+	}
+	protected override void ReleaseOutputs() { Trim( 0 ); base.ReleaseOutputs(); }
+
+	void Pair( GameObject first, GameObject second, float friction, int index )
+	{
+		var joint = index < PairCount ? _joints[index] : null;
+		if ( !joint.IsValid() || joint.GameObject != first || joint.Body != second )
+		{
+			if ( joint.IsValid() ) joint.Destroy();
+			joint = first.AddComponent<BallJoint>( false );
+			joint.Flags |= ComponentFlags.NotSaved | ComponentFlags.NotCloned;
+			var pivot = new Transform( first.WorldPosition, first.WorldRotation );
+			joint.Attachment = Joint.AttachmentMode.LocalFrames;
+			joint.LocalFrame1 = Joint.GetBodyLocalFrame( first, pivot );
+			joint.LocalFrame2 = Joint.GetBodyLocalFrame( second, pivot );
+			joint.Body = second;
+			joint.Enabled = true;
+			if ( index < PairCount ) _joints[index] = joint;
+			else _joints.Add( joint );
+		}
+		joint.Friction = friction;
+		joint.EnableCollision = NoCollide <= 0f;
+	}
+
 	public override float Evaluate( float dt )
 	{
+		if ( Pairs.IsValid() )
+		{
+			Engage( false, 1 );
+			var objects = Pairs.Active ? Pairs.Entities : null;
+			int n = 0;
+			for ( int i = 0; objects != null && i+1 < objects.Count && i < 128; i += 2 )
+			{
+				var a = objects[i];
+				var b = objects[i+1];
+				if ( !CanChange(a) || !CanChange(b) || a == b ) continue;
+				if ( !a.GetComponent<Rigidbody>().IsValid() || !b.GetComponent<Rigidbody>().IsValid() ) continue;
+				Pair( a, b, SWMath.Limit(Friction,0f,100000f), n++ );
+			}
+			Trim( n );
+			return n;
+		}
+		Trim( 0 );
 		if ( !Engage( Friction > 0f || Target.IsValid(), 1 ) ) return 0f;
 		var hinge = Link as HingeJoint;
 		hinge.Motor = Friction > 0f ? HingeJoint.MotorMode.TargetVelocity : HingeJoint.MotorMode.Disabled;
@@ -186,69 +240,323 @@ public sealed class SWClutch : SWConstraint
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Friction" ) ) Friction = p.Value;
+		if ( p.Link( "Pairs", SWLink.EntityList ) ) Pairs = p.Source as SWDevice;
 	}
 }
 
-[Icon( "memory" ), Title( "Wire Hydraulic" )]
+// Each end belongs to one controller, even when several hydraulics share a prop.
+// Keep the reverse reference so a copy of just the controller cannot delete the originals.
+public sealed class SWHydraulicEnd : Component
+{
+	[Property, Hide] public SWHydraulic Controller { get; set; }
+
+	protected override void OnDestroy()
+	{
+		// The controller may be disabled when an attached prop disappears.
+		if ( Networking.IsHost && Controller.IsValid() && (Controller.First == this || Controller.Second == this) )
+			Controller.GameObject.Destroy();
+		base.OnDestroy();
+	}
+}
+
+[Icon( "unfold_more" ), Title( "Wire Hydraulic" )]
 public sealed class SWHydraulic : SWConstraint
 {
-	public override string DeviceName => "Hydraulic";
-	public float Length { get; set; } = 48f;
-	public float Constant { get; set; } = 8f;
-	public float Damping { get; set; } = 0.8f;
-	[Property, ClientEditable] public float Speed { get; set; } = 100f;
-	public float Extend { get; set; }
-	public float Retract { get; set; }
-	public SWOutput TargetLength { get; set; } = new SWOutput();
-	public SWOutput Stiffness { get; set; } = new SWOutput();
-	public SWOutput Damper { get; set; } = new SWOutput();
-	public SWOutput Current { get; set; } = new SWOutput();
+	public override string DeviceName => Winch ? "Winch" : "Hydraulic";
+	[Property, ClientEditable, Title( "Winch (pull only)" )] public bool Winch { get; set; }
+	[Property, ClientEditable] public bool FixedAxis { get; set; }
+	[Property, ClientEditable, Title( "In/Out speed" ), Range( 4f, 120f ), Step( 1f )] public float Speed { get; set; } = 16f;
+	[Property, ClientEditable, Range( 1f, 20f ), Step( 0.5f )] public float RopeWidth { get; set; } = 3f;
+	[Property, ClientEditable, Sandbox.UI.RopeMaterials( null )] public string RopeMaterial { get; set; } = RopeLook.RopeMaterial;
+	[Property, Hide] public SWHydraulicEnd First { get; set; }
+	[Property, Hide] public SWHydraulicEnd Second { get; set; }
+	[Property, Hide] public bool Paired { get; set; }
+	[Property, Hide] public float Length { get; set; }
+	[Sync( SyncFlags.FromHost )] public float SpringConstant { get; private set; }
+	[Sync( SyncFlags.FromHost )] public float SpringDamping { get; private set; }
+	public SpringJoint Spring { get; private set; }
+
+	public SWOutput TargetLength = new SWOutput();
+	public SWOutput Stiffness = new SWOutput();
+	public SWOutput Damper = new SWOutput();
+	public SWOutput Current = new SWOutput();
+
+	// Standalone controllers in existing saves still accept a marker on Target.
+	protected override bool LaserEnabled => false;
+	protected override int Layout => Paired ? 1 : 0;
+	public override GameObject Marked => Paired ? (Second.IsValid() ? Second.GameObject.Parent : null) : base.Marked;
+	public bool Connected => Owned( First ) && Owned( Second ) && First.GameObject.Parent.IsValid() && Second.GameObject.Parent.IsValid();
+	bool Owned( SWHydraulicEnd end ) => end.IsValid() && end.Controller == this;
+
+	float _direction, _setpoint, _constant, _damping;
+	float _nextOutput;
+	bool _retune;
+	SliderJoint _guide;
+	float _width;
+	string _material;
+	bool _fixed;
+
+	static float Mass( GameObject obj )
+	{
+		var body = obj.GetComponentInParent<Rigidbody>();
+		if ( !body.IsValid() || !body.MotionEnabled ) return 99999f;
+		return body.Mass > 0f ? body.Mass : 1f;
+	}
+
+	public static bool CanJoin( GameObject a, GameObject b )
+	{
+		if ( !a.IsValid() || !b.IsValid() || a == b || a.Scene != b.Scene ) return false;
+		var left = a.GetComponentInParent<Rigidbody>();
+		var right = b.GetComponentInParent<Rigidbody>();
+		return left.IsValid() && left != right;
+	}
+
+	SWHydraulicEnd Anchor( GameObject obj, Vector3 local, Rotation axis, Connection owner )
+	{
+		var go = new GameObject( false, "Wire Hydraulic anchor" );
+		go.Parent = obj;
+		go.LocalPosition = local;
+		go.WorldRotation = axis;
+		go.Tags.Add( "constraint" );
+		var end = go.AddComponent<SWHydraulicEnd>();
+		end.Controller = this;
+		if ( owner != null ) Ownable.Set( go, owner );
+		return end;
+	}
+
+	void NormalizeSettings()
+	{
+		Speed = float.IsFinite( Speed ) ? Math.Clamp( Speed, 4f, 120f ) : 16f;
+		RopeWidth = float.IsFinite( RopeWidth ) ? Math.Clamp( RopeWidth, 1f, 20f ) : 3f;
+		if ( string.IsNullOrWhiteSpace( RopeMaterial ) || RopeMaterial.Length > 256 || RopeMaterial.Contains( ".." ) )
+			RopeMaterial = RopeLook.RopeMaterial;
+	}
+
+	// Build both new ends before replacing a live constraint. Their orientation
+	// supplies the slider axis and their origins supply the two spring frames.
+	public bool Join( GameObject a, Vector3 localA, GameObject b, Vector3 localB, Connection owner )
+	{
+		if ( !Networking.IsHost || !CanJoin( a, b ) || a.Scene != Scene || a == GameObject || b == GameObject ) return false;
+		var delta = b.WorldTransform.PointToWorld( localB ) - a.WorldTransform.PointToWorld( localA );
+		float distance = delta.Length;
+		if ( !float.IsFinite( distance ) || distance < 0.01f ) return false;
+		NormalizeSettings();
+		// The slider follows the orientation of its first frame. Put that frame
+		// on the fixed support so rotating a hanging weight cannot steer the axis.
+		var left = a.GetComponentInParent<Rigidbody>();
+		var right = b.GetComponentInParent<Rigidbody>();
+		bool reverse = FixedAxis && (!right.IsValid() || left.MotionEnabled && !right.MotionEnabled);
+		var axis = Rotation.LookAt( reverse ? -delta.Normal : delta.Normal );
+		var first = Anchor( a, localA, axis, owner );
+		var second = Anchor( b, localB, axis, owner );
+		try
+		{
+			var from = reverse ? second.GameObject : first.GameObject;
+			var to = reverse ? first.GameObject : second.GameObject;
+			var spring = from.AddComponent<SpringJoint>();
+			spring.Body = to;
+			spring.MinLength = 0f;
+			spring.MaxLength = float.MaxValue;
+			spring.EnableCollision = true;
+			float target = Wired( "Length" ) ? MathF.Max( 1f, _setpoint ) : distance;
+			spring.RestLength = target;
+			Tune( spring, a, b );
+			if ( FixedAxis )
+			{
+				var guide = from.AddComponent<SliderJoint>();
+				guide.Body = to;
+				guide.MinLength = 0f;
+				guide.MaxLength = 100000f;
+				guide.EnableCollision = true;
+			}
+			RopeLook.AddLine( from, to, RopeMaterial, RopeWidth, Color.White, 0 );
+			if ( !to.NetworkSpawn( true, null ) || !from.NetworkSpawn( true, null ) ) return false;
+
+			RemoveEnds();
+			First = first;
+			Second = second;
+			Paired = true;
+			Length = target;
+			Remember( spring );
+			Report( distance );
+			return true;
+		}
+		finally
+		{
+			if ( first != First && first.IsValid() ) first.GameObject.Destroy();
+			if ( second != Second && second.IsValid() ) second.GameObject.Destroy();
+		}
+	}
+
+	public bool Rebuild( Connection owner )
+	{
+		return Connected && Join( First.GameObject.Parent, First.LocalPosition, Second.GameObject.Parent, Second.LocalPosition, owner );
+	}
+
+	void Remember( SpringJoint spring )
+	{
+		Spring = spring;
+		_fixed = FixedAxis;
+		_width = RopeWidth;
+		_material = RopeMaterial;
+	}
+
+	void Tune( SpringJoint spring, GameObject a, GameObject b )
+	{
+		double mass = Math.Min( Mass( a ), Mass( b ) );
+		SpringConstant = _constant == 0f ? (float)(100.0 * mass) : _constant;
+		SpringDamping = _damping == 0f ? (float)(20.0 * mass) : _damping;
+		// Wire exposes k and c. Sandbox takes cycles per second and a damping ratio.
+		double hz = SpringConstant > 0f ? Math.Sqrt( SpringConstant / mass ) / (2.0 * Math.PI) : 0;
+		double ratio = SpringConstant > 0f ? SpringDamping / (2.0 * Math.Sqrt( SpringConstant * mass )) : 0;
+		spring.Frequency = (float)Math.Clamp( hz, 0.0, 30.0 );
+		spring.Damping = (float)Math.Clamp( ratio, 0.0, 10.0 );
+		spring.ForceMode = Winch ? SpringJoint.SpringForceMode.Pull : SpringJoint.SpringForceMode.Both;
+		_retune = false;
+	}
+
+	bool Prepare()
+	{
+		if ( !Paired ) return PrepareStandalone();
+		if ( !Connected ) { GameObject.Destroy(); return false; }
+		if ( !Spring.IsValid() )
+		{
+			var saved = First.GetComponent<SpringJoint>() ?? Second.GetComponent<SpringJoint>();
+			if ( !saved.IsValid() || saved.Body != (saved.GameObject == First.GameObject ? Second.GameObject : First.GameObject) )
+			{
+				GameObject.Destroy();
+				return false;
+			}
+			Remember( saved );
+			_retune = true;
+		}
+		if ( _fixed != FixedAxis || _width != RopeWidth || _material != RopeMaterial )
+			return Rebuild( SpawnOwner() );
+		return true;
+	}
+
+	// Older saves put the joint directly on the controller. Keep those cables
+	// working while using the same elastic limits and wire units as a new pair.
+	bool PrepareStandalone()
+	{
+		if ( !Engage( Target.IsValid(), 2 ) )
+		{
+			if ( _guide.IsValid() ) _guide.Destroy();
+			Spring = null;
+			return false;
+		}
+		if ( Spring != Link )
+		{
+			Spring = Link as SpringJoint;
+			Spring.MinLength = 0f;
+			Spring.MaxLength = float.MaxValue;
+			if ( !Wired( "Length" ) ) Length = (Marked.WorldPosition - WorldPosition).Length;
+			_retune = true;
+		}
+		if ( _guide.IsValid() && (!FixedAxis || _guide.Body != Marked) ) _guide.Destroy();
+		var delta = Marked.WorldPosition - WorldPosition;
+		if ( FixedAxis && !_guide.IsValid() && delta.Length > 0.01f )
+		{
+			var axis = Rotation.LookAt( delta.Normal );
+			_guide = GameObject.AddComponent<SliderJoint>( false );
+			_guide.Flags |= ComponentFlags.NotSaved | ComponentFlags.NotCloned;
+			_guide.Attachment = Joint.AttachmentMode.LocalFrames;
+			_guide.LocalFrame1 = Joint.GetBodyLocalFrame( GameObject, new Transform( WorldPosition, axis ) );
+			_guide.LocalFrame2 = Joint.GetBodyLocalFrame( Marked, new Transform( Marked.WorldPosition, axis ) );
+			_guide.MinLength = 0f;
+			_guide.MaxLength = 100000f;
+			_guide.Body = Marked;
+			_guide.Enabled = true;
+		}
+		return true;
+	}
 
 	public override float Evaluate( float dt )
 	{
-		if ( !Engage( Target.IsValid(), 2 ) ) { Report( 0f, 0f, 0f, 0f ); return 0f; }
-		float rate = SWMath.Limit( Speed * (Extend - Retract), -4096f, 4096f );
-		Length = SWMath.Limit( Length + rate * dt, 1f, 4096f );
-		var spring = Link as SpringJoint;
-		float n = Length;
-		if ( spring.MaxLength != n )
+		if ( !Prepare() )
 		{
-			spring.MinLength = 0f;
-			spring.MaxLength = n;
-			spring.MinLength = n;
+			if ( Current.Value != 0f || TargetLength.Value != 0f || Stiffness.Value != 0f || Damper.Value != 0f ) Clear();
+			return 0f;
 		}
-		spring.Frequency = Constant == 0f ? 8f : SWMath.Limit( Constant, 0.1f, 30f );
-		spring.Damping = Damping == 0f ? 0.8f : SWMath.Limit( Damping, 0f, 1f );
-		float distance = (Marked.WorldPosition - WorldPosition).Length;
-		Report( distance, n, spring.Frequency, spring.Damping );
+		var a = Spring.GameObject;
+		var b = Spring.Body;
+		var distance = (b.WorldPosition - a.WorldPosition).Length;
+		bool changed = _retune || Winch != (Spring.ForceMode == SpringJoint.SpringForceMode.Pull);
+		if ( changed ) Tune( Spring, a, b );
+		if ( _direction != 0f ) Length = MathF.Max( 1f, SWMath.Clean( Length + Speed * _direction * dt ) );
+		if ( Spring.RestLength != Length ) Spring.RestLength = Length;
+		_nextOutput -= dt;
+		if ( changed || _nextOutput <= 0f ) Report( distance );
 		return distance;
 	}
-	void Report( float actual, float target, float stiffness, float damping )
+
+	void Report( float actual )
 	{
+		_nextOutput = 0.05f;
 		Send( Current, actual );
-		Send( TargetLength, target );
-		Send( Stiffness, stiffness );
-		Send( Damper, damping );
+		Send( TargetLength, Length );
+		Send( Stiffness, SpringConstant );
+		Send( Damper, SpringDamping );
 	}
 
-	protected override void ReleaseOutputs()
+	void Clear()
 	{
-		base.ReleaseOutputs();
-		Report( 0f, 0f, 0f, 0f );
+		Send( Current, 0f );
+		Send( TargetLength, 0f );
+		Send( Stiffness, 0f );
+		Send( Damper, 0f );
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		if ( p.Number( "Length" ) && p.Changed && Wired( "Length" ) ) Length = p.Value;
-		if ( p.Number( "In" ) ) Retract = p.Value;
-		if ( p.Number( "Out" ) ) Extend = p.Value;
-		if ( p.Number( "Constant" ) ) Constant = p.Value;
-		if ( p.Number( "Damping" ) ) Damping = p.Value;
+		if ( !Paired ) base.DefinePorts( p );
+		if ( p.Number( "Length" ) && p.Changed && Wired( "Length" ) )
+		{
+			Length = _setpoint = MathF.Max( 1f, SWMath.Clean( p.Value ) );
+			_nextOutput = 0f;
+		}
+		// Both pins can remain high. The most recent change selects the motion.
+		if ( p.Number( "In" ) && p.Changed ) { _direction = -SWMath.Clean( p.Value ); _nextOutput = 0f; }
+		if ( p.Number( "Out" ) && p.Changed ) { _direction = SWMath.Clean( p.Value ); _nextOutput = 0f; }
+		if ( p.Number( "Constant" ) && p.Changed ) { _constant = SWMath.Clean( p.Value ); _retune = true; }
+		if ( p.Number( "Damping" ) && p.Changed ) { _damping = SWMath.Clean( p.Value ); _retune = true; }
 		p.Output( "Length", Current );
 		p.Output( "Target Length", TargetLength );
 		p.Output( "Constant", Stiffness );
 		p.Output( "Damping", Damper );
+	}
+
+	protected override void OnEnabled()
+	{
+		base.OnEnabled();
+		if ( Networking.IsHost && Connected )
+		{
+			Second.GameObject.Enabled = true;
+			First.GameObject.Enabled = true;
+			_retune = true;
+		}
+	}
+
+	protected override void ReleaseOutputs()
+	{
+		if ( Owned( First ) ) First.GameObject.Enabled = false;
+		if ( Owned( Second ) ) Second.GameObject.Enabled = false;
+		if ( _guide.IsValid() ) _guide.Destroy();
+		base.ReleaseOutputs();
+		Clear();
+	}
+
+	void RemoveEnds()
+	{
+		// Disarm the reverse cleanup before retiring a pair during an update.
+		if ( Owned( First ) ) { First.Controller = null; First.GameObject.Destroy(); }
+		if ( Owned( Second ) ) { Second.Controller = null; Second.GameObject.Destroy(); }
+	}
+
+	protected override void OnDestroy()
+	{
+		if ( Networking.IsHost ) RemoveEnds();
+		base.OnDestroy();
 	}
 }
 
@@ -398,6 +706,7 @@ public sealed class SWGimbal : SWNumber
 public sealed class SWTeleporter : SWNumber
 {
 	public override string DeviceName => "Teleporter";
+	[Property, ClientEditable] public bool MoveAssembly { get; set; } = true;
 	public float X { get; set; }
 	public float Y { get; set; }
 	public float Z { get; set; }
@@ -417,13 +726,56 @@ public sealed class SWTeleporter : SWNumber
 		if ( !body.IsValid() || _wait > 0f ) return 0f;
 		var point = Position.IsValid() ? SWVectorSource.Read( Position ) : new Vector3( X, Y, Z );
 		if ( !(point.Length <= 100000f) ) return 0f;
-		var delta = point - body.WorldPosition;
-		if ( Support == body.GameObject ) WorldPosition += delta;
-		body.WorldPosition = point;
 		var a = SWVectorSource.Read( Angle );
-		if ( Angle.IsValid() ) body.WorldRotation = Rotation.From( a.x, a.y, a.z );
-		body.Velocity = Vector3.Zero;
-		body.AngularVelocity = Vector3.Zero;
+		var turn = Angle.IsValid() ? Rotation.From( a.x, a.y, a.z ) * body.WorldRotation.Inverse : Rotation.Identity;
+		var origin = body.WorldPosition;
+		var group = new List<Rigidbody>();
+		group.Add( body );
+		if ( MoveAssembly )
+		{
+			// A jump is infrequent. Walk joints in both directions once per request.
+			var links = new Dictionary<Rigidbody,List<Rigidbody>>();
+			foreach ( var joint in Scene.GetAllComponents<Joint>() )
+			{
+				if ( !joint.Active || !joint.Body.IsValid() ) continue;
+				var left = joint.GetComponentInParent<Rigidbody>();
+				var right = joint.Body.GetComponentInParent<Rigidbody>();
+				if ( !left.IsValid() || !right.IsValid() || left == right ) continue;
+				if ( !links.ContainsKey( left ) ) links[left] = new List<Rigidbody>();
+				if ( !links.ContainsKey( right ) ) links[right] = new List<Rigidbody>();
+				links[left].Add( right );
+				links[right].Add( left );
+			}
+			var visited = new HashSet<Rigidbody>();
+			visited.Add( body );
+			for ( int i = 0; i < group.Count; i++ )
+			{
+				if ( !links.ContainsKey( group[i] ) ) continue;
+				foreach ( var next in links[group[i]] )
+				{
+					if ( !visited.Add( next ) ) continue;
+					if ( next.IsProxy || !CanChange( next.GameObject ) ) return 0f;
+					group.Add( next );
+				}
+			}
+		}
+		var poses = new List<Transform>();
+		var velocities = new List<Vector3>();
+		var spins = new List<Vector3>();
+		foreach ( var part in group )
+		{
+			var dest = point + turn * (part.WorldPosition - origin);
+			if ( !(dest.Length <= 100000f) ) return 0f;
+			poses.Add( new Transform( dest, turn * part.WorldRotation, part.WorldScale ) );
+			velocities.Add( turn * part.Velocity );
+			spins.Add( turn * part.AngularVelocity );
+		}
+		for ( int i = 0; i < group.Count; i++ )
+		{
+			group[i].WorldTransform = poses[i];
+			group[i].Velocity = MoveAssembly ? velocities[i] : Vector3.Zero;
+			group[i].AngularVelocity = MoveAssembly ? spins[i] : Vector3.Zero;
+		}
 		_wait = 0.25f;
 		return 1f;
 	}

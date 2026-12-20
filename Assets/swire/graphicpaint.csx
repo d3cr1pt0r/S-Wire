@@ -150,10 +150,27 @@ public sealed class SWGraphicPaint
 				}
 			}
 			Flush(image,layers,transform);
-			bitmap.Clear(Color.Black);
-			using ( var rotated=image.Rotate(90f) ) bitmap.DrawBitmap(rotated,new Rect(0,0,512,512));
+			if ( bitmap != null )
+			{
+				bitmap.Clear(Color.Black);
+				using ( var rotated=image.Rotate(90f) ) bitmap.DrawBitmap(rotated,new Rect(0,0,512,512));
+			}
 			if ( _hud!=null ) _hud.Update(image);
 		}
+	}
+	SWWorldImage _projection = new SWWorldImage();
+	public bool Projecting => _hud != null;
+	public bool Projection( SWGraphics screen )
+	{
+		bool create = _hud == null;
+		if ( screen is SWGraphicsEmitter emitter )
+		{
+			_projection.Place( emitter.Center, emitter.Plane, emitter.Width );
+			if ( create ) _hud=Texture.Create(512,512).WithDynamicUsage().Finish();
+			_projection.Image.Texture = _hud;
+		}
+		else UpdateHud( screen );
+		return create && _hud != null;
 	}
 	GameObject _panel;
 	Texture _hud;
@@ -167,7 +184,8 @@ public sealed class SWGraphicPaint
 	public void UpdateHud( SWGraphics screen )
 	{
 		var owner=screen.GetComponentInParent<Ownable>();
-		if ( !screen.Overlay || !owner.IsValid() || owner.Owner!=Connection.Local || !Hud.IsVisible(HudElement.ToolInfo) )
+		bool visible = screen is SWGraphicsHud hud ? hud.Visible() : screen.Overlay && owner.IsValid() && owner.Owner==Connection.Local;
+		if ( !visible || !Hud.IsVisible(HudElement.ToolInfo) )
 		{
 			if ( _hud!=null ) Close();
 			return;
@@ -185,6 +203,7 @@ public sealed class SWGraphicPaint
 	}
 	public void Release()
 	{
+		_projection.Close();
 		Close();
 		for ( int i=0; i<_textures.Length; i++ )
 			if ( _textures[i]!=null ) { _textures[i].Dispose(); _textures[i]=null; }

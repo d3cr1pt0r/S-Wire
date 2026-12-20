@@ -141,7 +141,7 @@ public class SWConnector : SWMemory
 			if ( !Peer.IsValid() && Eject <= 0f ) Search();
 		}
 		bool paired = Peer.IsValid() && Peer.Active && Peer.Peer == this && Eject <= 0f;
-		if ( Mode != 2 && (paired || _linked) )
+		if ( paired || _linked )
 			for ( int i = 0; i < Count; i++ ) Send( Lines[i], paired ? Peer.Input[i] : 0f );
 		_linked = paired;
 		Send( Connected, paired ? 1f : 0f );
@@ -181,7 +181,6 @@ public class SWConnector : SWMemory
 		{
 			if ( p.Link( "Memory", SWLink.Bank ) ) Local = p.Source as SWMemoryEndpoint;
 			p.Reference( "Memory" );
-			return;
 		}
 		for ( int i = 0; i < Count; i++ )
 		{

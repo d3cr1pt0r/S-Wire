@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "a32160a1-ab7b-5239-a2bf-2d72260eec36",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Signal Bridge",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWSignalBridge",
+        "__guid": "430967ed-ef0a-5b5c-b4b8-438ad640a30a",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 42
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "8ee62a59-8ebb-5807-bdbb-630d1c8e5771",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "eef5f8f5-9cd7-522a-9b29-e17f708b8c53",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/hydraulic.prefab",
   "Title": "Wire Hydraulic",
-  "Description": "Set Length or hold Out to extend and In to retract. Read actual and target length, spring frequency and damping.",
+  "Description": "Click two attachment points, then place the controller. Right-click a prop to find the opposite point. R cancels or removes. Drive Length, In or Out.",
   "Category": "Wire/Physics/Constraints",
   "__references": [],
   "__version": 0

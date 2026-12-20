@@ -38,11 +38,14 @@ public sealed class SWPlaceHudindicator : SWPlacement
 {
 	public override string AssetPath => "swire/media/hudindicator.prefab";
 	public override string ToolId => "SWPlaceHudindicator";
-	public override string Description => "Displays A and a percentage bar on the creator’s HUD. Choose a slot, range and label. HideHUD hides the readout.";
+	public override string Description => "Choose a gauge and HUD slot. Use to toggle visibility or wire Seat or Seats for linked drivers. HideHUD hides the readout.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 42;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public SWGaugeStyle Style { get; set; }
+	[Property] public bool ShowOwner { get; set; } = true;
+	[Property] public bool AllowGuests { get; set; } = true;
 	[Property] public int Slot { get; set; }
 	[Property] public float Low { get; set; }
 	[Property] public float High { get; set; } = 100f;
@@ -64,4 +67,66 @@ public sealed class SWPlaceLasReceiver : SWPlacement
 	[Property] public int Channel { get; set; }
 	public override string Settings() => WriteConfiguration<SWLaserReceiver>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLaserReceiver>();
+}
+
+[HiddenToolMode]
+[Title( "Wire EGP Emitter" ), Group( "Wire / Visuals/Screens" ), Icon( "memory" )]
+public sealed class SWPlaceEgpEmitter : SWPlacement
+{
+	public override string AssetPath => "swire/media/egp_emitter.prefab";
+	public override string ToolId => "SWPlaceEgpEmitter";
+	public override string Description => "Draw the EGP canvas in world space. Position and Angle are relative to the emitter. Scale changes its size.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	public override string Settings() => WriteConfiguration<SWGraphicsEmitter>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphicsEmitter>();
+}
+
+[HiddenToolMode]
+[Title( "Wire EGP HUD" ), Group( "Wire / Visuals/Screens" ), Icon( "memory" )]
+public sealed class SWPlaceEgpHud : SWPlacement
+{
+	public override string AssetPath => "swire/media/egp_hud.prefab";
+	public override string ToolId => "SWPlaceEgpHud";
+	public override string Description => "Use to toggle an EGP overlay. Seat and Seats also show it to their drivers.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 42;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public bool ShowOwner { get; set; } = true;
+	[Property] public bool AllowGuests { get; set; } = true;
+	public override string Settings() => WriteConfiguration<SWGraphicsHud>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphicsHud>();
+}
+
+[HiddenToolMode]
+[Title( "Wire RT Camera" ), Group( "Wire / Visuals" ), Icon( "memory" )]
+public sealed class SWPlaceRtCamera : SWPlacement
+{
+	public override string AssetPath => "swire/media/rt_camera.prefab";
+	public override string ToolId => "SWPlaceRtCamera";
+	public override string Description => "Connect Video to an RT Screen or monitor. Wire Active and FOV to control the camera.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 302;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property] public float FieldOfView { get; set; } = 75f;
+	public override string Settings() => WriteConfiguration<SWRenderCamera>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRenderCamera>();
+}
+
+[HiddenToolMode]
+[Title( "Wire RT Screen" ), Group( "Wire / Visuals" ), Icon( "memory" )]
+public sealed class SWPlaceRtScreen : SWPlacement
+{
+	public override string AssetPath => "swire/media/rt_screen.prefab";
+	public override string ToolId => "SWPlaceRtScreen";
+	public override string Description => "Connect Camera to Video. Set the origin and visible fraction on each axis with Scroll and Scale.";
+	public override float Depth => 22f;
+	public override float Span => 20f;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	public override string Settings() => WriteConfiguration<SWRenderScreen>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRenderScreen>();
 }

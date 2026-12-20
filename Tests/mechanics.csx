@@ -38,6 +38,7 @@ void CheckMotorRotation( SWChecks t )
 void CheckMechanics( SWChecks t )
 {
 	CheckMotorRotation( t );
+	CheckHydraulics( t );
 	var scene = new Scene();
 	try
 	{
@@ -140,22 +141,10 @@ void CheckMechanics( SWChecks t )
 			t.Near( (motor.Link as HingeJoint).TargetVelocity, -120f, "hinge drive" );
 			motor.Enabled = false;
 			var ram = GameObject.Clone( "swire/mechanics/hydraulic.prefab" ).GetComponent<SWHydraulic>();
-			ram.Target = marker;
-			ram.Length = 32f;
+			SWCable.Connect( marker, "Entity", ram, "Target" );
 			ram.Evaluate( 0.02f );
-			t.Near( (ram.Link as SpringJoint).MaxLength, 32f, "hydraulic length" );
-			var setLength = new GameObject().AddComponent<SWValue>();
-			SWCable.Connect( setLength, "Out", ram, "Length" );
-			setLength.Out.Emit( setLength, 40f );
-			ram.Extend = 1f;
-			ram.Evaluate( 0.1f );
-			setLength.Out.Emit( setLength, 40f );
-			ram.Evaluate( 0.1f );
-			t.Near( ram.TargetLength.Value, 60f, "hydraulic extends with constant setpoint" );
-			ram.Retract = 2f;
-			ram.Evaluate( 0.1f );
-			t.Near( ram.TargetLength.Value, 50f, "hydraulic retracts" );
-			t.Check( ram.Stiffness.Value == 8f && ram.Damper.Value == 0.8f, "spring feedback" );
+			t.Check( ram.Link is SpringJoint && ram.Link.Body == prop, "old marker-driven hydraulic remains connected" );
+			t.Near( ram.TargetLength.Value, 40f, "standalone hydraulic starts at separation" );
 			ram.Enabled = false;
 			t.Near( ram.TargetLength.Value, 0f, "hydraulic feedback clears" );
 			var grabber = GameObject.Clone( "swire/mechanics/grabber.prefab" ).GetComponent<SWGrabber>();
@@ -191,6 +180,29 @@ void CheckMechanics( SWChecks t )
 			teleport.Jump();
 			t.Near( teleport.Evaluate( 0.02f ), 1f, "teleport accepted" );
 			t.Near( prop.WorldPosition.x, 64f, "teleport position" );
+			var pairs = new GameObject().AddComponent<SWMarkerList>();
+			pairs.Items.Add( prop );
+			for ( int i = 1; i < 4; i++ )
+			{
+				var part = new GameObject();
+				part.WorldPosition = prop.WorldPosition + Vector3.Up * i * 32f;
+				part.AddComponent<BoxCollider>().Scale = Vector3.One * 8f;
+				part.AddComponent<Rigidbody>().Gravity = false;
+				pairs.Items.Add( part );
+			}
+			clutch.Enabled = true;
+			SWCable.Connect( pairs, "Entities", clutch, "Pairs" );
+			t.Near( clutch.Evaluate(0.02f), 2f, "clutch drives two prop pairs" );
+			t.Check( prop.GetComponent<BallJoint>().Friction == 82f && pairs.Items[2].GetComponent<BallJoint>().Friction == 82f, "clutch friction on each pair" );
+			var moved = pairs.Items[1].GetComponent<Rigidbody>();
+			moved.Velocity = Vector3.Left * 20f;
+			teleport.X = 320f;
+			teleport.Jump();
+			t.Near( teleport.Evaluate(0.5f), 1f, "assembly jump accepted" );
+			t.Check( moved.WorldPosition.x == 320f && moved.WorldPosition.z == 32f && pairs.Items[2].WorldPosition.x == 64f, "connected body offsets preserved and unrelated pair left in place" );
+			t.Near( moved.Velocity.y, 20f, "teleport preserves velocity" );
+			clutch.Enabled = false;
+			t.Check( clutch.PairCount == 0, "clutch removes its joints" );
 		}
 	}
 	finally { scene.Destroy(); }

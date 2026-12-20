@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "0bb16c5f-59da-5fcf-8550-2b097e2dfbf8",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Igniter",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWIgniter",
+        "__guid": "a2c22517-2dd7-53f9-96ac-7aace5bc696f",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 302
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "8d0119f0-e56d-5891-84cd-835d497c958c",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "4cdebfdf-9e75-5c5a-84fd-47bea4aa8ea2",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

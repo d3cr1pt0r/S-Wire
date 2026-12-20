@@ -62,7 +62,7 @@ public enum SWVectorOp
 {
 	Identity, Add, Subtract, Negate, Multiply, Divide, Scale, DivideBy, Normalize, Cross,
 	Absolute, Round, Longer, Shorter, LeftShift, RightShift, Clamp, Select, Derivative,
-	Integral, Latch, Transparent, NormalizeAngles, Forward, Right, Up, Rotate, ToAngles
+	Integral, Latch, Transparent, NormalizeAngles, Forward, Right, Up, Rotate, ToAngles, RandomUnit, Multiplexer, Demultiplexer, SelectEight, ClampVectors, AnglesRadians, ToStringValue
 }
 
 [Icon( "open_with" ), Title( "Wire Vector Gate" )]
@@ -71,6 +71,7 @@ public sealed class SWVectorGate : SWVectorSource
 	[Property, ClientEditable] public SWVectorOp Operation { get; set; }
 	public SWVectorSource A { get; set; }
 	public SWVectorSource B { get; set; }
+	public SWVectorSource[] Extra = new SWVectorSource[6];
 	public float Scalar { get; set; }
 	public float Min { get; set; }
 	public float Max { get; set; }
@@ -88,6 +89,7 @@ public sealed class SWVectorGate : SWVectorSource
 
 	public override string DeviceName => Operation.ToString();
 
+	public override Vector3 PositionAt( int slot ) => slot == (int)Scalar ? Sample : Vector3.Zero;
 	public override Vector3 Calculate( float dt ) => Apply( Read( A ), Read( B ), dt );
 
 	public Vector3 Apply( Vector3 a, Vector3 b, float dt )
@@ -96,7 +98,18 @@ public sealed class SWVectorGate : SWVectorSource
 		_last = a;
 		switch ( Operation )
 		{
-			case SWVectorOp.Add: return a + b;
+			case SWVectorOp.Add:
+				a += b;
+				foreach ( var next in Extra ) a += Read( next );
+				return a;
+			case SWVectorOp.RandomUnit:
+				return new Vector3( (float)Game.Random.NextDouble(), (float)Game.Random.NextDouble(), (float)Game.Random.NextDouble() ).Normal;
+			case SWVectorOp.Multiplexer:
+			case SWVectorOp.SelectEight:
+				int pick = (int)Scalar;
+				if ( Operation == SWVectorOp.Multiplexer && (pick < 1 || pick > 8) ) return Vector3.Zero;
+				return pick <= 1 ? a : pick == 2 ? b : Read( Extra[Math.Min(8,pick)-3] );
+			case SWVectorOp.ClampVectors: return SWAngleGate.ClampAxes( a, b, Read(Extra[0]) );
 			case SWVectorOp.Subtract: return a - b;
 			case SWVectorOp.Negate: return -a;
 			case SWVectorOp.Multiply: return a * b;
@@ -122,10 +135,12 @@ public sealed class SWVectorGate : SWVectorSource
 			case SWVectorOp.Right: return Rotation.From( a.x, a.y, a.z ).Right;
 			case SWVectorOp.Up: return Rotation.From( a.x, a.y, a.z ).Up;
 			case SWVectorOp.Rotate: return Rotation.From( b.x, b.y, b.z ) * a;
+			case SWVectorOp.AnglesRadians:
 			case SWVectorOp.ToAngles:
 				if ( a.Length < 0.0001f ) return Vector3.Zero;
 				var angles = Rotation.LookAt( a.Normal, Vector3.Up ).Angles();
-				return new Vector3( angles.pitch, angles.yaw, angles.roll );
+				var degrees = new Vector3( angles.pitch, angles.yaw, angles.roll );
+				return Operation == SWVectorOp.AnglesRadians ? degrees * (MathF.PI / 180f) : degrees;
 		}
 		return a;
 	}
@@ -136,6 +151,14 @@ public sealed class SWVectorGate : SWVectorSource
 		p.Reference( "Vector" );
 		if ( p.Link( "A", SWLink.Vector ) ) A = p.Source as SWVectorSource;
 		if ( p.Link( "B", SWLink.Vector ) ) B = p.Source as SWVectorSource;
+		p.Reference( "Angle", SWLink.Angle );
+		p.Reference( "String", SWLink.Text, 1 );
+		for ( int i = 0; i < 8; i++ )
+		{
+			string key = "ABCDEFGH".Substring(i,1);
+			if ( i >= 2 && p.Link( key, SWLink.Vector ) ) Extra[i-2] = p.Source as SWVectorSource;
+			p.Reference( key, SWLink.Vector, i+1 );
+		}
 		if ( p.Number( "Scalar" ) ) Scalar = p.Value;
 		if ( p.Number( "Min" ) ) Min = p.Value;
 		if ( p.Number( "Max" ) ) Max = p.Value;

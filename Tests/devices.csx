@@ -31,7 +31,7 @@ void CheckWireTab( SWChecks t )
 			var picker = tab.Descendants.OfType<SWGatePicker>().First();
 			var tree = picker.Tree;
 			var groups = tree.Roots.ToList();
-			t.Check( groups.Count == 11 && groups.Sum( g => g.Gates.Count ) == 139, "all gate categories and operations" );
+			t.Check( groups.Count == 15 && groups.Sum( g => g.Gates.Count ) == 192, "all gate categories and operations" );
 			var logic = groups.First( g => g.Title == "Logic" );
 			var unary = logic.Gates.First( x => x.Title == "NOT" );
 			var selected = gun.GetMode<SWPlaceGate>();

@@ -1,7 +1,7 @@
 // Retained graphics are authored and resolved on the host. Clients receive a
 // complete ordered frame, so late joins never depend on past E2 commands.
 [Icon( "draw" ), Title( "Wire Graphics Screen" )]
-public sealed class SWGraphics : SWCanvas
+public class SWGraphics : SWCanvas
 {
 	public const int Limit = 128;
 	public override string DeviceName => "Graphics";
@@ -125,11 +125,21 @@ public sealed class SWGraphics : SWCanvas
 	public Vector3 ToWorld( Vector2 pos )
 	{
 		var relative=(pos-Min)/(Max-Min);
+		if ( this is SWGraphicsEmitter e )
+			return e.Center + e.Plane * new Vector3( (0.5f-relative.y)*e.Width, (0.5f-relative.x)*e.Width, 0f );
 		return WorldTransform.PointToWorld(new Vector3(0.6f+(0.5f-relative.y)*18.4f,(0.5f-relative.x)*18.5f,2.85f));
 	}
 	public Vector2 Project( Player viewer, Vector3 target, int direction )
 	{
 		if ( !viewer.IsValid() ) return new Vector2(-1,-1);
+		if ( this is SWGraphicsEmitter e )
+		{
+			var from = e.Plane.Inverse * (viewer.EyeTransform.Position - e.Center);
+			var delta = e.Plane.Inverse * (target - viewer.EyeTransform.Position);
+			if ( MathF.Abs(delta.z) < 0.00001f || direction * from.z / delta.z > 0f ) return new Vector2(-8191,-8191);
+			var hit = from - delta * (from.z/delta.z);
+			return Min + (Max-Min) * new Vector2(0.5f-hit.y/e.Width,0.5f-hit.x/e.Width);
+		}
 		var eye=WorldTransform.PointToLocal(viewer.EyeTransform.Position);
 		var ray=WorldTransform.PointToLocal(target)-eye;
 		if ( MathF.Abs(ray.z)<0.00001f ) return new Vector2(-8191,-8191);
@@ -225,17 +235,29 @@ public sealed class SWGraphics : SWCanvas
 		Dirty=false;
 	}
 	protected override void Paint( Bitmap bitmap, string previous ) { _paint.Draw(this,bitmap); }
+	string _painted;
 	protected override void OnUpdate()
 	{
 		// Source pixels can change without changes to the receiving geometry.
 		// Read the most recent bitmap, never recurse into another screen's Paint.
 		_sourceRefresh-=Time.Delta;
 		bool linked=Sources.Count>0;
-		if ( linked!=_hadSources || (linked && _sourceRefresh<=0) )
+		bool refresh = linked!=_hadSources || (linked && _sourceRefresh<=0);
+		if ( refresh )
 		{
 			_hadSources=linked;
 			_sourceRefresh=0.1f;
 			Invalidate();
+		}
+		if ( this is SWGraphicsHud || this is SWGraphicsEmitter )
+		{
+			bool created = _paint.Projection(this);
+			if ( _paint.Projecting && (created || _painted != Frame || refresh) )
+			{
+				_paint.Draw( this, null );
+				_painted = Frame;
+			}
+			return;
 		}
 		base.OnUpdate();
 		_paint.UpdateHud(this);
@@ -260,4 +282,64 @@ public sealed class SWDrawing
 	public bool TopLeft;
 	public int Filter;
 	public List<SWFigure> Items = new List<SWFigure>();
+}
+
+// Keep specializations together with the canvas base during script loading.
+[Title( "Wire EGP HUD" ), Icon( "dashboard" )]
+public sealed class SWGraphicsHud : SWGraphics
+{
+	public override string DeviceName => "EGP HUD";
+	[Property, ClientEditable] public bool ShowOwner { get; set; } = true;
+	[Property, ClientEditable] public bool AllowGuests { get; set; } = true;
+	[Sync( SyncFlags.FromHost )] public string Occupants { get; set; } = "";
+	SWViewers _viewers = new SWViewers();
+	bool _toggle;
+	float _poll;
+	public void Toggle() { _toggle = !_toggle; }
+	public bool Visible()
+	{
+		bool owner = SpawnOwner() != null && SpawnOwner() == Connection.Local;
+		return SWViewers.Local( Occupants ) || (owner ? ShowOwner != _toggle : AllowGuests && _toggle);
+	}
+	protected override Component CreateAdapter()
+	{
+		var use = GameObject.AddComponent<SWHudUse>( false );
+		use.Device = this;
+		return use;
+	}
+	protected override void Step( float dt )
+	{
+		_poll -= dt;
+		if ( _poll <= 0f ) { _poll = 0.1f; Occupants = _viewers.Occupants( this ); }
+		base.Step( dt );
+	}
+	protected override void DefinePorts( SWPorts p ) { base.DefinePorts( p ); _viewers.Ports( p ); }
+}
+
+[Title( "Wire EGP Emitter" ), Icon( "cast" )]
+public sealed class SWGraphicsEmitter : SWGraphics
+{
+	public override string DeviceName => "EGP Emitter";
+	public SWVectorSource Position, Angle;
+	float _scale = 1f;
+	[Sync( SyncFlags.FromHost )] public Vector3 Offset { get; set; }
+	[Sync( SyncFlags.FromHost )] public Rotation Orientation { get; set; } = Rotation.Identity;
+	[Sync( SyncFlags.FromHost )] public float Width { get; set; } = 128f;
+	public Vector3 Center => WorldTransform.PointToWorld( Offset + Vector3.Up * 4f );
+	public Rotation Plane => WorldRotation * Orientation;
+	protected override void Step( float dt )
+	{
+		Offset = SWAngleGate.ClampAxes( SWVectorSource.Read(Position), -Vector3.One * 150f, Vector3.One * 150f );
+		var a = SWVectorSource.Read( Angle );
+		Orientation = Rotation.From( a.x, a.y, a.z );
+		Width = Wired("Scale") ? 128f * SWMath.Limit( _scale, 0.04f, 2f ) : 128f;
+		base.Step( dt );
+	}
+	protected override void DefinePorts( SWPorts p )
+	{
+		base.DefinePorts( p );
+		if ( p.Number( "Scale" ) ) _scale = p.Value;
+		if ( p.Link( "Position", SWLink.Vector ) ) Position = p.Source as SWVectorSource;
+		if ( p.Link( "Angle", SWLink.Vector ) ) Angle = p.Source as SWVectorSource;
+	}
 }

@@ -21,12 +21,35 @@ public class SWTyping : SWTextSource
 	float _hold;
 	bool _send;
 	int _lastKey;
-	public bool CanPress( Component.IPressable.Event e ) => Active;
+	[Sync( SyncFlags.FromHost )] public bool Blocked { get; set; }
+	[Sync( SyncFlags.FromHost )] public int PromptId { get; set; }
+	[Sync( SyncFlags.FromHost )] public Player User { get; set; }
+	public SWOutput InUse = new SWOutput();
+	public override GameObject Marked => User.IsValid() ? User.GameObject : null;
+	int _seen;
+	float _timeout, _heartbeat;
+	bool WithinReach( Player player ) => player.IsValid() && player.Scene == Scene && (player.EyeTransform.Position - WorldPosition).Length <= 192f;
+	[Rpc.Host]
+	public void Editing( Player player, bool typing )
+	{
+		if ( !player.IsValid() || player.Network.Owner != Rpc.Caller || (User.IsValid() && User != player) ) return;
+		if ( typing && (Blocked || !Active || !WithinReach(player)) ) return;
+		User = typing ? player : null;
+		_timeout = 3f;
+	}
+	protected override void OnEnabled() { base.OnEnabled(); _seen = PromptId; }
+	public bool CanPress( Component.IPressable.Event e ) => Active && !Blocked && !User.IsValid();
 	public bool Press( Component.IPressable.Event e )
 	{
-		var player = e.Source.GetComponentInParent<Player>();
+		return Open( e.Source.GetComponentInParent<Player>() );
+	}
+	bool Open( Player player )
+	{
+		if ( Blocked || User.IsValid() || !WithinReach(player) ) return false;
 		if ( !player.IsValid() || player.IsProxy || _window.IsValid() || SpawnMenuHost.IsOpen ) return false;
 		_author = player;
+		Editing( player, true );
+		_heartbeat = 1f;
 		_window = new GameObject( true, "Wire text field" );
 		_window.NetworkMode = NetworkMode.Never;
 		_window.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
@@ -50,6 +73,7 @@ public class SWTyping : SWTextSource
 	}
 	void Close()
 	{
+		if ( _author.IsValid() && Active ) Editing( _author, false );
 		if ( _field.IsValid() ) _field.Blur();
 		if ( _window.IsValid() ) _window.Destroy();
 		_window = null;
@@ -65,7 +89,7 @@ public class SWTyping : SWTextSource
 	[Rpc.Host]
 	public void Enter( Player author, string message, bool submit )
 	{
-		if ( !Active || !author.IsValid() || author.Network.Owner != Rpc.Caller || author.Scene != Scene || (author.EyeTransform.Position - WorldPosition).Length > 192f ) return;
+		if ( Blocked || !Active || !WithinReach(author) || author.Network.Owner != Rpc.Caller || User != author ) return;
 		if ( message == null || message.Length > 256 || (!submit && !Live) ) return;
 		Publish( message, submit );
 	}
@@ -77,12 +101,20 @@ public class SWTyping : SWTextSource
 		if ( !submit ) return;
 		_send = true;
 		foreach ( var receiver in Scene.GetAllComponents<SWTextReceiver>() )
-			if ( receiver.Channel == Channel && SharesOwner( receiver.GameObject ) ) receiver.Receive( Text );
+			if ( receiver.Channel == Channel && SharesOwner( receiver.GameObject ) ) receiver.ReceiveFrom( Text, Marked );
 	}
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
+		if ( _seen != PromptId )
+		{
+			_seen = PromptId;
+			if ( Connection.Local != null && SpawnOwner() == Connection.Local ) Open( Player.FindForConnection( Connection.Local ) );
+		}
 		if ( !_window.IsValid() ) return;
+		if ( Blocked || (User.IsValid() && _author != User) ) { Close(); return; }
+		_heartbeat -= Time.Delta;
+		if ( _heartbeat <= 0f ) { _heartbeat = 1f; Editing( _author, true ); }
 		if ( !_author.IsValid() || !_field.IsValid() || (_author.EyeTransform.Position - WorldPosition).Length > 192f ) { Close(); return; }
 		// Focus and submit are queued by the UI. Allow the first layout and one
 		// event pass on blur before destroying the panel.
@@ -97,6 +129,9 @@ public class SWTyping : SWTextSource
 	}
 	public override float Evaluate( float dt )
 	{
+		_timeout -= dt;
+		if ( Blocked || _timeout <= 0f || !WithinReach(User) ) User = null;
+		Send( InUse, User.IsValid() ? 1f : 0f );
 		if ( _send ) { Clk.Emit( this ); _send = false; }
 		Send( Key, _lastKey );
 		_lastKey = 0;
@@ -109,6 +144,8 @@ public class SWTyping : SWTextSource
 		base.ReleaseOutputs();
 		Send( Clk, 0f );
 		Send( Key, 0f );
+		User = null;
+		Send( InUse, 0f );
 	}
 	protected override void DefinePorts( SWPorts p )
 	{
@@ -116,6 +153,10 @@ public class SWTyping : SWTextSource
 		p.Reference( "String" );
 		p.Output( "Clk", Clk );
 		p.Output( "Key", Key );
+		p.Output( "InUse", InUse );
+		p.Reference( "User", SWLink.Entity );
+		if ( p.Number( "Block" ) ) Blocked = p.Value > 0f;
+		if ( p.Pulse( "Prompt" ) && !Blocked && !User.IsValid() ) PromptId++;
 		if ( p.Pulse( "Reset" ) ) Text = "";
 	}
 }
@@ -142,13 +183,61 @@ public sealed class SWTextReceiver : SWTextSource
 	[Property, ClientEditable] public string Prefix { get; set; } = "";
 	public SWOutput Clk { get; set; } = new SWOutput();
 
+	[Property, ClientEditable] public bool ListenToChat { get; set; }
+	[Property, ClientEditable] public bool IgnoreCase { get; set; } = true;
+	[Property, ClientEditable] public bool LuaPatterns { get; set; }
+	[Property, ClientEditable, TextArea] public string Matches { get; set; } = "";
 	bool _changed;
-	public void Clear() { Text = ""; }
-	public void Receive( string message )
+	GameObject _sender;
+	public override GameObject Marked => _sender.IsValid() ? _sender : null;
+	string _previous, _errors = "";
+	string[] _rules = new string[0];
+	string[] _captures = new string[24];
+	SWOutput[] _results = new SWOutput[24];
+	public string TextAt( int slot ) => slot == 25 ? _errors : slot > 0 && slot <= 24 ? _captures[slot-1] ?? "" : Text;
+	protected override int Layout => Count;
+	int Count
 	{
-		if ( !string.IsNullOrEmpty( Prefix ) && !message.StartsWith( Prefix ) ) return;
+		get
+		{
+			if ( _previous != Matches )
+			{
+				_previous = Matches;
+				_rules = (Matches ?? "").Replace( "\r", "" ).Split( '\n', StringSplitOptions.RemoveEmptyEntries );
+			}
+			return Math.Min( 24, _rules.Length );
+		}
+	}
+	SWOutput Result( int i )
+	{
+		if ( _results[i] == null ) _results[i] = new SWOutput();
+		return _results[i];
+	}
+	public void Clear()
+	{
+		Text = "";
+		_sender = null;
+		_changed = false;
+		_errors = "";
+		for ( int i = 0; i < 24; i++ ) { _captures[i] = ""; Send( _results[i], 0f ); }
+	}
+	public void Receive( string message ) => ReceiveFrom( message, null );
+	public void ReceiveFrom( string message, GameObject sender )
+	{
+		if ( message == null || (!string.IsNullOrEmpty( Prefix ) && !message.StartsWith( Prefix )) ) return;
 		Text = SWText.Clip( message, 256 );
 		_changed = true;
+		_sender = sender;
+		_errors = "";
+		var search = new SWPattern();
+		for ( int i = 0; i < Count; i++ )
+		{
+			bool found = LuaPatterns ? search.Find( Text, _rules[i], IgnoreCase )
+				: Text.Contains( _rules[i], IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal );
+			_captures[i] = SWText.Clip( search.Captures, 256 );
+			if ( search.Error.Length > 0 ) _errors += (i+1).ToString() + " " + search.Error + "\n";
+			Send( Result(i), found ? 1f : 0f );
+		}
 	}
 	public override float Evaluate( float dt )
 	{
@@ -156,18 +245,20 @@ public sealed class SWTextReceiver : SWTextSource
 		_changed = false;
 		return Text.Length;
 	}
-
-	protected override void ReleaseOutputs()
-	{
-		base.ReleaseOutputs();
-		Send( Clk, 0f );
-	}
-
+	protected override void ReleaseOutputs() { Clear(); base.ReleaseOutputs(); Send( Clk, 0f ); }
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
 		if ( p.Pulse( "Clear" ) ) Clear();
+		if ( !p.Registering ) return;
 		p.Output( "Clk", Clk );
 		p.Reference( "Message" );
+		p.Reference( "Player", SWLink.Entity );
+		for ( int i = 0; i < Count; i++ )
+		{
+			p.Output( "Match " + (i+1), Result(i) );
+			p.Reference( "Matches " + (i+1), SWLink.Text, i+1 );
+		}
+		p.Reference( "PatternError", SWLink.Text, 25 );
 	}
 }

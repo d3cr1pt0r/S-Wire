@@ -235,6 +235,13 @@ void CheckTools( SWChecks t )
 			t.Check( interactive.Press( press ) && button.Held, "use button through player eye ray" );
 			interactive.Release( press );
 			t.Check( !button.Held, "release through pressable interface" );
+			gun.SetToolMode( "SWWirelinkTool" );
+			var linkTool = gun.GetMode<SWWirelinkTool>();
+			Ownable.Set( button.GameObject, Connection.Local );
+			SWPress( linkTool, "attack1" );
+			t.Check( button.ExposeWirelink, "aim to add Wirelink" );
+			SWPress( linkTool, "attack1" );
+			t.Check( !button.ExposeWirelink, "aim to remove Wirelink" );
 			gun.SetToolMode( "SWPointer" );
 			var pointer = gun.GetMode<SWPointer>();
 			var receiver = new GameObject().AddComponent<SWLaserReceiver>();
@@ -258,11 +265,38 @@ void CheckTools( SWChecks t )
 					// Exercise the field and the same callback that handles Enter.
 					scene.GameTick( 0.02 );
 					t.Check( window.IsValid(), "field survives initial pending focus" );
+					t.Check( entry.Marked == player.GameObject && entry.InUse.Value == 1f, "text field in use by player" );
 					entry.Submit();
 					t.Check( inbox.Text == "Wire test", "text entry submit reaches receiver" );
 				}
 			}
 			else t.Check( false, "text field window" );
+			inbox.ListenToChat = true;
+			var message = new ChatMessageEvent { Sender = Connection.Local, Message = "Local event" };
+			scene.RunEvent<IChatEvent>( x => x.OnChatMessage(message) );
+			t.Check( inbox.Text == message.Message && inbox.Marked == player.GameObject, "chat scene event reports speaker" );
+			message.Suppress = true;
+			inbox.Clear();
+			scene.RunEvent<IChatEvent>( x => x.OnChatMessage(message) );
+			t.Check( inbox.Text == "", "suppressed chat is not relayed" );
+			Ownable.Set( entry.GameObject, Connection.Local );
+			SWSendLevel( entry, "Prompt", 1f );
+			scene.GameTick(0.04);
+			t.Check( entry.Marked == player.GameObject, "wired owner prompt" );
+			SWSendLevel( entry, "Block", 1f );
+			scene.GameTick(0.04);
+			t.Check( !entry.Marked.IsValid() && !entry.Press(press), "block clears and refuses input" );
+			var controls = new GameObject().AddComponent<SWInteractiveProp>();
+			controls.WorldPosition = button.WorldPosition;
+			t.Check( controls.Press(press), "open control panel" );
+			controls.Adjust(0,1f);
+			controls.Adjust(16,0.8f);
+			controls.Adjust(32,1f);
+			controls.Evaluate(0.02f);
+			t.Check( controls.Switch1.Value == 1f && controls.Knob.Value == 0.8f && SWPorts.Find(controls,"Button1",true).Port.Value == 1f, "interactive switch knob and press" );
+			controls.ClosePanel();
+			controls.Evaluate(0.02f);
+			t.Check( SWPorts.Find(controls,"Button1",true).Port.Value == 0f, "closing panel releases button" );
 		}
 	}
 	finally { scene.Destroy(); }

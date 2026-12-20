@@ -232,6 +232,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings )
 	{
+		// Hydraulic has its own request which validates both attachment points.
+		if ( this is SWPlaceHydraulic ) return;
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || !support.IsValid() || support.Scene != Scene ) return;
 		if ( !CanTarget( support ) || support.GetComponentInParent<Player>() != null ) return;
 		if ( settings == null || settings.Length > 16384 || angle < 0 || angle >= 360 ) return;

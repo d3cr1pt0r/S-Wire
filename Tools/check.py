@@ -135,7 +135,7 @@ def check_files(game):
             if cls in classes:
                 raise ValueError(f"Duplicate script class {cls}")
             classes.add(cls)
-        if re.search(r"\[(?:Pip|SignalInput|SignalOutput)\b", source):
+        if path != WIRE / "bridge.csx" and re.search(r"\[(?:Pip|SignalInput|SignalOutput)\b", source):
             raise ValueError(f"Unexpected Sandbox wiring attribute in {path}")
         if re.search(r"public (?:sealed )?class SW\w+ : (?:SWPlacement|ToolMode)\b", source):
             for attrs in re.findall(r"((?:^\[.*?\]\n)+)public (?:sealed )?class SW\w+ : (?:SWPlacement|ToolMode)\b", source, re.M):
@@ -242,6 +242,8 @@ if ( !Game.IsPlaying )
     CheckDevices( t );
     CheckFxEmitter( t );
     CheckWorld( t );
+    CheckWorkshop( t );
+    CheckOrdnance( t );
     CheckVehicles( t );
     SWTestCatalog( t );
     Log.Info( "MARKER count " + t.Count + " failures " + t.Failures );

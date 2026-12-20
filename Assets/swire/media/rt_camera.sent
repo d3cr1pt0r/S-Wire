@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/media/rt_camera.prefab",
+  "Title": "Wire RT Camera",
+  "Description": "Connect Video to an RT Screen or monitor. Wire Active and FOV to control the camera.",
+  "Category": "Wire/Visuals",
+  "__references": [],
+  "__version": 0
+}

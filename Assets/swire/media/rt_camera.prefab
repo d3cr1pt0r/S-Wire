@@ -1,0 +1,99 @@
+{
+  "RootObject": {
+    "__guid": "70d66a03-7fe3-5fe8-b031-fce822e58ab1",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire RT Camera",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "CameraFeed",
+        "__guid": "5ad71f75-fe6d-5669-997c-602ef590abc5",
+        "__enabled": true,
+        "Flags": 0,
+        "Lens": {
+          "_type": "component",
+          "component_id": "31169efd-6b95-587e-8159-aa263b64e882",
+          "go": "1863eade-308f-5385-b413-b4f303b921ee",
+          "component_type": "CameraComponent"
+        }
+      },
+      {
+        "__type": "SWRenderCamera",
+        "__guid": "6aeae333-4bc5-53b1-96fb-d8a62192ebf4",
+        "__enabled": true,
+        "Flags": 0,
+        "Feed": {
+          "_type": "component",
+          "component_id": "5ad71f75-fe6d-5669-997c-602ef590abc5",
+          "go": "70d66a03-7fe3-5fe8-b031-fce822e58ab1",
+          "component_type": "CameraFeed"
+        },
+        "DefaultHousing": 302
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "754d6126-4283-5505-9df7-9fd86ff90645",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "87b48622-6d02-591b-a99e-49ff387770a9",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "1863eade-308f-5385-b413-b4f303b921ee",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Lens",
+        "Position": "0,0,6",
+        "Rotation": "0,-0.70710678,0,0.70710678",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.CameraComponent",
+            "__guid": "31169efd-6b95-587e-8159-aa263b64e882",
+            "__enabled": false,
+            "Flags": 0,
+            "IsMainCamera": false,
+            "FieldOfView": 75,
+            "ZNear": 1,
+            "ZFar": 20000
+          }
+        ],
+        "Children": []
+      }
+    ],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

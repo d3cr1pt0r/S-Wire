@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/teleporter.prefab",
   "Title": "Wire Teleporter",
-  "Description": "Pulse Jump to relocate the mounted prop to XYZ or a linked Position. Angle optionally rotates it.",
+  "Description": "Pulse Jump to relocate the mounted prop to XYZ or Position. Angle rotates the assembly. Select single-body movement to leave other bodies behind.",
   "Category": "Wire/Physics",
   "__references": [],
   "__version": 0

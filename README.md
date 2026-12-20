@@ -2,11 +2,11 @@
 
 S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) for the s&box **Sandbox** game. Open [s_wire.sbproj](s_wire.sbproj) in the s&box editor. The existing project already targets `facepunch.sandbox` and starts in `scenes/swire_testing.scene`.
 
-**Using Wiremod Port too?** This revision passed editor checks with Wiremod Port (Workshop item 3856907985). Their tools and wiring systems remain separate. Earlier S&Wire builds can still prevent both addons from loading. If the console reports an inaccessible interface on `SWDevice`, disable the older S&Wire copy and restart Sandbox. Use one copy of S&Wire at a time.
+**Using Wiremod Port too?** S&Wire can share a project with Wiremod Port (Workshop item 3856907985). Their tools and wiring systems remain separate. Earlier S&Wire builds can still prevent both addons from loading. If the console reports an inaccessible interface on `SWDevice`, disable the older S&Wire copy and restart Sandbox. Use one copy of S&Wire at a time.
 
-The 116 spawn entries include 109 addon prefabs and seven references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+The 126 spawn entries include 119 addon prefabs and seven references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
-The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Combat effects are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
+The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light, Timed Pop and Signal Pop are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
 ## First circuit
 
@@ -31,6 +31,8 @@ After you choose an input, the left panel keeps that selection visible. Aim at a
 ![Wiring Tool showing the selected destination and the GPS output choices](Docs/wire-outputs.png)
 
 If neither panel appears, release Q, check that **Wiring Tool** is active and enable **Tool Info** in Sandbox’s interface settings. After an editor hotload that added tool modes, stop Play and start again. Reopen the project if Sandbox still has an older list of tools.
+
+For the three-click [Hydraulic tool](#hydraulic), R cancels placement or removes hydraulics. Its settings include the controller angle.
 
 | With a placement tool | Action |
 | --- | --- |
@@ -82,19 +84,19 @@ Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categor
 | --- | --- |
 | Chips, Gates | Clock, Counter, Delay, Expression 2, Gate, Latch, Timer, Vector |
 | Input, Output | Button, Dynamic Button, Friends List, Interactive Panel, Keypad, Lever, Switch, Value, Value Bank |
-| Input, Output/Data Transfer | Plug, Radio, Relay, Socket, Two-way Radio |
+| Input, Output/Data Transfer | Plug, Radio, Relay, Signal Bridge, Socket, Two-way Radio |
 | Input, Output/Keyboard Interaction | Advanced Input, Dual Input, Key Input, Keyboard, Numpad, Numpad Output, Text Entry, Text Receiver |
 | Input, Output/Mouse Interaction | Graphics Tablet |
 | Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, RAM, ROM, Read Port, Write Port |
 | Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Head, Satellite Dish |
 | Detection | Advanced Marker, Damage Detector, Entity Marker, Entity Probe, GPS, Gyroscope, Pointer Receiver, Ranger, Speedometer, Trigger, Water Sensor |
 | Detection/Beacon | Beacon Sensor, Locator, Target Finder, Waypoint |
-| Physics | Balloon Deployer, Clutch, Gimbal, Prop Spawner, Signal Pop, Spark Light, Teleporter, Timed Pop, Weight |
+| Physics | Balloon Deployer, Clutch, Detonator, Explosive, Gimbal, Igniter, Prop Spawner, Signal Pop, Simple Explosive, Spark Light, Teleporter, Timed Pop, Turret, Weight |
 | Physics/Constraints | Constraint Latch, Fastener, Freezer, Grabber, Hydraulic |
 | Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Thruster, Vector Thruster, Wheel |
 | Vehicle Control | Camera Controller, Exit Point, Eye Pod, Pod Controller, Vehicle Controller |
-| Visuals | Camera, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, Trail |
-| Visuals/Screens | Character LCD, Console Screen, Digital Screen, Graphics Screen, Oscilloscope, Screen, Text Screen |
+| Visuals | Camera, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
+| Visuals/Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Oscilloscope, Screen, Text Screen |
 | Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
 | Visuals/Lights | Lamp, Light |
 | Visuals/Holographic | Holo Emitter, Holo Grid |
@@ -103,9 +105,11 @@ Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categor
 
 Camera, Camera Monitor, Light, Lamp, Thruster, Hoverball and Wheel use the installed Sandbox prefabs and their native controls. The original project template and test scene are unchanged.
 
+See the [Workshop component guide](Docs/WorkshopComponentReview.md) for Signal Bridge, Wirelink, player views, LCD registers, ordnance and the new gates.
+
 ### Wiring recipes
 
-Open **Chips, Gates → Gate**. Click a category to expand or collapse it, then select an operation. The checkmark shows the equipped gate. Click its name at the top to find it in the tree.
+Open **Chips, Gates → Gate**. The picker has 192 operations in 15 categories. Click a category to expand or collapse it, then select an operation. The checkmark shows the equipped gate. Click its name at the top to find it in the tree.
 
 Type a gate or category name into **Search gates**. Matching branches open automatically. Clear the search to restore your open categories. To change a placed gate, choose another operation on the same device. Returning to an eight-input operation restores access to its connected C through H sockets.
 
@@ -119,7 +123,7 @@ Type a gate or category name into **Search gates**. Matching branches open autom
 - **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Position`. Select Screen’s `A`, then the sensor’s `Magnitude`. X, Y and Z are separate numeric outputs. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Its component output can feed Entity Probe.
 - **Wireless.** Set two radios belonging to one player to the same channel. Enable **Transmit** on one. Wire values into `InA` through `InD` on that unit and read `A` through `D` on the receiver. Set **Signals** up to 32 on both ends for extra lines `In5` through `In32`. **Secure** defaults to owner-only. Turn it off on both ends to share a public channel. Use one transmitter per channel. A disconnected receiver searches twice per second.
 - **Text.** In Gate → Text choose **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. The `Out` port carries a numeric result such as length. Text operations are capped at 256 characters and Text Screen shows up to 128.
-- On Character LCD, pulse `Clk` with `CharAddress` from 0 to 31 and `Character` from 32 to 126.
+- On Character LCD, pulse `Clk` with `CharAddress` starting at zero. The default 16 × 2 grid can grow to 56 × 16. Use `Memory` for cursor, color and scrolling controls.
 - In **Visuals / Screens → Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
 - Digital Screen coordinates start at the top left. Set `PixelX` from 0 to width minus one, `PixelY` from 0 to height minus one and `PixelG` from 0 to 255. Pulse `Clk` to plot, `Flood` to fill or `Clear` to erase. Turn on **RGB** to use `PixelR`, `PixelG` and `PixelB` with 256 levels per channel. The screen uses point filtering to keep neighboring pixels distinct.
 - **Seven Segment** places seven physical bars that move together. Aim at any bar to wire the indicator. Connect `Digit` to show the last digit, or turn on **Manual** to drive the bars separately. Inputs `A` through `F` run clockwise from the top. Connect `G` to a Switch to light the middle bar. A positive `Clear` turns all seven off. Set **On color** and **Off color** in the tool.
@@ -138,11 +142,11 @@ Trigger counts distinct physics object roots within a world-aligned box ten time
 
 ![Keypad with its LCD, the Wiremod number pad with 9 highlighted, and the hinged Lever](Docs/controls.png)
 
-- Press **Use** (default **E**) on a Dynamic Button. Grab the hinged Lever with the physics gun or hold Use and drag across its travel. Adjust Min Angle and Max Angle in degrees and Minimum and Maximum for the output levels. SetValue drives the handle. Graphics Tablet Width and Height are outside dimensions in world units. The surface reports normalized X and Y, with a separate `Use` signal while held. Interactive Panel has two switches above a slider.
+- Press **Use** (default **E**) on a Dynamic Button. Grab the hinged Lever with the physics gun or hold Use and drag across its travel. Adjust Min Angle and Max Angle in degrees and Minimum and Maximum for the output levels. SetValue drives the handle. Graphics Tablet Width and Height are outside dimensions in world units. The surface reports normalized X and Y, with a separate `Use` signal while held. Use **Interactive Panel** to open up to 16 switches, 16 knobs and 16 momentary buttons. Disable **Open Panel** for the original face controls.
 - Set a Keypad’s **Combination**, press the digits on its face and press `#` to confirm. Press `*` to clear. Wire a Counter to `Valid` or `Invalid` to count attempts. **Secure Mode** masks the digits on the keypad. The result lasts two seconds, during which the keypad ignores further presses.
 - Numpad uses the **Number pad** model next to **Keyboard** in the Devices picker. Press **Use** on a printed key. Active keys light up with a green outline. Numpad Output drives keys on the same creator’s matching channel. Keys 0–9 are digits. Keys 10–15 correspond to `Decimal`, `Enter`, `Plus`, `Minus`, `Multiply` and `Divide`. A positive `A` holds the key. Toggle mode latches each key independently.
-- Place Text Entry and Text Receiver with the same **Channel**. Select Text Screen’s `Source`, then Text Receiver’s `Message`. Use the entry and press Enter to submit. **Prefix** on the receiver filters submissions. Keyboard also publishes its live `String` and the most recent character code. These devices only read text entered in their own fields.
-- Dual Input sets independent levels for positive, negative and idle states. Value Bank supplies eight fixed numbers and a string from one chip. Its `Out` repeats `A`. **Output Names** accepts comma-separated labels such as `Speed, Turn, Brake`. Changing labels preserves the connections.
+- Place Text Entry and Text Receiver with the same **Channel**. Select Text Screen’s `Source`, then Text Receiver’s `Message`. Use the entry and press Enter to submit. **Prefix** on the receiver filters submissions. Keyboard also publishes its live `String` and the most recent character code. Pulse `Prompt` to open Text Entry for the nearby owner. `Block` closes the field. Text Receiver can also listen to public chat and expose the sender and up to 24 matches.
+- Dual Input sets independent levels for positive, negative and idle states. Value Bank supplies eight fixed numbers, a string, a vector and an angle from one chip. Its `Out` repeats `A`. **Output Names** accepts comma-separated labels such as `Speed, Turn, Brake`. Changing labels preserves the connections.
 
 ### Player-tracking spotlight
 
@@ -155,17 +159,28 @@ Trigger counts distinct physics object roots within a world-aligned box ten time
 
 1. Place an **Entity Marker** directly on the movable prop. It publishes the prop through `Entity` and its world coordinates through `Position`. For a changing target, link the marker’s `Ranger` to a Ranger’s `Hit position`.
 2. Place **Constraint Latch** on a different body or a fixed surface. Select the latch’s `Target` and then the marker’s `Entity`. Select `Activate` and then a Dynamic Button’s `Out`. Holding the button joins the bodies. Releasing it removes the joint.
-3. Try a **Motor** using the same marker. Set `Mul` to `1` or `-1` to change direction. Hydraulic accepts a new target via `Length`. Hold `Out` to extend or `In` to retract. Compare `Length` and `Target Length` on the output side. Fastener offers separate `Weld`, `Axis`, `Ballsocket` and `Release` pulses.
+3. Try a **Motor** using the same marker. Set `Mul` to `1` or `-1` to change direction. Fastener offers separate `Weld`, `Axis`, `Ballsocket` and `Release` pulses.
 
-Weight, Freezer and Vector Thruster act on their own bodies unless their `Entity` input is linked. A Teleporter moves one body. Prop Spawner accepts a marker on `Template` and copies the model and tint with `Spawn`. Pulse `Undo` to remove its latest copy. The limit is 16 live copies per spawner.
+Weight, Freezer and Vector Thruster act on their own bodies unless their `Entity` input is linked. Teleporter moves the connected assembly by default. Choose single-body mode to move just the target. Prop Spawner accepts a marker on `Template` and copies the model and tint with `Spawn`. Pulse `Undo` to remove its latest copy. For one specific copy, link its marker to `UndoEnt` and pulse `UndoSelected`. The limit is 16 live copies per spawner.
 
-Place Pod Controller or Eye Pod on a chair or link `Seat` to its marker. Pod Controller exposes the driver’s aim, movement and buttons. Pulse `Eject` to release the driver. `Lock` prevents entry into a vacant seat. Eye Pod’s `Reset` centers the view. Exit Point’s **Local** option makes wired positions and angles relative to the chair. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
+Place Pod Controller or Eye Pod on a chair or link `Seat` to its marker. Pod Controller exposes the driver’s aim, movement and buttons. Pulse `Eject` to release the driver. `Lock` prevents entry into a vacant seat. Eye Pod’s `Reset` centers the view. Set `SetPitch`, `SetYaw` or `SetViewAngle` to control the driver’s aim. `UnfreezePitch` and `UnfreezeYaw` release each axis independently. Exit Point’s **Local** option makes wired positions and angles relative to the chair. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
+
+### Hydraulic
+
+Select **Physics → Constraints → Hydraulic**. Left-click a point on a prop, then a point on another prop or the map. The preview follows both surfaces. You can also right-click the first prop to find the opposite point along the surface normal. Left-click a third time to place the controller. Enable **Attach to world** with **Attach to surface** to fix a controller to the map.
+
+- The starting length is the distance between the two points. Wire a Value to `Length` to change the rest length. Read `Length` for the actual distance under load and `Target Length` for the setpoint.
+- Use `Out` to extend or `In` to retract. A value of 1 moves the setpoint by 16 units per second at the default speed. The most recently changed direction input wins. Set it to 0 to stop.
+- `Constant` sets spring stiffness and `Damping` controls how quickly motion settles. A zero input restores the corresponding default. For the lighter movable mass `m`, defaults are `100 × m` and `20 × m`. Older controllers wired to a marker through `Target` still work. Retune any values previously set in hertz or damping ratios.
+- **Winch** pulls only. **Fixed Axis** keeps the ends in line. Choose a rope material, width and controller model in the tool settings.
+
+Left-click an existing controller to rebuild at the same attachment points with the new settings. Right-click it to copy settings. **R** cancels a placement. When idle, **R** removes the aimed controller or all accessible hydraulics attached to the aimed prop. Undo removes the whole pair and its controller.
 
 ### Media and effects
 
 - Select Holo Emitter’s `Pos` input and then a Pointer Receiver’s `Pos` output. Choose **Q → S&Wire → Tools → Pointer**, match the channel and hold the primary button over the world. The receiver’s `Active` drops when updates stop. For a local coordinate system, link a Holo Grid to the emitter’s `Grid` and feed X, Y and Z instead.
 - Place Display Switcher on Camera Monitor. Link `A` and `B` to two Camera `Video` outputs. Connect `Select` to a Switch. Camera Controller can move a camera’s view and change its field of view while `Activated` is high.
-- Console Screen uses zero-based `CharX` and `CharY` coordinates on a grid of 1–120 columns and 1–60 rows (default 30 × 18). Pulse `Clk` to write the code in `Char`. HUD Indicator displays `A` to its creator. Use a different **Slot** from 0 to 9 for each readout.
+- Console Screen uses zero-based `CharX` and `CharY` coordinates on a grid of 1–120 columns and 1–60 rows (default 30 × 18). Pulse `Clk` to write the code in `Char`. HUD Indicator shows `A` to its creator, opted-in guests and linked drivers. Use a different **Slot** from 0 to 9 for each readout.
 - Under **Visuals → FX Emitter**, choose a thumbnail in **Effect** and wire `On` to play it. Set `Delay` in seconds and aim with a `Direction` vector. The Sandbox picker includes eight more existing effects while S&Wire is mounted, including Balloon Pop, Buggy Backfire and three muzzle flashes.
 - A connected `Effect` input overrides the picker. Use 0 for sparks, 1 for water splash, 2 for stomper dust or 3 for energy orb. Disconnect it to use the selected thumbnail again.
 - Use Spark Light, Signal Pop or Timed Pop for cosmetic feedback. Painter marks a surface, Colorer reads or changes a prop’s tint, and Materializer selects a preset material.
@@ -210,7 +225,7 @@ Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for R
 
 ### Data transfer
 
-Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs. Hold `Eject` high to prevent pairing. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Two-way Radio exchanges four numeric lines in both directions without the distance check.
+Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs. Hold `Eject` high to prevent pairing. Data Plug and Data Socket also carry A through H in both directions. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Two-way Radio exchanges four numeric lines in both directions without the distance check.
 
 **Relay** switches up to eight lines together across ten positions. With two poles, switch position 3 routes `A3` and `B3` to `A` and `B`. A zero on `Switch` turns it off. Disconnect the wire to return to **Normal Position**, or use key bindings to override the selection.
 

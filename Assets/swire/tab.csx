@@ -25,6 +25,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		_list.OnSelect = obj => Choose( (string)obj );
 		Entry( "Tools", "Wiring Tool", "SWWiringTool" );
 		Entry( "Tools", "Debugging Tool", "SWDebugger" );
+		Entry( "Tools", "Wirelink", "SWWirelinkTool" );
 		Entry( "Tools", "Pointer", "SWPointer" );
 		SWCatalog.Fill( this );
 		_body = AddChild<Sandbox.UI.Panel>();
@@ -109,7 +110,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 	{
 		var tool = mode as SWPlacement;
 		string id = tool.IsValid() ? tool.ToolId : mode is SWWiringTool ? "SWWiringTool" :
-			mode is SWDebugger ? "SWDebugger" : mode is SWPointer ? "SWPointer" : "";
+			mode is SWDebugger ? "SWDebugger" : mode is SWPointer ? "SWPointer" : mode is SWWirelinkTool ? "SWWirelinkTool" : "";
 		ApplyGate( tool );
 		bool gate = tool.IsValid() && tool.IsGate;
 		if ( _mode == mode && !_inspected.IsValid() && (!gate || _picker.IsValid()) ) return;

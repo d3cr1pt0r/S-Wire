@@ -11,6 +11,27 @@ public class SWTextSource : SWNumber
 	public string Text { get; set; } = "";
 }
 
+public sealed class SWTextChannel : SWTextSource
+{
+	public SWDevice Device;
+	public int Slot;
+	// Keep indexed text dispatch outside the shared script base. Breen can
+	// bind the earlier base declaration on cold load with other addons.
+	public static string Read( SWDevice device, int slot )
+	{
+		if ( !device.IsValid() || !device.Active ) return "";
+		if ( device is SWTextReceiver receiver ) return receiver.TextAt(slot);
+		if ( device is SWEntityGate entity ) return entity.Marked.IsValid() ? entity.Marked.Name : "";
+		if ( device is SWVectorSource vector ) return SWAngleGate.Triple( vector.Sample );
+		return "";
+	}
+	public override float Evaluate( float dt )
+	{
+		Text = SWText.Clip( Read( Device, Slot ), 256 );
+		return Text.Length;
+	}
+}
+
 [Icon( "text_fields" ), Title( "Wire Text" )]
 public sealed class SWText : SWTextSource
 {
@@ -18,6 +39,8 @@ public sealed class SWText : SWTextSource
 	[Property, ClientEditable] public string Literal { get; set; } = "Wire";
 	public SWTextSource A { get; set; }
 	public SWTextSource B { get; set; }
+	SWTextSource[] _extra = new SWTextSource[6];
+	SWTextSource _replacement;
 	public float Index { get; set; }
 	public float End { get; set; }
 	[Sync( SyncFlags.FromHost )] public string Preview { get; private set; } = "";
@@ -40,7 +63,11 @@ public sealed class SWText : SWTextSource
 		switch ( Operation )
 		{
 			case SWTextOp.Literal: return Clip( Literal, 256 );
-			case SWTextOp.Concat: return Clip( a + b, 256 );
+			case SWTextOp.Concat:
+				string joined = a + b;
+				foreach ( var source in _extra )
+					if ( joined.Length < 256 && source.IsValid() && source.Active ) joined += source.Text;
+				return Clip( joined, 256 );
 			case SWTextOp.Upper: return a.ToUpperInvariant();
 			case SWTextOp.Lower: return a.ToLowerInvariant();
 			case SWTextOp.Trim: return a.Trim();
@@ -57,14 +84,17 @@ public sealed class SWText : SWTextSource
 				return stop <= start ? "" : a.Substring( start, stop - start );
 			case SWTextOp.Replace:
 				if ( b.Length == 0 ) return a;
-				return Clip( a.Replace( b, Clip( Literal, 64 ) ), 256 );
+				return Clip( a.Replace( b, Clip( _replacement.IsValid() && _replacement.Active ? _replacement.Text : Literal, 64 ) ), 256 );
 			case SWTextOp.Repeat:
 				if ( a.Length == 0 ) return "";
 				int count = Math.Clamp( (int)Index, 0, 256 / a.Length );
 				string repeated = "";
 				for ( int i = 0; i < count; i++ ) repeated += a;
 				return repeated;
-			case SWTextOp.Select: return Index > 0f ? a : b;
+			case SWTextOp.Select:
+				if ( Index < 3f ) return Index > 0f && Index < 2f ? a : b;
+				var pick = _extra[Math.Clamp((int)Index,3,8)-3];
+				return pick.IsValid() && pick.Active ? pick.Text : "";
 			case SWTextOp.FromNumber: return SWMath.Format( Index );
 			case SWTextOp.FromCode: return ((char)Math.Clamp( (int)Index, 0, 255 )).ToString();
 		}
@@ -83,7 +113,7 @@ public sealed class SWText : SWTextSource
 	{
 		string a = A == null || !A.Active ? Clip( Literal, 256 ) : A.Text;
 		string b = B == null || !B.Active ? "" : B.Text;
-		if ( a == _lastA && b == _lastB && Literal == _lastLiteral && Index == _lastIndex && End == _lastEnd && Operation == _lastOp )
+		if ( Operation != SWTextOp.Concat && Operation != SWTextOp.Select && Operation != SWTextOp.Replace && a == _lastA && b == _lastB && Literal == _lastLiteral && Index == _lastIndex && End == _lastEnd && Operation == _lastOp )
 			return _numeric;
 
 		_lastA = a; _lastB = b; _lastLiteral = Literal;
@@ -113,6 +143,9 @@ public sealed class SWText : SWTextSource
 		p.Reference( "String" );
 		if ( p.Link( "A", SWLink.Text ) ) A = p.Source as SWTextSource;
 		if ( p.Link( "B", SWLink.Text ) ) B = p.Source as SWTextSource;
+		for ( int i = 0; i < 6; i++ )
+			if ( p.Link( "CDEFGH".Substring( i, 1 ), SWLink.Text ) ) _extra[i] = p.Source as SWTextSource;
+		if ( p.Link( "Replacer", SWLink.Text ) ) _replacement = p.Source as SWTextSource;
 		if ( p.Number( "Index" ) ) Index = p.Value;
 		if ( p.Number( "End" ) ) End = p.Value;
 	}

@@ -380,10 +380,28 @@ public sealed class SWVideoSwitch : SWNumber
 	}
 }
 
+public enum SWGaugeStyle { Bar, Number, Gradient, Circle, SemiCircle }
+
 [Icon( "memory" ), Title( "Wire HUD Indicator" )]
 public sealed class SWHudIndicator : SWNumber
 {
 	public override string DeviceName => "HUD Indicator";
+	[Property, ClientEditable] public SWGaugeStyle Style { get; set; }
+	[Property, ClientEditable] public bool ShowOwner { get; set; } = true;
+	[Property, ClientEditable] public bool AllowGuests { get; set; } = true;
+	[Sync( SyncFlags.FromHost )] public string Occupants { get; set; } = "";
+	SWViewers _viewers = new SWViewers();
+	bool _toggle;
+	float _poll;
+	SWGaugeStyle _style;
+	List<Sandbox.UI.Panel> _ticks = new List<Sandbox.UI.Panel>();
+	public void Toggle() { _toggle = !_toggle; }
+	protected override Component CreateAdapter()
+	{
+		var use = GameObject.AddComponent<SWHudUse>( false );
+		use.Device = this;
+		return use;
+	}
 	[Property, ClientEditable] public int Slot { get; set; }
 	[Property, ClientEditable] public float Low { get; set; }
 	[Property, ClientEditable] public float High { get; set; } = 100f;
@@ -395,7 +413,13 @@ public sealed class SWHudIndicator : SWNumber
 	Sandbox.UI.Label _label;
 	Sandbox.UI.Panel _fill;
 	int _slot = -1;
-	public override float Evaluate( float dt ) { Hidden = HideHUD > 0f; return A; }
+	public override float Evaluate( float dt )
+	{
+		_poll -= dt;
+		if ( _poll <= 0f ) { _poll = 0.1f; Occupants = _viewers.Occupants( this ); }
+		Hidden = HideHUD > 0f;
+		return A;
+	}
 	void Close()
 	{
 		if ( _ui.IsValid() ) _ui.Destroy();
@@ -407,11 +431,15 @@ public sealed class SWHudIndicator : SWNumber
 	{
 		base.OnUpdate();
 		var owner = GetComponentInParent<Ownable>();
-		if ( Hidden || owner == null || owner.Owner != Connection.Local || !Hud.IsVisible( HudElement.ToolInfo ) ) { Close(); return; }
-		if ( _slot != Slot ) Close();
+		bool mine = owner.IsValid() && owner.Owner == Connection.Local;
+		bool visible = SWViewers.Local( Occupants ) || (mine ? ShowOwner != _toggle : AllowGuests && _toggle);
+		if ( Hidden || !visible || !Hud.IsVisible( HudElement.ToolInfo ) ) { Close(); return; }
+		if ( _slot != Slot || _style != Style ) Close();
 		if ( !_ui.IsValid() )
 		{
 			_slot = Slot;
+			_style = Style;
+			_ticks.Clear();
 			_ui = new GameObject( true, "Wire indicator" );
 			_ui.NetworkMode = NetworkMode.Never;
 			_ui.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
@@ -423,9 +451,28 @@ public sealed class SWHudIndicator : SWNumber
 			_label.Tokenize = false;
 			_fill = box.AddChild<Sandbox.UI.Panel>();
 			_fill.Style.Set( "height:6px; background-color:#68e4c4;" );
+			if ( Style == SWGaugeStyle.Number || Style == SWGaugeStyle.Circle || Style == SWGaugeStyle.SemiCircle )
+				_fill.Style.Display = Sandbox.UI.DisplayMode.None;
+			if ( Style == SWGaugeStyle.Circle || Style == SWGaugeStyle.SemiCircle )
+			{
+				box.Style.Height = Sandbox.UI.Length.Pixels( 60f );
+				for ( int i = 0; i < 24; i++ )
+				{
+					float a = MathF.PI * (1f + i / (Style == SWGaugeStyle.Circle ? 12f : 23f));
+					var tick = box.AddChild<Sandbox.UI.Panel>();
+					tick.Style.Set( "position:absolute; width:4px; height:4px; border-radius:2px;" );
+					tick.Style.Left = Sandbox.UI.Length.Pixels( 236f + 20f*MathF.Cos(a) );
+					tick.Style.Top = Sandbox.UI.Length.Pixels( 28f + 20f*MathF.Sin(a) );
+					_ticks.Add( tick );
+				}
+			}
 		}
 		_label.Text = SignalDisplayName + "   " + SWMath.Format( Reading );
-		_fill.Style.Width = Sandbox.UI.Length.Percent( 100f * SWMath.Limit( SWMath.Divide( Reading - Low, High - Low ), 0f, 1f ) );
+		float fraction = SWMath.Limit( SWMath.Divide( Reading - Low, High - Low ), 0f, 1f );
+		_fill.Style.Width = Sandbox.UI.Length.Percent( 100f * fraction );
+		if ( Style == SWGaugeStyle.Gradient ) _fill.Style.BackgroundColor = new Color( 1f-fraction, fraction, 0.2f );
+		for ( int i = 0; i < _ticks.Count; i++ )
+			_ticks[i].Style.BackgroundColor = i < 24f*fraction ? new Color( 0.4f,0.9f,0.77f ) : Color.Gray;
 	}
 	protected override void OnDisabled() { Close(); base.OnDisabled(); }
 
@@ -433,6 +480,7 @@ public sealed class SWHudIndicator : SWNumber
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "A" ) ) A = p.Value;
+		_viewers.Ports( p );
 		if ( p.Number( "HideHUD" ) ) HideHUD = p.Value;
 	}
 }

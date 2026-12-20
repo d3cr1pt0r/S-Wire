@@ -83,7 +83,7 @@ public sealed class SWGyroscope : SWVectorSource
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		p.Reference( "Angles" );
+		p.Reference( "Angles", SWLink.Angle );
 		p.Output( "Pitch", X );
 		p.Output( "Yaw", Y );
 		p.Output( "Roll", Z );
@@ -326,7 +326,7 @@ public sealed class SWRanger : SWVectorSource
 		p.Reference( "Entity", SWLink.Entity );
 		p.Reference( "Normal", SWLink.Vector, 1 );
 		p.Reference( "Velocity", SWLink.Vector, 2 );
-		p.Reference( "Angles", SWLink.Vector, 3 );
+		p.Reference( "Angles", SWLink.Angle, 3 );
 		if ( p.Link( "Ignore", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
 		if ( p.Link( "IgnoreList", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
 		if ( p.Link( "Target", SWLink.Vector ) ) AimTarget = p.Source as SWVectorSource;

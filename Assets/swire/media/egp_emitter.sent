@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/media/egp_emitter.prefab",
+  "Title": "Wire EGP Emitter",
+  "Description": "Draw the EGP canvas in world space. Position and Angle are relative to the emitter. Scale changes its size.",
+  "Category": "Wire/Visuals/Screens",
+  "__references": [],
+  "__version": 0
+}

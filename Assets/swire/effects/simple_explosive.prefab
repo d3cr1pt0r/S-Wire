@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "00b587e8-0009-528f-b4a4-08cd0066128b",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Simple Explosive",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWSimpleExplosive",
+        "__guid": "57385a20-84ea-51cc-a736-7b546be88487",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 307
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "88ff7b29-f9c8-5be4-a5e1-0efde89464ec",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "65c739a1-18a4-5484-8216-953c6ef6c29c",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

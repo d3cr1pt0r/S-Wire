@@ -20,6 +20,7 @@ public sealed class SWLine
 			_line.Lighting = false;
 			_line.CastShadows = false;
 		}
+		if ( anchors == null ) { _line.Color = tint; _line.Opaque = tint.a >= 1f; }
 		var points = _line.VectorPoints;
 		points.Clear();
 		points.Add( start );
@@ -53,7 +54,7 @@ public sealed class SWCable : Component
 	[Property, Hide] public List<Vector3> Offsets { get; set; } = new List<Vector3>();
 
 	SWPin _input;
-	SWChannelSource _channel;
+	SWDevice _channel;
 	SWPorts _delivery = new SWPorts();
 	SWOutput _output;
 	bool _down;
@@ -109,9 +110,20 @@ public sealed class SWCable : Component
 				var view = new GameObject( true, "Wire channel" );
 				view.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
 				view.NetworkMode = NetworkMode.Never;
-				_channel = view.AddComponent<SWChannelSource>();
-				_channel.Device = owner;
-				_channel.Slot = output.Slot;
+				if ( output.Kind == SWLink.Text )
+				{
+					var text = view.AddComponent<SWTextChannel>();
+					text.Device = owner;
+					text.Slot = output.Slot;
+					_channel = text;
+				}
+				else
+				{
+					var channel = view.AddComponent<SWChannelSource>();
+					channel.Device = owner;
+					channel.Slot = output.Slot;
+					_channel = channel;
+				}
 				provider = _channel;
 			}
 			_delivery.Deliver( Target, pin, 0f, false, provider );

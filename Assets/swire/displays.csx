@@ -789,54 +789,153 @@ public sealed class SWScope : SWRaster
 }
 
 [Icon( "abc" ), Title( "Wire Character LCD" )]
-public sealed class SWLcd : SWDevice
+public sealed class SWLcd : SWMemoryEndpoint
 {
+	[Property, ClientEditable, Range(1,56)] public int Columns { get; set; } = 16;
+	[Property, ClientEditable, Range(1,16)] public int Rows { get; set; } = 2;
 	public float CharAddress { get; set; }
 	public float Character { get; set; }
 	[Sync( SyncFlags.FromHost )] public string Lines { get; private set; } = "";
-	char[] _cells = new char[32];
-	bool _held;
-	bool _changed;
+	[Sync( SyncFlags.FromHost )] public Color Ink { get; private set; }
+	[Sync( SyncFlags.FromHost )] public Color Paper { get; private set; }
+	[Sync( SyncFlags.FromHost )] public Vector3 Cursor { get; private set; }
+	float[] _cells = new float[1024];
+	int _columns, _rows;
+	bool _held, _changed;
+	ModelRenderer _glass;
 	public override string DeviceName => "LCD";
-	protected override void OnStart() { Clear(); }
-
+	int Width => (int)_cells[1009];
+	int Height => (int)_cells[1010];
+	int Size => Width * Height;
+	int Wrap( float value ) => ((int)MathF.Floor( value % Size ) + Size) % Size;
+	void Configure()
+	{
+		if ( _columns == Columns && _rows == Rows && Width > 0 ) return;
+		if ( Width == 0 )
+		{
+			_cells[1003] = 4f; _cells[1004] = 12f; _cells[1005] = 18f;
+			_cells[1006] = 80f; _cells[1007] = 255f; _cells[1008] = 190f;
+			_cells[1016] = 1f; _cells[1020] = 1f;
+		}
+		_columns = Columns;
+		_rows = Rows;
+		_cells[1009] = Math.Clamp( Columns, 1, 56 );
+		_cells[1010] = Math.Clamp( Rows, 1, 16 );
+		_cells[1021] = Wrap( _cells[1021] );
+		_changed = true;
+	}
 	public void Clear()
 	{
-		for ( int i = 0; i < 32; i++ ) _cells[i] = ' ';
+		Configure();
+		for ( int i = 0; i < Size; i++ ) _cells[i] = 0f;
 		_changed = true;
 	}
-
-	void Write()
+	public override float Read( float address )
 	{
-		if ( CharAddress < 0f || CharAddress >= 32f || !float.IsFinite( CharAddress ) ) return;
-		int address = (int)CharAddress;
-		char c = (char)Math.Clamp( (int)Character, 32, 126 );
-		if ( _cells[address] == c ) return;
-		_cells[address] = c;
-		_changed = true;
+		Configure();
+		return address >= 0f && address < 1024f ? _cells[(int)address] : 0f;
 	}
-
+	void Shift( bool right )
+	{
+		int step = right ? -1 : 1;
+		for ( int row = 0; row < Height; row++ )
+		{
+			int index = row * Width + (right ? Width-1 : 0);
+			for ( int x = 1; x < Width; x++ )
+			{
+				_cells[index] = _cells[index+step];
+				index += step;
+			}
+			_cells[index] = 0f;
+		}
+	}
+	public override bool WriteCell( float address, float value )
+	{
+		if ( !float.IsFinite(value) || !(address >= 0 && address < 1024) ) return false;
+		Configure();
+		int a = (int)address;
+		if ( a < 1003 && _cells[a] == value ) return true;
+		if ( a == 1009 || a == 1010 )
+		{
+			value = MathF.Floor( value );
+			if ( value < 1 || value > (a == 1009 ? 56 : 16) ) return false;
+		}
+		if ( a == 1011 )
+		{
+			int at = Wrap( _cells[1021] );
+			bool reverse = _cells[1014] >= 1f;
+			if ( _cells[1015] >= 1f ) Shift( reverse );
+			else _cells[1021] = Wrap( at + (reverse ? -1 : 1) );
+			_cells[at] = MathF.Floor( value );
+		}
+		if ( a == 1017 )
+		{
+			if ( value < 0 || value >= Height ) return false;
+			for ( int i = 0; i < Width; i++ ) _cells[(int)value * Width + i] = 0f;
+		}
+		if ( a == 1018 ) Clear();
+		_cells[a] = value;
+		if ( a == 1021 || a == 1009 || a == 1010 ) _cells[1021] = Wrap( _cells[1021] );
+		_changed = true;
+		return true;
+	}
 	public void Clk( float value )
 	{
+		Configure();
 		_held = value > 0f;
-		if ( _held ) Write();
+		if ( _held && CharAddress >= 0f && CharAddress < Size ) WriteCell( CharAddress, Character );
 	}
-
-	protected override void Step( float dt )
+	public override float Evaluate( float dt )
 	{
-		if ( _held ) Write();
-		if ( !_changed ) return;
-		Lines = new string( _cells, 0, 16 ) + "\n" + new string( _cells, 16, 16 );
+		Configure();
+		if ( _held ) Clk( 1f );
+		if ( !_changed ) return Read(AddrRead);
 		_changed = false;
+		var text = new char[Size + Height - 1];
+		int cursor = Wrap( _cells[1021] );
+		for ( int i = 0; i < Size; i++ )
+		{
+			int index = i + i / Width;
+			if ( i > 0 && i % Width == 0 ) text[index-1] = '\n';
+			int code = (int)_cells[i];
+			text[index] = code < 32 || code > 65535 || (code >= 55296 && code <= 57343) ? ' ' : (char)code;
+		}
+		Lines = new string( text );
+		Cursor = new Vector3( cursor + cursor / Width, _cells[1022] > 0 ? _cells[1020] : 0, _cells[1019] );
+		Paper = SWColor.Make( _cells[1003], _cells[1004], _cells[1005], 255 );
+		Ink = SWColor.Make( _cells[1006], _cells[1007], _cells[1008], _cells[1016] * 255f );
+		return Read( AddrRead );
 	}
-	protected override void OnUpdate() { Show( Lines, 0.028f ); }
-
+	string _shown;
+	Vector3 _lastCursor;
+	bool _blink;
+	protected override void OnUpdate()
+	{
+		if ( !Display.IsValid() ) return;
+		if ( !_glass.IsValid() ) _glass = GameObject.GetComponentsInChildren<ModelRenderer>().FirstOrDefault( x => x.GameObject.Name == "Glass" );
+		if ( _glass.IsValid() ) _glass.Tint = Paper;
+		Display.Color = Ink;
+		bool visible = Cursor.y > 0 && (Cursor.z <= 0 || Time.Now % 1f < 0.5f);
+		if ( _shown == Lines && _lastCursor == Cursor && visible == _blink ) return;
+		_shown = Lines;
+		_lastCursor = Cursor;
+		_blink = visible;
+		int i = (int)Cursor.x;
+		if ( visible && i >= 0 && i < Lines.Length )
+		{
+			int level = Math.Clamp( (int)MathF.Ceiling( Cursor.y * 8f ), 1, 8 );
+			Show( Lines.Substring(0,i) + (char)(0x2580 + level) + Lines.Substring(i+1), 0.028f );
+		}
+		else Show( Lines, 0.028f );
+	}
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "CharAddress" ) ) CharAddress = p.Value;
+		if ( p.Number( "CharAddress" ) ) { CharAddress = p.Value; WriteCell( 1021, p.Value ); }
 		if ( p.Number( "Character" ) ) Character = p.Value;
+		if ( p.Number( "Contrast" ) ) WriteCell( 1016, p.Value );
 		if ( p.Pulse( "Clear" ) ) Clear();
 		if ( p.Number( "Clk" ) ) Clk( p.Value );
+		p.Reference( "Memory" );
 	}
 }

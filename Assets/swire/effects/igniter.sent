@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/effects/igniter.prefab",
+  "Title": "Wire Igniter",
+  "Description": "Pulse A to ignite the target ahead for Length seconds. Pulse Extinguish to put the fire out.",
+  "Category": "Wire/Physics",
+  "__references": [],
+  "__version": 0
+}

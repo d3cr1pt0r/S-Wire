@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/clutch.prefab",
   "Title": "Wire Clutch",
-  "Description": "Use Friction to resist relative rotation around the hinge axis.",
+  "Description": "Set Friction for a hinge or link Pairs to an Advanced Marker containing consecutive pairs of props.",
   "Category": "Wire/Physics",
   "__references": [],
   "__version": 0

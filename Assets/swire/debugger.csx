@@ -145,6 +145,7 @@ public sealed class SWDebugger : ToolMode
 				return obj.IsValid() ? Clean( obj.Name ) : "—";
 			}
 			if ( pin.Kind == SWLink.EntityList ) return device.Entities.Count.ToString();
+			if ( pin.Slot > 0 && pin.Kind == SWLink.Text ) return Clean( SWTextChannel.Read( device, pin.Slot ) );
 			if ( pin.Slot > 0 ) return device.PositionAt( pin.Slot ).ToString();
 		}
 		var provider = pin.Provider ?? source;

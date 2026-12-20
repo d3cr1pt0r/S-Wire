@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/vehicles/eyepod.prefab",
   "Title": "Wire Eye Pod",
-  "Description": "Choose absolute yaw and pitch or per-step movement. Set axis limits. Pulse Reset to center the current view.",
+  "Description": "Measure driver movement or angles. Set the view, freeze individual axes and pulse Reset to center.",
   "Category": "Wire/Vehicle Control",
   "__references": [],
   "__version": 0

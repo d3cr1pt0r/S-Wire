@@ -96,7 +96,7 @@ public sealed class SWPlaceGraphics : SWPlacement
 	public override float Span => 20f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWGraphics>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphics>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphicsHud>() != null || obj.GetComponent<SWGraphicsEmitter>() != null ? null : obj.GetComponent<SWGraphics>();
 }
 
 [HiddenToolMode]
@@ -123,10 +123,12 @@ public sealed class SWPlaceLcd : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/lcd.prefab";
 	public override string ToolId => "SWPlaceLcd";
-	public override string Description => "Two lines of 16 characters. Write ASCII codes with CharAddress, Character and Clk.";
+	public override string Description => "Choose up to 56 columns and 16 rows. Write with CharAddress, Character and Clk or connect Memory for colors, scrolling and cursor control.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Range(1,56)] public int Columns { get; set; } = 16;
+	[Property, Range(1,16)] public int Rows { get; set; } = 2;
 	public override string Settings() => WriteConfiguration<SWLcd>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLcd>();
 }

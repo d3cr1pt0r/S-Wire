@@ -1,0 +1,51 @@
+{
+  "RootObject": {
+    "__guid": "76125157-9f20-5aab-a0c3-93aa79f05429",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Turret",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWTurret",
+        "__guid": "6040c817-ea00-51ac-bb92-8c539b6c3281",
+        "__enabled": true,
+        "Flags": 0,
+        "DefaultHousing": 302
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "6684c28a-51dc-5c01-a48f-1730b6b0eeb3",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "3bcf83d4-48b2-58a1-996f-38f70eb34de6",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}
