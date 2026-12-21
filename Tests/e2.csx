@@ -147,6 +147,7 @@ void CheckExpression2( SWChecks t )
 			chip.Upload(SW2Chip.Example);
 			t.Check(npc.Movement.MoveTarget==null,"E2 releases NPC movement");
 			CheckExpression2Editor(t,scene,chip);
+			CheckExpression2Documents(t,chip);
 		}
 	}
 	finally { scene.Destroy(); }
@@ -443,10 +444,26 @@ void CheckExpression2Tool( SWChecks t )
 			t.Check(chip.Revision==2 && ui.Active.Revision==2,"E2 acknowledges upload");
 			for ( int i=0; i<28; i++ ) scene.GameTick(0.02);
 			t.Near(chip.Machine.Fields[0].N,66,"E2 uploaded source runs");
-			tool.Request(chip,"Upload",1,SW2Chip.Example);
+			tool.Request(chip,"Upload",1,SW2Chip.Example,0);
 			t.Check(chip.Revision==2 && chip.SourceCode==ui.Active.Code,"E2 stale upload rejected");
 			ui.Send("Pause");
 			t.Check(chip.Paused,"E2 host pause");
+			// Left-click the same chip using a different, unlinked draft.
+			var linked = ui.Active;
+			string replacement = "[Output] float Out; void OnTick(){ Out=99; }";
+			ui.NewTab("Replacement",replacement);
+			ui.Close();
+			for ( int i=0; i<25; i++ ) scene.GameTick(0.02);
+			chip.WorldPosition = player.EyeTransform.Position+player.EyeTransform.Forward*40;
+			SWPress(tool,"attack1");
+			t.Check(chip.Revision==3 && chip.SourceCode==replacement && linked.Revision==2,
+				"E2 unrelated upload leaves linked tab at its original revision");
+			for ( int i=0; i<25; i++ ) scene.GameTick(0.02);
+			t.Near(chip.Machine.Fields[0].N,99,"E2 replacement runs");
+			chip.WorldPosition = player.EyeTransform.Position+player.EyeTransform.Forward*40;
+			SWPress(tool,"attack2");
+			t.Check(ui.Active==linked && ui.Code.Text==replacement && linked.Revision==3 && !linked.PendingUpload,
+				"E2 reopen refreshes clean chip from host");
 			gun.SetToolMode("SWPlaceGate");
 			t.Check(!ui.Visible && !tool.AbsorbMouseInput,"E2 switch closes editor");
 			t.Check(chip.Upload("[Output] float Out; void OnPlayerDamage(Entity who,float dmg){Out+=dmg;} void OnDeath(Entity who){Out+=deathClk();} void OnSpawn(Entity who){Out+=spawnClk();} void OnLand(Entity who,float height){Out+=height;} void OnPlayerConnect(Entity who){}"),"E2 player event handlers");

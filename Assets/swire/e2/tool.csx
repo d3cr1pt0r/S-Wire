@@ -68,13 +68,13 @@ public sealed class SWPlaceExpression2 : SWPlacement
 			if ( Editor == null ) Editor = new SW2Editor();
 			ClearPreview();
 			Editor.Open( this );
-			if ( Editor.Visible && chip.IsValid() ) Request( chip,"Edit",0,"" );
+			if ( Editor.Visible && chip.IsValid() ) Request( chip,"Edit",0,"",Editor.BeginEdit() );
 			return;
 		}
 		if ( !IsValidState ) { ClearPreview(); return; }
 		if ( Input.Pressed("reload") )
 		{
-			if ( _existing ) Request( chip,"Restart",0,"" );
+			if ( _existing ) Request( chip,"Restart",0,"",0 );
 			else _angle = (_angle+45)%360;
 		}
 		var tx = hit.WorldTransform();
@@ -84,7 +84,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		if ( Editor == null ) Editor = new SW2Editor();
 		Editor.Restore();
 		var doc = Editor.Active;
-		if ( _existing ) Request( chip,"Upload",doc.Target == chip ? doc.Revision : chip.Revision,doc.Code );
+		if ( _existing ) Request( chip,"Upload",doc.Target == chip ? doc.Revision : chip.Revision,doc.Code,Editor.BeginUpload(chip) );
 		else PlaceProgram( obj,hit.LocalTransform,_angle,Attach,Settings(),doc.Code );
 		ShootEffects(hit);
 	}
@@ -111,11 +111,11 @@ public sealed class SWPlaceExpression2 : SWPlacement
 	}
 	SW2Compiler Validate( string source )
 	{
-		if ( _nextUpload > 0 ) { Reply(null,"Error","Wait a moment before uploading again",0); return null; }
+		if ( _nextUpload > 0 ) { Reply(null,"Error","Wait a moment before uploading again",0,0); return null; }
 		_nextUpload = 0.35f;
 		var program = new SW2Compiler();
 		if ( program.Compile(source) && program.Bind() ) return program;
-		Reply(null,"Error",program.Error,0);
+		Reply(null,"Error",program.Error,0,0);
 		return null;
 	}
 	[Rpc.Host( NetFlags.OwnerOnly )]
@@ -128,7 +128,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		if ( program == null || !FireToolAction(ToolInput.Primary,false) ) return;
 		var tx = Placement(aim.Position,aim.Forward,Player.EyeTransform.Forward,angle);
 		var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, tx );
-		if ( spawn == null ) { Reply(null,"Error","Placement denied",0); return; }
+		if ( spawn == null ) { Reply(null,"Error","Placement denied",0,0); return; }
 		var obj = Build( support,tx,attach,true,settings );
 		if ( !obj.IsValid() ) return;
 		SetOwner(obj);
@@ -138,22 +138,22 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		Track(obj);
 		AddUndoObject(obj,Name);
 		FirePostToolAction(ToolInput.Primary);
-		Reply(null,"Placed","Expression 2 placed",0);
+		Reply(null,"Placed","Expression 2 placed",0,0);
 	}
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void Request( SW2Chip chip, string action, int revision, string source )
+	public void Request( SW2Chip chip, string action, int revision, string source, int ticket )
 	{
 		if ( !chip.IsValid() || !chip.Active || !Allowed(chip.GameObject) || !chip.CanEdit(Rpc.Caller) ||
 			!((chip.WorldPosition-Player.EyeTransform.Position).Length <= 4096f) )
 		{
-			Reply(null,"Error","Chip unavailable, out of range or owned by another player",0);
+			Reply(null,"Error","Chip unavailable, out of range or owned by another player",0,0);
 			return;
 		}
 		if ( action == "Edit" )
 		{
 			if ( _nextRead > 0 ) return;
 			_nextRead = 0.35f;
-			Reply(chip,action,chip.SourceCode,chip.Revision);
+			Reply(chip,action,chip.SourceCode,chip.Revision,ticket);
 			return;
 		}
 		if ( action == "Inspect" )
@@ -167,17 +167,17 @@ public sealed class SWPlaceExpression2 : SWPlacement
 				if ( output.Length > 2400 ) break;
 				output += "\n" + f.Mode + "   " + f.Name + "\n" + SWText.Clip(vm.Fields[f.Slot].Display(),64) + "\n";
 			}
-			Reply(chip,action,output+"\nCONSOLE\n"+vm.ConsoleText,chip.Revision);
+			Reply(chip,action,output+"\nCONSOLE\n"+vm.ConsoleText,chip.Revision,0);
 			return;
 		}
 		if ( action == "Upload" )
 		{
-			if ( revision != chip.Revision ) { Reply(chip,"Error","Chip changed. Reopen it before uploading.",chip.Revision); return; }
+			if ( revision != chip.Revision ) { Reply(chip,"Error","Chip changed. Reopen it before uploading.",chip.Revision,0); return; }
 			var program = Validate(source);
 			if ( program == null || !FireToolAction(ToolInput.Primary,true) ) return;
 			chip.Install(program,source,true);
 			FirePostToolAction(ToolInput.Primary);
-			Reply(chip,action,"Uploaded",chip.Revision);
+			Reply(chip,action,"Uploaded",chip.Revision,ticket);
 		}
 		else if ( action == "Restart" || action == "Pause" )
 		{
@@ -185,15 +185,15 @@ public sealed class SWPlaceExpression2 : SWPlacement
 			_nextUpload = 0.2f;
 			chip.Control(action);
 			FirePostToolAction(ToolInput.Reload);
-			Reply(chip,action,action == "Restart" ? "Restarting" : (chip.Paused ? "Paused" : "Running"),chip.Revision);
+			Reply(chip,action,action == "Restart" ? "Restarting" : (chip.Paused ? "Paused" : "Running"),chip.Revision,0);
 		}
 	}
 	[Rpc.Owner( NetFlags.HostOnly )]
-	public void Reply( SW2Chip chip, string action, string message, int revision )
+	public void Reply( SW2Chip chip, string action, string message, int revision, int ticket )
 	{
 		if ( action == "Edit" )
 		{
-			if ( Editor != null && Editor.Visible && chip.IsValid() ) Editor.Edit(chip,message,revision);
+			if ( Editor != null && chip.IsValid() ) Editor.ReceiveEdit(chip,message,revision,ticket);
 			return;
 		}
 		if ( action == "Inspect" )
@@ -201,7 +201,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 			if ( Editor != null && Editor.Visible && Editor.Active.Target == chip ) Editor.Inspect(message,revision);
 			return;
 		}
-		if ( action == "Upload" && Editor != null && chip.IsValid() ) Editor.Uploaded(chip,revision);
+		if ( action == "Upload" && Editor != null && chip.IsValid() ) Editor.Uploaded(chip,revision,ticket);
 		Notify(message);
 	}
 }

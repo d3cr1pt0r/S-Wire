@@ -18,7 +18,7 @@ public sealed class SW2Entry : Sandbox.UI.TextEntry
 	}
 	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
 	{
-		if ( Owner != null && Owner.Shortcut( this,e.Button,e.HasCtrl ) )
+		if ( Owner != null && Owner.Shortcut( this,e.Button,e.HasCtrl,e.HasShift ) )
 		{
 			e.StopPropagation = true;
 			return;
@@ -34,7 +34,10 @@ public sealed class SW2Editor : SW2Documents
 	Sandbox.UI.Panel _root, _tabs, _library, _results, _sidebar, _left, _search, _gutter;
 	Sandbox.UI.Label _status, _notice, _inspector, _position, _numbers, _target, _count;
 	SW2Entry _name, _filter, _query, _find, _replace;
+	Sandbox.UI.Label _measure;
 	public SW2Entry Code;
+	readonly Dictionary<SW2Document,SW2Entry> _fields = new Dictionary<SW2Document,SW2Entry>();
+	int _ticket, _editTicket;
 	public SW2Compiler Program;
 	public bool Visible => _window.IsValid();
 	string _lastQuery = "", _lastFilter = "";
@@ -44,7 +47,7 @@ public sealed class SW2Editor : SW2Documents
 	SW2Reference _reference;
 	HashSet<string> _expanded = new HashSet<string>();
 	HashSet<string> _exampleGroups = new HashSet<string> { "Start here" };
-	Sandbox.UI.Panel _area, _popup;
+	Sandbox.UI.Panel _area, _popup, _match;
 	SW2Completion _completion;
 	int _selected;
 	Sandbox.UI.Panel Row( Sandbox.UI.Panel parent, string css )
@@ -138,7 +141,7 @@ public sealed class SW2Editor : SW2Documents
 		Button(actions,"Save",()=>FileAction("Save"));
 		Button(actions,"Rename",()=>FileAction("Rename"));
 		Button(actions,"Delete",()=>FileAction("Delete"),"danger");
-		_filter = Entry(_left,"Find device, call or event");
+		_filter = Entry(_left,"Find files or examples");
 		_filter.Classes = "entry example-search";
 		_library = Row(_left,"expand scroll column");
 		var main = Row(body,"column expand");
@@ -161,10 +164,7 @@ public sealed class SW2Editor : SW2Documents
 		_area = Row(main,"area expand");
 		_gutter = Row(_area,"gutter");
 		_numbers = Label(_gutter,"","digits");
-		Code = Entry(_area,"// Ctrl+Space for completions");
-		Code.Classes = "code expand";
-		Code.Multiline = true;
-		Code.MaxLength = 16384;
+		_match = Row(_area,"match hidden");
 		_popup = Row(_area,"column suggestions hidden");
 		_status = Button(main,"",()=>Jump(),"diagnostic");
 		_sidebar = Row(body,"column right");
@@ -205,6 +205,11 @@ public sealed class SW2Editor : SW2Documents
 		// Blur queues a focus change. Detach the editor subtree now, before
 		// its ScreenPanel goes away, so a focused entry can't keep the keys.
 		if ( _root.IsValid() ) _root.Delete(true);
+		_fields.Clear();
+		Code = null;
+		_measure = null;
+		_editTicket = 0;
+		_completion = null;
 		if ( _window.IsValid() ) _window.Destroy();
 		_window = null;
 		if ( _tool.IsValid() ) _tool.Closed();
@@ -227,29 +232,78 @@ public sealed class SW2Editor : SW2Documents
 	public void Inspect( string message, int revision )
 	{
 		_inspector.Text = message;
-		if ( revision != Active.Revision ) Message("New revision available. Right-click the chip to reload.");
+		if ( revision > Active.Revision ) Message("New revision available. Right-click the chip to reload.");
+	}
+	public int BeginEdit() { _editTicket = ++_ticket; return _editTicket; }
+	public void ReceiveEdit( SW2Chip chip, string source, int revision, int ticket )
+	{
+		if ( !Visible || ticket==0 || ticket!=_editTicket ) return;
+		_editTicket = 0;
+		Edit(chip,source,revision);
 	}
 	public void Edit( SW2Chip chip, string source, int revision )
 	{
 		Sync();
+		SW2Document reusable = null;
+		bool preserved = false;
 		foreach ( var tab in Tabs )
 		{
-			if ( tab.Target != chip || tab.Revision != revision ) continue;
-			Switch(tab, false);
-			Message(tab.Code == source ? "Connected" : "Resumed your local edits");
-			return;
+			if ( tab.Target != chip ) continue;
+			if ( tab.Revision > revision ) return;
+			if ( tab.Revision == revision && tab.ChipSource == source )
+			{
+				Switch(tab, false);
+				Message(tab.PendingUpload ? "Resumed your local edits" : "Connected");
+				return;
+			}
+			// A saved local edit can still be waiting for Upload. Keep its old
+			// revision so the host will reject a stale write from that tab.
+			if ( tab.Dirty || tab.PendingUpload ) preserved = true;
+			else reusable = tab;
 		}
-		var doc = Add("Chip "+chip.GameObject.Id.ToString().Substring(0,6),source);
+		string title = "Chip "+chip.GameObject.Id.ToString().Substring(0,6);
+		var doc = reusable ?? Add(title,source);
 		if ( doc == null ) { Message(Notice); return; }
+		if ( reusable != null && doc.Code != source )
+		{
+			doc.File = "";
+			doc.Name = title;
+			doc.Code = source;
+			doc.Saved = source;
+			doc.Caret = 0;
+		}
 		doc.Target = chip;
+		doc.ChipSource = source;
 		doc.Revision = revision;
+		doc.Submissions.Clear();
 		Switch(doc, false);
-		Message("Editing a live chip   ·   Upload to apply changes");
+		Message(preserved ? "Opened latest chip code. Earlier edits kept in their original tab." : "Editing a live chip   ·   Upload to apply changes");
 	}
-	public void Uploaded( SW2Chip chip, int revision )
+	public int BeginUpload( SW2Chip chip )
 	{
+		// Placing an unrelated draft over a chip does not submit its linked tab.
+		if ( Active.Target != chip ) return 0;
+		// A second submission can be sent before the first is acknowledged.
+		// Bound the snapshots retained for lost or rejected requests.
+		var pending = Active.Submissions;
+		if ( pending.Count>=8 ) pending.Remove(pending.Keys.Min());
+		int ticket = ++_ticket;
+		pending.Add(ticket,Active.Code);
+		return ticket;
+	}
+	public void Uploaded( SW2Chip chip, int revision, int ticket )
+	{
+		if ( ticket==0 ) return;
 		foreach ( var doc in Tabs )
-			if ( doc.Target == chip && doc.Revision == revision-1 ) doc.Revision = revision;
+		{
+			if ( doc.Target != chip || doc.Revision != revision-1 || !doc.Submissions.ContainsKey(ticket) ) continue;
+			doc.Revision = revision;
+			doc.ChipSource = doc.Submissions[ticket];
+			if ( doc.File=="" ) doc.Saved = doc.ChipSource;
+			doc.Submissions.Clear();
+			if ( Visible ) TabBar();
+			break;
+		}
 		_poll = 0;
 	}
 	public void Send( string action )
@@ -260,17 +314,21 @@ public sealed class SW2Editor : SW2Documents
 			return;
 		}
 		if ( action == "Upload" && !Validate() ) { Jump(); return; }
-		_tool.Request(Active.Target,action,Active.Revision,action == "Upload" ? Active.Code : "");
+		bool upload = action=="Upload";
+		_tool.Request(Active.Target,action,Active.Revision,upload ? Active.Code : "",upload ? BeginUpload(Active.Target) : 0);
 	}
 	void Library()
 	{
 		_library.DeleteChildren(true);
 		_lastFilter = _filter.Text;
 		string query = _lastFilter.Trim().ToLower();
-		if ( query=="" )
+		var files = new List<string>();
+		foreach ( var path in Files.Keys )
+			if ( query=="" || (path+".cs").ToLower().Contains(query) ) files.Add(path);
+		if ( query=="" || files.Count>0 )
 		{
-			Label(_library,"LOCAL FILES   /   "+Files.Count,"heading");
-			foreach ( var path in Files.Keys )
+			Label(_library,"LOCAL FILES   /   "+files.Count,"heading");
+			foreach ( var path in files )
 			{
 				string key = path;
 				Button(_library,key+".cs",()=>OpenFile(key),"item");
@@ -304,7 +362,7 @@ public sealed class SW2Editor : SW2Documents
 			};
 			Branch(_library,group,matches.Count,query=="" ? _exampleGroups : null,true,fill);
 		}
-		if ( count==0 ) Label(_library,"No examples. Try Radio or OnUse.","explain");
+		if ( count==0 && files.Count==0 ) Label(_library,"No files or examples. Try Radio or OnUse.","explain");
 		_library.ScrollOffset = Vector2.Zero;
 	}
 	void Related( Sandbox.UI.Panel details, string key )
@@ -337,8 +395,11 @@ public sealed class SW2Editor : SW2Documents
 	{
 		Sync();
 		foreach ( var doc in Tabs )
-			if ( doc.Name == name && doc.Saved == Files[name] && !doc.Target.IsValid() ) { Switch(doc); return; }
-		NewTab(name,Files[name]);
+			if ( doc.File == name ) { Switch(doc); return; }
+		var file = Add(name,Files[name]);
+		if ( file == null ) { Message(Notice); return; }
+		file.File = name;
+		Switch(file);
 	}
 	void TabBar()
 	{
@@ -347,7 +408,9 @@ public sealed class SW2Editor : SW2Documents
 		{
 			var doc = tab;
 			var group = Row(_tabs,tab == Active ? "tab selected" : "tab");
-			Button(group,(tab.Dirty ? "• " : "")+tab.Name,()=>{ Sync(); Switch(doc); },"tabname");
+			string live = tab.Target.IsValid() ? "  r"+tab.Revision+(tab.PendingUpload ? " ↑" : "") : "";
+			string title = tab.File=="" ? tab.Name : tab.File+".cs";
+			Button(group,(tab.Dirty ? "• " : "")+title+live,()=>{ Sync(); Switch(doc); },"tabname");
 			Button(group,"×",()=>Drop(doc),"cross");
 		}
 	}
@@ -355,16 +418,24 @@ public sealed class SW2Editor : SW2Documents
 	{
 		Sync();
 		string id = "drop"+Tabs.IndexOf(doc);
-		if ( doc.Dirty && _confirm != id )
+		if ( (doc.Dirty || doc.PendingUpload) && _confirm != id )
 		{
 			_confirm = id;
 			_expiry = 4;
 			Message("Click × again to discard changes to "+doc.Name);
 			return;
 		}
+		_confirm = "";
 		Tabs.Remove(doc);
+		if ( _fields.ContainsKey(doc) )
+		{
+			_fields[doc].Delete(true);
+			_fields.Remove(doc);
+		}
+		if ( Active != doc ) { TabBar(); _backup = 1; return; }
+		Code = null;
 		if ( Tabs.Count == 0 ) Add("Adder",SW2Chip.Example);
-		Switch(Active == doc ? Tabs[Tabs.Count-1] : Active);
+		Switch(Tabs[Tabs.Count-1]);
 	}
 	public void NewTab( string name, string text )
 	{
@@ -377,15 +448,39 @@ public sealed class SW2Editor : SW2Documents
 	void Switch( SW2Document doc, bool focus = true )
 	{
 		Dismiss();
+		Message("");
+		_editTicket = 0;
 		Active = doc;
 		_confirm = "";
 		_poll = 0;
 		_caret = -1;
 		_name.Text = doc.Name;
-		Code.Text = doc.Code;
-		Code.ClearUndoHistory();
-		Code.CaretPosition = doc.Caret;
-		Code.ScrollOffset = Vector2.Zero;
+		// History, caret and selection belong to the native field for this tab.
+		// Replacing a clean tab from the host is the only external text change.
+		if ( Code.IsValid() )
+		{
+			focus = focus || Code.HasFocus;
+			Code.AddClass("hidden");
+		}
+		bool create = !_fields.ContainsKey(doc);
+		if ( create )
+		{
+			var entry = Entry(_area,"// Ctrl+Space for completions");
+			entry.Classes = "code expand";
+			entry.Multiline = true;
+			entry.MaxLength = 16384;
+			_fields.Add(doc,entry);
+		}
+		Code = _fields[doc];
+		Code.RemoveClass("hidden");
+		Code.Style.Set("font-size:"+Font+"px;");
+		if ( create || Code.Text != doc.Code )
+		{
+			Code.Text = doc.Code;
+			Code.ClearUndoHistory();
+			Code.CaretPosition = doc.Caret;
+			Code.ScrollOffset = Vector2.Zero;
+		}
 		_inspector.Text = doc.Target.IsValid() ? "Connecting…" : "Right-click a chip to inspect its ports, state and output.";
 		TabBar();
 		if ( focus ) Focus(Code);
@@ -396,9 +491,9 @@ public sealed class SW2Editor : SW2Documents
 	{
 		Active.Caret = Code.CaretPosition;
 		if ( Code.Text == Active.Code ) return;
-		bool dirty = Active.Dirty;
+		bool dirty = Active.Dirty, pending = Active.PendingUpload;
 		Active.Code = Code.Text;
-		if ( dirty != Active.Dirty ) TabBar();
+		if ( dirty != Active.Dirty || pending != Active.PendingUpload ) TabBar();
 		_confirm = "";
 		_caret = -1;
 		_validate = 0.25f;
@@ -430,9 +525,11 @@ public sealed class SW2Editor : SW2Documents
 			_position.Text = "Ln "+line+"    Col "+column;
 		}
 		if ( _completion!=null ) PositionPopup();
+		if ( !_search.HasClass("hidden") && (_find.HasFocus || _replace.HasFocus) ) ShowMatch();
+		else _match.AddClass("hidden");
 		_gutter.ScrollOffset = new Vector2(0,Code.ScrollOffset.y);
 		bool live = Active.Target.IsValid();
-		_target.Text = live ? "Expression 2   /   "+Active.Name+"    r"+Active.Revision : "Expression 2   /   Local";
+		_target.Text = live ? "Expression 2   /   "+Active.Name+"    r"+Active.Revision+(Active.PendingUpload ? "   ·   Not uploaded" : "") : "Expression 2   /   Local";
 		_poll -= dt;
 		if ( live && _tool.IsValid() && _poll <= 0 )
 		{
@@ -739,27 +836,78 @@ public sealed class SW2Editor : SW2Documents
 	void Search()
 	{
 		Dismiss();
+		var label = TextLabel();
+		if ( label!=null && label.SelectionStart!=label.SelectionEnd )
+		{
+			label.ShouldDrawSelection = true;
+			string selected = label.GetSelectedText();
+			if ( selected.Length>0 && selected.Length<=_find.MaxLength && !selected.Contains('\n') ) _find.Text = selected;
+		}
 		_search.RemoveClass("hidden");
 		Focus(_find);
+	}
+	// TextEntry hides the native selection while Find owns the keyboard.
+	// Follow the selected span as the player scrolls or resizes the text.
+	void ShowMatch()
+	{
+		var label = TextLabel();
+		if ( label==null || label.SelectionStart==label.SelectionEnd ) { _match.AddClass("hidden"); return; }
+		var a = label.GetCaretRect(Math.Min(label.SelectionStart,label.SelectionEnd));
+		var b = label.GetCaretRect(Math.Max(label.SelectionStart,label.SelectionEnd));
+		float left = Math.Max(a.Left,Code.Box.Rect.Left);
+		if ( a.Top!=b.Top || b.Left<=left ) { _match.AddClass("hidden"); return; }
+		var area = _area.Box.Rect;
+		float scale = _area.ScaleFromScreen;
+		_match.Style.Left = Sandbox.UI.Length.Pixels((left-area.Left)*scale);
+		_match.Style.Top = Sandbox.UI.Length.Pixels((a.Top-area.Top)*scale);
+		_match.Style.Width = Sandbox.UI.Length.Pixels((b.Left-left)*scale);
+		_match.Style.Height = Sandbox.UI.Length.Pixels(a.Height*scale);
+		_match.RemoveClass("hidden");
+	}
+	// Native selection offsets count graphemes. String operations count UTF-16
+	// units. Only measure prefixes for text where the two actually differ.
+	int SourceOffset( Sandbox.UI.Label label, int caret )
+	{
+		if ( caret==0 || label.TextLength==Code.Text.Length ) return caret;
+		int start = label.SelectionStart, end = label.SelectionEnd;
+		label.SetSelection(0,caret);
+		int offset = label.GetSelectedText().Length;
+		label.SetSelection(start,end);
+		return offset;
+	}
+	int NativeOffset( Sandbox.UI.Label label, int offset )
+	{
+		if ( offset==0 || label.TextLength==Code.Text.Length ) return offset;
+		if ( _measure==null ) _measure = Label(_root,"","hidden");
+		_measure.Text = Code.Text.Substring(0,offset);
+		return _measure.TextLength;
 	}
 	public void Find( bool replace )
 	{
 		string word = _find.Text;
 		if ( string.IsNullOrEmpty(word) ) return;
 		Sync();
-		string text = Active.Code;
-		int start = text.IndexOf(word,Math.Min(Active.Caret,text.Length));
-		if ( start < 0 ) start = text.IndexOf(word);
-		if ( start < 0 ) { Message("No matches"); return; }
 		var label = TextLabel();
 		if ( label == null ) return;
-		Focus(Code);
-		if ( !replace ) { Code.CaretPosition = start+word.Length; label.SetSelection(start,start+word.Length); return; }
+		label.ShouldDrawSelection = true;
+		string text = Active.Code;
+		int start = text.IndexOf(word,SourceOffset(label,Active.Caret),StringComparison.Ordinal);
+		if ( start < 0 ) start = text.IndexOf(word,StringComparison.Ordinal);
+		if ( start < 0 ) { Message("No matches"); return; }
+		if ( !replace )
+		{
+			int last = NativeOffset(label,start+word.Length);
+			Code.CaretPosition = last;
+			label.SetSelection(NativeOffset(label,start),last);
+			label.ScrollToCaret();
+			Focus(_find);
+			return;
+		}
 		string result = text.Replace(word,_replace.Text);
-		if ( result.Length > 16384 ) { Message("Replacement exceeds source limit"); return; }
-		label.SetSelection(0,text.Length);
-		if ( label.GetSelectedText() == text ) Insert(result);
-		else { Code.Text = result; Code.CaretPosition = start; Sync(); }
+		if ( result.Length > Code.MaxLength ) { Message("Replacement exceeds source limit"); return; }
+		label.SetSelection(0,label.TextLength);
+		if ( label.GetSelectedText() != text ) { Message("Select the code and try again"); return; }
+		Insert(result);
 	}
 	public void Escape()
 	{
@@ -769,14 +917,65 @@ public sealed class SW2Editor : SW2Documents
 		else if ( !_search.HasClass("hidden") ) { _search.AddClass("hidden"); Focus(Code); }
 		else Close();
 	}
-	public bool Shortcut( SW2Entry field, string button, bool ctrl )
+	void Indent( bool outdent )
+	{
+		var label = TextLabel();
+		if ( label==null ) return;
+		bool selected = label.SelectionStart!=label.SelectionEnd;
+		if ( !selected && !outdent )
+		{
+			if ( Code.Text.Length+4>Code.MaxLength ) Message("Indentation exceeds the source limit");
+			else Insert("    ");
+			return;
+		}
+		label.ShouldDrawSelection = true;
+		int anchor = selected ? label.SelectionStart : Code.CaretPosition;
+		int edge = selected ? label.SelectionEnd : anchor;
+		string text = Code.Text;
+		int start = SourceOffset(label,Math.Min(anchor,edge));
+		int end = start+(selected ? label.GetSelectedText().Length : 0);
+		// A selection ending at column one excludes the following line.
+		if ( end>start && text[end-1]=='\n' ) end--;
+		while ( start>0 && text[start-1]!='\n' ) start--;
+		while ( end<text.Length && text[end]!='\n' ) end++;
+		string block = text.Substring(start,end-start);
+		var lines = block.Split('\n');
+		for ( int i=0; i<lines.Length; i++ )
+		{
+			string line = lines[i];
+			if ( !outdent ) lines[i] = "    "+line;
+			else
+			{
+				int n = 0;
+				while ( n<4 && n<line.Length && line[n]==' ' ) n++;
+				if ( n==0 && line.StartsWith("\t") ) n = 1;
+				lines[i] = line.Substring(n);
+			}
+		}
+		string result = string.Join("\n",lines);
+		if ( result==block ) return;
+		if ( text.Length-block.Length+result.Length>Code.MaxLength ) { Message("Indentation exceeds the source limit"); return; }
+		var scroll = Code.ScrollOffset;
+		int first = NativeOffset(label,start);
+		int last = NativeOffset(label,end);
+		label.SetSelection(first,last);
+		if ( label.GetSelectedText()!=block ) { label.SetSelection(anchor,edge); return; }
+		Insert(result);
+		last += result.Length-block.Length;
+		if ( !selected ) Code.CaretPosition = Math.Max(first,anchor+result.Length-block.Length);
+		else if ( anchor>edge ) { Code.CaretPosition = first; label.SetSelection(last,first); }
+		else label.SetSelection(first,last);
+		Code.ScrollOffset = scroll;
+	}
+	public bool Shortcut( SW2Entry field, string button, bool ctrl, bool shift = false )
 	{
 		if ( !Visible || SpawnMenuHost.IsOpen || field.Owner != this ) return false;
 		button = button.ToLower();
 		// Text input and a completion key can arrive before the next editor tick.
 		if ( field==Code && _completion!=null && !ctrl && button!="escape" )
 		{
-			if ( Code.Text!=_completion.Source ) Complete(false);
+			if ( shift && button=="tab" || TextLabel()?.HasSelection()==true ) Dismiss();
+			else if ( Code.Text!=_completion.Source ) Complete(false);
 			else if ( Code.CaretPosition!=_completion.Caret ) Dismiss();
 		}
 		if ( button == "escape" ) Escape();
@@ -794,7 +993,7 @@ public sealed class SW2Editor : SW2Documents
 			ShowChoices();
 		}
 		else if ( _completion!=null && (button=="tab" || button=="enter") ) Accept(_selected);
-		else if ( button == "tab" ) Insert("    ");
+		else if ( button == "tab" ) Indent(shift);
 		else if ( button == "enter" )
 		{
 			string before = Code.Text.Substring(0,Math.Min(Code.CaretPosition,Code.Text.Length));
@@ -910,6 +1109,7 @@ public sealed class SW2Editor : SW2Documents
 		.search .entry { flex-grow: 1; flex-basis: 0; }
 		.controls .dim { padding-left: 8px; }
 		.area { position: relative; background-color: #0b121c; overflow: hidden; }
+		.match { position: absolute; z-index: 1; pointer-events: none; background-color: rgba(57, 173, 255, 0.35); }
 		.gutter { background-color: #0e1823; width: 70px; padding: 14px 12px 14px 4px; overflow: hidden; }
 		.digits, .code { font-family: Inconsolata; font-weight: 400; white-space: pre; }
 		.digits { width: 100%; color: #63839e; text-align: right; flex-shrink: 0; }

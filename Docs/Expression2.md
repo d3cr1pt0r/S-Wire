@@ -35,22 +35,25 @@ void OnTick()
 | Pause / Run | Toggle the host program while keeping its last output |
 | Restart | Clear locals, timers and working memory, restart with the same connections |
 
-The host validates uploaded source again, checks caller, ownership, range and revision, then replaces the running program. Reopening the chip fetches a new revision if a linked tab is stale. Compatible wires with matching names survive a change. Removing a port or changing it to an incompatible type disconnects its cables. Uploading the same program also resets state.
+The host validates uploaded source again, checks caller, ownership, range and revision, then replaces the running program. Compatible wires with matching names survive a change. Removing a port or changing it to an incompatible type disconnects its cables. Uploading the same program also resets state.
+
+Right-click a changed chip to fetch its latest revision. The editor refreshes a clean tab in place. If you have local changes or edits waiting for upload, it keeps that tab at its original revision and opens the new source separately. The host rejects uploads from the older revision. Copy the edits you want to keep into the latest tab before uploading.
 
 ### Editor
 
 ![Expression 2 editor with OnTick help and member suggestions](expression2-editor.png)
 
-- Expand a category in **Library** or search for a device, call or event. **Clear** restores your open categories. **Collapse** closes them all. Try `Sound Emitter`, `WritePixels(` or `OnUse`. Opening a project creates a separate draft. The [project guide](Expression2-Examples.md) includes setup, source and a Wirelink index.
-- **Save** or **Ctrl+S** writes the current text to the local library. Use a name such as `Vehicles/Cruise`. Rename, duplicate and delete are available in the left pane. Confirm a destructive action by clicking it again. Deleting a file keeps the open draft.
-- Up to 12 tabs and 128 named files are supported. After an idle period the editor saves recovery copies, including unsaved edits. Closing also saves the session. Restored tabs are local drafts. Reconnect to a chip explicitly before using **Upload**.
+- Expand a category in **Library** or search by saved path, device, call or event. **Clear** restores your open categories. **Collapse** closes them all. Try `Sound Emitter`, `WritePixels(` or `OnUse`. An example opens in a separate draft. Opening a saved file returns to its existing tab, including unsaved edits. The [project guide](Expression2-Examples.md) includes setup, source and a Wirelink index.
+- **Save** or **Ctrl+S** writes the current text to the local library. Enter a new name such as `Vehicles/Cruise` and save to keep both files. A **.cs** tab is linked to a saved file. Only that tab can **Rename** or **Delete** it. **Duplicate** starts a separate draft. Click again to confirm deletion or replacement. The displaced text stays open as a draft.
+- Up to 12 tabs and 128 named files are supported. Each open tab keeps its own selection, scroll position and undo history until you close the editor. Idle recovery and closing save the text of all tabs. Recovery reconnects a file only if the saved version still matches. Reconnect to a chip explicitly after recovery.
 - **Reference** opens a searchable tree. Expand **Events** for `OnStart`, `OnTick` and the other host callbacks. Expand a function to read its description, overloads, return type and base operation cost. Click a signature to insert a call or an event declaration. **View examples** filters the Library to projects using that name. The tree shows the receiver as the first argument, so `writeCell(Wirelink, float, float)` can be written as `Screen.writeCell(address, value)`.
 - Search by name, category, type or words in the description. **Collapse** closes the branches. Clearing a search restores the branches you had open.
 - Suggestions appear by the caret as you type. Try `void OnSta` at file scope, or type `Screen.` inside a method after declaring `[Input] Wirelink Screen;`. **Ctrl+Space** opens the list manually. Use **↑** and **↓** to choose, **Tab** or **Enter** to accept, or click a suggestion. The popup shows the arguments you still need to supply. It works with the Reference pane hidden.
-- **Ctrl+F** opens literal search and replace.
-- **Ctrl+Enter** uploads to the linked chip. **Esc** dismisses completion, closes search, or closes the editor. The close button and tool switching also close the panel. Undo and redo apply to the current editing session. Switching tabs resets the native undo history.
-- **A−**, **A+** and **Theme** control the code area. Hide Library or Reference to gain editing space. A dot marks a changed document. Save and Upload have separate effects.
-- Local JSON files are `swire-programs-v1.json` and `swire-recovery-v1.json` in the game's data filesystem. Player programs have no API to access either file.
+- **Tab** indents the selected lines by four spaces. **Shift+Tab** removes one indent from the selection or current line. Undo restores the whole block in one step.
+- **Ctrl+F** opens literal search with the current single-line selection. Press **Enter** repeatedly to advance and wrap. **Replace all** is undoable. **Esc** returns to the code.
+- **Ctrl+Enter** uploads to the linked chip. A dot marks a changed document. Linked tabs show the chip revision and an **↑** for changes waiting to upload. Saving locally leaves those changes pending. Uploading leaves any unsaved file edits intact.
+- **A−**, **A+** and **Theme** control the code area. Hide Library or Reference to gain editing space. **Esc** dismisses completion, closes search, or closes the editor. The close button and tool switching also close the panel.
+- The game stores local files in `swire-programs-v1.json` and drafts in `swire-recovery-v2.json`. Older v1 drafts reopen without file links. Save explicitly to link them again. Player programs have no API to access these files.
 
 ## Language
 
