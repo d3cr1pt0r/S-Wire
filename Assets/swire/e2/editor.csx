@@ -542,7 +542,7 @@ public sealed class SW2Editor : SW2Documents
 				var sig = topic.Calls[i];
 				if ( previous!=topic.Notes[i] ) Label(details,topic.Notes[i],"explain");
 				previous = topic.Notes[i];
-				Button(details,sig.Label()+"   ·   "+sig.Cost+" ops",()=>AddCall(sig),"signature");
+				Button(details,sig.Label()+"   ·   "+sig.BaseCost+" base ops",()=>AddCall(sig),"signature");
 			}
 		};
 		toggle.Run = ()=>{ open = !open; refresh(); };

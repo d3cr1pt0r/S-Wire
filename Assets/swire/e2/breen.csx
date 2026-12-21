@@ -54,6 +54,7 @@ public sealed class SW2Breen
 		_code = program.Code;
 		Blocks();
 		_lines.Add("int spent=e.Spent; int budget=e.Budget; bool halted=false; float[] numbers=e.Program.Numbers;");
+		_lines.Add("int discounted=0;");
 		Constants();
 		foreach ( var method in program.Methods.Values ) Method(method);
 		foreach ( var method in program.Methods.Values )
@@ -121,6 +122,17 @@ public sealed class SW2Breen
 	{
 		if ( _end[at]==0 ) return;
 		int cost = _end[at]-at;
+		// First price each IR instruction at one. Only the executed blocks
+		// contribute. Host work can restore nearby discounts up to the number
+		// actually granted, so old in-budget paths still fit. No time sampling.
+		int weight = 0;
+		for ( int i=at; i<_end[at]; i++ ) weight += _code[i].FullPrice;
+		_lines.Add("discounted+="+cost+";");
+		if ( weight>0 )
+		{
+			string paid = "paid"+at;
+			_lines.Add("int "+paid+"=Math.Min(discounted,"+weight+");discounted-="+paid+";spent+="+paid+"*"+(SW2Compiler.PriceScale-1)+";");
+		}
 		int limit = SW2Runtime.StackLimit-cost-_stack.Count;
 		string check = _event && limit>=0 ? "" : "||live>"+limit;
 		_lines.Add("spent+="+cost+";if(spent>budget"+check+"){e.BlockLimit("+at+",spent);halted=true;"+_halt+"}");
@@ -185,8 +197,7 @@ public sealed class SW2Breen
 	{
 		var sig = op.Native;
 		string key = sig.Name.ToLower();
-		if ( sig.Group=="Math" && sig.Args=="n" &&
-			(key=="sin" || key=="cos" || key=="sinr" || key=="cosr" || key=="math.sin" || key=="math.cos") )
+		if ( sig.DirectTrig )
 		{
 			_lines.Add("spent+="+sig.Cost+";if(spent>budget){e.Position("+at+","+(at+1)+",spent);e.Fail(\"Instruction limit\");halted=true;"+_halt+"}");
 			string fn = key.Contains("sin") ? "Sin" : "Cos";
@@ -198,6 +209,40 @@ public sealed class SW2Breen
 		for ( int i=0; i<op.Index; i++ ) _lines.Add("e.Args["+i+"]="+Box(_stack[first+i])+";");
 		_stack.RemoveRange(first,op.Index);
 		HostCall(at,"e.Native("+at+",spent)");
+	}
+
+	// Only fixed numeric buffers. Keep invalid indices on the original
+	// fault path. Share packed edit tracking and signed reads with the host.
+	bool FixedIndex( int at, bool write )
+	{
+		string kind = Kind(_stack[_stack.Count-(write ? 3 : 2)]);
+		if ( kind!="i" && kind!="f" ) return false;
+		string value = write ? Value(Pop()) : "";
+		string index = Value(Pop());
+		string obj = Value(Pop());
+		string data = "buf"+at;
+		string i = "idx"+at;
+		_lines.Add("int "+i+"=(int)"+index+";var "+data+"="+obj+(kind=="i" ? ".Integers;" : ".Numbers;"));
+		if ( !write ) _lines.Add("float v"+at+"=0f;");
+		_lines.Add("if("+i+"<0||"+i+">="+data+".Length){");
+		string call = "e.Index("+at+",spent,"+obj+",SW2Value.Number("+index+"),";
+		if ( write ) _lines.Add(call+"SW2Value.Number("+value+"));");
+		else _lines.Add("v"+at+"="+call+"null).N;");
+		_lines.Add("spent=e.Spent;if(!e.Running()){halted=true;"+_halt+"}}else{");
+		if ( write )
+		{
+			if ( kind=="i" ) _lines.Add("if("+obj+".Packed)"+obj+".MarkEdited("+i+");");
+			_lines.Add(data+"["+i+"]="+(kind=="i" ? "(int)" : "")+value+";");
+		}
+		else
+		{
+			string get = data+"["+i+"]";
+			if ( kind=="i" ) get=obj+".Packed?"+obj+".IntegerAt("+i+"):"+get;
+			_lines.Add("v"+at+"="+get+";");
+			_stack.Add(at);
+		}
+		_lines.Add("}");
+		return true;
 	}
 
 	void Instruction( int at, SW2Op op )
@@ -229,6 +274,7 @@ public sealed class SW2Breen
 			case "api": Api(at,op); break;
 			case "call": Call(at,op); break;
 			case "read": case "write":
+				if ( FixedIndex(at,op.Op=="write") ) break;
 				string write = op.Op=="write" ? Box(Pop()) : "null";
 				string index = Box(Pop());
 				HostCall(at,"e.Index("+at+",spent,"+Value(Pop())+","+index+","+write+")");

@@ -10,6 +10,8 @@ The 127 spawn entries include 124 addon prefabs and three references to Sandbox 
 
 The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light, Timed Pop and Signal Pop are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
+Hosts can open **Q → Utilities → S&Wire** to set [server limits](Docs/ServerLimits.md). Expression 2 starts at 16,384 weighted operations per chip step. The host can also configure E2 extensions, screens, devices, gate categories and per-player counts.
+
 ## First circuit
 
 Press **Play** in the s&box editor. Hold **Q** and open **S&Wire** beside Tools. Use the first group for wiring, debugging and the pointer. Expand **How to use** for instructions. Release Q to aim in the world.

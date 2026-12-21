@@ -31,13 +31,19 @@ public sealed class SW2TestInterpreter : SW2Host
 		var returns = new int[24];
 		for ( int i=0; i<method.Args.Length; i++ ) locals[i]=vm.EventArgs[i];
 		int top=0, frame=0, depth=0, used=method.Size;
+		int count=0, full=0;
 		while ( vm.Running() )
 		{
 			int start=vm.Pc;
 			int end=start+1;
 			while ( end-start<32 && !_starts.Contains(end) ) end++;
 			vm.Line=p.Code[start].Line;
-			if ( !vm.Charge(end-start) ) break;
+			// Independent cumulative ceiling on the full-price instruction count.
+			int previous=full;
+			for ( int j=start; j<end; j++ ) full+=p.Code[j].FullPrice;
+			count+=end-start;
+			full=Math.Min(count,full);
+			if ( !vm.Spend(end-start+(full-previous)*(SW2Compiler.PriceScale-1)) ) break;
 			if ( top+end-start>256 ) { vm.Fail("Stack limit"); break; }
 			vm.Pc=end;
 			for ( int at=start; at<end; at++ )
@@ -115,9 +121,10 @@ void CompareBreen( SWChecks t, string label, string src, int sweep = 0 )
 	bool ok = stack.Compile(src) && oracle.Bind(stack) && fast.Compile(src) && fast.Bind();
 	t.Check(ok,"Breen binding "+label+" "+stack.Error+fast.Error);
 	if ( !ok ) return;
-	for ( int i=0; i<=sweep; i++ )
+	for ( int i=0; i<=2*sweep; i++ )
 	{
-		int budget = i==sweep ? 2048 : i;
+		// Exercise both single-op boundaries and the rescaled budget range.
+		int budget = i==2*sweep ? 2048*SW2Compiler.PriceScale : (i<sweep ? i : (i-sweep)*SW2Compiler.PriceScale);
 		var a = new SW2Runtime();
 		var b = new SW2Runtime();
 		a.Init(stack,oracle);
@@ -163,7 +170,7 @@ void CheckDirectBreen( SWChecks t )
 		vm.Init(p,new SW2Host());
 		vm.Budget = 4096;
 		vm.Begin(0.02f); vm.End();
-		t.Check(vm.Error=="" && vm.Spent==(i==0 ? 1911 : 2211) && MathF.Abs(vm.Fields[0].N-1308.3f)<0.001f,
+		t.Check(vm.Error=="" && vm.Spent==(i==0 ? 1911 : 2211)+2*(SW2Compiler.PriceScale-1) && MathF.Abs(vm.Fields[0].N-1308.3f)<0.001f,
 			"Breen arithmetic result and charge "+term+" "+vm.Spent+" "+vm.Error);
 	}
 
@@ -209,6 +216,7 @@ void CheckDirectBreen( SWChecks t )
 void CheckBreen( SWChecks t )
 {
 	CheckDirectBreen(t);
+	CheckWeightedQuota(t);
 	var scene=new Scene();
 	try
 	{
@@ -376,6 +384,91 @@ void CheckBreen( SWChecks t )
 			SWCable.Connect(value,"Out",chip,"Send");
 			for ( int i=0; i<6; i++ ) scene.GameTick(0.02);
 			t.Check(peer.Machine.Fields[2].S=="Hello from E2","wirelink message");
+		}
+	}
+	finally { scene.Destroy(); }
+}
+
+// Use the production compiler and fixed prices for all boundary cases.
+SW2Runtime QuotaProgram( string src )
+{
+	var p=new SW2Compiler();
+	if ( !p.Compile(src) || !p.Bind() ) throw new Exception(p.Error);
+	var vm=new SW2Runtime();
+	vm.Init(p,new SW2Host());
+	return vm;
+}
+
+void CheckWeightedQuota( SWChecks t )
+{
+	CompareBreen(t,"combined charges","int[] a=new int[8]; float y; float F(float x){return x*2+1;} void OnTick(){for(int i=0;i<8;i++){a[i]=F(i);y+=a[i];}print(y);}",440);
+	CompareBreen(t,"buffer fault ordering","int[] a=new int[2]; float[] b=new float[3]; void OnTick(){a[0]=-1;b[2]=a[0];a[1]=b[2];a[-1]=2;}",70);
+	CompareBreen(t,"mixed native loop","float a; void OnTick(){for(int i=0;i<8;i++)a+=min(3,i)+cos(i);}",230);
+	CompareBreen(t,"multi-event budget","float x; void OnStart(){x=3;} void OnTick(){x+=ops();x+=maxquota()-minquota();}",30);
+	int scale=SW2Compiler.PriceScale;
+	int cap=2048*scale;
+	var vm=QuotaProgram("float hi; float soft; float n; void OnTick(){hi=hardQuota();soft=softQuota();while(perf()){n++;}}");
+	vm.Begin(.02f);vm.End();
+	t.Check(vm.Budget==cap && vm.Fields[0].N==cap && vm.Fields[1].N==cap*.8f &&
+		vm.Spent>=cap*.8f && vm.Spent<=cap && vm.Error=="","perf and quota units "+cap);
+	vm=QuotaProgram("float n; void OnStart(){n=1;} void OnTick(){while(true){} n=2;}");
+	vm.Begin(.02f);vm.End();
+	t.Check(vm.Error.Contains("Instruction limit") && vm.Spent>cap && vm.Spent<=cap+32 && vm.Fields[0].N==1,"loop limit "+cap);
+	vm=QuotaProgram("int[] p=new int[2];void OnTick(){p[0]=1;\n p[1]=2;}");
+	// First block loads the target, index and value and executes the write.
+	vm.Budget=4*scale;
+	vm.Begin(.02f);vm.End();
+	t.Check(vm.Error.Contains("Line 2") && vm.Error.Contains("Instruction limit") &&
+		vm.Fields[0].IntegerAt(0)==1 && vm.Fields[0].IntegerAt(1)==0,"write boundary "+cap);
+	vm=QuotaProgram("float n; void OnTick(){for(int j=0;j<107;j++)n+=j*0.234+1.5;}");
+	vm.Begin(.02f);vm.End();
+	t.Check(vm.Error=="" && vm.Spent<=cap,"existing long update fits "+cap);
+	vm=QuotaProgram("float n;void OnTick(){n=1;\n float[] b=new float[65536];n=2;}");
+	vm.Budget=512*scale;
+	vm.Begin(.02f);vm.End();
+	t.Check(vm.Error.Contains("Instruction limit") && vm.Fields[0].N==1,"temporary cost "+cap);
+	vm=QuotaProgram("int[] rgb=new int[256*256];float x;void OnTick(){rgb.Randomize(0,16777215);rgb[4]=-7;rgb[9]=91; x=rgb[4]+rgb[9];}");
+	for ( int i=0; i<3; i++ )
+	{
+		vm.Begin(.02f);vm.End();
+		var rgb=vm.Fields[0];
+		t.Check(vm.Error=="" && vm.Fields[1].N==84 && rgb.Packed && rgb.NoiseSeed==0 &&
+			rgb.Edited.Count==2 && rgb.IntegerAt(5)==(rgb.Integers[5]&16777215),"seeded edits "+cap);
+	}
+	vm=QuotaProgram("float outValue; int[] p=new int[3]; void OnStart(){p[1]=-4;} void OnTick(){outValue=p[1];}");
+	vm.Begin(.02f);
+	int startup=vm.Spent;
+	vm.Budget=startup;
+	vm.End();
+	t.Check(startup>0 && vm.Error.Contains("Instruction limit") && vm.Fields[0].N==0 &&
+		vm.Fields[1].IntegerAt(1)==-4,"all events share one allowance "+cap);
+	var scene=new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var chip=new GameObject().AddComponent<SW2Chip>();
+			var d=GameObject.Clone("swire/outputs/digital.prefab").GetComponent<SWDigital>();
+			d.PixelWidth=256;d.PixelHeight=256;d.RGB=true;
+			d.GetComponent<Rigidbody>().MotionEnabled=false;
+			foreach ( int n in new int[]{75,76,77,340,65536} )
+			{
+				string src="[Input] Wirelink Screen; float done; ";
+				if ( n<100 ) src+="void OnTick(){for(int i=0;i<"+n+";i++)Screen[i]=i*256+1;done=1;}";
+				else src+="int[] p=new int["+n+"]; void OnTick(){p[0]=123;done=Screen.WriteArray(0,p);}";
+				var p=new SW2Compiler();
+				if ( !p.Compile(src) || !p.Bind() ) throw new Exception(p.Error);
+				chip.Install(p,src,false);
+				if ( SWCable.At(chip,"Screen")==null ) SWCable.Connect(d,"Memory",chip,"Screen");
+				d.WriteCell(0,7);
+				scene.GameTick(.02);
+				if ( n==75 ) t.Check(chip.Problem=="" && d.Read(74)==74*256+1,"75 writes "+cap);
+				// The 76th write fits exactly at stock cost. The next
+				// block fails. Already committed writes must survive.
+				else t.Check(chip.Problem.Contains("Instruction limit") && chip.Machine.Fields[1].N==0 &&
+					(n<100 ? d.Read(75)==75*256+1 && d.Read(76)==0 : d.Read(0)==7),
+					"bounded wire charge "+cap+" "+n+" "+chip.Problem+" last "+d.Read(75));
+			}
 		}
 	}
 	finally { scene.Destroy(); }

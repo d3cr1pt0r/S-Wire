@@ -120,6 +120,7 @@ public sealed class SWHolo : SWNumber
 		Colors.Remove( id );
 		Styles.Remove( id );
 	}
+	float _nextPoint;
 	void Record( bool active )
 	{
 		if ( !KeepPoints )
@@ -136,6 +137,8 @@ public sealed class SWHolo : SWNumber
 			if ( style.y > 0 && Time.Now - style.x >= style.y ) Forget(i);
 		}
 		if ( !active ) { _sample = false; return; }
+		if ( Time.Now < _nextPoint ) return;
+		_nextPoint = Time.Now + SWLimits.Get("emitter_ms") / 1000f;
 		if ( LastPoint >= Limit ) Forget( LastPoint - Limit + 1 );
 		LastPoint++;
 		Dots[LastPoint] = new Vector4( Point.x, Point.y, Point.z, Shape.x );

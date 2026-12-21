@@ -32,12 +32,7 @@ public sealed class SW2Data
 			{
 				if ( a.Kind=="i" )
 				{
-					if ( a.Packed )
-					{
-						if ( a.Edited==null ) a.Edited=new HashSet<int>();
-						a.Edited.Add(i);
-						a.NoiseSeed = 0;
-					}
+					if ( a.Packed ) a.MarkEdited(i);
 					a.Integers[i] = (int)write.N;
 				}
 				else a.Numbers[i] = write.N;

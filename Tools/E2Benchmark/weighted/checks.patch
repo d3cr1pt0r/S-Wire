@@ -1,0 +1,442 @@
+--- a/Assets/swire/e2/chip.csx
++++ b/Assets/swire/e2/chip.csx
+@@ -471,11 +471,14 @@
+ 	}
+ 	System.Diagnostics.Stopwatch _time = new System.Diagnostics.Stopwatch();
+ 	public float BenchAt;
++	public double BenchTotal;
++	System.Diagnostics.Stopwatch _bench = new System.Diagnostics.Stopwatch();
+ 	public int BenchTicks;
+ 	public double LastMilliseconds;
+ 	public int DeferredSteps;
+ 	protected override void Step( float dt )
+ 	{
++		_bench.Restart();
+ 		try
+ 		{
+ 			if ( Machine == null && Problem == "" ) Upload( SourceCode,false );
+@@ -531,6 +534,7 @@
+ 			Listen(null);
+ 			Publish( true );
+ 		}
++		finally { _bench.Stop(); BenchTotal=_bench.Elapsed.TotalMilliseconds; }
+ 	}
+ 	protected override void OnUpdate() { Show( Status ); }
+ 	protected override void ReleaseOutputs()
+--- a/Tests/breen.csx
++++ b/Tests/breen.csx
+@@ -31,13 +31,19 @@
+ 		var returns = new int[24];
+ 		for ( int i=0; i<method.Args.Length; i++ ) locals[i]=vm.EventArgs[i];
+ 		int top=0, frame=0, depth=0, used=method.Size;
++		int count=0, full=0;
+ 		while ( vm.Running() )
+ 		{
+ 			int start=vm.Pc;
+ 			int end=start+1;
+ 			while ( end-start<32 && !_starts.Contains(end) ) end++;
+ 			vm.Line=p.Code[start].Line;
+-			if ( !vm.Charge(end-start) ) break;
++			// Independent cumulative ceiling on the full-price instruction count.
++			int previous=full;
++			for ( int j=start; j<end; j++ ) full+=p.Code[j].FullPrice;
++			count+=end-start;
++			full=Math.Min(count,full);
++			if ( !vm.Charge(end-start+(full-previous)*(p.Scale-1),false) ) break;
+ 			if ( top+end-start>256 ) { vm.Fail("Stack limit"); break; }
+ 			vm.Pc=end;
+ 			for ( int at=start; at<end; at++ )
+@@ -115,9 +121,10 @@
+ 	bool ok = stack.Compile(src) && oracle.Bind(stack) && fast.Compile(src) && fast.Bind();
+ 	t.Check(ok,"Breen binding "+label+" "+stack.Error+fast.Error);
+ 	if ( !ok ) return;
+-	for ( int i=0; i<=sweep; i++ )
+-	{
+-		int budget = i==sweep ? 2048 : i;
++	for ( int i=0; i<=2*sweep; i++ )
++	{
++		// Exercise both single-op boundaries and the rescaled budget range.
++		int budget = i==2*sweep ? 2048*fast.Scale : (i<sweep ? i : (i-sweep)*fast.Scale);
+ 		var a = new SW2Runtime();
+ 		var b = new SW2Runtime();
+ 		a.Init(stack,oracle);
+@@ -163,7 +170,7 @@
+ 		vm.Init(p,new SW2Host());
+ 		vm.Budget = 4096;
+ 		vm.Begin(0.02f); vm.End();
+-		t.Check(vm.Error=="" && vm.Spent==(i==0 ? 1911 : 2211) && MathF.Abs(vm.Fields[0].N-1308.3f)<0.001f,
++		t.Check(vm.Error=="" && vm.Spent==(i==0 ? 1911 : 2211)+2*(p.Scale-1) && MathF.Abs(vm.Fields[0].N-1308.3f)<0.001f,
+ 			"Breen arithmetic result and charge "+term+" "+vm.Spent+" "+vm.Error);
+ 	}
+ 
+@@ -209,6 +216,7 @@
+ void CheckBreen( SWChecks t )
+ {
+ 	CheckDirectBreen(t);
++	CheckWeightedQuota(t);
+ 	var scene=new Scene();
+ 	try
+ 	{
+@@ -380,3 +388,92 @@
+ 	}
+ 	finally { scene.Destroy(); }
+ }
++
++// Keep the same program for each schedule. Only the host chooses a scale.
++SW2Runtime QuotaProgram( string src, int scale )
++{
++	var p=new SW2Compiler();
++	p.SelectScale(scale);
++	if ( !p.Compile(src) || !p.Bind() ) throw new Exception(p.Error);
++	var vm=new SW2Runtime();
++	vm.Init(p,new SW2Host());
++	return vm;
++}
++
++void CheckWeightedQuota( SWChecks t )
++{
++	CompareBreen(t,"combined charges","int[] a=new int[8]; float y; float F(float x){return x*2+1;} void OnTick(){for(int i=0;i<8;i++){a[i]=F(i);y+=a[i];}print(y);}",440);
++	CompareBreen(t,"buffer fault ordering","int[] a=new int[2]; float[] b=new float[3]; void OnTick(){a[0]=-1;b[2]=a[0];a[1]=b[2];a[-1]=2;}",70);
++	CompareBreen(t,"mixed native loop","float a; void OnTick(){for(int i=0;i<8;i++)a+=min(3,i)+cos(i);}",230);
++	CompareBreen(t,"multi-event budget","float x; void OnStart(){x=3;} void OnTick(){x+=ops();x+=maxquota()-minquota();}",30);
++	foreach ( int scale in new int[]{1,4,8,16,32} )
++	{
++		int cap=2048*scale;
++		var vm=QuotaProgram("float hi; float soft; float n; void OnTick(){hi=hardQuota();soft=softQuota();while(perf()){n++;}}",scale);
++		vm.Begin(.02f);vm.End();
++		t.Check(vm.Budget==cap && vm.Fields[0].N==cap && vm.Fields[1].N==cap*.8f &&
++			vm.Spent>=cap*.8f && vm.Spent<=cap && vm.Error=="","perf and quota units "+cap);
++		vm=QuotaProgram("float n; void OnStart(){n=1;} void OnTick(){while(true){} n=2;}",scale);
++		vm.Begin(.02f);vm.End();
++		t.Check(vm.Error.Contains("Instruction limit") && vm.Spent>cap && vm.Spent<=cap+32 && vm.Fields[0].N==1,"loop limit "+cap);
++		vm=QuotaProgram("int[] p=new int[2];void OnTick(){p[0]=1;\n p[1]=2;}",scale);
++		// First block loads the target, index and value and executes the write.
++		vm.Budget=4*scale;
++		vm.Begin(.02f);vm.End();
++		t.Check(vm.Error.Contains("Line 2") && vm.Error.Contains("Instruction limit") &&
++			vm.Fields[0].IntegerAt(0)==1 && vm.Fields[0].IntegerAt(1)==0,"write boundary "+cap);
++		vm=QuotaProgram("float n; void OnTick(){for(int j=0;j<107;j++)n+=j*0.234+1.5;}",scale);
++		vm.Begin(.02f);vm.End();
++		t.Check(vm.Error=="" && vm.Spent<=cap,"existing long update fits "+cap);
++		vm=QuotaProgram("float n;void OnTick(){n=1;\n float[] b=new float[65536];n=2;}",scale);
++		vm.Budget=512*scale;
++		vm.Begin(.02f);vm.End();
++		t.Check(vm.Error.Contains("Instruction limit") && vm.Fields[0].N==1,"temporary cost "+cap);
++		vm=QuotaProgram("int[] rgb=new int[256*256];float x;void OnTick(){rgb.Randomize(0,16777215);rgb[4]=-7;rgb[9]=91; x=rgb[4]+rgb[9];}",scale);
++		for ( int i=0; i<3; i++ )
++		{
++			vm.Begin(.02f);vm.End();
++			var rgb=vm.Fields[0];
++			t.Check(vm.Error=="" && vm.Fields[1].N==84 && rgb.Packed && rgb.NoiseSeed==0 &&
++				rgb.Edited.Count==2 && rgb.IntegerAt(5)==(rgb.Integers[5]&16777215),"seeded edits "+cap);
++		}
++		vm=QuotaProgram("float outValue; int[] p=new int[3]; void OnStart(){p[1]=-4;} void OnTick(){outValue=p[1];}",scale);
++		vm.Begin(.02f);
++		int startup=vm.Spent;
++		vm.Budget=startup;
++		vm.End();
++		t.Check(startup>0 && vm.Error.Contains("Instruction limit") && vm.Fields[0].N==0 &&
++			vm.Fields[1].IntegerAt(1)==-4,"all events share one allowance "+cap);
++		var scene=new Scene();
++		try
++		{
++			using ( scene.Push() )
++			{
++				var chip=new GameObject().AddComponent<SW2Chip>();
++				var d=GameObject.Clone("swire/outputs/digital.prefab").GetComponent<SWDigital>();
++				d.PixelWidth=256;d.PixelHeight=256;d.RGB=true;
++				d.GetComponent<Rigidbody>().MotionEnabled=false;
++				foreach ( int n in new int[]{75,76,77,340,65536} )
++				{
++					string src="[Input] Wirelink Screen; float done; ";
++					if ( n<100 ) src+="void OnTick(){for(int i=0;i<"+n+";i++)Screen[i]=i*256+1;done=1;}";
++					else src+="int[] p=new int["+n+"]; void OnTick(){p[0]=123;done=Screen.WriteArray(0,p);}";
++					var p=new SW2Compiler();
++					p.SelectScale(scale);
++					if ( !p.Compile(src) || !p.Bind() ) throw new Exception(p.Error);
++					chip.Install(p,src,false);
++					if ( SWCable.At(chip,"Screen")==null ) SWCable.Connect(d,"Memory",chip,"Screen");
++					d.WriteCell(0,7);
++					scene.GameTick(.02);
++					if ( n==75 ) t.Check(chip.Problem=="" && d.Read(74)==74*256+1,"75 writes "+cap);
++					// The 76th write fits exactly at stock cost. The next
++					// block fails. Already committed writes must survive.
++					else t.Check(chip.Problem.Contains("Instruction limit") && chip.Machine.Fields[1].N==0 &&
++						(n<100 ? d.Read(75)==75*256+1 && d.Read(76)==0 : d.Read(0)==7),
++						"bounded wire charge "+cap+" "+n+" "+chip.Problem+" last "+d.Read(75));
++				}
++			}
++		}
++		finally { scene.Destroy(); }
++	}
++}
+--- a/Tools/E2Benchmark/mixed.txt
++++ b/Tools/E2Benchmark/mixed.txt
+@@ -3,9 +3,11 @@
+ public sealed class SWMixedQuota : Component
+ {
+     SWBenchCases cases=new SWBenchCases();
+-    int[] caps=new int[]{1024,1536,2048,2304,2560,3072,4096};
+-    public int Series;
+-    int[] peak=new int[]{1024,1280,1408,1536,1664,1792,2048,2048,3072,4096};
++    int[] scales=new int[]{1,4,8,16,32};
++    int scale;
++    const int Steps=150;
++    const int Rounds=4;
++    public bool ComputeOnly;
+     int[] cost=new int[]{19,23,27,22,19};
+     int[] overhead=new int[]{11,11,13,11,13};
+     int[] original=new int[]{100,80,64,100,96};
+@@ -21,6 +23,12 @@
+     int[] ran=new int[8];
+     int[] missed=new int[8];
+     int[] charges=new int[8];
++    float[] priorAt=new float[8];
++    double[] priorActive=new double[8];
++    double[] priorTotal=new double[8];
++    float common;
++    float last;
++    bool priorUpload;
+     int group;
+     int tick;
+     int wait=20;
+@@ -41,7 +49,7 @@
+     void Stop(string why)
+     {
+         stopped=true;
+-        Log.Info("E2MIX "+why);
++        Log.Info("E2WEIGHT "+why);
+         Clean();
+         GameObject.Destroy();
+     }
+@@ -49,23 +57,17 @@
+     {
+         if(!ok)throw new Exception(reason);
+     }
+-    int Quota(int slot)
+-    {
+-        if(slot<2 || profile==9)return cap;
+-        if(profile==4 || profile==7 || profile==8)return 1280;
+-        return profile>=5?2048:cap;
+-    }
++    // Eight chips with four owners. The optional second workload replaces
++    // all host devices with repeated arithmetic, calls and local buffer writes.
++    int[] jobs=new int[]{0,1,4,3,4,0,1,3};
++    int Work(int s) => ComputeOnly ? jobs[s] : s;
+     string Source(int slot)
+     {
+         if(slot==7)return "[Output] float Out; void OnTick(){ Ranger hit=Ranger(1024); Out=hit.Distance(); }";
+         string src=cases.Code(ids[slot]);
+         if(slot>=5)return src;
+         if(slot==3)src=src.Replace("void OnTick","float F(float x){return x*0.234+1.5;} void OnTick").Replace("a+=i*0.234+1.5","a+=F(i)");
+-        int pct=(profile==1 || profile==5) && (slot==2 || slot==3)?45:95;
+-        int target=Quota(slot)*pct/100;
+-        if(profile==0)target=768;
+-        if(profile==3 || profile==4 || profile>=7)target=Quota(slot);
+-        int n=profile==9 ? original[slot] : (target-overhead[slot])/cost[slot];
++        int n=(cap-overhead[slot])/cost[slot];
+         iterations[slot]=n;
+         float result=0;
+         for(int j=0;j<n;j++)
+@@ -92,12 +94,16 @@
+         var obj=ObjectAt("computing/expression2",s,owner);
+         var chip=obj.GetComponent<SW2Chip>();
+         chips[s]=chip;
+-        Check(chip.Upload(Source(s),false),"upload "+s+" "+chip.Problem);
++        var src=Source(Work(s));
++        var p=new SW2Compiler();
++        p.SelectScale(scale);
++        Check(p.Compile(src) && p.Bind(),"compile "+s+" "+p.Error);
++        chip.Install(p,src,false);
+         var vm=chip.Machine;
+-        vm.Budget=Quota(s);
++        Check(vm.Budget==cap,"runtime quota "+s);
+         Check(chip.World.Creator()==owner,"owner "+s);
+         Check(vm.Program.Executable!=null,"Breen binding "+s);
+-        if(s==2 || s==5)
++        if(!ComputeOnly && (s==2 || s==5))
+         {
+             var device=ObjectAt("outputs/digital",s+8,owner);
+             var screen=device.GetComponent<SWDigital>();
+@@ -106,7 +112,7 @@
+             Check(device.NetworkSpawn(true,null),"spawn digital");
+             Check(SWCable.Connect(screen,"Memory",chip,"Screen").IsValid(),"wire digital");
+         }
+-        if(s==6)
++        if(!ComputeOnly && s==6)
+         {
+             var device=ObjectAt("outputs/graphics",s+8,owner);
+             display=device.GetComponent<SWGraphics>();
+@@ -124,52 +130,23 @@
+         {
+             foreach(var c in Connection.All)if(c.IsActive)owners.Add(c);
+             Check(owners.Count==4 && Scene.GetAllComponents<Player>().Count()==4,"expected four players");
+-            Log.Info("E2MIX RUN owners "+owners.Count+" dt "+Time.Delta);
+-        }
+-        round=group/16;
+-        int phase=group%16;
+-        if(Series==4)
+-        {
+-            // Compare equal work (100 iterations inline and in a function)
+-            // and then fill the same common quotas across all five loops.
+-            round=group/8;
+-            phase=group%8;
+-            profile=phase==0?9:3;
+-            cap=phase==0?4096:caps[(phase-1+round*3)%7];
+-        }
+-        else if(Series==3)
+-        {
+-            round=group/2;
+-            profile=7+(group+round)%2;
+-            cap=profile==7?1280:4096;
+-        }
+-        else if(Series==2)
+-        {
+-            round=group/6;
+-            phase=group%6;
+-            profile=5+(phase+round)%2;
+-            cap=2048+((phase/2+round)%3)*1024;
+-        }
+-        else if(Series==1)
+-        {
+-            round=group/10;
+-            phase=(group+round*3)%10;
+-            profile=phase>=7?4:3;
+-            cap=peak[phase];
+-        }
+-        else if(phase==0 || phase==15)
+-        {
+-            profile=0;
+-            cap=(phase==0)==(round%2==0)?2048:4096;
+-        }
+-        else
+-        {
+-            profile=1+(phase-1+round)%2;
+-            cap=caps[((phase-1)/2+round*3)%7];
+-        }
+-        tag=group+" "+round+" "+profile+" "+cap;
++            Log.Info("E2WEIGHT RUN owners "+owners.Count+" dt "+Time.Delta);
++        }
++        round=group/scales.Length;
++        int offset=group%scales.Length;
++        profile=((round%2==0?offset:scales.Length-1-offset)+round/2*3)%scales.Length;
++        scale=scales[profile];
++        cap=2048*scale;
++        // These are independent predictions for the loop bounds. All chips
++        // run with the same compiler schedule and unmodified default budget.
++        overhead[0]=overhead[1]=overhead[3]=11+2*(scale-1);
++        overhead[4]=13+2*(scale-1);
++        cost[4]=19+5*(scale-1);
++        cost[2]=27*scale;
++        overhead[2]=11+2*scale;
++        tag=group+" "+round+" "+cap;
+         for(int s=0;s<8;s++)Create((s+round*3)%8);
+-        Log.Info("E2MIX start "+tag);
++        Log.Info("E2WEIGHT start "+tag);
+     }
+     bool Valid(int s,SW2Runtime vm,int delivered)
+     {
+@@ -177,7 +154,7 @@
+         if(s==0 || s==1 || s==3)return MathF.Abs(value-expected[s])<.01f;
+         if(s==2 || s==4)
+         {
+-            int k=iterations[s]-1;
++            int k=delivered%2==0?iterations[s]-1:delivered%iterations[s];
+             return value==delivered%256 && (s==2?wire.Read(k):vm.Fields[1].IntegerAt(k))==k*256+value;
+         }
+         if(s==5)
+@@ -200,7 +177,7 @@
+             var ch=chips[s];
+             var vm=ch.Machine;
+             Check(ch.Problem=="" && ch.World.Creator()==owners[(s+round)%4],"chip "+s+" "+ch.Problem);
+-            Check(ch.BenchAt==chips[0].BenchAt,"unaligned "+s+" "+ch.BenchAt+" vs "+chips[0].BenchAt);
++            bool nUpload=false;
+             int steps=ch.BenchTicks-ran[s];
+             if(tick>2)Check(steps>=0 && steps<=1 && steps+ch.DeferredSteps-missed[s]==1,"missing fixed step "+s);
+             ran[s]=ch.BenchTicks;
+@@ -208,26 +185,48 @@
+             if(steps>0 && tick>2)
+             {
+                 int n=vm.Spent;
+-                Check(n>=0 && n<=Quota(s),"quota "+s);
+-                if(s==5)Check(n==(ran[s]==1?4:(ran[s]%5==0?475:0)),"interval cost "+n);
+-                if(s<5)Check(n==overhead[s]+cost[s]*iterations[s],"cost "+s+" "+n);
+-                if(s==5 && n==475 && measure)frames++;
+-                if(s!=5 || n==475)
++                int job=Work(s);
++                Check(n>=0 && n<=cap,"quota "+s);
++                if(job<5)Check(n==overhead[job]+cost[job]*iterations[job],"cost "+s+" "+n);
++                if(job==5)
++                {
++                    if(ran[s]%5==0)nUpload=true;
++                    else Check(n==(ran[s]==1?3*scale+1:0),"interval cost "+n);
++                }
++                if(job!=5 || nUpload)
+                 {
+                     if(charges[s]==0)charges[s]=n;
+                     Check(n>0 && n==charges[s],"unstable charge "+s);
+                 }
+-                Check(Valid(s,vm,ran[s]),"value "+s+" "+vm.Fields[0].N+" step "+ran[s]+" ops "+n);
+-            }
++                Check(Valid(job,vm,ran[s]),"value "+s+" "+vm.Fields[0].N+" step "+ran[s]+" ops "+n);
++            }
++            // OnFixedUpdate can run between two chips. Report one common
++            // completed tick, carrying the current readings to the next pass.
++            bool early=ch.BenchAt==Time.Now;
++            float stamp=early?priorAt[s]:ch.BenchAt;
++            if(s==0)common=stamp;
+             if(measure)
+             {
++                Check(stamp==common && stamp>0 && stamp<Time.Now,"sample timestamps "+s+" "+stamp+" "+common);
++                if(s==0){
++                    Check(stamp>last,"duplicate tick "+stamp);
++                    if(tick>31 && MathF.Abs(stamp-last-.02f)>.001f)Log.Info("E2GAP "+group+" "+tag+" "+tick+" "+(stamp-last));
++                    last=stamp;
++                }
+                 if(s>0)samples+=",";
+-                samples+=steps==0?"-":(ch.LastMilliseconds*1000).ToString("0.0");
+-            }
++                double us=early?priorActive[s]:(steps==0?0:ch.LastMilliseconds);
++                double full=early?priorTotal[s]:ch.BenchTotal;
++                samples+=(us==0?"-":(us*1000).ToString("0.0"))+"/"+(full*1000).ToString("0.0");
++                if(s==5 && (early?priorUpload:nUpload))frames++;
++            }
++            priorAt[s]=ch.BenchAt;
++            priorActive[s]=steps==0?0:ch.LastMilliseconds;
++            priorTotal[s]=ch.BenchTotal;
++            if(s==5)priorUpload=nUpload;
+         }
+         if(measure && tick%10==0)
+         {
+-            Log.Info("E2MIX us "+group+" "+(tick-30)+samples);
++            Log.Info("E2WEIGHT us "+group+" "+(tick-30)+samples);
+             samples="";
+         }
+     }
+@@ -244,14 +243,14 @@
+                 foreach(var c in owners)Check(c.IsActive,"disconnect");
+                 Sample();
+             }
+-            if(tick==(Series==3?530:130))
++            if(tick==Steps+30)
+             {
+                 clock.Stop();
+                 string ops="";
+                 for(int s=0;s<8;s++)ops+=" "+charges[s];
+-                Log.Info("E2MIX end "+group+" "+frames+" "+clock.Elapsed.TotalMilliseconds+ops);
++                Log.Info("E2WEIGHT end "+group+" "+frames+" "+clock.Elapsed.TotalMilliseconds+ops);
+                 Clean();tick=0;group++;wait=10;
+-                int groups=Series==4?32:(Series==3?8:(Series==2?24:(Series==1?40:48)));
++                int groups=Rounds*scales.Length;
+                 if(group==groups)Stop("DONE "+group);
+                 return;
+             }
+@@ -277,7 +276,7 @@
+             previous=d.NoiseBase;
+             if(++updates==5)
+             {
+-                Log.Info("E2MIX peer saw 5 seeds connections "+Connection.All.Count);
++                Log.Info("E2WEIGHT peer saw 5 seeds connections "+Connection.All.Count);
+                 GameObject.Destroy();return;
+             }
+         }

@@ -27,7 +27,7 @@ public sealed class SW2Runtime
 	public string Error = "";
 	public int Line;
 	public int Spent;
-	public int Budget = 2048;
+	public int Budget = 16384;
 	public bool First = true;
 	public bool Restart;
 	public bool Stopping;
@@ -60,6 +60,7 @@ public sealed class SW2Runtime
 	public void Init( SW2Compiler program, SW2Host host )
 	{
 		Program = program;
+		RefreshQuota();
 		Host = host;
 		Fields = new SW2Value[program.Fields.Count];
 		Previous = new SW2Value[program.Fields.Count];
@@ -90,7 +91,8 @@ public sealed class SW2Runtime
 	{
 		if ( Error == "" ) Error = "Line " + Line + "  " + SWText.Clip( reason, 160 );
 	}
-	public bool Charge( int n )
+	public bool Charge( int n ) => Spend(n*SW2Compiler.PriceScale);
+	public bool Spend( int n )
 	{
 		Spent += n;
 		if ( Spent > Budget ) Fail( "Instruction limit" );
@@ -98,8 +100,18 @@ public sealed class SW2Runtime
 	}
 	public void Print( string text )
 	{
-		ConsoleText += SWText.Clip( text, 240 ) + "\n";
+		ConsoleText += SWText.Clip( text, SWLimits.Get("print_chars") ) + "\n";
 		if ( ConsoleText.Length > 1024 ) ConsoleText = ConsoleText.Substring( ConsoleText.Length-1024 );
+	}
+	// Reuse the host's rule table through the step, including every cell
+	// in a Wirelink loop. No settings lookup crosses into the engine per call.
+	public Dictionary<string,SWLimitRule> Policy;
+	float _softFraction = 0.8f;
+	public void RefreshQuota()
+	{
+		Policy = SWLimits.Current().Rules;
+		Budget = Policy["ops"].Value;
+		_softFraction = Policy["soft_percent"].Value / 100f;
 	}
 	public void Begin( float dt )
 	{
@@ -197,7 +209,7 @@ public sealed class SW2Runtime
 	{
 		Position(at,at+1,spent);
 		var ins = Program.Code[at];
-		if ( !Charge(ins.Native.Cost) ) return _zero;
+		if ( !Spend(ins.Native.BaseCost) ) return _zero;
 		for ( int j=ins.Index; j<5; j++ ) Args[j] = _zero;
 		var result = Invoke(ins.Native,ins.Index);
 		if ( ins.Native.Result=="-" ) return _zero;
@@ -272,9 +284,9 @@ public sealed class SW2Runtime
 			case "realtime": case "systime": return SW2Math.N( RealTime.Now );
 			case "ops": case "opcounter": return SW2Math.N( Spent );
 			case "maxquota": case "hardquota": return SW2Math.N( Budget );
-			case "softquota": return SW2Math.N( Budget*0.8f );
+			case "softquota": return SW2Math.N( Budget*_softFraction );
 			case "minquota": return SW2Math.N( Budget-Spent );
-			case "perf": return SW2Math.B( Spent < Budget*(count==0 ? 0.8f : Math.Clamp(a.N,0,100)*0.01f) );
+			case "perf": return SW2Math.B( Spent < Budget*(count==0 ? _softFraction : Math.Clamp(a.N,0,100)*0.01f) );
 			case "isstrict": return SW2Math.B( true );
 			case "last": case "removing": return SW2Math.B( Stopping );
 			case "inputclkname": return SW2Value.Text( Event == "OnInput" ? EventName : "" );
@@ -311,7 +323,7 @@ public sealed class SW2Runtime
 			case "timeradjust": case "timer":
 				if ( timer == null )
 				{
-					if ( Timers.Count >= 32 ) { Fail( "Timer limit" ); return _zero; }
+					if ( Timers.Count >= SWLimits.Get("timers") ) { Fail( "Timer limit" ); return _zero; }
 					timer = new SW2Timer();
 					timer.Name = a.S;
 					Timers.Add( timer );

@@ -214,7 +214,7 @@ public sealed class SWSpawner : SWNumber
 			box.Scale = source.Model.Bounds.Size;
 			obj.AddComponent<Rigidbody>();
 		}
-		_wait = SWMath.Limit( Cooldown, 0.2f, 60f );
+		_wait = SWMath.Limit( Cooldown, SWLimits.Get("spawner_ms") / 1000f, 60f );
 		obj.Tags.Add( "removable" );
 		if ( SWSpawn.PublishGenerated( obj, SpawnOwner(), source.Model.ResourcePath ) )
 		{

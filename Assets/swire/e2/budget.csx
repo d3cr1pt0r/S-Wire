@@ -23,8 +23,8 @@ public sealed class SW2Budget
 	}
 	public bool Available( Connection owner )
 	{
-		if ( _total>=5 ) return false;
-		return owner==null || !_owners.ContainsKey(owner) || _owners[owner]<2;
+		if ( _total>=SWLimits.Get("scene_us")/1000.0 ) return false;
+		return owner==null || !_owners.ContainsKey(owner) || _owners[owner]<SWLimits.Get("owner_us")/1000.0;
 	}
 	public void Record( Connection owner, double milliseconds )
 	{

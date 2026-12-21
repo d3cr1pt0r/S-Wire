@@ -24,7 +24,7 @@ public sealed class SW2Players : Component, Global.IPlayerEvents
 	}
 	void Push( string name, Player player, float amount, GameObject attacker = null, GameObject weapon = null )
 	{
-		if ( !Networking.IsHost || !Chip.IsValid() || !Chip.Active || !player.IsValid() || _queue.Count>=16 || Chip.Machine==null ) return;
+		if ( !Networking.IsHost || !Chip.IsValid() || !Chip.Active || !player.IsValid() || _queue.Count>=16 || Chip.Machine==null || !SWLimits.On("ext_Player") ) return;
 		var item = new SW2PlayerEvent();
 		item.Player = player.GameObject;
 		item.Name = name;

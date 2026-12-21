@@ -53,7 +53,7 @@ public class SWGraphics : SWCanvas
 	}
 	public SWFigure Make( int id, int kind )
 	{
-		if ( id<1 || id>Limit ) return null;
+		if ( id<1 || id>SWLimits.Get("egp_objects") ) return null;
 		Dirty=true;
 		var old=_items[id];
 		if ( old!=null && old.Kind==kind ) return old;
@@ -70,7 +70,7 @@ public class SWGraphics : SWCanvas
 	}
 	public void Copy( int id, int from )
 	{
-		if ( id==from || id<1 || id>Limit || !HasObject(from) ) return;
+		if ( id==from || id<1 || id>SWLimits.Get("egp_objects") || !HasObject(from) || Item(from).Vertices.Count>SWLimits.Get("egp_vertices") ) return;
 		var copy=Item(from).Copy();
 		copy.Id=id;
 		if ( !HasObject(id) ) Order.Add(id);
@@ -193,8 +193,17 @@ public class SWGraphics : SWCanvas
 		foreach ( int id in Order ) copy.Items.Add(Item(id).Copy());
 		return copy;
 	}
-	public void Restore( SWDrawing copy )
+	public void Restore( SWDrawing copy, bool checkLimits = false )
 	{
+		// Reject an entire saved frame before clearing. Cancellation can always
+		// roll back to the last publication, even after the host lowers limits.
+		if ( checkLimits )
+		{
+			int max = SWLimits.Get("egp_objects");
+			int vertices = SWLimits.Get("egp_vertices");
+			foreach ( var item in copy.Items )
+				if ( item.Id>max || item.Vertices.Count>vertices ) return;
+		}
 		Clear();
 		Min=copy.Min; Max=copy.Max; TopLeft=copy.TopLeft; Filter=copy.Filter;
 		foreach ( var original in copy.Items )

@@ -208,7 +208,7 @@ public sealed class SWFinder : SWVectorSource
 	Vector3 _center;
 	Vector3 _half;
 	float _minDot;
-	int _limit;
+	int _limit, _channels;
 	GameObject _ignored;
 	List<GameObject> _ignoredItems;
 	void Consider( GameObject obj )
@@ -249,7 +249,8 @@ public sealed class SWFinder : SWVectorSource
 		_ignoredItems = IgnoreList.IsValid() && IgnoreList.Active ? IgnoreList.Entities : null;
 		_half = Shape == SWFindShape.Box ? new Vector3( SWMath.Limit( Dimensions.x, 1f, 20000f ), SWMath.Limit( Dimensions.y, 1f, 20000f ), SWMath.Limit( Dimensions.z, 1f, 20000f ) ) * 0.5f : Vector3.One * radius;
 		_minDot = MathF.Cos( SWMath.Limit( ConeDegrees, 0f, 180f ) * MathF.PI / 180f );
-		_limit = MaxCandidates <= 0 ? 128 : Channels + Math.Clamp( MaxCandidates, Channels, 30 );
+		int extra = SWLimits.Get("finder_bogeys");
+		_limit = _channels + Math.Min( extra, MaxCandidates <= 0 ? extra : Math.Max(MaxCandidates,_channels) );
 		_found.Clear();
 		_distances.Clear();
 		_seen.Clear();
@@ -264,16 +265,16 @@ public sealed class SWFinder : SWVectorSource
 		_ignoredItems = null;
 
 		// Keep channels stable when two selected targets pass each other.
-		for ( int i = 0; i < Channels; i++ )
+		for ( int i = 0; i < _channels; i++ )
 		{
 			int rank = _found.IndexOf( _selected[i] );
-			if ( !_selected[i].IsValid() || (!_held[i] && (rank < 0 || (!_cycled[i] && rank >= Channels))) )
+			if ( !_selected[i].IsValid() || (!_held[i] && (rank < 0 || (!_cycled[i] && rank >= _channels))) )
 			{
 				_selected[i] = null;
 				_cycled[i] = false;
 			}
 		}
-		for ( int i = 0; i < Channels; i++ )
+		for ( int i = 0; i < _channels; i++ )
 		{
 			if ( _selected[i].IsValid() ) continue;
 			foreach ( var obj in _found )
@@ -310,9 +311,10 @@ public sealed class SWFinder : SWVectorSource
 			ConeOrigin = WorldTransform.PointToLocal( center );
 			AimHit( center + WorldRotation.Up * radius );
 		}
-		if ( Channels != _previous )
+		_channels = Math.Min( Channels, SWLimits.Get("finder_targets") );
+		if ( _channels != _previous )
 		{
-			for ( int i = Channels; i < _previous; i++ )
+			for ( int i = _channels; i < _previous; i++ )
 			{
 				_selected[i] = null;
 				_held[i] = false;
@@ -320,7 +322,7 @@ public sealed class SWFinder : SWVectorSource
 				Send( _valid[i], 0f );
 				Highlights.Remove( i );
 			}
-			_previous = Channels;
+			_previous = _channels;
 			_scan = 0f;
 		}
 		_scan -= dt;
@@ -329,7 +331,7 @@ public sealed class SWFinder : SWVectorSource
 			_scan = SWMath.Limit( ScanInterval, 0.1f, 5f );
 			Find( center, radius );
 		}
-		for ( int i = 0; i < Channels; i++ )
+		for ( int i = 0; i < _channels; i++ )
 		{
 			var obj = EntityAt( i+1 );
 			Send( _valid[i], obj.IsValid() ? 1f : 0f );
@@ -380,7 +382,7 @@ public sealed class SWFinder : SWVectorSource
 			int channel = p.Index / 2;
 			if ( p.Index % 2 == 0 )
 			{
-				if ( p.Changed && p.Value > 0f && channel < Channels ) Cycle( channel );
+				if ( p.Changed && p.Value > 0f && channel < _channels ) Cycle( channel );
 			}
 			else
 			{

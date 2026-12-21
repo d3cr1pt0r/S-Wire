@@ -78,7 +78,9 @@ public sealed class SWSound : SWMemoryEndpoint
 	{
 		string path = _sampleName.IsValid() ? _sampleName.Text : _tone < 0 ? SelectedSound : "swire/tones/" + Tones[_tone] + ".sound";
 		EventPath = SWMedia.SoundPath( path );
-		Level = SWMath.Limit( SWMath.Clean( Gain * Volume * 0.01f ), 0f, 1f );
+		int max = SWLimits.Get("sound_level");
+		if ( SoundLevel > max ) SoundLevel = max;
+		Level = max == 0 ? 0f : SWMath.Limit( SWMath.Clean( Gain * Volume * 0.01f ), 0f, 1f );
 		Speed = SWMath.Limit( SWMath.Clean( Pitch * PitchRelative * 0.01f ), 0.25f, 4f );
 		if ( _metadata != EventPath )
 		{

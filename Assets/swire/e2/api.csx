@@ -6,8 +6,11 @@ public sealed class SW2Signature
 	public string Args;
 	public string Result;
 	public string Group;
+	public string Extension;
 	public string GraphicsOp;
 	public int Cost;
+	public bool DirectTrig;
+	public int BaseCost => DirectTrig ? Cost : Cost*SW2Compiler.PriceScale;
 	// Static qualifiers are case sensitive even though API names are not.
 	public string DisplayName => Name.StartsWith("math.") ? "Math."+Name.Substring(5) : Name;
 	public string Label( bool member = false )
@@ -33,7 +36,7 @@ public sealed class SW2Event
 
 public sealed class SW2Api
 {
-	const int Version = 15;
+	const int Version = 17;
 	int _version;
 	static readonly List<SW2Api> Libraries = new List<SW2Api>();
 	public Dictionary<string, SW2Signature> Entries = new Dictionary<string, SW2Signature>();
@@ -94,6 +97,10 @@ public sealed class SW2Api
 			sig.Result = result;
 			sig.Group = group;
 			sig.Cost = cost;
+			string key = name.ToLower();
+			sig.Extension = group=="Spawn" && key.StartsWith("holo") ? "ext_Holo" : "ext_"+group;
+			sig.DirectTrig = group=="Math" && args=="n" &&
+				(key=="sin" || key=="cos" || key=="sinr" || key=="cosr" || key=="math.sin" || key=="math.cos");
 			Entries.Add( name.ToLower() + ":" + args, sig );
 		}
 	}

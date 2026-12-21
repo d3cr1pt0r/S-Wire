@@ -339,6 +339,7 @@ public sealed class SW2Chip : SWDevice
 	{
 		if ( Machine == null || Machine.Stopping ) return;
 		Machine.Stopping = true;
+		Machine.RefreshQuota();
 		Machine.Spent = 0;
 		try { Machine.Fire( "OnStop" ); }
 		catch ( Exception ex ) { Log.Warning( "E2 stop failed " + ex.Message ); }
@@ -419,7 +420,11 @@ public sealed class SW2Chip : SWDevice
 	void Events( float dt )
 	{
 		World.Storage.Update(Machine,dt);
-		if ( _listener.IsValid() ) _listener.Deliver(Machine);
+		if ( _listener.IsValid() )
+		{
+			if ( SWLimits.On("ext_Player") ) _listener.Deliver(Machine);
+			else _listener.Clear();
+		}
 		TouchEvents();
 		if ( _user.IsValid() ) Machine.Fire( "OnUse","",SW2Value.Entity( _user.GameObject ) );
 		_user = null;
@@ -430,6 +435,7 @@ public sealed class SW2Chip : SWDevice
 		{
 			var item = _pending[0];
 			_pending.RemoveAt( 0 );
+			if ( !SWLimits.On(item.Payload == null ? "ext_Signal" : "ext_DataSignal") ) continue;
 			Machine.Sender = item.Sender;
 			if ( item.Payload == null ) Machine.Fire( "OnSignal",item.Name,null,item.Data );
 			else
@@ -452,7 +458,7 @@ public sealed class SW2Chip : SWDevice
 			}
 		}
 		_playerPoll -= dt;
-		if ( _playerPoll > 0 || !(methods.ContainsKey( "OnPlayerConnect" ) || methods.ContainsKey( "OnPlayerDisconnect" )) ) return;
+		if ( _playerPoll > 0 || !(methods.ContainsKey( "OnPlayerConnect" ) || methods.ContainsKey( "OnPlayerDisconnect" )) || !SWLimits.On("ext_Player") ) return;
 		_playerPoll = 0.5f;
 		var seen = new Dictionary<Connection,GameObject>();
 		foreach ( var connection in Connection.All )
@@ -493,6 +499,7 @@ public sealed class SW2Chip : SWDevice
 				try
 				{
 					SampleLinks();
+					Machine.RefreshQuota();
 					Machine.Begin( dt );
 					World.Links.Graphics.Events(Machine);
 					Events( dt );

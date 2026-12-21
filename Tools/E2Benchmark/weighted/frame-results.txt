@@ -1,0 +1,9 @@
+host ops 65536 chunk 375 steps 176 peak 65335 deferred 4
+host ops 32768 chunk 347 steps 190 peak 32671 deferred 3
+host ops 16384 chunk 301 steps 219 peak 16291 deferred 2
+host ops 8192 chunk 238 steps 277 peak 8121 deferred 1
+host ops 2048 chunk 104 steps 632 peak 1999 deferred 0
+host verified five frames
+client1 peer verified five frames
+client2 peer verified five frames
+client3 peer verified five frames

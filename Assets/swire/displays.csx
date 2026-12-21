@@ -591,7 +591,9 @@ public sealed class SWDigital : SWMemoryEndpoint
 		Configure();
 		ResizeCase();
 		_next -= dt;
-		_credit=Math.Min(RawRate,_credit+dt*RawRate);
+		int rate=SWLimits.Get("digital_bytes");
+		// Allow one full frame even at a low refill rate.
+		_credit=Math.Min(RawRate,_credit+dt*rate);
 		if ( _next <= 0f ) _submitted = false;
 		if ( _next <= 0f && (_reset || _dirty.Count != 0) )
 		{
@@ -761,7 +763,7 @@ public sealed class SWScope : SWRaster
 		{
 			_next = SWMath.Limit(SampleSeconds,dt,60);
 			float scale = MathF.Max(0.0001f,FullScale);
-			int length = Math.Clamp(Wired("Length") ? _length : Length,2,200);
+			int length = Math.Clamp(Wired("Length") ? _length : Length,2,SWLimits.Get("scope_samples"));
 			_history.Add(new Vector2(SWMath.Limit(X/scale,-1,1),SWMath.Limit(Y/scale,-1,1)));
 			while ( _history.Count > length ) _history.RemoveAt(0);
 			Fill(0);

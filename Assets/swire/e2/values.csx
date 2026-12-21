@@ -14,6 +14,12 @@ public sealed class SW2Value
 	public int NoiseSeed;
 	public bool Packed;
 	public HashSet<int> Edited;
+	public void MarkEdited( int i )
+	{
+		if ( Edited==null ) Edited=new HashSet<int>();
+		Edited.Add(i);
+		NoiseSeed=0;
+	}
 	public int IntegerAt( int i ) => Packed && (Edited==null || !Edited.Contains(i)) ? Integers[i] & 16777215 : Integers[i];
 	public float[] Numbers;
 	public int Length => Integers!=null ? Integers.Length : (Numbers!=null ? Numbers.Length : 0);
@@ -164,6 +170,8 @@ public sealed class SW2Function
 }
 public sealed class SW2Op
 {
+	// Maximum number of nearby instructions to price at the full host rate.
+	public int FullPrice;
 	public string Op;
 	public string Kind;
 	public int Index;

@@ -21,13 +21,16 @@ public sealed class SW2World : SW2Host
 		_traceIgnoreEntities = false;
 	}
 	List<GameObject> _found = new List<GameObject>();
+	// One search credit by default preserves S&Wire’s original cooldown.
 	float _scan;
+	int _searches;
 	public void Init( SW2Chip chip, SW2Compiler program, SW2Links previous = null )
 	{
 		Chip = chip;
 		NeedsKeys = program.Methods.ContainsKey( "OnKey" );
 		foreach ( var op in program.Code )
 			if ( op.Native != null && op.Native.Name.StartsWith( "key" ) ) NeedsKeys = true;
+		_searches = SWLimits.Get("find_burst");
 		Storage = new SW2Storage();
 		Storage.Init(chip.GameObject);
 		Effects = new SW2Effects();
@@ -37,7 +40,16 @@ public sealed class SW2World : SW2Host
 	}
 	public override bool Connected( string input ) => SWCable.At( Chip,input ) != null;
 	public void Close() { Effects.Clear(); }
-	public void Update( float dt ) { _scan -= dt; Effects.Update( dt ); }
+	public void Update( float dt )
+	{
+		if ( _scan > 0f && (_scan -= dt) <= 0f )
+		{
+			int max = SWLimits.Get("find_burst");
+			_searches = Math.Min( max, _searches + 1 );
+			if ( _searches < max ) _scan = SWLimits.Get("find_ms") / 1000f;
+		}
+		Effects.Update( dt );
+	}
 	public void ReadKeys()
 	{
 		foreach ( var key in _actions )
@@ -69,6 +81,12 @@ public sealed class SW2World : SW2Host
 	public override SW2Value Invoke( SW2Signature sig, SW2Value[] args, SW2Runtime vm )
 	{
 		if ( !Networking.IsHost || !Chip.IsValid() || !Chip.Active ) return SW2Value.Zero( sig.Result );
+		// Both named calls and Wirelink index operations pass through here.
+		if ( vm.Policy[sig.Extension].Value == 0 )
+		{
+			vm.Fail( sig.Name + " disabled by host" );
+			return SW2Value.Zero( sig.Result );
+		}
 		string op = sig.Name.ToLower();
 		switch ( sig.Group )
 		{
@@ -159,6 +177,7 @@ public sealed class SW2World : SW2Host
 				else foreach ( var user in Chip.Scene.GetAllComponents<Player>() ) if ( --index == 0 ) return E( user.GameObject );
 				return E(null);
 			}
+			if ( op == "owner" && sig.Args == "e" && !SWLimits.On("getowner") ) return E(null);
 			var own = sig.Args == "" ? Chip.GetComponentInParent<Ownable>() : (obj.IsValid() ? obj.GetComponentInParent<Ownable>() : null);
 			var player = own.IsValid() && own.Owner != null ? Player.FindForConnection( own.Owner ) : null;
 			return E( player.IsValid() ? player.GameObject : null );
@@ -410,9 +429,9 @@ public sealed class SW2World : SW2Host
 					if ( op == "findplayerbyname" ? c.DisplayName.ToLower().Contains(a.S.ToLower()) : c.SteamId.ToString() == a.S ) return E( p.GameObject );
 				}
 				return E(null);
-			case "findupdaterate": return N(0.1f);
-			case "findcanquery": return B( _scan <= 0 );
-			case "findmax": return N(64);
+			case "findupdaterate": return N(SWLimits.Get("find_ms")/1000f);
+			case "findcanquery": return B( _searches > 0 );
+			case "findmax": return N(SWLimits.Get("find_max"));
 			case "findcount": return N( _found.Count );
 			case "findresult":
 				int i = (int)a.N-1;
@@ -445,25 +464,27 @@ public sealed class SW2World : SW2Host
 			for ( int i = _found.Count-1; i >= 0; i-- )
 				if ( !_found[i].IsValid() || Matches( op,_found[i],args ) != op.StartsWith("findclipto") ) _found.RemoveAt(i);
 		}
-		else if ( _scan <= 0f )
+		else if ( _searches > 0 )
 		{
-			_scan = 0.1f;
+			_searches = Math.Min(_searches,SWLimits.Get("find_burst")) - 1;
+			if ( _scan <= 0f ) _scan = SWLimits.Get("find_ms")/1000f;
+			int maxResults = SWLimits.Get("find_max");
 			_found.Clear();
 			int remaining = 512;
 			foreach ( var body in Chip.Scene.GetAllComponents<Rigidbody>() )
 			{
-				if ( remaining-- <= 0 || _found.Count >= 64 ) break;
+				if ( remaining-- <= 0 || _found.Count >= maxResults ) break;
 				var obj = body.GameObject;
 				Consider(obj,op,args);
 			}
 			foreach ( var npc in Chip.Scene.GetAllComponents<BaseNpc>() )
 			{
-				if ( _found.Count>=64 || remaining-- <= 0 ) break;
+				if ( _found.Count>=maxResults || remaining-- <= 0 ) break;
 				Consider(npc.GameObject,op,args);
 			}
 			foreach ( var player in Chip.Scene.GetAllComponents<Player>() )
 			{
-				if ( _found.Count>=64 ) break;
+				if ( _found.Count>=maxResults ) break;
 				Consider(player.GameObject,op,args);
 			}
 		}

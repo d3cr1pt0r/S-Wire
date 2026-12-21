@@ -165,7 +165,7 @@ public sealed class SW2Effects
 			if ( op == "constraintbreak" ) { joint.Destroy(); _joints.RemoveAt(i); }
 			return true;
 		}
-		if ( vm.Stopping || op == "constraintbreak" || _joints.Count >= 12 || Chip.CreateDelay > 0f ) return false;
+		if ( vm.Stopping || op == "constraintbreak" || _joints.Count >= SWLimits.Get("constraints") || Chip.CreateDelay > 0f ) return false;
 		Chip.CreateDelay = 0.1f;
 		Joint link;
 		if ( op == "axis" ) link = a.AddComponent<HingeJoint>();
@@ -214,27 +214,28 @@ public sealed class SW2Effects
 				models.Items.Store("0",SW2Value.Text("cube"),true);
 				models.Items.Store("1",SW2Value.Text("sphere"),true);
 				return models;
-			case "holomaxamount": return SW2Math.N(_holo.Length);
+			case "holomaxamount": return SW2Math.N(SWLimits.Get("holos"));
 			case "holoamount": case "holocancreate": case "holoremainingspawns":
-				int left = 0;
-				foreach ( var h in _holo ) if ( !h.IsValid() ) left++;
-				if ( op == "holoamount" ) return SW2Math.N(_holo.Length-left);
+				int used = Holograms();
+				if ( op == "holoamount" ) return SW2Math.N(used);
+				int left = Math.Max(0,SWLimits.Get("holos")-used);
 				return SW2Math.N( op == "holocancreate" ? (ready && left > 0 ? 1 : 0) : left );
 			case "propdeleteall": ClearObjects(false); return a;
 			case "holodeleteall": ClearObjects(true); return a;
 			case "holodelete": if ( index ) { Delete(obj); _holo[i] = null; } return a;
 			case "propdelete": if ( !_props.Remove(a.Object) ) return SW2Math.B(false); Delete(a.Object); return SW2Math.B(true);
-			case "propcancreate": return SW2Math.B( ready && _props.Count < 8 );
+			case "propcancreate": PruneProps(); return SW2Math.B( ready && _props.Count < SWLimits.Get("props") );
 		}
 		if ( op == "holocreate" || op == "propspawn" )
 		{
 			bool prop = op == "propspawn";
 			var pos = sig.Args.Length > 1 ? b.V : Chip.WorldPosition;
 			string path = ModelPath( prop ? a.S : (sig.Args.Length == 6 ? args[5].S : "cube") );
-			for ( int j = _props.Count-1; j >= 0; j-- ) if ( !_props[j].IsValid() ) _props.RemoveAt(j);
-			if ( !ready || !World.Nearby(pos) || path == "" || (prop ? _props.Count >= 8 : !index) ) return SW2Value.Entity(null);
+			if ( prop ) PruneProps();
+			if ( !ready || !World.Nearby(pos) || path == "" || (prop ? _props.Count >= SWLimits.Get("props") : !index) ) return SW2Value.Entity(null);
 			if ( !prop && obj.IsValid() ) return SW2Value.Entity(obj);
-			Chip.CreateDelay = prop ? 0.25f : 0.05f;
+			if ( !prop && Holograms() >= SWLimits.Get("holos") ) return SW2Value.Entity(null);
+			Chip.CreateDelay = SWLimits.Get(prop ? "prop_ms" : "holo_ms") / 1000f;
 			var made = new GameObject( false,prop ? "Wire prop" : "Wire hologram" );
 			made.Flags = GameObjectFlags.NotSaved;
 			made.WorldPosition = pos;
@@ -255,7 +256,7 @@ public sealed class SW2Effects
 			{
 				var model = made.AddComponent<ModelRenderer>();
 				model.Model = mesh;
-				if ( sig.Args.Length >= 3 ) made.WorldScale = args[2].V.Clamp(0.01f,20f);
+				if ( sig.Args.Length >= 3 ) made.WorldScale = args[2].V.Clamp(0.01f,SWLimits.Get("holo_scale"));
 				if ( sig.Args.Length >= 4 ) made.WorldRotation = SW2Math.Rot(args[3]);
 				if ( sig.Args.Length >= 5 ) model.Tint = Tint(args[4].V,args[4].Kind=="4" ? Math.Clamp(args[4].N/255f,0f,1f) : 1f);
 			}
@@ -290,9 +291,9 @@ public sealed class SW2Effects
 				break;
 			case "hololocalang": obj.LocalRotation = SW2Math.Rot(b); break;
 			case "hololocalpos": if ( World.Nearby(obj.Parent.IsValid() ? obj.Parent.WorldTransform.PointToWorld(b.V) : b.V) ) obj.LocalPosition = b.V; break;
-			case "holoscaleunits": obj.WorldScale = (b.V/render.Model.Bounds.Size.Clamp(0.01f,10000f)).Clamp(0.01f,20f); break;
+			case "holoscaleunits": obj.WorldScale = (b.V/render.Model.Bounds.Size.Clamp(0.01f,10000f)).Clamp(0.01f,SWLimits.Get("holo_scale")); break;
 			case "holopos": if ( World.Nearby(b.V) ) obj.WorldPosition = b.V; break;
-			case "holoscale": obj.WorldScale = b.V.Clamp(0.01f,20f); break;
+			case "holoscale": obj.WorldScale = b.V.Clamp(0.01f,SWLimits.Get("holo_scale")); break;
 			case "holoang": obj.WorldRotation = SW2Math.Rot(b); break;
 			case "holocolor":
 				float alpha = sig.Args.Length==3 ? args[2].N : (b.Kind=="4" ? b.N : render.Tint.a*255);
@@ -308,17 +309,27 @@ public sealed class SW2Effects
 		}
 		return a;
 	}
+	int Holograms()
+	{
+		int used = 0;
+		foreach ( var h in _holo ) if ( h.IsValid() ) used++;
+		return used;
+	}
+	void PruneProps()
+	{
+		for ( int i = _props.Count-1; i >= 0; i-- ) if ( !_props[i].IsValid() ) _props.RemoveAt(i);
+	}
 	SW2Value Audio( string op, SW2Value[] args, SW2Runtime vm )
 	{
 		int i = (int)args[0].N;
 		if ( op == "soundpurge" ) ClearSounds();
 		if ( i < 0 || i >= 4 ) return SW2Math.N(0);
 		if ( op == "soundplaying" ) return SW2Math.B( _playing[i] > 0 );
-		if ( op == "soundplay" && !vm.Stopping && Chip.AudioDelay <= 0f )
+		if ( op == "soundplay" && i < SWLimits.Get("sounds") && !vm.Stopping && Chip.AudioDelay <= 0f )
 		{
 			string path = args[2].S;
 			if ( path != "sounds/flashlight/flashlight-on.sound" && path != "sounds/ui/ui.hover.sound" && path != "sounds/ui/ui.undo.sound" && path != "weapons/toolgun/sounds/shoot.sound" ) return args[0];
-			Chip.AudioDelay = 0.2f;
+			Chip.AudioDelay = SWLimits.Get("sound_ms") / 1000f;
 			_playing[i] = Math.Clamp( args[1].N <= 0f ? 5f : args[1].N,0.1f,30f );
 			Chip.Audio( i,"play",path,0f );
 		}

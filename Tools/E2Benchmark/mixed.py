@@ -10,11 +10,11 @@ from project import HERE, replace
 IDENT = "swire_e2_mixed_test"
 
 
-def prepare():
+def prepare(root):
     out = Path(tempfile.mkdtemp(prefix="swire-e2-multi."))
-    shutil.copytree(HERE.parents[1] / "Assets", out / "Assets")
+    shutil.copytree(root / "Assets", out / "Assets")
     project = out / "s_wire.sbproj"
-    info = json.loads((HERE.parents[1] / project.name).read_text())
+    info = json.loads((root / project.name).read_text())
     info.update(Ident=IDENT, Title="S&Wire E2 mixed private test")
     info["Metadata"].pop("WorkshopId", None)
     project.write_text(json.dumps(info, indent=2))
@@ -52,7 +52,11 @@ if __name__ == "__main__":
     cli.add_argument("project", nargs="?", type=Path)
     args = cli.parse_args()
     if args.phase == "prepare":
-        prepare()
+        # These historical trials adjust vm.Budget on the old direct runtime.
+        # A current chip instead refreshes its allowance from the host each step.
+        from weighted.run import baseline
+        with baseline() as root:
+            prepare(root)
     elif args.project:
         install(args.project.resolve(), PHASES.index(args.phase))
     else:

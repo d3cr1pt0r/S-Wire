@@ -1,0 +1,116 @@
+// The same calculation fills every screen. Only the chunk size varies.
+// Publication gets a fresh tick, so rejecting it never loses partial work.
+public sealed class SWWeightedFrame : Component
+{
+    int[] scales=new int[]{1,4,8,16,32};
+    SW2Chip[] chips=new SW2Chip[5];
+    SWDigital[] screens=new SWDigital[5];
+    int[] size=new int[5];
+    int[] peak=new int[5];
+    bool[] done=new bool[5];
+    List<Connection> owners=new List<Connection>();
+    List<GameObject> objects=new List<GameObject>();
+    int tick;
+    bool stopped;
+
+    GameObject Device(string path, int i, int z)
+    {
+        var obj=Sandbox.GameObject.Clone("swire/"+path+".prefab");
+        objects.Add(obj);
+        obj.Name="Frame"+scales[i];
+        obj.WorldPosition=new Vector3(i*120,0,z);
+        obj.GetComponent<Rigidbody>().MotionEnabled=false;
+        Ownable.Set(obj,owners[i%4]);
+        return obj;
+    }
+    void StartTrial(int i)
+    {
+        var obj=Device("computing/expression2",i,3200);
+        chips[i]=obj.GetComponent<SW2Chip>();
+        int scale=scales[i];
+        size[i]=(2048*scale-64-2*(scale-1))/(19+5*(scale-1));
+        string src="[Input] Wirelink Screen; [Output] float Done; int Cursor; int[] p=new int[65536]; "+
+            "void OnTick(){ if(Done)return; if(Cursor==65536){ Done=Screen.WritePixels(p); return; } "+
+            "int end=Cursor+"+size[i]+"; if(end>65536)end=65536; "+
+            "for(int i=Cursor;i<end;i++)p[i]=i*251+7; Cursor=end; }";
+        var p=new SW2Compiler();
+        p.SelectScale(scale);
+        if(!p.Compile(src) || !p.Bind())throw new Exception(p.Error);
+        chips[i].Install(p,src,false);
+        var device=Device("outputs/digital",i,3290);
+        var screen=device.GetComponent<SWDigital>();
+        screens[i]=screen;
+        screen.PixelWidth=256;screen.PixelHeight=256;screen.RGB=true;
+        if(!device.NetworkSpawn(true,null) || !SWCable.Connect(screen,"Memory",chips[i],"Screen").IsValid()
+            || !obj.NetworkSpawn(true,null))throw new Exception("spawn");
+    }
+    void Stop(string result)
+    {
+        stopped=true;
+        Log.Info("E2FRAME "+result);
+        GameObject.Destroy();
+    }
+    protected override void OnFixedUpdate()
+    {
+        if(stopped || ++tick<30)return;
+        try
+        {
+            if(tick>900)throw new Exception("timeout");
+            if(Connection.All.Count!=4)throw new Exception("connections");
+            if(!Networking.IsHost)
+            {
+                if(tick%5!=0)return;
+                foreach(var d in Scene.GetAllComponents<SWDigital>())
+                for(int i=0;i<5;i++)
+                {
+                    if(done[i] || d.GameObject.Name!="Frame"+scales[i] || d.PixelWidth!=256 || d.PixelHeight!=256)continue;
+                    if(d.FramePixel(0)==7 && d.FramePixel(32073)==32073*251+7 && d.FramePixel(65535)==65535*251+7)done[i]=true;
+                }
+                if(Complete())Stop("peer verified five frames");
+                return;
+            }
+            if(tick==30)
+            {
+                foreach(var c in Connection.All)owners.Add(c);
+                for(int i=0;i<5;i++)StartTrial(i);
+                return;
+            }
+            for(int i=0;i<5;i++)
+            {
+                if(done[i])continue;
+                var ch=chips[i];
+                var vm=ch.Machine;
+                if(ch.Problem!="")throw new Exception(scales[i]+" "+ch.Problem);
+                peak[i]=Math.Max(peak[i],vm.Spent);
+                if(vm.Fields[2].N!=Math.Min(65536,ch.BenchTicks*size[i]))throw new Exception("cursor");
+                if(vm.Fields[1].N!=1)continue;
+                if(ch.BenchTicks!=(65535/size[i])+2)throw new Exception("late submit");
+                for(int j=0;j<65536;j++)
+                    if(vm.Fields[3].IntegerAt(j)!=j*251+7 || screens[i].Read(j)!=j*251+7)throw new Exception("pixel "+j);
+                Log.Info("E2FRAME ops "+vm.Budget+" chunk "+size[i]+" steps "+ch.BenchTicks+" peak "+peak[i]+" deferred "+ch.DeferredSteps);
+                done[i]=true;
+            }
+            if(Complete() && tick>800)Stop("host verified five frames");
+        }
+        catch(Exception ex){Stop("FAIL "+ex.Message);}
+    }
+    bool Complete()
+    {
+        foreach(bool ok in done)if(!ok)return false;
+        return true;
+    }
+    protected override void OnDisabled()
+    {
+        foreach(var obj in objects)if(obj.IsValid())obj.Destroy();
+        objects.Clear();
+    }
+}
+if(Game.IsPlaying && Game.ActiveScene!=null)
+{
+    using(Game.ActiveScene.Push())
+    {
+        var probe=new GameObject(true,"Frame observer");
+        probe.NetworkMode=NetworkMode.Never;
+        probe.AddComponent<SWWeightedFrame>();
+    }
+}

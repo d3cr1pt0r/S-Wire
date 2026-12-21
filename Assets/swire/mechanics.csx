@@ -359,6 +359,7 @@ public sealed class SWClutch : SWConstraint
 	public SWDevice Pairs;
 	List<BallJoint> _joints = new List<BallJoint>();
 	public int PairCount => _joints.Count;
+	float _frictionDelay, _appliedFriction;
 	public bool AddPair( GameObject first, GameObject second )
 	{
 		if ( !AcceptLink(first) || !second.IsValid() || second == GameObject ) return false;
@@ -368,7 +369,7 @@ public sealed class SWClutch : SWConstraint
 		if ( b.IsValid() ) second = b.GameObject;
 		if ( a == second ) return false;
 		if ( DirectLinks == null ) DirectLinks = new List<GameObject>();
-		if ( DirectLinks.Count >= 20 ) return false;
+		if ( DirectLinks.Count >= 2 * SWLimits.Get("clutch_links") ) return false;
 		for ( int i=0; i+1<DirectLinks.Count; i+=2 )
 			if ( (DirectLinks[i]==a && DirectLinks[i+1]==second) || (DirectLinks[i]==second && DirectLinks[i+1]==a) ) return false;
 		DirectLinks.Add(a);
@@ -427,15 +428,20 @@ public sealed class SWClutch : SWConstraint
 			Engage( false, 1 );
 			var objects = direct ? DirectLinks : Pairs.Active ? Pairs.Entities : null;
 			int n = 0;
-			for ( int i = 0; objects != null && i+1 < objects.Count && i < 128; i += 2 )
+			int max = SWLimits.Get("clutch_links");
+			_frictionDelay -= dt;
+			bool change = PairCount == 0 || (_frictionDelay <= 0f && Friction != _appliedFriction);
+			if ( change ) _appliedFriction = Friction;
+			for ( int i = 0; objects != null && i+1 < objects.Count && i < 128 && n < max; i += 2 )
 			{
 				var a = objects[i];
 				var b = objects[i+1];
 				bool world = direct && b.IsValid() && ToolMode.IsWorldObject(b);
 				if ( !CanChange(a) || !world && !CanChange(b) || a == b ) continue;
 				if ( !a.GetComponent<Rigidbody>().IsValid() || !world && !b.GetComponent<Rigidbody>().IsValid() ) continue;
-				Pair( a, b, SWMath.Limit(Friction*(direct ? 100f : 1f),0f,100000f), n++ );
+				Pair( a, b, SWMath.Limit(_appliedFriction*(direct ? 100f : 1f),0f,100000f), n++ );
 			}
+			if ( change ) _frictionDelay = (float)n / SWLimits.Get("clutch_rate");
 			Trim( n );
 			return n;
 		}
@@ -825,6 +831,7 @@ public sealed class SWForcer : SWNumber
 		if ( !tr.GameObject.IsValid() ) return 0f;
 		var body = tr.GameObject.GetComponentInParent<Rigidbody>();
 		if ( !body.IsValid() || body.IsProxy || !CanChange( body.GameObject ) ) return 0f;
+		if ( SWLimits.On("forcer_owner") && !SharesOwner(body.GameObject) ) return 0f;
 		_hit = body.GameObject;
 		var axis = WorldRotation.Up;
 		var central = axis * SWMath.Limit( Force * ForceMultiplier, -100000f, 100000f );
@@ -1021,7 +1028,7 @@ public sealed class SWTeleporter : SWNumber
 		}
 		if ( Wired("Sound") ? _sound > 0 : Sounds ) JumpSounds(origin,point);
 		if ( Effects ) JumpEffects( origin, point );
-		_wait = 0.25f;
+		_wait = SWLimits.Get("teleporter_ms") / 1000f;
 		return 1f;
 	}
 

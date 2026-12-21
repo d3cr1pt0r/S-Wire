@@ -1,5 +1,7 @@
 # Direct validated Breen in multiplayer
 
+This historical comparison predates [weighted operations](weighted/README.md). The current default is 16,384 weighted ops. The reproduction command uses the pinned direct runtime.
+
 **Keep 2,048 ops per chip per fixed step as the default.** Direct calls removed the main reason for the earlier split-quota recommendation. A common 2,560-op limit is worth a longer server trial. At 3,072 the busiest owner's p95 exceeded 2 ms, and at 4,096 the Graphics Screen chip missed 245 of 400 peak-load steps. The test only changed quotas in a disposable project.
 
 ## Equal work

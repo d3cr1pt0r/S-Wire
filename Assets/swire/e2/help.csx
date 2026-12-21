@@ -63,9 +63,9 @@ public sealed class SW2Help
 	lastDisconnectedPlayer|Returns the last player reported as disconnected. Their entity may be invalid.
 	ops opcounter|Returns operations spent so far this step.
 	maxquota hardQuota|Returns the operation limit per step.
-	softQuota|Returns 80 percent of the step budget.
+	softQuota|Returns the host’s soft threshold in weighted ops. The default is 80 percent of the step budget.
 	minquota|Returns the remaining operation budget for this step.
-	perf|Checks whether usage is below the given percentage of the budget. Defaults to 80 percent.
+	perf|Checks whether usage is below the given percentage of the budget. Uses the host’s soft threshold by default (80 percent).
 	isStrict|Returns 1. This language always checks types.
 	last removing|Checks whether the chip is stopping.
 	assert|Faults the chip if the condition is zero. An optional message explains the fault.
@@ -690,7 +690,7 @@ public sealed class SW2Help
 	findPlayerByName|Returns the first player whose display name contains the text.
 	findPlayerBySteamID64|Looks up a player by their full Steam ID string.
 	findCanQuery|Checks whether the next scene search can run.
-	findUpdateRate|Returns the cooldown between searches in seconds.
+	findUpdateRate|Returns the time in seconds to replenish one scene search.
 	findMax|Returns the maximum number of results.
 	findCount|Returns the current number of results.
 	findResult|Reads a result by one-based position.

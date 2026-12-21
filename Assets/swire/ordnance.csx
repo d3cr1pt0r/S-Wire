@@ -14,7 +14,7 @@ public class SWOrdnance : SWNumber
 		blast.Attacker = Attacker();
 		blast.Position = WorldPosition;
 		blast.Rotation = WorldRotation;
-		blast.Radius = SWMath.Limit( radius, 1f, 512f );
+		blast.Radius = SWMath.Limit( radius, 1f, SWLimits.Get("explosive_range") );
 		blast.Damage = SWMath.Limit( damage, 0f, 1500f );
 		blast.ForceScale = SWMath.Limit( force, 0f, 5f );
 		Explosion.Spawn( blast );
@@ -56,7 +56,7 @@ public class SWCharge : SWOrdnance
 	{
 		if ( !Networking.IsHost || !Active || _reload > 0f ) return;
 		_pending = false;
-		_reload = SWMath.Limit( ReloadTime, 0.2f, 600f );
+		_reload = SWMath.Limit( ReloadTime, SWLimits.Get("explosive_ms") / 1000f, 600f );
 		Blast( Radius, Damage, 1f );
 		if ( consume || RemoveAfter ) GameObject.Destroy();
 	}
@@ -272,7 +272,7 @@ public sealed class SWIgniter : SWOrdnance
 		if ( player.IsValid() )
 		{
 			var owner = SpawnOwner();
-			if ( !IgnitePlayers || owner == null || (!owner.IsHost && !OwnableExtensions.HasAccess(obj,owner)) ) return 0f;
+			if ( !SWLimits.On("igniter_players") || !IgnitePlayers || owner == null || (!owner.IsHost && !OwnableExtensions.HasAccess(obj,owner)) ) return 0f;
 		}
 		else if ( !CanChange(obj) ) return 0f;
 		// Native Sandbox fires are separate children too. Never remove the
@@ -291,7 +291,7 @@ public sealed class SWIgniter : SWOrdnance
 		var emitter = fire.GetComponentInChildren<ParticleModelEmitter>( true );
 		if ( emitter.IsValid() ) emitter.Target = obj;
 		var timer = fire.AddComponent<SWFireLifetime>();
-		timer.Remaining = SWMath.Limit( Wired( "Length" ) ? _length : Duration, 0.1f, 30f );
+		timer.Remaining = SWMath.Limit( Wired( "Length" ) ? _length : Duration, 0.1f, SWLimits.Get("igniter_seconds") );
 		fire.Flags |= GameObjectFlags.NotSaved;
 		fire.Enabled = true;
 		if ( obj.Network.Active ) obj.Network.Refresh( fire );
@@ -393,11 +393,11 @@ public sealed class SWTurret : SWOrdnance
 		bool requested = _shoot || _fire;
 		_shoot = false;
 		if ( !requested || _cooldown > 0f ) return 0f;
-		_cooldown = MathF.Max( 0.01f, SWMath.Clean( Wired("Delay") ? _delay : Delay ) );
+		_cooldown = MathF.Max( SWLimits.Get("turret_ms") / 1000f, SWMath.Clean( Wired("Delay") ? _delay : Delay ) );
 		float damage = SWMath.Limit( Wired("Damage") ? _damage : Damage, 0f, 100f );
 		float force = SWMath.Limit( Wired("Force") ? _force : Force, 0f, 5000f );
 		float spread = MathF.Asin( SWMath.Limit( Wired("Spread") ? _spread : Spread, 0f, 1f ) ) * (180f / MathF.PI);
-		int count = Math.Clamp( Wired("NumBullets") ? (int)_bullets : Bullets, 1, 10 );
+		int count = !SWLimits.On("turret_multi") ? 1 : Math.Clamp( Wired("NumBullets") ? (int)_bullets : Bullets, 1, 10 );
 		var muzzle = new Transform( Muzzle, WorldRotation );
 		var ray = new Ray( muzzle.Position, muzzle.Forward );
 		var hits = BaseCombatWeapon.ShootBullets( Scene, ray, count, new Vector2( spread, spread ), 20000f, 0f, damage, force, Attacker(), GameObject, GameObject, null );
@@ -415,7 +415,7 @@ public sealed class SWTurret : SWOrdnance
 		}
 		Shots++;
 		var style = _tracerInput.IsValid() ? ReadTracer(_tracerInput.Text) : TracerStyle;
-		ShotEffects( muzzle, ends.ToArray(), impacts.ToArray(), style, Math.Clamp(TracerEvery,0,15), FiringSound );
+		ShotEffects( muzzle, ends.ToArray(), impacts.ToArray(), style, SWLimits.On("turret_tracer") ? Math.Clamp(TracerEvery,0,15) : 0, FiringSound );
 		return 1f;
 	}
 

@@ -108,7 +108,7 @@ public sealed class SWPod : SWSeatControl
 			driver = null;
 		}
 		_eject = false;
-		_lock = SWRestriction.Update( _lock, Lock > 0f ? chair : null, SWRestrictionKind.Seat );
+		_lock = SWRestriction.Update( _lock, Lock > 0f && (!driver.IsValid() || SWLimits.On("pod_lock")) ? chair : null, SWRestrictionKind.Seat );
 		bool occupied = driver.IsValid() && driver.Network.Owner != null;
 		bool active = occupied && !_disabled;
 		var owner = active ? driver.Network.Owner : null;
@@ -329,7 +329,9 @@ public sealed class SWExit : SWSeatControl
 		if ( !chair.IsValid() || !CanChange(chair.GameObject) || !_seats.Add(chair) ) return;
 		var point = !Position.IsValid() ? WorldPosition + WorldRotation.Up * 4f :
 			(Local || _localPosition) ? chair.WorldTransform.PointToWorld(Position.Sample) : Position.Sample;
-		if ( MaxDistance > 0 && (point-chair.WorldPosition).Length > MaxDistance ) return;
+		float range = SWLimits.Get("pod_distance");
+		if ( MaxDistance > 0 ) range = Math.Min( range, MaxDistance );
+		if ( (point-chair.WorldPosition).Length > range ) return;
 		var angle = SWVectorSource.Read(Facing);
 		var rotation = Rotation.From(angle.x,angle.y,angle.z);
 		if ( _used >= _exits.Count ) _exits.Add(new SWExitOverride());

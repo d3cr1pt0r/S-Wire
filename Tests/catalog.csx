@@ -64,6 +64,9 @@ void SWTestCatalog( SWChecks t )
 				if ( path.StartsWith( "swire/" ) )
 				{
 					t.Check( go.GetComponent<SWDevice>() != null, path + " script" );
+					var limits = SWLimits.Current();
+					string family = limits.Family( go.GetComponent<SWDevice>() );
+					t.Check( family != "" && limits.Rules.ContainsKey(family), path + " server limit" );
 					if ( mode != null && !path.StartsWith( "swire/examples/" ) )
 					{
 						var device = mode.Match( go );

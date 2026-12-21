@@ -270,6 +270,8 @@ public sealed class SWPlaceWheel : ToolMode, IToolActionEvents
 		var prefab = def.Prefab.GetScene();
 		if ( !prefab.IsValid() ) return;
 		var target = force ? null : FindWheel( support );
+		if ( (!target.IsValid() || !target.GetComponent<SWWheel>().IsValid()) &&
+			!SWLimits.Current().CanAddWheel( Scene, Player.Network.Owner ) ) return;
 		try
 		{
 			_existing = target.IsValid() ? target.GameObject : null;

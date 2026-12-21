@@ -32,7 +32,7 @@ if ( !Game.IsPlaying )
     }
     foreach ( var f in api.Entries.Values )
     {
-        rows += f.Group+"|"+f.DisplayName+"|"+f.Args+"|"+f.Result+"|"+f.Cost+"|"+help.Describe(f)+";";
+        rows += f.Group+"|"+f.DisplayName+"|"+f.Args+"|"+f.Result+"|"+f.BaseCost+"|"+help.Describe(f)+";";
         if ( rows.Length>900 ) { Log.Info("MARKER "+rows); rows=""; }
     }
     Log.Info("MARKER "+rows+"END");
@@ -100,7 +100,7 @@ def generate(rows):
         f"and {len(events)} host events. "
         "Call names are case insensitive. Use the exact spelling for static qualifiers such as `Math` "
         "and `MathF`, and for event names. A receiver can be written as the first argument, "
-        "so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base API charge "
+        "so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base charge in [weighted ops](Expression2.md#execution-and-world-access) "
         "in addition to executing the call instruction. Some operations also charge by work done.", "",
         "## Wiremod comparison", "",
         f"The [comparison](Expression2-Wiremod.csv) covers {len(comparison)} distinct literal keys in a "

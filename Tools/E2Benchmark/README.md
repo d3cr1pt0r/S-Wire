@@ -1,8 +1,12 @@
 # Expression 2 execution in s&box Play
 
-See [direct validated Breen](Direct.md) for the current compiler and multiplayer results. The [first multiplayer study](Multiplayer.md) and [production optimizer measurements](Production.md) used the earlier event selection strategy. The comparison below records the original prototype decision.
+The [production default](../../Docs/ServerLimits.md) is 16,384 weighted ops per step. The [weighted quota prototype](weighted/README.md) tests 2,048 through 65,536 ops in an isolated project, including fixed-buffer access, multiplayer stability and a full 256 × 256 image.
 
-**Keep the 2,048-op default and develop typed Breen for numeric programs.** Keep the current generator available for unsupported code until there is broader coverage. Reverting the entire Breen change would discard independent buffer and screen work. Using the old dispatch loop alone did reduce median time for every tested program relative to the stack generator. The typed prototype cut the largest costs much further.
+See [direct validated Breen](Direct.md) for the earlier direct compiler and multiplayer results. The [first multiplayer study](Multiplayer.md) and [production optimizer measurements](Production.md) used the earlier event selection strategy. The comparison below records the original prototype decision.
+
+**Original recommendation before the weighted trial**
+
+Keep the current generator available for unsupported code until there is broader coverage. Reverting the entire Breen change would discard independent buffer and screen work. Using the old dispatch loop alone did reduce median time for every tested program relative to the stack generator. The typed prototype cut the largest costs much further.
 
 ## Prototype time per active chip step
 

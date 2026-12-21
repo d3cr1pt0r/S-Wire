@@ -2,6 +2,11 @@
 // operations for code generation. No player string is passed to the engine script compiler.
 public sealed class SW2Compiler
 {
+	// Prices are fixed when the addon loads. Hosts can adjust the allowance
+	// independently of the generated program at the next step boundary.
+	public const int PriceScale = 8;
+	const int HostWork = 24;
+	const int BufferWork = 5;
 	public List<SW2Symbol> Fields = new List<SW2Symbol>();
 	public Dictionary<string, SW2Function> Methods = new Dictionary<string, SW2Function>();
 	public List<SW2Op> Code = new List<SW2Op>();
@@ -359,6 +364,8 @@ public sealed class SW2Compiler
 	{
 		var ins = new SW2Op();
 		ins.Op = op;
+		if ( op=="buffer" ) ins.FullPrice = HostWork;
+		if ( op=="store" && index>=0 ) ins.FullPrice = 2;
 		ins.Index = index;
 		ins.Line = Line;
 		if ( Code.Count >= 3072 ) Fail( "Program limit" );
@@ -392,6 +399,7 @@ public sealed class SW2Compiler
 		if ( left == "-" || right == "-" ) Fail( "Void operand" );
 		var operation = Emit( op );
 		operation.Kind = BinaryKind( op, left, right );
+		if ( left!="n" || right!="n" ) operation.FullPrice = HostWork;
 		return operation.Kind;
 	}
 	string BinaryKind( string op, string left, string right )
@@ -433,7 +441,9 @@ public sealed class SW2Compiler
 			Fail( "Unknown or invalid call " + name + "(" + args + ")" );
 			return "n";
 		}
-		Emit( "api", args.Length ).Native = native;
+		var call = Emit( "api", args.Length );
+		call.Native = native;
+		if ( !native.DirectTrig ) call.FullPrice = HostWork;
 		return native.Result;
 	}
 	string Atom()
@@ -457,7 +467,12 @@ public sealed class SW2Compiler
 		{
 			string k = Expr( 11 );
 			if ( k != "n" && !(w == "-" && "v2a4qc".Contains( k )) ) Fail( "Invalid unary operator" );
-			if ( w != "+" ) Emit( w == "-" ? "neg" : w ).Kind = k;
+			if ( w != "+" )
+			{
+				var unary = Emit( w == "-" ? "neg" : w );
+				unary.Kind = k;
+				if ( k!="n" ) unary.FullPrice = HostWork;
+			}
 			return k;
 		}
 		if ( w == "" ) { Fail( "Expected expression" ); return "n"; }
@@ -503,8 +518,10 @@ public sealed class SW2Compiler
 				Need( "]" );
 				if ( !"rtswif".Contains(k) ) Fail( "Not indexable" );
 				if ( index != "n" && !(k == "t" && index == "s") ) Fail( "Invalid index" );
+				var read = Emit( "read" );
+				read.FullPrice = k=="i" || k=="f" ? BufferWork : HostWork;
 				k = k == "s" ? "s" : "n";
-				Emit( "read" ).Kind = k;
+				read.Kind = k;
 				continue;
 			}
 			int p = Priority( Word );
@@ -573,7 +590,9 @@ public sealed class SW2Compiler
 			else
 			{
 				if ( kind == "" ) Fail( "Expected initializer" );
-				Emit( "zero" ).Literal = SW2Value.Zero( kind );
+				var zero = Emit( "zero" );
+				zero.Literal = SW2Value.Zero( kind );
+				if ( kind!="n" ) zero.FullPrice = HostWork;
 			}
 			Emit( "store", Local( name, kind ).Slot );
 			return;
@@ -594,7 +613,7 @@ public sealed class SW2Compiler
 			Need( "]" );
 			Need( "=" );
 			if ( Expr( 0 ) != "n" ) Fail( "Expected number" );
-			Emit( "write" );
+			Emit( "write" ).FullPrice = sym.Kind=="i" || sym.Kind=="f" ? BufferWork : HostWork;
 			return;
 		}
 		if ( sym.Kind=="i" || sym.Kind=="f" ) { Fail("Fixed buffer cannot be replaced"); return; }

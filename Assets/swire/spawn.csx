@@ -43,14 +43,21 @@ public sealed class SWSpawn : ISpawner
 		var request = _request;
 		_request = null;
 		if ( request == null || !obj.IsValid() ) return false;
+		// Check the configured object before networking. The selected gate
+		// category and the final batch can differ from the preview prefab.
+		var objects = new List<GameObject>();
+		objects.Add( obj );
+		if ( !SWLimits.Current().Allows( obj.Scene, request.Player, objects ) )
+		{
+			obj.Destroy();
+			return false;
+		}
 		if ( request.Player != null ) Ownable.Set( obj, request.Player );
 		if ( !obj.NetworkSpawn( true, null ) )
 		{
 			obj.Destroy();
 			return false;
 		}
-		var objects = new List<GameObject>();
-		objects.Add( obj );
 		var post = new Global.ISpawnEvents.PostSpawnData
 		{
 			Spawner = this, Player = request.Player, Transform = request.Transform, Objects = objects

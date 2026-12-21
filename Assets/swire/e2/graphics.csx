@@ -6,8 +6,8 @@ public sealed class SW2Graphics
 	Dictionary<SWGraphics,int> _subscriptions=new Dictionary<SWGraphics,int>();
 	HashSet<SWGraphics> _pending=new HashSet<SWGraphics>();
 	SWGraphics _clock;
-	const int Rate=262144;
-	float _bytes=Rate;
+	int Rate => SWLimits.Get("egp_bytes");
+	float _bytes=262144;
 	static Vector2 XY( Vector3 v ) => new Vector2(v.x,v.y);
 	static SW2Value V( Vector2 v ) => SW2Value.Vector(new Vector3(v.x,v.y,0),"2");
 	static SW2Value N( float n ) => SW2Value.Number(n);
@@ -25,7 +25,9 @@ public sealed class SW2Graphics
 
 	public void Events( SW2Runtime vm )
 	{
-		_bytes=Math.Min(Rate,_bytes+Rate*vm.Delta);
+		int rate=Rate;
+		_bytes=Math.Min(rate,_bytes+rate*vm.Delta);
+		if ( !SWLimits.On("ext_Graphics") ) return;
 		if ( _pending.Count>0 ) _pending.RemoveWhere(s=>!s.IsValid() || !s.Dirty);
 		if ( _subscriptions.Count==0 ) return;
 		var screens=new List<SWGraphics>(_subscriptions.Keys);
@@ -116,15 +118,16 @@ public sealed class SW2Graphics
 	List<Vector2> Vertices( SW2Value[] args, string types )
 	{
 		var points=new List<Vector2>();
+		int max=SWLimits.Get("egp_vertices");
 		if ( types=="wnr" )
 		{
 			foreach ( var p in args[2].Items.Values )
 			{
-				if ( points.Count>=SWFigure.MaxVertices ) break;
+				if ( points.Count>=max ) break;
 				if ( p.Kind=="2" || p.Kind=="4" ) points.Add(XY(p.V));
 			}
 		}
-		else for ( int i=2; i<types.Length; i++ ) points.Add(XY(args[i].V));
+		else for ( int i=2; i<types.Length && points.Count<max; i++ ) points.Add(XY(args[i].V));
 		return points;
 	}
 
@@ -225,7 +228,8 @@ public sealed class SW2Graphics
 		var zero=SW2Value.Zero(sig.Result);
 		if ( name=="egpScrSize" ) return V(new Vector2(512,512));
 		if ( name=="egpScrW" || name=="egpScrH" ) return N(512);
-		if ( name=="egpMaxObjects" ) return N(SWGraphics.Limit);
+		_bytes=Math.Min(_bytes,Rate);
+		if ( name=="egpMaxObjects" ) return N(SWLimits.Get("egp_objects"));
 		if ( name=="egpMaxUmsgPerSecond" ) return N(Rate);
 		if ( name=="egpBytesLeft" ) return N(_bytes);
 		if ( name=="egpCanSendUmsg" ) return SW2Math.B(_bytes>=64);
@@ -267,7 +271,7 @@ public sealed class SW2Graphics
 			{
 				if ( _frames.Count<8 || _frames.ContainsKey(key) ) _frames[key]=s.Snapshot();
 			}
-			else if ( _frames.ContainsKey(key) ) s.Restore(_frames[key]);
+			else if ( _frames.ContainsKey(key) ) s.Restore(_frames[key],true);
 		}
 		else if ( name=="egpGlobalFiltering" )
 		{
@@ -366,7 +370,7 @@ public sealed class SW2Graphics
 				case "egpUnParent": s.Unparent(f); f.Target=null; break;
 				case "egpAddVertices":
 					if ( f.Polygon ) foreach ( var p in Vertices(args,types) )
-						if ( f.Vertices.Count<SWFigure.MaxVertices ) f.Vertices.Add(p-f.Pos);
+						if ( f.Vertices.Count<SWLimits.Get("egp_vertices") ) f.Vertices.Add(p-f.Pos);
 					break;
 			}
 		}

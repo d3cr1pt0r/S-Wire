@@ -302,7 +302,14 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( existing != null )
 		{
 			int previous = existing.BodyId;
+			// Only the binary and unary tools can switch categories on edit.
+			var gate = existing as SWGate;
+			var function = existing as SWFunction;
+			var binary = gate == null ? SWBinaryOp.Add : gate.Operation;
+			var unary = function == null ? SWUnaryOp.Identity : function.Operation;
 			ApplyConfiguration( existing, settings );
+			if ( gate != null && !SWLimits.On(SWLimits.BinaryGroup(gate.Operation)) ) gate.Operation = binary;
+			if ( function != null && !SWLimits.On(SWLimits.UnaryGroup(function.Operation)) ) function.Operation = unary;
 			if ( previous != existing.BodyId ) existing.CustomModel = "";
 			existing.RefreshBody();
 			return existing.GameObject;

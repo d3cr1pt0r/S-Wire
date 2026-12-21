@@ -1,0 +1,309 @@
+--- a/Assets/swire/e2/api.csx
++++ b/Assets/swire/e2/api.csx
+@@ -8,6 +8,7 @@
+ 	public string Group;
+ 	public string GraphicsOp;
+ 	public int Cost;
++	public bool DirectTrig;
+ 	// Static qualifiers are case sensitive even though API names are not.
+ 	public string DisplayName => Name.StartsWith("math.") ? "Math."+Name.Substring(5) : Name;
+ 	public string Label( bool member = false )
+@@ -33,7 +34,7 @@
+ 
+ public sealed class SW2Api
+ {
+-	const int Version = 15;
++	const int Version = 16;
+ 	int _version;
+ 	static readonly List<SW2Api> Libraries = new List<SW2Api>();
+ 	public Dictionary<string, SW2Signature> Entries = new Dictionary<string, SW2Signature>();
+@@ -94,6 +95,9 @@
+ 			sig.Result = result;
+ 			sig.Group = group;
+ 			sig.Cost = cost;
++			string key = name.ToLower();
++			sig.DirectTrig = group=="Math" && args=="n" &&
++				(key=="sin" || key=="cos" || key=="sinr" || key=="cosr" || key=="math.sin" || key=="math.cos");
+ 			Entries.Add( name.ToLower() + ":" + args, sig );
+ 		}
+ 	}
+--- a/Assets/swire/e2/breen.csx
++++ b/Assets/swire/e2/breen.csx
+@@ -54,6 +54,7 @@
+ 		_code = program.Code;
+ 		Blocks();
+ 		_lines.Add("int spent=e.Spent; int budget=e.Budget; bool halted=false; float[] numbers=e.Program.Numbers;");
++		if ( program.Scale>1 ) _lines.Add("int discounted=0;");
+ 		Constants();
+ 		foreach ( var method in program.Methods.Values ) Method(method);
+ 		foreach ( var method in program.Methods.Values )
+@@ -121,6 +122,20 @@
+ 	{
+ 		if ( _end[at]==0 ) return;
+ 		int cost = _end[at]-at;
++		// First price each IR instruction at one. Only the executed blocks
++		// contribute. Host work can restore nearby discounts up to the number
++		// actually granted, so old in-budget paths still fit. No time sampling.
++		if ( _program.Scale>1 )
++		{
++			int weight = 0;
++			for ( int i=at; i<_end[at]; i++ ) weight += _code[i].FullPrice;
++			_lines.Add("discounted+="+cost+";");
++			if ( weight>0 )
++			{
++				string paid = "paid"+at;
++				_lines.Add("int "+paid+"=Math.Min(discounted,"+weight+");discounted-="+paid+";spent+="+paid+"*"+(_program.Scale-1)+";");
++			}
++		}
+ 		int limit = SW2Runtime.StackLimit-cost-_stack.Count;
+ 		string check = _event && limit>=0 ? "" : "||live>"+limit;
+ 		_lines.Add("spent+="+cost+";if(spent>budget"+check+"){e.BlockLimit("+at+",spent);halted=true;"+_halt+"}");
+@@ -185,8 +200,7 @@
+ 	{
+ 		var sig = op.Native;
+ 		string key = sig.Name.ToLower();
+-		if ( sig.Group=="Math" && sig.Args=="n" &&
+-			(key=="sin" || key=="cos" || key=="sinr" || key=="cosr" || key=="math.sin" || key=="math.cos") )
++		if ( sig.DirectTrig )
+ 		{
+ 			_lines.Add("spent+="+sig.Cost+";if(spent>budget){e.Position("+at+","+(at+1)+",spent);e.Fail(\"Instruction limit\");halted=true;"+_halt+"}");
+ 			string fn = key.Contains("sin") ? "Sin" : "Cos";
+@@ -200,6 +214,40 @@
+ 		HostCall(at,"e.Native("+at+",spent)");
+ 	}
+ 
++	// Only fixed numeric buffers. Keep invalid indices on the original
++	// fault path. Share packed edit tracking and signed reads with the host.
++	bool FixedIndex( int at, bool write )
++	{
++		string kind = Kind(_stack[_stack.Count-(write ? 3 : 2)]);
++		if ( kind!="i" && kind!="f" ) return false;
++		string value = write ? Value(Pop()) : "";
++		string index = Value(Pop());
++		string obj = Value(Pop());
++		string data = "buf"+at;
++		string i = "idx"+at;
++		_lines.Add("int "+i+"=(int)"+index+";var "+data+"="+obj+(kind=="i" ? ".Integers;" : ".Numbers;"));
++		if ( !write ) _lines.Add("float v"+at+"=0f;");
++		_lines.Add("if("+i+"<0||"+i+">="+data+".Length){");
++		string call = "e.Index("+at+",spent,"+obj+",SW2Value.Number("+index+"),";
++		if ( write ) _lines.Add(call+"SW2Value.Number("+value+"));");
++		else _lines.Add("v"+at+"="+call+"null).N;");
++		_lines.Add("spent=e.Spent;if(!e.Running()){halted=true;"+_halt+"}}else{");
++		if ( write )
++		{
++			if ( kind=="i" ) _lines.Add("if("+obj+".Packed)"+obj+".MarkEdited("+i+");");
++			_lines.Add(data+"["+i+"]="+(kind=="i" ? "(int)" : "")+value+";");
++		}
++		else
++		{
++			string get = data+"["+i+"]";
++			if ( kind=="i" ) get=obj+".Packed?"+obj+".IntegerAt("+i+"):"+get;
++			_lines.Add("v"+at+"="+get+";");
++			_stack.Add(at);
++		}
++		_lines.Add("}");
++		return true;
++	}
++
+ 	void Instruction( int at, SW2Op op )
+ 	{
+ 		int slot = op.Index;
+@@ -229,6 +277,7 @@
+ 			case "api": Api(at,op); break;
+ 			case "call": Call(at,op); break;
+ 			case "read": case "write":
++				if ( _program.Scale>1 && FixedIndex(at,op.Op=="write") ) break;
+ 				string write = op.Op=="write" ? Box(Pop()) : "null";
+ 				string index = Box(Pop());
+ 				HostCall(at,"e.Index("+at+",spent,"+Value(Pop())+","+index+","+write+")");
+--- a/Assets/swire/e2/compiler.csx
++++ b/Assets/swire/e2/compiler.csx
+@@ -2,6 +2,17 @@
+ // operations for code generation. No player string is passed to the engine script compiler.
+ public sealed class SW2Compiler
+ {
++	// Only the private benchmark selects a price schedule, before binding.
++	public const int DefaultScale = 8;
++	public int Scale { get; private set; } = DefaultScale;
++	public void SelectScale( int scale )
++	{
++		if ( Code.Count!=0 || (scale!=1 && scale!=4 && scale!=8 && scale!=16 && scale!=32) )
++			throw new Exception("Invalid E2 test schedule");
++		Scale = scale;
++	}
++	const int HostWork = 24;
++	const int BufferWork = 5;
+ 	public List<SW2Symbol> Fields = new List<SW2Symbol>();
+ 	public Dictionary<string, SW2Function> Methods = new Dictionary<string, SW2Function>();
+ 	public List<SW2Op> Code = new List<SW2Op>();
+@@ -359,6 +370,8 @@
+ 	{
+ 		var ins = new SW2Op();
+ 		ins.Op = op;
++		if ( op=="buffer" ) ins.FullPrice = HostWork;
++		if ( op=="store" && index>=0 ) ins.FullPrice = 2;
+ 		ins.Index = index;
+ 		ins.Line = Line;
+ 		if ( Code.Count >= 3072 ) Fail( "Program limit" );
+@@ -392,6 +405,7 @@
+ 		if ( left == "-" || right == "-" ) Fail( "Void operand" );
+ 		var operation = Emit( op );
+ 		operation.Kind = BinaryKind( op, left, right );
++		if ( left!="n" || right!="n" ) operation.FullPrice = HostWork;
+ 		return operation.Kind;
+ 	}
+ 	string BinaryKind( string op, string left, string right )
+@@ -433,7 +447,9 @@
+ 			Fail( "Unknown or invalid call " + name + "(" + args + ")" );
+ 			return "n";
+ 		}
+-		Emit( "api", args.Length ).Native = native;
++		var call = Emit( "api", args.Length );
++		call.Native = native;
++		if ( !native.DirectTrig ) call.FullPrice = HostWork;
+ 		return native.Result;
+ 	}
+ 	string Atom()
+@@ -457,7 +473,12 @@
+ 		{
+ 			string k = Expr( 11 );
+ 			if ( k != "n" && !(w == "-" && "v2a4qc".Contains( k )) ) Fail( "Invalid unary operator" );
+-			if ( w != "+" ) Emit( w == "-" ? "neg" : w ).Kind = k;
++			if ( w != "+" )
++			{
++				var unary = Emit( w == "-" ? "neg" : w );
++				unary.Kind = k;
++				if ( k!="n" ) unary.FullPrice = HostWork;
++			}
+ 			return k;
+ 		}
+ 		if ( w == "" ) { Fail( "Expected expression" ); return "n"; }
+@@ -503,8 +524,10 @@
+ 				Need( "]" );
+ 				if ( !"rtswif".Contains(k) ) Fail( "Not indexable" );
+ 				if ( index != "n" && !(k == "t" && index == "s") ) Fail( "Invalid index" );
++				var read = Emit( "read" );
++				read.FullPrice = k=="i" || k=="f" ? BufferWork : HostWork;
+ 				k = k == "s" ? "s" : "n";
+-				Emit( "read" ).Kind = k;
++				read.Kind = k;
+ 				continue;
+ 			}
+ 			int p = Priority( Word );
+@@ -573,7 +596,9 @@
+ 			else
+ 			{
+ 				if ( kind == "" ) Fail( "Expected initializer" );
+-				Emit( "zero" ).Literal = SW2Value.Zero( kind );
++				var zero = Emit( "zero" );
++				zero.Literal = SW2Value.Zero( kind );
++				if ( kind!="n" ) zero.FullPrice = HostWork;
+ 			}
+ 			Emit( "store", Local( name, kind ).Slot );
+ 			return;
+@@ -594,7 +619,7 @@
+ 			Need( "]" );
+ 			Need( "=" );
+ 			if ( Expr( 0 ) != "n" ) Fail( "Expected number" );
+-			Emit( "write" );
++			Emit( "write" ).FullPrice = sym.Kind=="i" || sym.Kind=="f" ? BufferWork : HostWork;
+ 			return;
+ 		}
+ 		if ( sym.Kind=="i" || sym.Kind=="f" ) { Fail("Fixed buffer cannot be replaced"); return; }
+--- a/Assets/swire/e2/data.csx
++++ b/Assets/swire/e2/data.csx
+@@ -32,12 +32,7 @@
+ 			{
+ 				if ( a.Kind=="i" )
+ 				{
+-					if ( a.Packed )
+-					{
+-						if ( a.Edited==null ) a.Edited=new HashSet<int>();
+-						a.Edited.Add(i);
+-						a.NoiseSeed = 0;
+-					}
++					if ( a.Packed ) a.MarkEdited(i);
+ 					a.Integers[i] = (int)write.N;
+ 				}
+ 				else a.Numbers[i] = write.N;
+--- a/Assets/swire/e2/editor.csx
++++ b/Assets/swire/e2/editor.csx
+@@ -542,7 +542,7 @@
+ 				var sig = topic.Calls[i];
+ 				if ( previous!=topic.Notes[i] ) Label(details,topic.Notes[i],"explain");
+ 				previous = topic.Notes[i];
+-				Button(details,sig.Label()+"   ·   "+sig.Cost+" ops",()=>AddCall(sig),"signature");
++				Button(details,sig.Label()+"   ·   "+(sig.DirectTrig ? sig.Cost : sig.Cost*SW2Compiler.DefaultScale)+" base ops",()=>AddCall(sig),"signature");
+ 			}
+ 		};
+ 		toggle.Run = ()=>{ open = !open; refresh(); };
+--- a/Assets/swire/e2/runtime.csx
++++ b/Assets/swire/e2/runtime.csx
+@@ -27,7 +27,8 @@
+ 	public string Error = "";
+ 	public int Line;
+ 	public int Spent;
+-	public int Budget = 2048;
++	public int Budget = 2048 * SW2Compiler.DefaultScale;
++	int _scale = SW2Compiler.DefaultScale;
+ 	public bool First = true;
+ 	public bool Restart;
+ 	public bool Stopping;
+@@ -60,6 +61,8 @@
+ 	public void Init( SW2Compiler program, SW2Host host )
+ 	{
+ 		Program = program;
++		_scale = program.Scale;
++		Budget = 2048 * _scale;
+ 		Host = host;
+ 		Fields = new SW2Value[program.Fields.Count];
+ 		Previous = new SW2Value[program.Fields.Count];
+@@ -90,9 +93,11 @@
+ 	{
+ 		if ( Error == "" ) Error = "Line " + Line + "  " + SWText.Clip( reason, 160 );
+ 	}
+-	public bool Charge( int n )
+-	{
+-		Spent += n;
++	public bool Charge( int n, bool host = true )
++	{
++		// Native and data-dependent charges retain their fraction of the quota.
++		// Even a full fixed buffer WriteArray fits in an int at the largest scale.
++		Spent += host ? n*_scale : n;
+ 		if ( Spent > Budget ) Fail( "Instruction limit" );
+ 		return Error == "";
+ 	}
+@@ -197,7 +202,7 @@
+ 	{
+ 		Position(at,at+1,spent);
+ 		var ins = Program.Code[at];
+-		if ( !Charge(ins.Native.Cost) ) return _zero;
++		if ( !Charge(ins.Native.Cost,!ins.Native.DirectTrig) ) return _zero;
+ 		for ( int j=ins.Index; j<5; j++ ) Args[j] = _zero;
+ 		var result = Invoke(ins.Native,ins.Index);
+ 		if ( ins.Native.Result=="-" ) return _zero;
+--- a/Assets/swire/e2/values.csx
++++ b/Assets/swire/e2/values.csx
+@@ -14,6 +14,12 @@
+ 	public int NoiseSeed;
+ 	public bool Packed;
+ 	public HashSet<int> Edited;
++	public void MarkEdited( int i )
++	{
++		if ( Edited==null ) Edited=new HashSet<int>();
++		Edited.Add(i);
++		NoiseSeed=0;
++	}
+ 	public int IntegerAt( int i ) => Packed && (Edited==null || !Edited.Contains(i)) ? Integers[i] & 16777215 : Integers[i];
+ 	public float[] Numbers;
+ 	public int Length => Integers!=null ? Integers.Length : (Numbers!=null ? Numbers.Length : 0);
+@@ -164,6 +170,8 @@
+ }
+ public sealed class SW2Op
+ {
++	// Maximum number of nearby instructions to price at the full host rate.
++	public int FullPrice;
+ 	public string Op;
+ 	public string Kind;
+ 	public int Index;

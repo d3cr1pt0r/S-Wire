@@ -36,6 +36,7 @@ public sealed class SW2Storage
 		if ( _pending == "" ) return;
 		string op = _pending;
 		_pending = "";
+		if ( !SWLimits.On("ext_Storage") ) { _status = -2; return; }
 		bool list = op == "filelist";
 		_status = 1;
 		if ( list )
@@ -52,7 +53,7 @@ public sealed class SW2Storage
 		else
 		{
 			string text = op == "fileappend" && _files.ContainsKey(_name) ? _files[_name]+_argument : _argument;
-			if ( text.Length>1024 || (!_files.ContainsKey(_name) && _files.Count>=16) ) _status = -2;
+			if ( text.Length>SWLimits.Get("file_chars") || (!_files.ContainsKey(_name) && _files.Count>=SWLimits.Get("files")) ) _status = -2;
 			else { _files[_name] = text; Commit(); }
 		}
 		if ( _notify ) vm.Fire(list ? "OnFileList" : "OnFile",_name,null,_status);
@@ -65,7 +66,7 @@ public sealed class SW2Storage
 		switch ( op )
 		{
 			case "filecanload": case "filecanwrite": case "filecanlist": return SW2Math.B(ready);
-			case "filemaxsize": return SW2Math.N(1024);
+			case "filemaxsize": return SW2Math.N(SWLimits.Get("file_chars"));
 			case "filename": return SW2Value.Text(_name);
 			case "filestatus": return SW2Math.N(_status);
 			case "fileread": return SW2Value.Text(_text);

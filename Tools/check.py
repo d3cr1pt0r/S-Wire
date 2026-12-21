@@ -251,9 +251,9 @@ def run_editor(game, paths):
         shots.append(next(c["AttackSound"]["Path"] for c in weapon["RootObject"]["Components"] if c.get("AttackSound")))
     body = body.replace("/* GUN_SOUNDS */", ", ".join(map(json.dumps, shots)))
     body += """
-if ( !Game.IsPlaying )
+void CheckWithDefaultLimits( SWChecks t )
 {
-    var t = new SWChecks();
+    CheckServerLimits( t );
     CheckLogic( t );
     CheckBasicGates( t );
     CheckExpression2( t );
@@ -301,6 +301,17 @@ if ( !Game.IsPlaying )
     CheckOrdnance( t );
     CheckVehicles( t );
     SWTestCatalog( t );
+}
+if ( !Game.IsPlaying )
+{
+    var t = new SWChecks();
+    var saved = SWLimits.Current().Rules;
+    try
+    {
+        SWLimits.Current().Rules = new SWLimits().Rules;
+        CheckWithDefaultLimits( t );
+    }
+    finally { SWLimits.Current().Rules = saved; }
     Log.Info( "MARKER count " + t.Count + " failures " + t.Failures );
 }
 else Log.Warning( "MARKER skipped while playing" );
