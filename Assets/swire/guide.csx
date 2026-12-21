@@ -1,0 +1,1658 @@
+// Authored separately from the one-line toolgun hints. Only build the selected
+// guide, and only while it is open. Keep port spelling identical to the wiring HUD.
+public sealed class SWGuideRow
+{
+	public string Page;
+	public string Title;
+	public string Text;
+	public string Names;
+	public string Example;
+}
+
+public sealed class SWGuide
+{
+	public string Summary;
+	public List<SWGuideRow> Rows = new List<SWGuideRow>();
+
+	void Row( string page, string title, string text, string names = null, string example = null )
+	{
+		Rows.Add( new SWGuideRow { Page = page, Title = title, Text = text, Names = names ?? title, Example = example } );
+	}
+	void Start( string summary, string first )
+	{
+		Summary = summary;
+		Tip( "Try it", first );
+	}
+	void Tip( string title, string text ) { Row( "Setup", title, text ); }
+	void In( string names, string text, string all = null ) { Row( "Inputs", names, text, all ); }
+	void Out( string names, string text, string all = null ) { Row( "Outputs", names, text, all ); }
+	void Cell( string title, string text ) { Row( "Memory", title, text ); }
+
+	string Series( string prefix, int count, string suffix = "" )
+	{
+		string names = "";
+		for ( int i = 1; i <= count; i++ ) names += (i == 1 ? "" : ", ") + prefix + i + suffix;
+		return names;
+	}
+
+	const string Lines = "A, B, C, D, E, F, G, H";
+	const string WriteAccess = "For E2 writes, the chip and device must have the same owner and be within 8,192 units of each other.";
+
+	void Memory( string map = null )
+	{
+		In( "AddrRead", "Choose the address to read. The value appears on Out." );
+		Out( "Out", "The number stored at AddrRead. An unused address reads as zero." );
+		Link( map );
+	}
+	void Link( string map )
+	{
+		Out( "Memory", "Connect a Read Port, Write Port or E2 Wirelink input here. Open the Memory tab for the address map." );
+		if ( map == null ) return;
+		Cell( "Addresses", map );
+		Cell( "Read and write from E2", "Connect an E2 Wirelink input named Device to Memory. Read a cell with Device[address]. Use Device.WriteCell(address, value) to write and check whether it succeeded." );
+		Cell( "If reads work but writes fail", WriteAccess + " Check any write protection on the device too." );
+	}
+	void ScreenMemory( string title, string result, string program )
+	{
+		Memory();
+		Cell( "Connect Expression 2", "Paste this into a new E2 chip. Wire the chip’s Screen input to the display’s Memory output. Leave the other inputs free. " + WriteAccess );
+		Row( "Memory", title, result, null, "[Input] Wirelink Screen;\n" + program );
+	}
+
+	void Displays( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlaceDigital":
+				Start( "Draw a picture one pixel at a time, or send a whole frame from Expression 2.", "Hold Clk at 0. Set PixelX and PixelY to 0 and PixelG to 255. Send 1 to Clk, then 0. The top left pixel lights up in the Ink color." );
+				Tip( "Size and sharpness", "The grid starts at 32 × 16. Match resolution keeps pixels square. Change Screen scale to enlarge the panel without losing the picture. Changing resolution or color mode clears it." );
+				Tip( "Full color", "Enable RGB for separate red, green and blue wires. Set PixelR and PixelG to 255 and PixelB to 0 for yellow." );
+				In( "PixelX, PixelY", "Column from the left and row from the top. Both start at 0." );
+				In( "PixelG", "Brightness from 0 to 255 in the default mode. With RGB on, this sets green." );
+				In( "PixelR, PixelB", "Red and blue levels from 0 to 255 when using separate channels." );
+				In( "Clk", "Starts on. While on, changing a coordinate or color also draws. Set it to 0 between dots to avoid leaving a trail." );
+				In( "Clear, Flood", "Pulse Clear for black or Flood to paint every pixel with the current pen color." );
+				In( "FillColor", "Changing this number fills the screen. Use the encoding for the current color mode." );
+				In( "ClearRow, ClearCol", "Change the row or column number to erase that line, counting from 0." );
+				In( "ClearColumn", "Pulse to erase the column at PixelX, even if the pen hasn’t moved." );
+				ScreenMemory( "Try a green dot", "Set the color mode to packed RGB and light the top left pixel. Connect a Screen to Width to see how many pixels fit in a row.",
+					"[Output] float Width;\nvoid OnTick()\n{\n    Screen[1048569] = 2;\n    Screen[0] = 65280;\n    Width = Screen[1048573];\n}" );
+				Cell( "Pixel addresses", "Count across each row. Pixel number = y × width + x. Read or write that cell in every mode except 1. Memory writes work even with Clk at 0." );
+				Cell( "1048569  ·  Color mode", "Read or write 0–4. A change clears the picture. The RGB setting starts you in mode 2 when on and 4 when off." );
+				Cell( "0  ·  RGB plus gray", "Use six digits. Each of the first three digits adds 28 steps of red, green or blue. The last three add equal brightness to all channels." );
+				Cell( "1  ·  Separate channels", "Multiply the pixel number by 3. Write red there, green in the next cell and blue in the third, each from 0 to 255." );
+				Cell( "2  ·  Packed RGB", "Use red × 65536 + green × 256 + blue. For a whole frame, call WritePixels with one integer per pixel. Ordinary frames can contain up to 65,536 pixels. If it returns 0, check the size and try again next tick." );
+				Cell( "3  ·  Decimal RGB", "Use three digits per channel in red, green, blue order. Large values can lose precision. Use mode 2 for exact colors." );
+				Cell( "4  ·  Ink", "Write 0 for black through 255 for the full Ink color." );
+				Cell( "1048570, 1048571  ·  Erase a line", "Write the row number to 1048570 or column number to 1048571. These commands read back as 0." );
+				Cell( "1048572, 1048573  ·  Resolution", "Read or set height at 1048572 and width at 1048573. Each accepts 1–512. Resize before drawing." );
+				Cell( "1048574  ·  Fill", "Write a color to cover the screen. In mode 1 use packed RGB for this command. Write 0 to clear. Reads return 0." );
+				Cell( "1048575  ·  Pen clock", "Read or set the wire input clock. Writing this register alone does not draw a dot." );
+				break;
+
+			case "SWPlaceConsolescreen":
+				Start( "Write colored letters at fixed positions, like a departure board.", "Hold Clk at 0, set CharX and CharY to 0, Char to 65 and CharParam to 90. Pulse Clk for a green A in the top left." );
+				Tip( "Make room for more text", "Increasing Columns or Rows makes the screen bigger and clears the page. Character size scales the letters and panel together, preserving the text." );
+				In( "CharX, CharY", "Column and row, starting at 0 in the top left." );
+				In( "Char", "Character code to print. Use 32 for a space or 48–57 for digits." );
+				In( "CharParam", "The last three digits set red, green and blue from 0 to 9. Put three background digits in front. Try 900 for red or 900999 for white on red." );
+				In( "Clk", "Starts on. Hold at 0 while moving or changing letters, then pulse to print. Otherwise each change prints immediately." );
+				In( "Reset", "Pulse to clear the page, hide the cursor and reset the background." );
+				ScreenMemory( "Try a green A", "Write the letter to the first cell and its color to the next. Read Screen[2048] to get the letter code back.",
+					"void OnTick()\n{\n    Screen[2048] = 65;\n    Screen[2049] = 90;\n}" );
+				Cell( "2048 onward  ·  Letters and colors", "For column x and row y use 2048 + 2 × (y × columns + x). Put the character there and its CharParam in the next cell. Advance by 2 per letter. WriteString would overwrite the colors." );
+				Cell( "0–1999  ·  Older programs", "These addresses mirror the first 1,000 characters and their colors, up to the size of your screen." );
+				Cell( "2022–2024  ·  Read only", "Read height divided by width at 2022, columns at 2023 and rows at 2024." );
+				Cell( "2025–2028, 2036  ·  Color", "Set overall brightness at 2025, then blue, green and red multipliers at 2026–2028. They start at 1. Each 28 added at 2036 lifts all channels one level." );
+				Cell( "2031–2034  ·  Scrolling area", "Set left, right, top and bottom in order. Both edges count. Write to 2019 to clear just this rectangle." );
+				Cell( "2037, 2038  ·  Scroll", "Write a column count to 2037 or a row count to 2038. Positive moves right or up. Negative moves left or down." );
+				Cell( "2039–2041  ·  Erase", "Write a row to 2039, a column to 2040 or any value to 2041 for the entire page." );
+				Cell( "2042  ·  Background", "Set the three color digits for cells without their own background." );
+				Cell( "2043–2046  ·  Cursor", "Set blink interval in seconds, height from 0 to 1, character address and visibility, in order. Write 1 to 2046 to show the cursor." );
+				Cell( "2047  ·  Clock", "Read or set the wire input clock. Direct writes to the page still work at 0." );
+				break;
+
+			case "SWPlaceLcd":
+				Start( "Display a short message with one memory cell per character.", "Set Character to 65 and CharAddress to 0. Pulse Clk for an A. On the default 16 × 2 display the next row begins at 16." );
+				In( "CharAddress", "Choose a cell from 0, counting across the rows. This also moves the cursor." );
+				In( "Character", "Character code to write. Try 48 for the digit zero." );
+				In( "Clk", "Writes while positive. Lower it before moving to another cell." );
+				In( "Contrast", "Text opacity from 0 for invisible to 1 for solid." );
+				In( "Clear", "Pulse to erase the visible cells." );
+				ScreenMemory( "Write HI", "The first two cells hold the letters H and I. Read Screen[0] to get the code for H.",
+					"void OnTick()\n{\n    Screen[0] = 72;\n    Screen[1] = 73;\n}" );
+				Cell( "0 onward  ·  Text", "Use y × columns + x. Consecutive writes spell a word. The display has up to 56 columns and 16 rows." );
+				Cell( "1003–1008  ·  Colors", "Set background red, green and blue at 1003–1005 and text at 1006–1008. Use 0–255 per channel." );
+				Cell( "1009, 1010  ·  Grid", "Read or set columns (1–56) and rows (1–16)." );
+				Cell( "1011  ·  Type at cursor", "Write a code here to print and advance. The cursor wraps around the page." );
+				Cell( "1014, 1015  ·  Direction and scroll", "Set 1014 to 1 to go backwards. Set 1015 to 1 to shift the rows instead of moving the cursor when writing to 1011." );
+				Cell( "1016–1018  ·  Contrast and erase", "Set opacity at 1016, write a row number to 1017 to erase it or write anything to 1018 to clear the display." );
+				Cell( "1019–1022  ·  Cursor", "Set blink on or off, height from 0 to 1, cell address and visibility in that order. Write 1 to 1022 to show it." );
+				Cell( "Write a line", "WriteString adds a zero after the last letter. Leave a spare cell so you don’t erase the first letter of the next row." );
+				break;
+
+			case "SWPlaceSound":
+				Start( "Turn a button into a doorbell or use a changing signal to bend a note.", "Pick a sound to preview it. Connect A to a Button’s Out. For a sustained tone, enable Repeat and hold the button." );
+				In( "A", "A positive signal starts playback. Returning to 0 stops it." );
+				In( "Play, Stop, Toggle", "Pulse to start again, stop, or switch between the two." );
+				In( "Repeat", "Keep high to replay the sound each time it ends." );
+				In( "Sample", "Choose 1 for square, 2 for saw, 3 for triangle or 4 for sine. Disconnect to use the picker." );
+				In( "SampleName", "A text wire overrides both Sample and the picker." );
+				In( "Volume, PitchRelative", "Scale Gain and Pitch. With Relative Inputs on, 1 means unchanged and 0.5 means half. With it off, use 100 and 50." );
+				In( "Level", "Controls how far the sound carries. Starts at 80 and respects the server limit." );
+				Out( "Duration", "Length of the original sample in seconds, or 0 if unknown." );
+				Out( "Property Sound", "1 when the selected sound loaded successfully." );
+				Out( "Properties", "An array containing volume, pitch, sound level and duration, in order." );
+				Link( "Cells 0 through 6 control the sound. Read cell 3 for the duration. Writing to that same cell changes the tone." );
+				Cell( "0  ·  Playback", "Read the play switch or write 1 to turn it on and 0 to turn it off." );
+				Cell( "1, 2  ·  Volume and pitch", "Read or write multipliers. Here 1 always means normal, regardless of Relative Inputs." );
+				Cell( "3  ·  Duration or tone", "Read the duration in seconds. Writing selects a tone from 1 to 4, just like Sample." );
+				Cell( "4, 5  ·  Play and stop", "Write a nonzero number to 4 to restart or 5 to stop." );
+				Cell( "6  ·  Sound level", "Read or set the distance control, from 0 to 140 before server limits." );
+				break;
+		}
+	}
+
+	void Storage( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlaceRam":
+			case "SWPlaceHdd":
+				if ( id == "SWPlaceRam" )
+				{
+					Start( "Remember numbers at separate addresses until you clear the chip.", "Set both addresses to 8, send 22 to Data and pulse Clk. Out stays at 22 when Data changes again." );
+					In( "Reset", "Clears every cell and blocks all writes while held high." );
+					Memory( "The first address is 0. The default 1,024 cells end at 1023." );
+					Cell( "Keep a history", "Store each reading at the next address. To keep the last eight, go back to 0 after writing to 7. A new reading now replaces the oldest one." );
+				}
+				else
+				{
+					Start( "Keep numbers on a drive shared by your chips with the same Drive ID.", "Set two Flash Drives to the same ID. Write to address 0 on one and read address 0 on the other. Changes are shared immediately and saved periodically." );
+					Memory( "Addresses start at 0 and stop one before Capacity." );
+					Cell( "Recall settings", "Reserve one address per setting. Two chips you own can use the same Drive ID to share those settings even when they are far apart." );
+					Out( "Data", "A second copy of the value at AddrRead." );
+					Out( "Capacity", "Number of accessible cells, up to 8,192." );
+					Out( "DriveID", "Which of your drives is selected, from 0 to 31." );
+				}
+				In( "AddrWrite, Data", "Choose where to write and the number to store there." );
+				In( "Clk", "Keep positive to write continuously. Set it back to 0 before changing the address." );
+				break;
+			case "SWPlaceRom":
+				Start( "Look up numbers from a list you enter before placing the chip.", "Enter 10, 20, 30 in Values. Set AddrRead to 1 to get 20. Connect a zero to AllowWrite to protect the list." );
+				In( "AllowWrite", "Starts at 1. Below 1 blocks imports and memory writes. Clear still works." );
+				In( "Data", "Import a numeric array. This replaces the list and keeps the array’s numbering, starting at 1." );
+				In( "Clear", "Send a new nonzero value to erase the list." );
+				Memory( "Typed values start at 0. Prefill up to 1,024 numbers. Writes can extend the list through address 4095." );
+				Cell( "Protect a lookup table", "Wire 0 to AllowWrite after filling the table. E2 can still read it, but a call to WriteCell will fail." );
+				Out( "Size", "Number of cells in the current list, including any gaps." );
+				break;
+			case "SWPlaceArray":
+			case "SWPlaceDhdd":
+				if ( id == "SWPlaceDhdd" )
+				{
+					Start( "Save a list of numbers with a build and restore it when you paste the drive.", "Connect Data to an Array output. This takes a snapshot. Pulse Store to replace it with a fresh copy." );
+					In( "AllowWrite", "Starts at 1. Send less than 1 to prevent writes, clearing and imports." );
+					In( "Data, Store", "Data selects the list. Connecting it or pulsing Store replaces the saved contents." );
+					Out( "Size", "Storage span including address 0, or 0 for an empty drive." );
+					Link( "Address 0 is an extra cell outside the list. List entries start at 1." );
+					Cell( "Save a length", "Keep a list’s length in cell 0 and its values in cells 1 onward. Only the values travel on the Array output." );
+				}
+				else
+				{
+					Start( "Collect a list of numbers and look up an item by position or by value.", "Set Value to 42 and pulse Append. Set Index to 1 to read the first item. Try a second number and watch Count." );
+					Link( "Addresses run from 1 through Capacity, up to 4,096." );
+					Cell( "Copy a list", "An E2 array starts at 0. Start WriteArray at address 1 on this gate to put the first entry in its first cell." );
+				}
+				In( "Index", "Select the item to read or replace. Numbering starts at 1." );
+				In( "Value", "The number to store or search for." );
+				In( "Write, Append", "Pulse Write to replace the selected item or Append to add one at the end." );
+				In( "Clear", "Pulse to empty the list." );
+				In( "AddrRead", "This shared memory input has no effect here. Use Index for Out." );
+				Out( "Out", "The item at Index, or 0 outside the list." );
+				Out( "Array", "The entire list for another array input." );
+				Out( "Count", "Length up to the last item, including gaps." );
+				Out( "Found", "First position matching Value, or 0 if absent. Wire this output to enable the search." );
+				break;
+			case "SWPlaceReadPort":
+			case "SWPlaceWritePort":
+				if ( id == "SWPlaceReadPort" )
+				{
+					Start( "Read a number from another device without changing its own readout.", "Choose Memory on this chip and then Memory on a RAM chip. Set Address to the cell you want to monitor." );
+					In( "Clk", "In Clocked mode, raise this to follow the cell and lower it to keep the last reading. Otherwise the port reads continuously." );
+					Out( "Out", "Current or held value. Losing the memory connection gives 0." );
+				}
+				else
+				{
+					Start( "Store a number or send a command to a device with memory.", "Connect Memory to a Digital Screen’s Memory. Set Address to 1048574, Data to 255 and pulse Clk to fill a default screen." );
+					In( "Data", "Number to store or send to a control register." );
+					In( "Clk", "Pulse once to write or hold positive to keep writing." );
+					Out( "Out", "1 on a successful write. Check the address and write protection if it stays at 0." );
+				}
+				In( "Memory", "Choose the other device’s Memory output." );
+				In( "Address", "Cell or register number on the connected device." );
+				break;
+			case "SWPlaceBus":
+				Start( "Give up to four memory devices a shared set of addresses.", "Connect two RAM chips to Memory1 and Memory2. With the default ranges, 0 reads the first chip’s first cell and 1024 reads the second’s." );
+				Tip( "Map a range", "Start picks the first bus address, Size sets how many cells to include and Offset picks the first cell on that device. A read uses the first matching range. A write goes to every matching range." );
+				In( "Memory1, Memory2, Memory3, Memory4", "Connect a memory device to each range. A bus cannot be plugged into another bus." );
+				Memory( "Use the shared addresses to reach the connected devices." );
+				Cell( "Switch banks", "With the default ranges, add 1024 to an address to read the same position in the second bank. An offset on a bank moves its starting point." );
+				Out( "Rate", "External reads and writes per second, excluding the bus’s own readout." );
+				break;
+			case "SWPlaceExtbus":
+				Start( "Use E2 or a Write Port to divide an address space between eight devices.", "Connect RAM to Memory1. Write 0 to register 0 and 99 to register 1. With the default base, bus addresses 32–131 now reach RAM cells 0–99." );
+				In( "Memory1 to Memory8", "Each input accepts a memory device. Set its first and last addresses under Memory.", Series( "Memory", 8 ) );
+				Memory( "Use the low addresses to configure the bus and higher addresses for the connected devices." );
+				Out( "Rate", "Mapped reads and successful writes per second, including the on-board readout." );
+				Cell( "0–15  ·  Ranges", "Read or write pairs of start and end addresses. Both ends count. Use 0 and 1 for Memory1, 2 and 3 for Memory2, through 14 and 15 for Memory8." );
+				Cell( "16  ·  Base address", "Read or set where data begins, from 32 to 65536. Add this to each range. The first address in a range reaches cell 0 on that device." );
+				Cell( "18  ·  Rate", "Read the same activity count as the Rate output." );
+				Cell( "32–39  ·  Connection check", "Set the base to at least 40 to expose all eight flags. Read 1 for a connected device. Addresses at or above the base access data instead." );
+				Cell( "Overlapping ranges", "Reads use the first connected match. Writes go to every matching device. The initial ranges all include address 0." );
+				break;
+			case "SWPlaceCdDisk":
+				Start( "Store numbers on a disk that you can physically move between readers.", "Put the disk in an Optical Disk Lock. Aim an Optical Head at its face and rotate the disk to move between sectors." );
+				Memory( "Addresses 0–1023 cover 16 tracks of 64 sectors. Use track × 64 + local sector." );
+				Cell( "Find a sector", "Track 1 and local sector 2 share address 66. A write to cell 66 changes what an Optical Head reads at that spot." );
+				break;
+			case "SWPlaceCdLock":
+				Start( "Hold an Optical Disk in place under a reader.", "Bring a disk close to the lock and watch Locked. Release it with Disable. There is a short delay before the lock can catch it again." );
+				In( "Disable", "Raise to release the disk and prevent another capture." );
+				Out( "Locked, Out", "Both read 1 while the lock holds a disk." );
+				Out( "DiskEntity", "The captured disk for an entity input." );
+				break;
+			case "SWPlaceCdRay":
+				Start( "Read or write the spot under the beam on an Optical Disk.", "Aim at the disk face within 64 units. Rotate the disk to change sectors or move the head across it to change tracks. Enable Default Zero to clear readings on a miss." );
+				In( "Read", "Starts on. Keep positive to read after any write." );
+				In( "Write, Value", "Hold Write high to store Value in each sector the beam touches." );
+				In( "Range", "Maximum distance the beam can reach." );
+				Out( "Data, Out", "The number read at the spot. A miss normally keeps the last reading." );
+				Out( "Track, LocalSector", "Track from 0 to 15 and position around it from 0 to 63." );
+				Out( "Sector, Address", "Both give the disk address from 0 to 1023." );
+				Out( "Stack", "Always 0 on this single-layer disk." );
+				break;
+		}
+	}
+
+	void Connections( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlaceDataPort":
+			case "SWPlaceTransfer":
+				Link( "Read the eight inputs or write the eight outputs at addresses 0–7. The two directions are independent." );
+				if ( id == "SWPlaceDataPort" )
+				{
+					Start( "Read eight wires from E2 and send eight numbers back.", "Connect an E2 Wirelink input named Device to Memory. Read Device[0] for the first input. Assign 42 to Device[0] to send 42 from the first output." );
+					In( "Port0 to Port7", "These numbers can be read at addresses 0–7.", "Port0, Port1, Port2, Port3, Port4, Port5, Port6, Port7" );
+					Out( "Port0 to Port7", "Each keeps the last number written to its address.", "Port0, Port1, Port2, Port3, Port4, Port5, Port6, Port7" );
+				}
+				else
+				{
+					Start( "Beam eight numbers to a receiver or exchange them with a Data Store.", "Aim at a second transferer or a linked Satellite Dish. Wire a number into A and read A on the receiving end. Direct transmission works with Send left empty." );
+					Tip( "When the beam breaks", "The receiver keeps its values. Enable Default Zero to clear them after half a second. Ignore Zero skips incoming zeros from direct transmissions." );
+					In( Lines, "Eight independent numbers to transmit." );
+					In( "Range", "Beam reach in world units. The default is 25,000." );
+					In( "Send", "While positive, write to a Data Store after reading it on each pass." );
+					Out( Lines, "Latest numbers received from a beam or read from a store." );
+					Out( "Linked", "1 when the outgoing beam reaches a compatible target." );
+				}
+				In( "AddrRead", "Choose an input from 0 to 7 to monitor." );
+				Out( "Out", "The selected input value." );
+				break;
+			case "SWPlaceStore":
+				Start( "Leave eight numbers where a passing Data Transferer can read them.", "Aim a transferer here and turn on Send to store its A through H values. Turn Send off to read them back without replacing them." );
+				Memory( "Cells 0–7 correspond to A through H. Removing the store loses its contents." );
+				Cell( "Remember a position", "Store the X, Y and Z readings from a GPS in cells 0, 1 and 2. A Data Transferer can read them back on A, B and C." );
+				break;
+			case "SWPlaceDish":
+				Start( "Make a separate landing point for a Data Transferer beam.", "Connect Receiver to the receiving transferer’s Memory output. Aim the sending transferer at the dish and read A through H on the receiver." );
+				In( "Receiver", "The Data Transferer that should get the incoming numbers." );
+				Out( "Out", "1 while a working receiver is connected, even between transmissions." );
+				break;
+			case "SWPlaceMeter":
+				Start( "Find out how often a signal changes or a program accesses memory.", "Put Input and Output in the path of a clock. Set Smooth to 0 to see the raw number of changes per second." );
+				In( "Input", "The number to pass through. Sending the same value again does not count as a change." );
+				In( "Source", "Connect a memory device here. Route readers and writers through this meter’s Memory output." );
+				In( "Interval", "Seconds between measurements, from 0.1 to 2." );
+				In( "Smooth", "How much of the previous reading to keep. Use 0 for a fresh sample or 1 to freeze it." );
+				In( "AddrRead", "Unused on this meter. A connected reader chooses the address." );
+				Out( "Output, Out", "Both repeat Input." );
+				Out( "Wire_DataRate", "Number of signal changes per second." );
+				Out( "HiSpeed_DataRate", "Number of memory reads and writes per second." );
+				Link( "Addresses pass through unchanged to Source." );
+				Cell( "Count the traffic", "Connect Source to RAM. Reading four cells through the meter counts as four reads. Reading directly from the RAM bypasses the meter." );
+				break;
+			case "SWPlaceRadio":
+				Start( "Share several numbers between radios on the same channel.", "Place two radios. Wire a Button to input 1 on one and an Indicator to output 1 on the other. Both start on public channel 1 with four lines." );
+				Tip( "Who receives it", "Enable Secure on both ends to share only with your own radios. Values last until the last radio leaves. Retuning within the same group copies the old channel’s values to the new one." );
+				In( "Channel", "Tune to this channel while wired." );
+				In( "1 to 32", "A change sends the new value to the same numbered line on other radios. Signals sets how many lines appear.", Series( "", 32 ) );
+				Out( "1 to 32", "Values from other radios. Sending a number does not echo it to your own output.", Series( "", 32 ) );
+				Link( "Read the shared value or transmit by writing. Address 0 is line 1, address 1 is line 2 and so on." );
+				Cell( "Keep score", "Use one cell for each team. Read the current score before adding a point and writing it back. A second radio can display both scores." );
+				break;
+			case "SWPlaceRelay":
+				Start( "Switch several wires together, like selecting a source on a mixer.", "Wire two numbers into 1A and 2A. Set Switch to 1 or 2 and watch A. Add a second pole to switch B at the same time." );
+				Tip( "Keyboard control", "A selected key takes priority over Switch. Disconnect Switch to use Normal Position when no key is active." );
+				In( "Switch", "Position number. Use 0 to turn all outputs off." );
+				string poles = "";
+				for ( int i = 0; i < 8; i++ ) poles += (i == 0 ? "" : ", ") + Series( "", 10, "ABCDEFGH".Substring( i, 1 ) );
+				In( "1A, 2A … 10H", "The number is the position and the letter is the output. Throws adds positions and Poles adds letters.", poles );
+				Out( Lines, "Each letter carries the input at the selected position, or 0 when off." );
+				break;
+			case "SWPlaceTwowayRadio":
+				Start( "Exchange four numbers with your nearest radio on the same nonzero channel.", "Pick a different channel for each pair. A closer radio can take over the connection. Channel 0 disconnects it." );
+				In( "A, B, C, D", "Send each number to the matching output on the other radio." );
+				In( "Eject", "Hold positive to stop pairing." );
+				Out( "A, B, C, D", "Your partner’s four inputs. These return to 0 when the link breaks." );
+				Out( "Connected", "1 when a partner is in range on this channel." );
+				Cell( "With the Wirelink tool", "Add a Wirelink output and connect an E2 Wirelink input. Read addresses 0–3 for the other radio’s A through D. These cells are read only." );
+				break;
+			case "SWPlacePlug":
+			case "SWPlaceSocket":
+			case "SWPlaceDataplug":
+			case "SWPlaceDatasocket":
+				bool data = id == "SWPlaceDataplug" || id == "SWPlaceDatasocket";
+				bool plug = id == "SWPlacePlug" || id == "SWPlaceDataplug";
+				Start( plug ? "Carry signals on a loose plug you can move between sockets." : "Make a docking point for a removable connection.",
+					data ? "Mount a Data Socket and connect its Memory input to RAM. Bring your Data Plug close on the same channel. A Read Port on the plug can now read the RAM." :
+					"Mount a Socket and bring your Plug close on the same channel. Connect a Button to A on the plug and an Indicator to A on the socket." );
+				Tip( "Keeping it seated", data ? "Weld On Plug holds the plug in place. Adjust the strength on the socket." : "Positive Break Force on the socket creates a breakable joint. Set it to 0 to let the plug pull free." );
+				In( "Eject", "Send 1 to release the plug. Keep it high to prevent reconnection." );
+				In( Lines, "Send eight independent numbers to the other end." );
+				Out( Lines, "Numbers from the matching inputs at the other end. They drop to 0 on disconnect." );
+				Out( "Connected", "1 while the plug and socket are paired." );
+				if ( data )
+				{
+					In( "Memory", "Connect a local memory device to share it with the other end." );
+					Link( "Access the device plugged into the far end. Its addresses and write rules stay the same." );
+				}
+				else
+				{
+					In( "In", "Send an array alongside the eight numbers." );
+					Out( "Out", "Array received from the far end." );
+					Cell( "With the Wirelink tool", "Add a Wirelink output for E2. Read addresses 0–7 for the far end’s A through H. These cells are read only." );
+				}
+				break;
+		}
+	}
+
+	void Controls( string id, Component subject )
+	{
+		switch ( id )
+		{
+			case "SWPlaceValue":
+				Start( "Supply a steady number to one or more devices.", "Set Value to 42 and place the chip. With the Wiring Tool, select A on a Screen, then Out here. Change Value and click the chip with the Value tool to update it." );
+				Out( "Out", "The number you set. You can connect several inputs to this output." );
+				break;
+			case "SWPlaceValues":
+				Start( "Keep numbers, text, positions and angles together on one chip.", "Set Type 1 to Vector and enter 0,0,100 in Value 1. Connect Value1 to a vector input. Leave a value blank to hide its port." );
+				Tip( "Name your wires", "Enter comma-separated Output Names to label A through H. Changing a label keeps the same connections." );
+				Out( "Value1, Value2, Value3, Value4", "One output per filled slot. Enter vectors as X,Y,Z and angles as pitch,yaw,roll." );
+				string labels = Lines;
+				if ( subject is SWConstants bank && !string.IsNullOrEmpty( bank.OutputNames ) )
+				{
+					labels = "";
+					for ( int i = 0; i < 8; i++ ) labels += (i == 0 ? "" : ", ") + bank.Label( "ABCDEFGH".Substring( i, 1 ) );
+				}
+				Out( labels, "Eight constant numbers, initially 1 through 8.", Lines );
+				Out( "Out", "The same number as A." );
+				Out( "String", "The text in Message." );
+				Out( "Vector, Angle", "The fixed vector and rotation from the settings." );
+				break;
+			case "SWPlaceSwitch":
+				Start( "Remember an on or off state after a short signal ends.", "Choose the starting state with On. Connect Toggle to a Button’s Pressed output. Each press changes the state once." );
+				In( "Set", "A positive value selects on. Zero or less selects off." );
+				In( "Toggle", "Pulse to flip the current state." );
+				Out( "Out", "On Value or Off Value, initially 1 and 0." );
+				break;
+			case "SWPlaceButton":
+			case "SWPlaceDynamicButton":
+				Start( id == "SWPlaceButton" ? "Give players a physical control they can hold or toggle." : "Make a button that changes color to show whether it’s on.",
+					"Wire an Indicator’s A to this button’s Out. Hold Use on the button. Enable Toggle to leave it on until the next press." );
+				if ( id == "SWPlaceButton" )
+				{
+					Tip( "Change the model", "Pick a model, aim at the placed button and press Shift + R to apply it." );
+					Out( "Pressed", "1 when on and 0 when off, even if you changed the output levels." );
+				}
+				else Tip( "Show the state", "Pick different on and off colors. The button changes color even when a wire operates it." );
+				In( "Set", "Send a positive value to press the button or 0 to release it." );
+				In( "Toggle", "Pulse to flip the state remotely." );
+				Out( "Out", "The configured On Value or Off Value." );
+				Out( "Entity, EntID", "The player operating the button and their numeric entity ID." );
+				break;
+			case "SWPlaceInput":
+			case "SWPlaceDualInput":
+				Start( "Control a circuit from your keyboard or from the driver’s seat.", "Bind the positive and negative actions and choose who controls them. Wire Out to a Screen. Use Toggle to keep a direction selected after releasing the key." );
+				Out( "Out", id == "SWPlaceInput" ? "Positive or negative input times Scale. With neither direction active you get Off Value." : "Each key has its own output level. Off Value is the resting level. Scale changes how far each key moves away from it." );
+				break;
+			case "SWPlaceAdvanced":
+				Start( "Turn two keys into a slider that stays where you leave it.", "Bind an increase and a decrease key. The value starts at 5 and moves one unit per second between 0 and 10 by default." );
+				In( "Direction", "Add to the key input. Use 1 to increase at Speed, −1 to decrease and 0 for keys alone." );
+				In( "Reset", "Pulse to return to Start Value." );
+				Out( "Out", "The current value, kept between Minimum and Maximum." );
+				break;
+			case "SWPlaceLever":
+				Start( "Adjust a number by moving a physical handle.", "Drag with Use or the physics gun. Set the angle limits for the travel and the value limits for the numbers at each end." );
+				In( "Min, Max", "Values at the two ends of the lever’s travel." );
+				In( "SetValue", "Move the handle to the position for this number." );
+				Out( "Value, Out", "The number at the current position." );
+				Out( "Angle", "Handle angle in degrees." );
+				Out( "User", "The player operating the lever." );
+				break;
+			case "SWPlaceGraphicsTablet":
+				Start( "Turn a player’s aim into drawing coordinates.", "Aim at the tablet and hold Use to draw. Feed X and Y to your circuit and use OnScreen to ignore the pointer when it leaves the surface." );
+				Out( "X, Y", "Normally 0–1 from left to right and top to bottom. Centred Output uses −1 to 1 with positive Y upward." );
+				Out( "OnScreen", "1 while a player aims at the tablet." );
+				Out( "Use, Out", "Both read 1 while the tablet is pressed." );
+				break;
+			case "SWPlaceInteractiveprop":
+				Start( "Put several switches, sliders and push buttons on one panel.", "Choose up to 16 of each control and press Use to open the panel. With Open Panel off, use the two top corners as switches and drag across the lower half for the first knob." );
+				Out( "Switch1 to Switch16", "Each press switches that output between 0 and 1.", Series( "Switch", 16 ) );
+				Out( "Knob, Knob2 to Knob16", "Each knob gives a position from 0 to 1.", Series( "Knob", 16 ).Replace( "Knob1,", "Knob," ) );
+				Out( "Button1 to Button16", "1 only while pressed. Closing the panel releases the buttons.", Series( "Button", 16 ) );
+				Out( "Out", "The first knob’s position, or 0 if there are no knobs." );
+				break;
+			case "SWPlaceKeypad":
+				Start( "Check a combination and send a short success or failure signal.", "Choose a combination. Press digits on the face with Use, then # to confirm or * to start over. Secure Mode hides the digits on the display." );
+				In( "Clear", "Pulse to reset the entry and result." );
+				Out( "Valid, Invalid", "The matching result stays at 1 for two seconds." );
+				Out( "Out", "1 for correct, −1 for incorrect and 0 while idle." );
+				break;
+			case "SWPlaceNumpad":
+				Start( "Give each key on a number pad its own wire.", "Press the face with Use or drive a key remotely. Turn on Toggle to make each key stay on until you press it again." );
+				string keys = "Key0 to Key9, Decimal, Enter, Plus, Minus, Multiply, Divide";
+				string all = "Key0, " + Series( "Key", 9 ) + ", Decimal, Enter, Plus, Minus, Multiply, Divide";
+				In( keys, "Send a positive number to press the matching key. Lower it to release.", all );
+				Out( keys, "Each key sends On Value while active and Off Value otherwise.", all );
+				Out( "Out", "Physical key index. Digits give 0–9, then decimal, Enter, +, −, × and ÷ give 10–15. Idle is −1." );
+				break;
+			case "SWPlaceOutput":
+				Start( "Press a key remotely on your Numpads.", "Match the channel, choose a key and connect A to a Button. Each of your pads on that channel receives the press." );
+				In( "A", "Keep positive to hold the key. Drop to 0 to release it." );
+				Out( "Out", "1 while sending a press, even if no pad is listening." );
+				break;
+			case "SWPlaceUser":
+				Start( "Operate a nearby Wire control as if a player pressed Use.", "Point the face at a button within reach. Connect Fire to a Switch. Turn it off to release the button even if the target has moved." );
+				In( "Fire", "Raise to press and keep high to hold the control." );
+				Out( "Out", "1 while the device is pressing a control. Check reach and permissions if it stays at 0." );
+				break;
+			case "SWPlaceTextentry":
+			case "SWPlaceKeyboard":
+				if ( id == "SWPlaceTextentry" )
+				{
+					Start( "Ask a player for a line of text and publish it when they press Enter.", "Pulse Prompt near the owner or link a seat to ask its driver. Turn off Disable Use for manual entry. Hold Seconds controls how long the submitted text stays visible." );
+					In( "Block Input", "Keep nonzero to close the field and prevent editing." );
+					In( "Reset", "Pulse to clear the text." );
+					Out( "Text", "Submitted text. Connect to Source on a Text Screen." );
+					Out( "Key", "A brief reading of the final character’s numeric code on submission." );
+					Out( "Entered", "A pulse for each submitted line." );
+					Out( "In Use", "1 while someone is editing." );
+				}
+				else
+				{
+					Start( "Show a line of text as a player types it.", "Connect Source on a Text Screen to Output here, press Use on the keyboard and type. Press Enter to submit." );
+					In( "Kick", "Send a nonzero value to close the field and keep it locked." );
+					In( "Reset Output String", "Pulse to clear the live text." );
+					Out( "Output, OutputChar", "The current line and its last character as text." );
+					Out( "Memory", "A brief numeric code for the last character when the line changes. This is a number, so read it with a normal wire." );
+					Out( "ActiveKeys", "Array of held key codes while focused. Includes letters, digits, space, backspace and Enter." );
+					Out( "InUse", "1 while someone is typing." );
+					Out( "Clk", "Pulses on submission." );
+				}
+				Tip( "Send without a cable", "Set one of your Text Receivers to the same channel. It gets the submitted message when the player presses Enter." );
+				In( "Prompt", "Pulse to open the field for the nearby owner or a linked driver." );
+				Out( "User", "The player using the field." );
+				Out( "Out", "Number of characters in the current text." );
+				break;
+			case "SWPlaceTextreceiver":
+				Start( "Listen for messages and turn matching phrases into signals.", "Match your Text Entry or Keyboard channel. Put hello on the first line of Matches and connect an Indicator to Match 1. Submit hello to light it." );
+				Tip( "Extract part of a message", "Enable Lua Patterns and try score (%d+) to capture the digits in score 42. Add one rule per line, up to 24. Public chat is a separate option." );
+				In( "Clear", "Pulse to clear the message and match results." );
+				Out( "Message, Player", "Last received line and the player who sent it." );
+				Out( "Clk", "Pulses for each message, even if no rule matched." );
+				Out( "Match 1 to Match 24", "1 when the corresponding rule matched the last message.", Series( "Match ", 24 ) );
+				Out( "Matches 1 to Matches 24", "Text captured by the corresponding pattern.", Series( "Matches ", 24 ) );
+				Out( "PatternError", "Rule numbers and errors to show on a Text Screen." );
+				Out( "Out", "Length of the last message." );
+				break;
+			case "SWPlaceSignalBridge":
+				Start( "Connect a Wire circuit to Sandbox’s own signal system.", "Wire a Button to A with the Wiring Tool. Use the Sandbox connection tool to take To Sandbox to a native input. The return path works independently." );
+				In( "A", "Number sent to the native To Sandbox output." );
+				Out( "Out", "Last number received on the native From Sandbox input." );
+				break;
+		}
+	}
+
+	void Position( string port )
+	{
+		Out( port, "World position as a vector. Connect it to a Target input." );
+		Out( "X, Y, Z", "The three world coordinates as separate numbers." );
+		Out( "Magnitude", "Distance from the world origin." );
+	}
+
+	void Detection( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlaceGps":
+				Start( "Read your position and save points to find again later.", "Wire a Button to Store/Save Pos. Press it, move the GPS and compare Z with Recall Z to see how far you climbed." );
+				In( "Store/Save Pos", "Pulse to add the current location to a list of up to 256 points." );
+				In( "Next", "Pulse to select the next point. After the last one you return to the first." );
+				In( "Remove Save Position", "Pulse to delete the selected point." );
+				Position( "Vector" );
+				Out( "Recall Vector, Recall X, Recall Y, Recall Z", "Selected saved position as a vector or three numbers." );
+				Out( "Current Memory", "Selected point number starting at 1, or 0 for an empty list." );
+				break;
+			case "SWPlaceGyro":
+				Start( "Measure how far a prop tilts or turns.", "Mount it on a prop and connect Roll to a Screen. Signed angles let you see a small tilt to either side of level without wrapping around to 359°." );
+				Out( "Pitch, Yaw, Roll", "Nose up or down, turn and sideways tilt in degrees. Normally angles wrap at 360°." );
+				Out( "X, Y, Z", "Pitch, yaw and roll in that order." );
+				Out( "Angle", "All three angles together for an angle or vector input." );
+				Out( "Magnitude", "Length of the three angle values treated as a vector." );
+				break;
+			case "SWPlaceSpeed":
+				Start( "Measure travel speed, direction and rotation.", "Mount it on a vehicle and show MPH on a Screen. Enable Local Axes to tell forward travel from sideways drift." );
+				Out( "Out, Magnitude", "Speed in world units per second, regardless of direction." );
+				Out( "MPH, KPH", "Speed converted to miles or kilometers per hour using Wiremod’s scale." );
+				Out( "Velocity, X, Y, Z", "Velocity as a vector or separate components. Local axes give right, forward and up." );
+				Out( "AngVel_P, AngVel_Y, AngVel_R", "Pitch, yaw and roll rates. Enable angular readings to measure turning." );
+				break;
+			case "SWPlaceLocator":
+			case "SWPlaceWaypoint":
+				if ( id == "SWPlaceWaypoint" )
+				{
+					Start( "Lay out a route that a Beacon Sensor can follow.", "Enable Auto Link as you place points, or right-click one point and click the next. Link the sensor to the first point. Entering the radius advances it. Reload clears a link." );
+					In( "Next", "Connect to the next Waypoint’s Position. This takes priority over a manual link." );
+					Out( "Waypoints", "An entity list starting here and following the route until it ends, repeats or reaches 128 points." );
+				}
+				else Start( "Give a moving prop a position that other devices can follow.", "Mount the Locator on the prop. Right-click a Beacon Sensor and link it to this Locator, or connect the sensor’s Target to Position." );
+				Position( "Position" );
+				Out( "VX, VY, VZ", "Velocity along each world axis in units per second." );
+				break;
+			case "SWPlaceBeacon":
+				Start( "Find the direction and distance to a beacon, moving target or waypoint.", "Right-click the sensor and select a Locator. Connect Bearing and Distance to a two-row Screen. Turn the sensor to see the bearing change." );
+				In( "Target", "A position or a numbered Target Finder output such as 2. A wire overrides the manual link." );
+				In( "Restart", "Pulse to go back to the first waypoint." );
+				Out( "Found", "1 when a target is available." );
+				Out( "Offset, X, Y, Z", "Displacement to the target, as a vector or components. Local axes are right, forward and up." );
+				Out( "Distance, Magnitude", "Straight-line distance to the current target." );
+				Out( "World_X, World_Y, World_Z", "Target coordinates in world space." );
+				Out( "Direction_X, Direction_Y, Direction_Z", "World direction toward the target. Normalize Direction makes its length 1." );
+				Out( "Velocity_X, Velocity_Y, Velocity_Z", "Target motion in world space. Normalize Velocity keeps only the direction." );
+				Out( "Bearing, Elevation", "Horizontal and vertical angles from the sensor in degrees." );
+				Out( "Arrived", "Pulses on entering a waypoint’s radius. The sensor advances if another point is linked." );
+				break;
+			case "SWPlaceTargetFinder":
+				Start( "Pick targets in a search area and track their positions.", "The finder starts by looking for NPCs. Enable Props or Players for those targets. Connect a Gimbal’s Target to 1_Pos and watch Valid before using the position." );
+				Tip( "Track more than one", "Raise Max Targets to add numbered channels, up to 10. Count includes candidates beyond the selected group. Adjust the scan interval if targets move quickly." );
+				In( "Hold, Next", "Hold pauses new searches. Pulse Next to cycle the first target." );
+				In( "Ignore Entity, Ignore", "Exclude one entity or a whole list from the search." );
+				In( "Origin", "Vector giving the search center in world space." );
+				In( "1-NextTarget to 10-NextTarget", "Pulse to cycle only that channel.", Series( "", 10, "-NextTarget" ) );
+				In( "1-HoldTarget to 10-HoldTarget", "Keep high to hold one selection while other channels keep searching.", Series( "", 10, "-HoldTarget" ) );
+				Out( "Count, Valid", "Number of candidates found and whether the first channel has a target." );
+				Out( "Distance", "First target’s distance from the search center." );
+				Out( "Entity", "First selected target." );
+				Position( "Position" );
+				Out( "1 to 10", "1 when that channel has a target. A Beacon Sensor can follow this output directly.", Series( "", 10 ) );
+				Out( "1_Ent to 10_Ent", "The entity selected on each channel.", Series( "", 10, "_Ent" ) );
+				Out( "1_Pos to 10_Pos", "The world position of each selected target.", Series( "", 10, "_Pos" ) );
+				break;
+			case "SWPlaceRanger":
+				Start( "Measure distance along a beam and inspect what it hits.", "Aim the face at a wall. Connect a Screen’s A to Dist and B to Hit. Enable the second row to distinguish a miss from a very close hit." );
+				Tip( "Read another circuit", "Aim at a Wire device and choose its first numeric output with SelectValue = 1. Enable motion, color or ID details in settings to expose extra ports." );
+				In( "Length", "Maximum reach in world units. Starts at 1,500." );
+				In( "X, Y", "Tilt the beam toward the device’s right and forward axes." );
+				In( "Direction, Target", "A direction vector overrides tilt. A nonzero world target takes priority over both." );
+				In( "Ignore Entity, Ignore", "Skip one object or a list of objects." );
+				In( "SelectValue", "Which numeric output to sample on the hit device, counting from 1." );
+				Out( "Hit, Dist", "Hit is 1 on contact. Dist gives the distance, or 0 on a miss. Turn off Zero On Miss to get the full reach on a miss." );
+				Out( "Pos, Pos X, Pos Y, Pos Z", "Contact point in world space as a vector or three numbers." );
+				Out( "HitNormal, HitNormal X, HitNormal Y, HitNormal Z", "Direction pointing out of the surface, together or by axis." );
+				Out( "Entity, RangerData", "The hit object and the trace for a Marker, Probe or E2 input." );
+				Out( "Vel, Ang", "Velocity and orientation of the hit object." );
+				Out( "Val, ValSize", "Selected reading and number of numeric outputs. Selecting past the end gives 0 for both." );
+				Out( "Vel X, Vel Y, Vel Z", "Optional velocity components along the world axes." );
+				Out( "Ang Pitch, Ang Yaw, Ang Roll", "Optional rotation components in degrees." );
+				Out( "Col RGB, Col R, Col G, Col B, Col A", "Optional tint vector and individual color and opacity levels from 0 to 255." );
+				Out( "EntID, UniqueID, SteamID", "Optional numeric entity and connection IDs, plus the player’s SteamID64 as text." );
+				break;
+			case "SWPlaceEmarker":
+				Start( "Point several devices at the same object without moving their wires.", "Right-click the marker and then a prop. Connect Entity to the device you want to control. Use Reload to clear the link." );
+				In( "Ranger", "Connect RangerData to follow the current hit instead of the manually linked prop." );
+				Out( "Entity, Valid", "The marked object and a 1 while the reference is usable." );
+				Position( "Position" );
+				break;
+			case "SWPlaceMarkerList":
+				Start( "Build a list of up to 128 objects and select one by number.", "Right-click the marker and select props to add them. Select one again to remove it. Wire Entities to a device that accepts a list." );
+				In( "Entity", "Object to add or remove." );
+				In( "Add Entity, Remove Entity", "Send a nonzero pulse to add or remove the object on Entity. Duplicates are skipped." );
+				In( "Clear Entities", "Changing this signal empties the list." );
+				In( "Index", "Select an entry starting at 1." );
+				Out( "Nr, Entities", "Number of entries and the whole list." );
+				Out( "Entity", "The object at Index." );
+				Out( "Entity1 to Entity10", "Direct access to the first ten entries, independent of Index.", Series( "Entity", 10 ) );
+				Position( "Position" );
+				break;
+			case "SWPlaceProbe":
+				Start( "Check a prop’s mass, motion or orientation from a distance.", "Connect Ranger to a Ranger’s RangerData and choose the property you need. Wire Valid to an Indicator so you can see when the beam misses." );
+				In( "Ranger, Entity", "Supply a trace to inspect its hit or an entity to inspect directly." );
+				Out( "Valid, Frozen", "Valid means a target exists. Frozen is 1 if it has no moving physics body." );
+				Out( "Mass", "Mass of the physics body in kilograms." );
+				Out( "Vector, X, Y, Z", "The selected property together or by axis. Try position, velocity, angles, scale or a direction." );
+				Out( "Magnitude", "Length of the selected vector." );
+				break;
+			case "SWPlaceTrigger":
+				Start( "Count objects in a box and react when something crosses its boundary.", "Aim to preview the box. Pin it with the Debugging Tool to keep the outline visible. Connect Enter Pulse to a Counter’s Increment." );
+				In( "Size, Offset", "Vectors for box dimensions and the shift of its center." );
+				In( "Filter", "0 counts all, 1 players only and 2 nonplayers only." );
+				In( "Owneronly", "Raise to limit the count to the same owner." );
+				In( "Index", "Select a member starting at 1." );
+				Out( "EntCount, Out", "Number inside at the latest check. A very fast crossing can occur between checks." );
+				Out( "Entities, Entity", "All current members and the one selected by Index." );
+				Out( "Entered, Exited", "Objects most recently seen entering and leaving." );
+				Out( "Enter Pulse, Exit Pulse", "Short signals for arrivals and departures. Connect these to counters." );
+				break;
+			case "SWPlaceWater":
+				Start( "Find out when a point on your build goes underwater.", "Mount the sensor at the waterline and wire an Indicator to Out. The sensor checks its own position eight times a second." );
+				Out( "Out", "1 underwater and 0 above water." );
+				Out( "Depth", "Distance below the top of a water box. Other water can trigger Out with a depth of 0." );
+				break;
+			case "SWPlaceDamageDetector":
+				Start( "Measure damage to a prop or a group of linked objects.", "Mount it on the prop or right-click to link targets. Feed Clk to a Counter to count hits and Damage to a Screen to see their size." );
+				In( "On", "Keep positive to monitor damage. Turning it off clears the reading." );
+				In( "Entity, Entities", "Watch a specific object in place of the mount, or add a list of targets." );
+				In( "Reset", "Pulse to clear stored hit information." );
+				Out( "Damage, Out", "Total damage during the latest sample." );
+				Out( "Clk", "Pulses when a hit is reported." );
+				Out( "Victim, Victims", "Last damaged object and the list hit in the same sample." );
+				Out( "Attacker, Type", "Who dealt the hit and its damage type, when known." );
+				Out( "Position, Force", "Hit location and impulse as vectors. A drop in health alone cannot supply these details." );
+				break;
+			case "SWPlaceFriendslist":
+				Start( "Check who is online from a list of names you enter.", "Separate names with commas. The list refreshes once a second and ignores capitalization. Use Index to pick a connected player." );
+				In( "Index", "Select a connected match starting at 1." );
+				In( "CheckEntity, CheckEntityID, CheckSteamID", "Check a player by entity, numeric entity ID or SteamID64 text." );
+				In( "Any, All", "Test a list of players for at least one match or a match for everyone." );
+				Out( "Checked", "Briefly sends 1 for a match or −1 for a miss, then returns to 0." );
+				Out( "Friends", "List of matching players who are online." );
+				Out( "AmountTotal", "Number of distinct names entered." );
+				Out( "AmountConnected, Out", "Number of matching players online." );
+				Out( "Player, Connected", "Selected player and a 1 if that entry exists." );
+				break;
+			case "SWPlaceServerinfo":
+				Start( "Build a server sign with live player counts.", "Connect a two-row Screen to Players and MaxPlayers. Connect a Text Screen’s Source to ServerName." );
+				Out( "Players, Out", "Current connection count." );
+				Out( "MaxPlayers", "Server player limit." );
+				Out( "Uptime", "Elapsed game time in seconds." );
+				Out( "ServerName", "Server title as text." );
+				break;
+		}
+	}
+
+	void Joint()
+	{
+		In( "Target", "For a single attachment, supply a marked body instead of aiming at it." );
+		In( "Range", "How far to look for a body when aiming." );
+		In( "Strength", "Breaking force for the joint. Use 0 for no limit." );
+		In( "NoCollide", "Keep positive to prevent the joined bodies colliding with each other." );
+	}
+
+	void Physics( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlaceWheel":
+				Start( "Mount a powered wheel with steering and a brake.", "Choose a wheel and click the chassis. Right-click to change the suspension axis or copy a wheel. Reload reverses it. Hold Shift to place another." );
+				Tip( "Drive it", "Connect A: Go to a Dual Input. Check the direction arrow. The three lettered controls and Out appear on a Wire wheel. An ordinary Sandbox wheel only has the native controls." );
+				In( "A: Go", "Match the configured forward, reverse or stop value. Defaults are 1, −1 and 0. This input takes priority over Forward and Reverse." );
+				In( "B: Break", "Brake strength in percent. Use 0 to release or 100 for full braking." );
+				In( "C: SpeedMod", "Percentage change in drive strength. 0 keeps normal power, −100 stops drive and lower values reverse it." );
+				In( "Forward, Reverse", "Drive using the difference between these two signals." );
+				In( "Brake", "A positive signal applies the full brake." );
+				In( "TurnLeft, TurnRight", "Steer left or right. Equal signals cancel." );
+				In( "Speed, Torque", "Set Sandbox wheel speed and power from 0 to 1." );
+				Out( "Out", "Signed drive command after braking and reversal. Use a Speedometer for actual speed." );
+				break;
+			case "SWPlaceMotor":
+				Start( "Spin a prop around an axle while the controller sits elsewhere.", "Click the wheel hub, click the base and then place the controller. Unfreeze the wheel. Try Mul at 1, then −1 to reverse." );
+				In( "Mul", "Signed drive multiplier. Zero lets the wheel coast." );
+				In( "Torque", "Base turning force before Mul." );
+				In( "Friction", "Resistance to rotation, including while coasting." );
+				Joint();
+				Out( "Angle", "Current hinge angle." );
+				Out( "Out", "1 when the axle is connected, even while stationary." );
+				break;
+			case "SWPlaceHydraulic":
+				Start( "Move two attachment points together or apart with a spring or winch.", "Click two attachment points, then place the controller. Right-click a prop to find the opposite point. Reload cancels placement or removes the link." );
+				Tip( "Choosing the motion", "Use a spring to push and pull, or a winch for pull only. A load can stretch the spring beyond its target length." );
+				In( "Length", "Set the desired separation directly, at least 1 world unit." );
+				In( "In, Out", "Shorten or extend at Speed times the signal. The last change wins. Send 0 to stop." );
+				In( "Constant, Damping", "Adjust spring stiffness and resistance to bouncing." );
+				Joint();
+				Out( "Length, Out", "Measured distance between the ends. Out updates every step." );
+				Out( "Target Length", "The requested length, even when the load prevents reaching it." );
+				Out( "Constant, Damping", "Current spring stiffness and damping." );
+				break;
+			case "SWPlaceClutch":
+				Start( "Control how strongly a joint resists turning.", "Right-click the controller and then two props to pair them. Repeat for more pairs. Reload on a prop removes its pairs." );
+				In( "Friction", "Raise to resist rotation and lower to let the parts turn freely." );
+				In( "Pairs", "An entity list for controlling pairs together." );
+				Joint();
+				Out( "Out", "Number of active pairs, or the hinge angle when driving a single hinge." );
+				break;
+			case "SWPlaceLatchJoint":
+				Start( "Weld two bodies together while a signal is on.", "Point at a prop and connect Activate to a Switch. If the weld breaks, turn the switch off and on to try again." );
+				In( "Activate", "Hold positive to weld. Lower to release." );
+				In( "Ent1, Ent2", "Supply the two bodies directly to weld a pair away from the latch." );
+				Joint();
+				Out( "Welded, Out", "Both read 1 while the weld holds." );
+				break;
+			case "SWPlaceGrabber":
+				Start( "Pick up an object and carry it with your build.", "Aim at a movable prop. Hold Grab to catch it and release to drop it. No Grab Gravity suspends gravity on the held prop." );
+				In( "Grab", "Keep high to hold. After a break, release before grabbing again." );
+				Joint();
+				Out( "Holding, Out", "Both read 1 while holding a body." );
+				Out( "Grabbed Entity", "The object currently held." );
+				break;
+			case "SWPlaceNailer":
+				Start( "Fasten a prop in front of the tool and choose how it can move.", "Aim at a prop within reach. Pulse Axis to make a hinge. Pulse Release when you want to detach it." );
+				In( "Weld, Axis, Ballsocket", "Pulse one to fix the prop rigidly, allow rotation on one axis or let it swivel freely." );
+				In( "Release", "Pulse to remove the current joint." );
+				Joint();
+				Out( "Out", "1 while attached." );
+				break;
+			case "SWPlaceFreezer":
+				Start( "Stop motion or turn off collisions independently.", "Right-click to link one or more bodies. With no links, supply an Entity or use the module itself. Return each control to 0 to release its restriction." );
+				In( "Freeze, Activate", "Either input can lock motion with a positive signal." );
+				In( "Disable Collisions", "Raise to let other objects pass through, even if motion is enabled." );
+				In( "Entity", "A marked body to control when there are no direct links." );
+				break;
+			case "SWPlaceWeight":
+				Start( "Change a body’s mass while a machine is running.", "Wire a marked prop to Entity and send 10 to Weight. Without an Entity wire the module changes its own mass." );
+				In( "Weight", "Mass in kilograms. Zero and negative signals keep the last positive setting." );
+				In( "Entity", "Which prop to weigh. Changing targets restores the previous body’s mass setting." );
+				Out( "Weight, Out", "Reported physics mass. A frozen body can report 0." );
+				break;
+			case "SWPlaceBuoyancy":
+				Start( "Change how strongly a submerged prop rises or sinks.", "Mount it on a prop or right-click to link several. Try Percent at 1, then increase it for more lift." );
+				In( "Percent", "Use a ratio from −10 to 10. Normal lift is 1, double is 2 and a negative value pushes down." );
+				In( "Entity", "Choose a body in place of the mount when there are no direct links." );
+				Out( "Out", "Number of submerged bodies the device is acting on." );
+				break;
+			case "SWPlaceForcer":
+				Start( "Push or pull a movable prop along a beam.", "Aim at a prop and try Force. Move the beam off center and try OffsetForce to make it turn. Enable Reaction for recoil on the mount." );
+				In( "Force", "Push through the center of the body. Negative values pull." );
+				In( "OffsetForce", "Apply force at the point where the beam hits." );
+				In( "Velocity", "Drive the body along the beam at the requested speed." );
+				In( "Length", "How far the beam reaches." );
+				Out( "Hit", "The body being acted on." );
+				Out( "Out", "1 while applying a command to an eligible body." );
+				break;
+			case "SWPlaceGimbal":
+				Start( "Turn a prop to face a moving target.", "Mount it on the prop, connect Target to a Locator’s Position and enable On. Set Degrees Per Second for the turn speed." );
+				In( "On", "Keep positive to turn." );
+				In( "X, Y, Z, Target", "World point to face. A Target vector replaces the three coordinates." );
+				In( "Direction, Angle", "Direction overrides the target point. An Angle overrides both with a rotation in degrees." );
+				In( "AngleOffset", "Add a rotation to align a sideways or upside-down mount." );
+				In( "Entity", "Marked body to turn instead of the mount." );
+				Out( "Out", "Angular error in degrees before the turn, or 0 when inactive." );
+				break;
+			case "SWPlaceTeleporter":
+				Start( "Move a prop or a connected assembly to a destination.", "Save a point on a GPS, connect TargetPos to Recall Vector and pulse Jump. Choose single-body movement to leave the other parts behind." );
+				In( "X, Y, Z, TargetPos", "Destination in world coordinates. A wired position replaces the three numbers." );
+				In( "TargetAngle", "Rotation at the destination in pitch, yaw and roll." );
+				In( "Entity", "Choose a marked body instead of the mount." );
+				In( "Sound", "Control the jump sound." );
+				In( "Jump", "Pulse to move once. Allow time between jumps." );
+				Out( "Out", "Briefly 1 on a successful move." );
+				break;
+			case "SWPlaceThruster":
+				Start( "Push a build in the direction of the mounting surface.", "Mount it on a movable prop. Connect A to a Button and unfreeze the prop. Choose the exhaust and sound in settings." );
+				Tip( "Tune the response", "Force Min ignores weak commands. Force Max caps forward input. Enable Bidirectional for reverse thrust." );
+				In( "A, Mul", "Signed thrust multiplier. A takes priority over Mul." );
+				In( "Activate, Reverse", "Without A or Mul, thrust follows Activate minus Reverse." );
+				In( "Power", "Extra multiplier from 0 to 4, normally 1." );
+				break;
+			case "SWPlaceVthruster":
+				Start( "Steer the exhaust without turning the thruster.", "Choose World space, set Z to −1 and Mul to 1 for upward thrust. Local space turns with the mount. The mixed option keeps Z vertical." );
+				In( "X, Y, Z", "Direction of the exhaust. Thrust acts in the opposite direction." );
+				In( "Vector, Direction", "Either supplies all three direction components at once." );
+				In( "Pitch, Yaw", "Wiring either angle sets the direction in degrees instead of using a vector." );
+				In( "Mul", "Signed strength. With Use Magnitude on, vector length sets the strength instead." );
+				In( "Entity", "Choose the body to push." );
+				break;
+			case "SWPlaceHoverball":
+				Start( "Hold a height or climb and descend on command.", "Enable HoverMode. Connect ZVelocity to a Dual Input and release the keys to keep the new height. Increase Resistance to reduce bouncing." );
+				In( "HoverMode, On, Toggle", "On and HoverMode enable lift with a nonzero signal. Pulse Toggle to switch it." );
+				In( "ZTarget, TargetZ", "Set an absolute height in world coordinates." );
+				In( "ZVelocity, Up, Down", "Change the target at a rate set by ZVelocity plus Up minus Down." );
+				In( "Speed, Resistance", "Scale the climb rate and damp motion." );
+				Position( "Position" );
+				Out( "Distance, Error", "Target height minus actual height. Positive means below target." );
+				Out( "TargetZ", "Current height goal." );
+				break;
+			case "SWPlaceBalloondeployer":
+				Start( "Lift a load with a balloon that you can deploy and retract.", "Choose a shape and pulse Deploy. Adjust Force and Length in flight. To attach it rigidly, enable Weld before deploying." );
+				In( "Deploy, Retract", "Pulse to create the balloon or remove it." );
+				In( "Length, Force", "Tether length and lift. Start with 64 and 500." );
+				In( "Weld?, Popable?", "Choose a rigid attachment or allow the balloon to pop with positive signals." );
+				In( "BalloonType", "Select Basic with 0, Heart with 1 or Star with 2." );
+				Out( "Deployed, Out", "Both read 1 while a balloon is present." );
+				Out( "BalloonEntity", "The deployed balloon." );
+				break;
+			case "SWPlaceSpawner":
+				Start( "Make copies of a prop on demand.", "Mount it on a prop or wire a template. Pulse Spawn and check the copy. Set a delay, a limit and an optional lifetime to control how many stay in the world." );
+				In( "Template", "Marked prop to copy instead of the mount." );
+				In( "Spawn, SpawnEffect", "Pulse Spawn to request a copy. SpawnEffect controls the visual effect." );
+				In( "Undo", "Pulse to remove the oldest copy." );
+				In( "UndoEnt, UndoSelected", "Changing UndoEnt to one of the copies removes it. Pulse UndoSelected to act on the current selection." );
+				Out( "LastSpawned, Props", "Newest copy and the list of copies in newest-first order." );
+				Out( "Out", "Number of remaining copies." );
+				break;
+		}
+	}
+
+	void Vehicles( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlacePod":
+				Start( "Give a seated player control of a circuit.", "Right-click the controller and link a seat. Connect an Indicator to Active and a second one to W. Sit down and move forward." );
+				In( "Seat, Vehicle", "Either accepts a marked seat." );
+				In( "Disable", "Suspend driver key and aim readings while keeping occupancy available." );
+				In( "Lock, Eject", "Lock prevents entry to the empty seat. Pulse Eject to release the driver." );
+				Out( "Active, Out", "1 when the seat has a driver." );
+				Out( "Driver, Entity, Vehicle", "Driver and Entity give the player. Vehicle gives the seat." );
+				Out( "W, S, A, D", "Forward, back, left and right actions. Each is 1 while held." );
+				Out( "Space, Shift, Ctrl, Alt, Duck", "Jump, run, duck and walk. Ctrl and Duck both report ducking." );
+				Out( "Mouse1, Mouse2, R, E, F, Use, Zoom", "Primary and secondary attack, reload, use, flashlight and view actions. E and Use report the same action." );
+				Out( "MouseX, MouseY", "Horizontal and vertical mouse movement." );
+				Out( "AimPos, AimVector", "Point the driver aims at and direction of their gaze." );
+				Out( "AimEntity, Distance", "Object under the crosshair and distance along the sight line." );
+				Out( "Pitch, Yaw", "Driver’s world view angles in degrees." );
+				Out( "Bearing, Elevation", "Horizontal and vertical aim relative to the seat." );
+				Out( "Speed", "Seat speed in world units per second." );
+				break;
+			case "SWPlaceEyepod":
+				Start( "Turn the driver’s view into a two-axis control.", "Link a seat and raise Enable. Use Absolute to measure angles from a center or turn it off to measure movement since the last update." );
+				In( "Vehicle, Vehicles", "One marked seat or a list of seats to monitor." );
+				In( "Enable, Reset", "Keep Enable high to track. Pulse Reset to center on the current view." );
+				In( "SetPitch, SetYaw", "Hold the vertical or horizontal view at a chosen angle in degrees." );
+				In( "SetViewAngle", "Set both angles with one vector, overriding the separate wires." );
+				In( "UnfreezePitch, UnfreezeYaw", "Raise to let the driver move that axis again." );
+				Out( "X, Y, XY", "Horizontal and vertical readings separately or together. Zero When Inactive controls whether they clear or hold." );
+				Out( "Out", "1 when enabled with a driver." );
+				break;
+			case "SWPlaceExitPoint":
+				Start( "Choose where players appear when they leave a seat.", "Link a seat and set Local Position beside it. Use a local angle so the exit turns with the vehicle." );
+				In( "Entity, Entities", "Choose one seat or a list of seats." );
+				In( "Enable", "Apply the new exit while on. Turn off to restore previous exits." );
+				In( "Position, Angle", "Exit point and facing in world coordinates." );
+				In( "Local Position, Local Angle", "Exit offset and rotation relative to each seat." );
+				Out( "Out", "1 while at least one exit is being controlled." );
+				break;
+			case "SWPlaceVehicle":
+				Start( "Drive an empty buggy using wires.", "Mount the controller on a buggy or link it to one. Raise Engine and feed a small positive value to Throttle. The wheels need ground contact to drive." );
+				In( "Vehicle", "A marked vehicle to control." );
+				In( "Lock, Engine", "Lock the seat or enable driving. These work independently." );
+				In( "Throttle, Steering", "Use −1 to 1 for reverse to forward and left to right. Steering needs motion." );
+				In( "Boost, Handbrake", "Boost adds half again as much power. Handbrake overrides acceleration to slow down." );
+				Out( "Vehicle, Out", "The controlled car and a 1 when it is available." );
+				Out( "Speed, Gear", "The car’s current speed and gear." );
+				break;
+			case "SWPlaceCam":
+				Start( "Aim a camera or move a player’s view to a chosen point.", "Connect Camera to Video on a Camera, or enable Player View for yourself. Link seats for a driver view. Raise Activated to start and lower it to give the view back." );
+				In( "Camera", "The Camera feed to steer." );
+				In( "Seat, Vehicles", "Show the view to the occupant of one seat or a list of seats." );
+				In( "Activated", "Keep positive to control the view." );
+				In( "X, Y, Z, Position", "View origin as coordinates or a single vector. Position wins when connected." );
+				In( "Pitch, Yaw, Roll, Angle", "Rotation in degrees. Angle supplies all three together." );
+				In( "Direction, UnRoll", "A nonzero direction overrides rotation. UnRoll keeps the horizon level." );
+				In( "Parent", "With Parent Local on, move and turn relative to this object." );
+				In( "Distance, MaxDistance", "Pull the camera back from the origin and limit how far players can zoom out." );
+				In( "FOV, FLIR", "Field of view in degrees and the switch for grayscale infrared view." );
+				In( "FilterEntities", "List of objects to ignore when checking what the lens points at." );
+				Out( "On", "1 while controlling a view or camera." );
+				Out( "CamPos, CamDir, CamAng", "Lens position, forward direction and rotation." );
+				Out( "HitPos, X, Y, Z", "End of the sight line as a world position or separate numbers." );
+				Out( "Magnitude", "Distance from the world origin to the end of the sight line." );
+				Out( "Trace", "The full aim result, including the object hit." );
+				break;
+		}
+	}
+
+	void Visuals( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlaceScreen":
+				Start( "Show one or two live numbers.", "Choose A here, then Out on a Counter. Enable Two Rows for a second reading. Round Down drops each number to the whole number below it." );
+				In( "A, B", "First and second readings. Second Label names the B row." );
+				In( "Hold", "Keep positive to freeze the display. Release to catch up with both inputs." );
+				break;
+			case "SWPlaceTextScreen":
+				Start( "Display a sign or a changing message.", "Enter a Message for a fixed sign. For live text, connect Source to Output on a Keyboard and type." );
+				In( "Source", "Text to display, up to 128 characters. Disconnect to show Message again." );
+				In( "Blank", "Raise to hide the text without erasing it." );
+				break;
+			case "SWPlaceScope":
+				Start( "Watch a signal change over time, or draw a path with two signals.", "Connect Y to a Clock set to Sine. Match Full Scale to the largest value you expect. Disable Sweep to draw with X and Y instead." );
+				In( "X, Y", "Horizontal and vertical coordinates. Sweep replaces X with time. Values outside ±Full Scale stop at the edge." );
+				In( "Length", "Number of samples to keep. Multiply by Sample Seconds for the approximate time span." );
+				In( "R, G, B", "Trace color channels from 0 to 255." );
+				In( "Hold, Clear", "Hold pauses sampling. Pulse Clear to erase the history." );
+				break;
+			case "SWPlaceIndicator":
+				Start( "Show a number as a color between two endpoints.", "With the Wiring Tool select A here, then Pressed on a Button. Press Use on the button to change the light from red to green." );
+				In( "A", "Off Value gives the low color and On Value gives the high color. Numbers in between blend them. Try 0.5 with the default 0 and 1." );
+				break;
+			case "SWPlacePixel":
+				Start( "Set a single light’s color with a vector, three wires or one number.", "Send 255 to Red and 128 to Green for orange. Use just one color format at a time." );
+				In( "Red, Green, Blue", "Separate levels from 0 to 255." );
+				In( "Color", "A vector of red, green and blue values. It overrides the numeric wires." );
+				In( "RGB", "Six decimal digits. The first three add 24 per step of red, green and blue. The final three add gray to all channels." );
+				In( "PackedRGB", "Red × 65536 + green × 256 + blue. For example, 65280 gives pure green." );
+				break;
+			case "SWPlaceDecoder":
+				Start( "Light seven physical bars to show a digit or a custom pattern.", "Feed 8 into Digit to light all seven bars. Turn on Manual to control them individually." );
+				In( "Digit", "Choose 0–9 in automatic mode." );
+				In( "A, B, C, D, E, F, G", "In Manual, a positive number lights a bar. A starts at the top, B through F run clockwise and G is the middle." );
+				In( "Clear", "Hold high to turn every bar off in either mode." );
+				Out( "A, B, C, D, E, F, G", "1 for each lit bar. Use these to drive a second display." );
+				break;
+			case "SWPlaceLight":
+			case "SWPlaceLamp":
+				if ( id == "SWPlaceLamp" )
+				{
+					Start( "Shine a cone of light onto a surface.", "Point the lamp at a wall and pick a projected texture. Narrow the beam for a spotlight." );
+					In( "Angle, FOV", "Either sets the full cone angle from 2° to 180°." );
+					In( "Texture", "A text source can override the projected texture. Disconnect to use the picker." );
+				}
+				else Start( "Light the area around a point in all directions.", "Wire On to a Switch. Set Distance to cover the room and adjust Brightness to taste." );
+				In( "On", "Nonzero turns on the light. Zero switches it off." );
+				In( "TurnOn, TurnOff", "Pulse to turn the light on or off until the next command." );
+				In( "Toggle, Trigger", "Pulse either to reverse the current state." );
+				In( "Red, Green, Blue, RGB", "Set individual channels from 0 to 255. An RGB vector takes priority over all three." );
+				In( "Brightness, Distance", "Intensity from 0 to 100 and reach from 1 to 8192 world units." );
+				break;
+			case "SWPlaceGraphics":
+			case "SWPlaceEgpEmitter":
+			case "SWPlaceEgpHud":
+				if ( id == "SWPlaceGraphics" )
+					Start( "Draw shapes, text and gauges from Expression 2.", "Give your chip a Graphics input. Use the Wiring Tool to select that input, then select EGP here. Draw a box with egpBox or a label with egpText." );
+				if ( id == "SWPlaceEgpEmitter" )
+				{
+					Start( "Float an E2 drawing in the world without a monitor.", "Connect a Graphics input on your E2 chip to EGP here. Move the drawing away from the emitter with Position." );
+					In( "Position, Angle", "Offset and rotation relative to the emitter." );
+					In( "Scale", "Change the size of the drawing." );
+				}
+				if ( id == "SWPlaceEgpHud" )
+				{
+					Start( "Draw an E2 overlay on a player’s screen.", "Wire a Graphics input on your E2 chip to EGP here. Press Use to toggle your overlay or link seats to show it to their drivers." );
+					In( "Seat, Seats", "Show the drawing to the driver of one seat or drivers in a list." );
+				}
+				Tip( "Update a drawing", "Objects persist between updates. Reuse an object’s number to move or recolor it. A running program can draw again after a clear." );
+				In( "Clear", "Pulse to remove all objects on this canvas." );
+				Out( "EGP", "Connect an E2 Graphics input here so the program can draw on this canvas." );
+				break;
+			case "SWPlaceHudindicator":
+				Start( "Put a gauge on a player’s screen.", "Choose a style and give each gauge its own slot from 0 to 9. Use toggles visibility. Link seats to show it to their drivers." );
+				In( "A", "Reading to show on the gauge." );
+				In( "Seat, Seats", "One seat or a list whose drivers see the gauge." );
+				In( "HideHUD", "Hide the readout without disconnecting the signal." );
+				Out( "Out", "The original A value, even while hidden." );
+				break;
+			case "SWPlaceCamera":
+				Start( "Send the view from a fixed point to a monitor.", "Place a Camera Monitor. With the Wiring Tool select Display on the monitor and then Video on this camera. Aim the camera at the area you want to watch." );
+				Out( "Video", "Live camera feed for a monitor, RT Screen or Display Switcher." );
+				break;
+			case "SWPlaceTv":
+				Start( "Watch a camera on a physical monitor.", "Place a Camera. Select Display here and then Video on the camera. Add a Switch to control power." );
+				In( "Display", "Video from the camera you want to watch." );
+				In( "On", "Positive turns the monitor on. Zero turns it off." );
+				break;
+			case "SWPlaceRtCamera":
+				Start( "Create a video feed with a configurable resolution and field of view.", "Connect Camera on an RT Screen to Video here. Use a lower resolution for a small view and increase it when details matter." );
+				In( "Active", "Enable the camera with a positive signal." );
+				In( "FOV", "Field of view in degrees. Smaller angles zoom in." );
+				Out( "Video", "The camera picture for a screen or monitor." );
+				break;
+			case "SWPlaceRtScreen":
+				Start( "Display a camera feed and zoom in on part of the picture.", "Wire Camera to a Video output or link the camera directly. For a centered close-up, set both scales to 0.5 and both scroll values to 0.25." );
+				In( "Camera", "The video feed to show." );
+				In( "Active", "Keep positive to show the picture. Check Render Range if it disappears at a distance." );
+				In( "Scale X, Scale Y", "Fraction of the image to show in each direction. 1 shows the full span." );
+				In( "Scroll X, Scroll Y", "Start of the visible area as fractions from the left and top." );
+				break;
+			case "SWPlaceGpulibSwitcher":
+				Start( "Switch a Camera Monitor between two cameras.", "Mark the monitor with an Entity Marker. Wire Target to the marker’s Entity, connect both feeds and use a Button on Select." );
+				In( "Target", "Monitor to control." );
+				In( "A, B", "Video outputs from the two cameras." );
+				In( "Select", "Positive selects B. Otherwise you see A." );
+				Out( "Out", "1 when the target and selected feed are available." );
+				Out( "Resolution", "Image width in pixels, or 0 if unavailable." );
+				Out( "Screen", "The monitor being controlled." );
+				break;
+			case "SWPlaceLasReceiver":
+				Start( "Use a handheld Wire Pointer to send an aim point to a circuit.", "Match the Pointer channel or right-click this receiver with the Pointer. Hold primary fire on a surface. Check Active before using the coordinates." );
+				Out( "Active, Distance", "1 while receiving and distance from the pointer to the hit. Both drop to 0 when updates stop." );
+				Position( "Pos" );
+				Out( "Normal", "Direction out of the hit surface." );
+				Out( "Entity, RangerData", "Object under the pointer and the trace for other devices." );
+				break;
+		}
+	}
+
+	void Effects( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlaceHologrid":
+				Start( "Give holograms a common starting point and orientation.", "Connect Grid on a Holo Emitter to Grid here. Move the grid and the points move with it. Press Use on the grid to switch between local and world coordinates." );
+				In( "UseGPS", "Positive uses world coordinates. Zero uses the grid or reference object." );
+				In( "Reference", "Use this marked object as the local origin instead of the grid." );
+				Out( "Grid", "Coordinate system for one or more Holo Emitters." );
+				Out( "Out", "1 in world mode and 0 in local mode." );
+				break;
+			case "SWPlaceHoloemitter":
+				Start( "Draw a floating point or leave a trail of colored points.", "Set Z to 50 and raise Active. Move X while Keep Points is on to draw a line. Pulse Clear to start over." );
+				In( "Active", "Enable the moving point and recording." );
+				In( "X, Y, Z, Pos", "Position as three numbers or one vector. Pos overrides the numbers." );
+				In( "Local, Grid", "Local uses the emitter’s coordinates. Connect a Holo Grid to control the coordinate system instead." );
+				In( "Color, Size", "Red, green and blue as a vector from 0 to 255 per channel, and point size from 0.1 to 32." );
+				In( "Draw, Clear", "Pulse Draw to record another sample at the same spot. Pulse Clear to forget the saved points." );
+				In( "FadeTime", "Lifetime in seconds. Zero keeps recorded points until cleared or replaced at the limit." );
+				In( "LineBeam, GroundBeam", "Connect successive points or draw a beam from the emitter to the point." );
+				Out( "Out", "1 while active." );
+				Out( "Memory", "Number of retained points. This is a numeric count." );
+				break;
+			case "SWPlaceFxEmitter":
+				Start( "Repeat a particle effect at a chosen interval.", "Pick a thumbnail, wire On to a Switch and set Delay to 1 for one burst per second." );
+				In( "On", "Keep positive to repeat." );
+				In( "Effect", "Override the picker with 0 for sparks, 1 for water splash, 2 for stomper dust or 3 for energy orb. Disconnect to restore the picker." );
+				In( "Delay", "Seconds between bursts, from 0.05 to 20." );
+				In( "Direction", "Aim the effect with a vector. Leave empty to follow the emitter." );
+				Out( "Out", "Briefly 1 for each burst." );
+				break;
+			case "SWPlaceSignalPop":
+				Start( "Play a single cosmetic burst without damaging nearby objects.", "Wire a Button to Trigger. For a remote effect, mark a prop and connect it to Target." );
+				In( "Trigger", "Pulse to play once." );
+				In( "Target", "Play at the marked object instead of here." );
+				Out( "Out", "Briefly 1 when the effect plays." );
+				break;
+			case "SWPlaceTimedPop":
+				Start( "Run a countdown that ends with a harmless puff of dust.", "Show Remaining on a Screen. Connect one Button to Start and a second to Cancel." );
+				In( "Start, Cancel", "Pulse to begin the countdown or stop it without a burst." );
+				In( "Delay", "Seconds to wait when Start is triggered." );
+				Out( "Remaining", "Seconds left, or 0 while idle." );
+				Out( "Out", "Briefly 1 when the burst plays." );
+				break;
+			case "SWPlaceSpark":
+				Start( "Show a recurring spark effect.", "Connect Lit to a Switch. While on, the light makes a fresh burst of sparks about once a second." );
+				In( "Lit", "Keep positive for sparks." );
+				Out( "Out", "1 for the entire time the effect is enabled." );
+				break;
+			case "SWPlaceColorer":
+				Start( "Sample a prop’s tint or give it a new one.", "Aim at a prop and leave Fire low to read its color. Connect R, G and B to an RGB Pixel to see the sampled tint." );
+				In( "Fire, Length", "Keep Fire high to apply color. Length sets the beam’s reach." );
+				In( "R, G, B, A", "Red, green, blue and opacity from 0 to 255." );
+				In( "RGB", "Supply the three color channels as one vector." );
+				Out( "R, G, B, A", "Sampled red, green, blue and opacity from 0 to 255." );
+				Out( "Out", "1 when a suitable surface is found." );
+				break;
+			case "SWPlaceMaterializer":
+				Start( "Replace a prop’s surface finish.", "Pick a finish, aim at a prop and pulse Paint. Choose Restore and pulse again to remove the override." );
+				In( "Length", "Maximum distance to the prop." );
+				In( "Material", "Text override for the picker. Use Steel, Tiles, White, Glow or Restore." );
+				In( "Paint", "Pulse to apply the selected material." );
+				Out( "Out", "Briefly 1 on success." );
+				break;
+			case "SWPlacePainter":
+				Start( "Stamp colored marks on a surface.", "Choose the size and ink, aim at the surface and pulse Paint. A stamp on a prop moves with it." );
+				In( "Paint, Clear", "Pulse Paint for one stamp or Clear to remove this painter’s marks." );
+				In( "Length", "Maximum stamping distance." );
+				In( "Decal", "Text to print on the stamp, up to 10 characters." );
+				Out( "Out", "Number of marks kept by this painter." );
+				break;
+			case "SWPlaceTrail":
+				Start( "Leave a fading ribbon behind a moving object.", "Mount it on a vehicle and raise Set. Make StartSize wider than EndSize for a tapered trail." );
+				In( "Set", "Keep positive to leave a trail." );
+				In( "Length", "How long each part stays visible, in seconds." );
+				In( "StartSize, EndSize", "Widths at the beginning and end of the ribbon." );
+				In( "R, G, B, A", "Red, green, blue and opacity from 0 to 255." );
+				Out( "Out", "1 while emitting." );
+				break;
+			case "SWPlaceTurret":
+				Start( "Fire single shots or a repeating burst along the barrel.", "Choose a gun to load its firing sound. Try a single shot with Damage and Force set to 0. A muzzle flash still appears with tracers off." );
+				Tip( "Sound and tracers", "Pick a sound to preview it. Clear the selection to use the gun’s sound again. The server can limit firing speed and pellet count." );
+				In( "Shoot, Fire", "Pulse Shoot once or hold Fire to repeat. Shots during the cooldown are skipped." );
+				In( "Delay", "Minimum seconds between shots." );
+				In( "Damage, Force", "Damage per hit and the push applied on impact." );
+				In( "NumBullets, Spread", "Projectiles per shot from 1 to 10 and spread from 0 for straight ahead to 1 for the widest pattern." );
+				In( "Sound, Tracer", "Text overrides for the gun sound and tracer style. Disconnect to return to the menu choices." );
+				Out( "Out", "1 on an update that fires." );
+				Out( "HitEntity, Bullet", "Last hit object and the shot trace." );
+				break;
+			case "SWPlaceDetonator":
+				Start( "Trigger a linked charge or apply damage to one object.", "Mount it on the target or right-click to link it. A successful trigger consumes the detonator." );
+				In( "Entity", "A marked object takes priority over the link or mount." );
+				In( "Trigger", "Pulse to set off a charge or apply the configured damage." );
+				Out( "Out", "Idle at 0. The detonator removes itself on success, so use Trigger to time another device." );
+				break;
+			case "SWPlaceExplosive":
+			case "SWPlaceSimpleExplosive":
+				if ( id == "SWPlaceExplosive" )
+				{
+					Start( "Start a timed blast with a signal or by depleting the charge’s health.", "Set Delay and Reload Time in seconds. Connect a Screen to Out to see the countdown. Enable Remove After for a single use." );
+					In( "ResetHealth", "Pulse to repair the charge." );
+					Out( "Health", "Remaining health of the charge." );
+					Out( "Out", "Seconds left before the blast, or 0 when idle." );
+				}
+				else
+				{
+					Start( "Trigger an immediate blast with a matching signal.", "Wire a Button to Detonate. Return to 0 and allow time to reload before triggering again. Remove After makes it single-use." );
+					Out( "Out", "Countdown time. With no delay this stays at 0." );
+				}
+				In( "Detonate", "Change to a nonzero number matching the size of Trigger Value. Either sign works. The default is 1." );
+				break;
+			case "SWPlaceIgniter":
+				Start( "Start or put out a fire on an eligible target in front of the device.", "Aim within the configured range. Use separate buttons for A and Extinguish. Server settings and permissions limit which targets respond." );
+				In( "A, Extinguish", "Pulse A to ignite or Extinguish to put the fire out." );
+				In( "Length", "Duration of the fire in seconds." );
+				Out( "Out", "Briefly 1 when the action succeeds." );
+				break;
+		}
+	}
+
+	void Timing( string id )
+	{
+		switch ( id )
+		{
+			case "SWPlaceCounter":
+				Start( "Count events, one step at a time.", "Wire Increment to a Button’s Pressed output and a Screen to Out. Each press adds one. Keep Clk disconnected for simple counting." );
+				In( "Increment, Decrement", "Pulse to add or subtract one step." );
+				In( "Data", "Step size when Use Data is on. Otherwise Amount sets the step." );
+				In( "Clk", "For clocked counting, hold exactly one direction and pulse Clk. Changing direction while Clk is high can also count." );
+				In( "Reset", "Hold positive to clear the total and prevent counting." );
+				Out( "Out", "Running total." );
+				break;
+			case "SWPlaceLatch":
+				Start( "Remember a reading or switch between two levels.", "Connect Data to a changing value and Clk to a Button. In Latch mode the number at the instant you press stays on Out. Transparent follows it until release." );
+				In( "Data, Clk", "Data supplies the number. Clk captures it or flips a toggle on a change from off to on." );
+				In( "S, R", "Set to 1 or reset to 0. With both high, SR keeps the previous state and RS resets." );
+				In( "While", "In Toggle While, keep positive to allow toggling. Zero forces the off state." );
+				In( "OnValue, OffValue", "Numbers to send in the two toggle states." );
+				Out( "Out", "Stored reading or the selected toggle level." );
+				break;
+			case "SWPlaceTimer":
+				Start( "Measure elapsed time or process a changing number over time.", "Connect Run to a Switch in Timer mode and show Out on a Screen. To make a short press last a fixed time, choose Monostable and pulse Run." );
+				In( "Run, Time", "Run counts seconds in Timer mode. In Monostable, a pulse starts the timed output and Time sets its duration in seconds." );
+				In( "Hold, Reset", "Hold freezes the reading. Reset clears it and holds it at 0." );
+				In( "A", "Signal to process in the other modes. Accumulator adds A per second. Delta measures each change, Delta360 wraps angles and Derivative gives change per second." );
+				In( "Rate", "In Smoother mode, the most Out can move toward A per second." );
+				Out( "Out", "Elapsed seconds, a 1 during a timed pulse, or the processed value for the selected mode." );
+				break;
+			case "SWPlacement":
+			case "SWPlaceClock":
+				if ( id == "SWPlacement" )
+					Start( "Watch a complete counting circuit run on one board.", "Place it on a flat surface. The green clock flashes the indicator and advances the purple counter. The red screen shows the total. The ports listed here belong to the green clock." );
+				else Start( "Produce a repeating signal for a blinking light, a counter or a moving gauge.", "Connect an Indicator’s A to Out. The default square wave spends half a second on and half a second off. Try Sine for a smooth fade." );
+				In( "Run", "Wiring this overrides Free Running. Keep positive to run." );
+				In( "Period", "Seconds for one full cycle. A positive value overrides Seconds." );
+				In( "Min, Max", "Low and high output levels, normally 0 and 1." );
+				In( "TickTime", "In Pulse mode, seconds between brief ticks." );
+				In( "PulseTime, GapTime", "Set high and low times in seconds for Square or Saw instead of using Period." );
+				In( "SlopeRaiseTime, SlopeDescendTime", "In Saw mode, seconds spent rising and falling." );
+				In( "Reset", "Hold positive to return to the start at the low level." );
+				Out( "Out", "The current point on the waveform. Pulse stays high for just one update per cycle." );
+				break;
+			case "SWPlaceDelay":
+				Start( "Wait before sending a timed pulse.", "Connect Clk to a Button. Set Delay to 2 seconds and Hold to 1. The output turns on two seconds after the press and stays on for one second." );
+				In( "Clk", "Pulse to start. A held signal repeats after the cycle finishes." );
+				In( "Delay, Hold", "Seconds to wait and seconds to stay on. Zero Hold still gives one brief pulse." );
+				In( "Reset", "Cancel the current cycle and block starts while high." );
+				Out( "Out", "1 during the hold and 0 otherwise." );
+				Out( "TimeElapsed", "Seconds into the current wait or hold phase." );
+				Out( "Remaining", "Seconds left before the hold starts." );
+				break;
+		}
+	}
+
+	void Numbers( string op )
+	{
+		switch ( op )
+		{
+			case "Add": Summary = "Add the connected numbers together. Try 2 and 3 for a total of 5."; break;
+			case "Multiply": Summary = "Multiply the connected values. Feeding 2 and 3 gives 6."; break;
+			case "Min": Summary = "Pick the smallest connected number, useful for finding the lowest level in a group."; break;
+			case "Max": Summary = "Pick the largest connected number. Try it with two temperature readings."; break;
+			case "Average": Summary = "Add the readings and divide by their count. Inputs of 2 and 4 give 3."; break;
+			case "And": Summary = "Turn on only when every connected input is positive."; break;
+			case "Or": Summary = "Turn on when at least one connected input is positive."; break;
+			case "Xor": Summary = "Turn on when an odd number of inputs are positive. With two switches, exactly one must be on."; break;
+			case "Nand": Summary = "Turn off only when all connected inputs are positive."; break;
+			case "Nor": Summary = "Turn on only when none of the connected inputs are positive."; break;
+			case "Xnor": Summary = "Turn on when an even number of inputs are positive, including zero."; break;
+			case "Select": Summary = "Choose one input by its letter position. Choice 3 always picks C."; break;
+		}
+		if ( Summary != null )
+		{
+			Tip( "Try it", "Connect A and B to two Values or Buttons. Show Out on a Screen. Logic gates send 1 for on and 0 for off." );
+			In( Lines, op == "Select" ? "The eight choices, in order. An empty choice gives 0." : "Use any combination of letters. Empty inputs are skipped, but a single wire is paired with 0." );
+		}
+		else
+		{
+			switch ( op )
+			{
+				case "Subtract": Summary = "Subtract B from A. For example, subtract a measured height from a target height to get the error."; break;
+				case "Divide": Summary = "Divide A by B. A zero divisor gives 0."; break;
+				case "Modulo": Summary = "Take the remainder after dividing A by B. Try B = 10 to keep the last digit of a positive counter."; break;
+				case "Power": Summary = "Raise A to the power B. Try 2 and 3 for 8."; break;
+				case "Round": Summary = "Round A to B decimal places. Use 0 for whole numbers or −1 for tens."; break;
+				case "Percent": Summary = "Show A as a percentage of B. With 3 out of 4 you get 75."; break;
+				case "AndAdd": Summary = "Add A and B only if both are positive. Otherwise send 0."; break;
+				case "Equal": Summary = "Send 1 if A and B differ by less than 0.001."; break;
+				case "NotEqual": Summary = "Send 1 if A and B differ by at least 0.001."; break;
+				case "Less": Summary = "Send 1 when A is below B."; break;
+				case "Greater": Summary = "Send 1 when A exceeds B."; break;
+				case "LessOrEqual": Summary = "Send 1 when A is at or below B."; break;
+				case "GreaterOrEqual": Summary = "Send 1 when A reaches or exceeds B."; break;
+				case "BitAnd": Summary = "Keep the bits set in both whole numbers. Use B as a mask to test a flag in A."; break;
+				case "BitOr": Summary = "Combine the bits set in either whole number."; break;
+				case "BitXor": Summary = "Keep only the bits set in exactly one of the two whole numbers."; break;
+				case "ShiftLeft": Summary = "Move the bits of A left by B places. Shifting 3 by one place gives 6."; break;
+				case "ShiftRight": Summary = "Move the bits of A right by B places, filling from the left with zeros."; break;
+				case "Atan2": Summary = "Find the direction in radians of a point with vertical coordinate A and horizontal coordinate B."; break;
+				case "AngleDifference": Summary = "Subtract B from A and wrap to the shortest signed turn in radians."; break;
+				case "AngleDifferenceDegrees": Summary = "Subtract B from A and wrap to the shortest signed turn in degrees."; break;
+				case "Random": Summary = "Generate a new random number between A and B on each update."; break;
+			}
+			Tip( "Try it", "Wire A and B to two Value chips. Change one value and watch Out on a Screen." );
+			In( "A, B", "First and second numbers in the calculation. Order matters." );
+			In( "C, D, E, F, G, H", "These extra inputs are unused for this operation." );
+		}
+		Out( "Out", "Result of the calculation. Comparisons give 1 for true and 0 for false." );
+	}
+
+	void Gates( string id, int index )
+	{
+		switch ( id )
+		{
+			case "SWPlaceGate":
+			case "SWPlaceMulti":
+				Numbers( id == "SWPlaceGate" ? ((SWBinaryOp)index).ToString() : ((SWFold)index).ToString() );
+				if ( id == "SWPlaceMulti" ) In( "Choice", "For Select, use 1 for A through 8 for H. Other operations ignore this input." );
+				break;
+			case "SWPlaceFunction":
+				Tip( "Try it", (SWUnaryOp)index == SWUnaryOp.Pi ? "Connect Out to a Screen. Multiply it by a wheel’s diameter to find the distance covered in one turn." :
+					"Feed A from a Value and show Out on a Screen. Trigonometry uses radians unless the name specifies degrees." );
+				switch ( (SWUnaryOp)index )
+				{
+					case SWUnaryOp.Not: Summary = "Reverse a switch signal. Positive becomes 0, and zero or negative becomes 1."; break;
+					case SWUnaryOp.Negate: Summary = "Reverse the sign. Try 4 for −4."; break;
+					case SWUnaryOp.Abs: Summary = "Remove the sign. Both 4 and −4 give 4."; break;
+					case SWUnaryOp.Sign: Summary = "Reduce A to its direction. Negative gives −1, positive gives 1 and zero stays 0."; break;
+					case SWUnaryOp.Sqrt: Summary = "Take the square root of the absolute value. Both 9 and −9 give 3."; break;
+					case SWUnaryOp.Inverse: Summary = "Divide 1 by A. For example, turn 2 cycles per second into a period of 0.5 seconds."; break;
+					case SWUnaryOp.Identity: Summary = "Pass the number straight through unchanged."; break;
+					case SWUnaryOp.Floor: Summary = "Round down to the next whole number. For example, −1.2 gives −2."; break;
+					case SWUnaryOp.Ceiling: Summary = "Round up to the next whole number. For example, 1.2 gives 2."; break;
+					case SWUnaryOp.Log: Summary = "Find the natural logarithm of a positive number. Log of 1 is 0."; break;
+					case SWUnaryOp.Log10: Summary = "Find the base-10 logarithm. A value of 100 gives 2."; break;
+					case SWUnaryOp.Exp: Summary = "Raise the constant e to the power A. This reverses the natural logarithm."; break;
+					case SWUnaryOp.BitNot: Summary = "Flip the bits of a whole number. Zero becomes −1."; break;
+					case SWUnaryOp.Pi: Summary = "Supply the constant π, about 3.14159. No input is needed."; break;
+					case SWUnaryOp.ToDegrees: Summary = "Convert radians to degrees. π radians gives 180°."; break;
+					case SWUnaryOp.ToRadians: Summary = "Convert degrees to radians. 180° gives π."; break;
+					case SWUnaryOp.Sin: case SWUnaryOp.SinDegrees: Summary = "Find the vertical component of a unit circle at the input angle."; break;
+					case SWUnaryOp.Cos: case SWUnaryOp.CosDegrees: Summary = "Find the horizontal component of a unit circle at the input angle."; break;
+					case SWUnaryOp.Tan: case SWUnaryOp.TanDegrees: Summary = "Turn an angle into a slope, measured as rise divided by run."; break;
+					case SWUnaryOp.Asin: case SWUnaryOp.AsinDegrees: Summary = "Find the angle whose sine is A. Keep A between −1 and 1."; break;
+					case SWUnaryOp.Acos: case SWUnaryOp.AcosDegrees: Summary = "Find the angle whose cosine is A. Keep A between −1 and 1."; break;
+					case SWUnaryOp.Atan: case SWUnaryOp.AtanDegrees: Summary = "Turn a slope into an angle using inverse tangent."; break;
+				}
+				In( "A", (SWUnaryOp)index == SWUnaryOp.Pi ? "Unused for this constant." : "Number to transform." );
+				Out( "Out", "The result. Connect this to the next calculation or a numeric display." );
+				break;
+			case "SWPlaceRange":
+				Start( (SWRangeOp)index == SWRangeOp.Clamp ? "Keep a number inside a safe range." : (SWRangeOp)index == SWRangeOp.Inclusive ? "Check if a number is inside the range, including the endpoints." : "Check if a number is strictly between the endpoints.",
+					"Set Min to 2 and Max to 5. Try Value at 1, 2 and 3 to see how the lower limit works." );
+				In( "Value", "Number to limit or test." );
+				In( "Min, Max", "The two bounds. Either order works." );
+				Out( "Out", (SWRangeOp)index == SWRangeOp.Clamp ? "Value or the nearest bound if outside." : "1 for a match, otherwise 0." );
+				break;
+			case "SWPlaceIf":
+				Start( "Choose between two numbers with a switch.", "Set IfTrue to 100 and IfFalse to 20 using Value chips. Connect Condition to a Button to change between them." );
+				In( "Condition", "Positive selects IfTrue. Zero or negative selects IfFalse." );
+				In( "IfTrue, IfFalse", "The two numbers to choose from." );
+				Out( "Out", "The currently selected number." );
+				break;
+			case "SWPlaceRouter":
+				Start( "Send one number to a chosen output.", "Set Data to 1 and switch Path between 1 and 2 to light two Indicators in turn." );
+				In( "Data", "Number to send." );
+				In( "Path", "Use 1 for A through 8 for H. Choose 0 to switch all outputs off." );
+				Out( Lines, "The selected letter carries Data. All others give 0." );
+				break;
+			case "SWPlaceUnits":
+				Start( "Convert a length, speed or mass between units.", "Choose meters and centimeters, then send 2 to Value. Out gives 200. Keep both units in the same family." );
+				In( "Value", "Amount in the starting unit." );
+				In( "FromUnit, ToUnit", "Text wires override the starting and destination units from the pickers." );
+				Out( "Out", "Converted amount, or 0 for incompatible units." );
+				break;
+			case "SWPlaceVector":
+				Start( "Combine three numbers into a position, direction or color.", "Set InX to 3 and InY to 4. With zero offset and no Z input, Magnitude reads 5." );
+				In( "InX, InY, InZ", "Three numbers added to the matching components of Offset." );
+				Out( "Vector, X, Y, Z", "The combined vector and its individual components after adding Offset." );
+				Out( "Magnitude", "Length of the resulting vector." );
+				break;
+			case "SWPlaceVectorGate":
+				switch ( (SWVectorOp)index )
+				{
+					case SWVectorOp.Identity: Summary = "Pass A through unchanged. Use the individual X, Y and Z outputs to split it into numbers."; break;
+					case SWVectorOp.Add: Summary = "Add the vectors on A through H. Use one for a position and another for an offset."; break;
+					case SWVectorOp.Subtract: Summary = "Subtract B from A. Put a target position on A and your GPS position on B. Vector points to the target and Magnitude gives its distance."; break;
+					case SWVectorOp.Negate: Summary = "Reverse A. For example, a force pointing up becomes an equally strong force pointing down."; break;
+					case SWVectorOp.Multiply: Summary = "Multiply matching parts of A and B. Use (1, 1, 0) on B to flatten a position to the ground plane."; break;
+					case SWVectorOp.Divide: Summary = "Divide each part of A by the matching part of B. A zero divisor gives 0 on that axis."; break;
+					case SWVectorOp.Scale: Summary = "Multiply A by Scalar. Set Scalar to 2 to double its length or −1 to reverse it."; break;
+					case SWVectorOp.DivideBy: Summary = "Divide all three parts of A by Scalar. Try 2 to halve a velocity."; break;
+					case SWVectorOp.Normalize: Summary = "Keep the direction of A and give it a length of 1. This lets you set the speed separately."; break;
+					case SWVectorOp.Cross: Summary = "Find a vector perpendicular to A and B. Swap the inputs to reverse it. Parallel inputs give zero."; break;
+					case SWVectorOp.Absolute: Summary = "Remove the minus signs from X, Y and Z."; break;
+					case SWVectorOp.Round: Summary = "Round each part of A to the nearest whole number."; break;
+					case SWVectorOp.Longer: Summary = "Pass through the longer of A and B. A tie picks B."; break;
+					case SWVectorOp.Shorter: Summary = "Pass through the shorter of A and B. A tie picks B."; break;
+					case SWVectorOp.LeftShift: Summary = "Move each part one place left. An input of (1, 2, 3) becomes (2, 3, 1)."; break;
+					case SWVectorOp.RightShift: Summary = "Move each part one place right. An input of (1, 2, 3) becomes (3, 1, 2)."; break;
+					case SWVectorOp.Clamp: Summary = "Keep every part of A between Min and Max. Try 0 and 255 to limit color values."; break;
+					case SWVectorOp.Select: Summary = "Switch between A and B. A positive Scalar picks A. Zero or less picks B."; break;
+					case SWVectorOp.Derivative: Summary = "Measure how quickly A changes per second. Feed in a moving GPS position to estimate velocity."; break;
+					case SWVectorOp.Integral: Summary = "Add up A over time. A velocity becomes a distance traveled along each axis. Pulse Clear to start over."; break;
+					case SWVectorOp.Latch: Summary = "Remember A when Clk rises above 0. Lower Clk before taking the next reading."; break;
+					case SWVectorOp.Transparent: Summary = "Follow A while Clk is positive. Drop Clk to 0 to freeze the last reading."; break;
+					case SWVectorOp.NormalizeAngles: Summary = "Wrap each angle in A to within half a turn of zero. For example, 350° becomes −10°."; break;
+					case SWVectorOp.Forward: Summary = "Read A as pitch, yaw and roll in degrees. Get a unit vector pointing forward."; break;
+					case SWVectorOp.Right: Summary = "Read A as pitch, yaw and roll in degrees. Get a unit vector pointing right."; break;
+					case SWVectorOp.Up: Summary = "Read A as pitch, yaw and roll in degrees. Get a unit vector pointing up."; break;
+					case SWVectorOp.Rotate: Summary = "Turn vector A by the pitch, yaw and roll on B. Try (0, 90, 0) to turn it a quarter turn around the vertical axis."; break;
+					case SWVectorOp.ToAngles: Summary = "Find the pitch, yaw and roll in degrees for looking along A. A zero vector gives zero angles."; break;
+					case SWVectorOp.RandomUnit: Summary = "Generate a new direction of length 1 on each update. All three components are nonnegative."; break;
+					case SWVectorOp.Multiplexer: Summary = "Send one of eight vectors to Vector. Set Scalar to 1 through 8 for A through H. Any other whole number gives zero."; break;
+					case SWVectorOp.Demultiplexer: Summary = "Route A to one of eight outputs. Set Scalar to 3 to send it to C. All other letters give zero."; break;
+					case SWVectorOp.SelectEight: Summary = "Pick one vector from A through H using Scalar. Values below 1 choose A and above 8 choose H."; break;
+					case SWVectorOp.ClampVectors: Summary = "Keep each part of A between the matching parts of B and C. Use opposite corners to keep a position inside a box."; break;
+					case SWVectorOp.AnglesRadians: Summary = "Find the rotation for looking along A. The three numbers are in radians. A quarter turn is about 1.57."; break;
+					case SWVectorOp.ToStringValue: Summary = "Send the three parts of A as a line of text. Connect String to a Text Screen."; break;
+				}
+				Tip( "Try it", "Connect Vector chips to A and B as needed. Put X, Y and Z on numeric screens to see how each part changes." );
+				In( Lines, "A is the first vector and B the second. Add and selection can use all eight. Clamp Vectors limits A between B and C." );
+				In( "Scalar", "Scale factor or channel number 1–8. For two-way Select, positive picks A and anything else picks B." );
+				In( "Min, Max", "Lower and upper bounds for each component in Clamp." );
+				In( "Clk, Clear", "Pulse Clk to capture A in Latch. Transparent follows A while high. Clear resets the held or integrated vector." );
+				Out( "Vector, X, Y, Z", "Result as a vector or separate components." );
+				Out( "Magnitude", "Length of the result." );
+				Out( "Angle, String", "Result expressed as angles or readable text." );
+				Out( Lines, "For Demultiplexer, Scalar sends the vector to one letter and the other letters give zero vectors." );
+				break;
+			case "SWPlaceMeasure":
+				switch ( (SWMeasureOp)index )
+				{
+					case SWMeasureOp.Length: Summary = "Measure the length of A. A velocity gives speed. A vector of (3, 4, 0) gives 5."; break;
+					case SWMeasureOp.Dot: Summary = "Multiply matching parts of A and B and add the three products. For unit vectors, 1 means aligned, 0 perpendicular and −1 opposite."; break;
+					case SWMeasureOp.Distance: Summary = "Measure the straight-line distance between two positions, such as a pair of GPS sensors."; break;
+					case SWMeasureOp.Degrees: Summary = "Measure the angle between two directions in degrees. Perpendicular vectors give 90."; break;
+					case SWMeasureOp.Radians: Summary = "Measure the angle between two directions in radians. Opposite vectors give π."; break;
+					case SWMeasureOp.Equal: Summary = "Send 1 if the distance between A and B is less than 0.001. Equal length alone is insufficient."; break;
+					case SWMeasureOp.NotEqual: Summary = "Send 1 if A and B are at least 0.001 apart."; break;
+					case SWMeasureOp.Greater: Summary = "Send 1 if A is longer than B."; break;
+					case SWMeasureOp.Less: Summary = "Send 1 if A is shorter than B."; break;
+					case SWMeasureOp.GreaterOrEqual: Summary = "Send 1 if A is at least as long as B."; break;
+					case SWMeasureOp.LessOrEqual: Summary = "Send 1 if A is no longer than B."; break;
+				}
+				Tip( "Try it", "Connect a Vector chip set to (3, 4, 0) to A and a second set to (0, 0, 5) to B. They have equal lengths and point at right angles. Watch Out on a Screen." );
+				In( "A, B", "Length uses A alone. Other measurements use both vectors." );
+				Out( "Out", "Length, distance, dot product, angle in the chosen units or 1 for a true comparison. Ordering compares lengths." );
+				break;
+			case "SWPlaceText":
+				switch ( (SWTextOp)index )
+				{
+					case SWTextOp.Literal: Summary = "Send the message from Literal to String. This is a simple way to make a sign."; break;
+					case SWTextOp.Identity: Summary = "Pass text from A straight through. Out counts its characters."; break;
+					case SWTextOp.Concat: Summary = "Join the text on A through H in order. Include spaces in the messages where you want gaps."; break;
+					case SWTextOp.Upper: Summary = "Change the letters in A to capitals. For example, Wire becomes WIRE."; break;
+					case SWTextOp.Lower: Summary = "Change the letters in A to lowercase. For example, Wire becomes wire."; break;
+					case SWTextOp.Trim: Summary = "Remove spaces and line breaks at both ends of A. Spaces between words stay in place."; break;
+					case SWTextOp.Reverse: Summary = "Read A backwards. For example, stop becomes pots."; break;
+					case SWTextOp.Index: Summary = "Pick one character from A. Index 1 means the first and −1 means the last."; break;
+					case SWTextOp.Substring: Summary = "Keep the part of A from Index through End. Use 2 and 3 on Wire to get ir."; break;
+					case SWTextOp.Replace: Summary = "Replace each match of B in A with Replacer. Leave Replacer empty to use Literal as the replacement."; break;
+					case SWTextOp.Repeat: Summary = "Repeat A as many times as Index specifies. Only whole copies that fit within 256 characters are kept."; break;
+					case SWTextOp.Select: Summary = "Choose one of eight messages. Set Index to 1 for A through 8 for H."; break;
+					case SWTextOp.FromNumber: Summary = "Turn the number on Index into text. Use Concat to add a unit like km/h."; break;
+					case SWTextOp.FromCode: Summary = "Turn a character code on Index into one character. Use 65 for A. Codes range from 0 to 255."; break;
+					case SWTextOp.Equal: Summary = "Send 1 on Out if A and B are identical, including spaces and capitalization."; break;
+					case SWTextOp.NotEqual: Summary = "Send 1 on Out when A and B differ, including spaces or capitalization."; break;
+					case SWTextOp.Length: Summary = "Count the characters in A, including spaces. Read the number from Out."; break;
+					case SWTextOp.Find: Summary = "Search A for B starting at Index. Out gives the first matching position, starting at 1, or 0 for no match."; break;
+					case SWTextOp.ToNumber: Summary = "Read a number from the text on A. Out gives 0 if the text cannot be read as a number."; break;
+					case SWTextOp.ToCode: Summary = "Read the code of the first character of A on Out. A capital A gives 65."; break;
+				}
+				Tip( "Try it", "Connect String to Source on a Text Screen and Out to a numeric Screen. Use Literal as sample text or feed A from the String output of a Value Bank." );
+				In( Lines, "A is the main text, falling back to Literal. B is the second text or search term. Concat and Select can use all eight." );
+				In( "Replacer", "Text to put in place of each occurrence of B. Defaults to Literal." );
+				In( "Index", "Position starting at 1 or −1 for the last character. Also sets repeat count, selection number or the number to convert." );
+				In( "End", "Last character to include in Substring. Use 0 to keep the rest." );
+				Out( "String", "Resulting text, up to 256 characters." );
+				Out( "Out", "Text length, comparison result, converted number or character code. Find gives a position starting at 1, or 0 for no match." );
+				break;
+			case "SWPlaceAngleGate":
+				switch ( (SWAngleOp)index )
+				{
+					case SWAngleOp.Add: Summary = "Add the pitch, yaw and roll values from A through H, one axis at a time."; break;
+					case SWAngleOp.Subtract: Summary = "Subtract the pitch, yaw and roll of B from A. The differences can span more than one turn."; break;
+					case SWAngleOp.Negate: Summary = "Reverse the sign of each angle on A."; break;
+					case SWAngleOp.Multiply: Summary = "Multiply each angle on A by the matching angle on B."; break;
+					case SWAngleOp.Scale: Summary = "Multiply all three angles on A by Scalar. Set Scalar to 0.5 for half the turn."; break;
+					case SWAngleOp.Divide: Summary = "Divide each angle on A by the matching angle on B. A zero divisor gives 0 on that axis."; break;
+					case SWAngleOp.Compose: Summary = "Build one rotation from three numbers. Set Yaw to 90 and watch Forward turn a quarter turn."; break;
+					case SWAngleOp.Decompose: Summary = "Split A into Pitch, Yaw and Roll in degrees."; break;
+					case SWAngleOp.Directions: Summary = "Find the forward, right and up directions for the rotation on A. Each has a length of 1."; break;
+					case SWAngleOp.Normalize: Summary = "Wrap each angle in A to within half a turn of zero. For example, 350° becomes −10°."; break;
+					case SWAngleOp.Round: Summary = "Round each angle in A to the nearest degree."; break;
+					case SWAngleOp.Identity: Summary = "Pass rotation A straight through to Angle."; break;
+					case SWAngleOp.Delta: Summary = "Measure the change in each angle per second. Crossing from 179° to −179° produces a jump."; break;
+					case SWAngleOp.Select: Summary = "Choose one of eight rotations with Choice. A is 1 and H is 8."; break;
+					case SWAngleOp.Equal: Summary = "Send 1 on Out when the three angle values on A and B match."; break;
+					case SWAngleOp.NotEqual: Summary = "Send 1 on Out when any angle differs between A and B."; break;
+					case SWAngleOp.ShiftLeft: Summary = "Move yaw into pitch, roll into yaw and pitch into roll."; break;
+					case SWAngleOp.ShiftRight: Summary = "Move roll into pitch, pitch into yaw and yaw into roll."; break;
+					case SWAngleOp.ClampNumbers: Summary = "Keep all three angles of A between Min and Max."; break;
+					case SWAngleOp.ClampAngles: Summary = "Give each axis its own limits. Set B and C to the lower and upper angles for A."; break;
+					case SWAngleOp.ToStringValue: Summary = "Show pitch, yaw and roll together on a Text Screen connected to String."; break;
+				}
+				Tip( "Try it", "Use a Compose gate or a Value Bank for angle inputs. Watch Pitch, Yaw and Roll on three Screens. Each full turn is 360 degrees." );
+				In( Lines, "Main angle A, second angle B and extra angles for adding or selecting. Clamp Angles bounds A with B and C." );
+				In( "Pitch, Yaw, Roll", "Separate degree values for Compose." );
+				In( "Scalar, Choice", "Scalar multiplies the rotation in Scale. Choice selects A through H with 1–8." );
+				In( "Min, Max", "Component limits for Clamp Numbers." );
+				Out( "Angle, Pitch, Yaw, Roll", "Rotation result together or axis by axis." );
+				Out( "Forward, Right, Up", "Direction vectors for the result." );
+				Out( "Out, String", "Numeric comparison result and text form of the rotation." );
+				break;
+			case "SWPlaceEntityGate":
+				switch ( (SWEntityOp)index )
+				{
+					case SWEntityOp.Position: Summary = "Send the world position of A to Vector. Move the object to track it."; break;
+					case SWEntityOp.Angles: Summary = "Read the rotation of A in degrees. Connect Angle to a Decompose gate to see pitch, yaw and roll."; break;
+					case SWEntityOp.Velocity: Summary = "Send the speed and direction of A through Vector in world coordinates. A stationary prop gives zero."; break;
+					case SWEntityOp.LocalVelocity: Summary = "Measure motion along the object’s own axes. Use X to see how fast a vehicle is driving forward."; break;
+					case SWEntityOp.AngularVelocity: Summary = "Read how quickly the body is spinning around the world axes. Use the Vector output."; break;
+					case SWEntityOp.Directions: Summary = "Read the object’s Forward, Right and Up directions in world coordinates."; break;
+					case SWEntityOp.Mass: Summary = "Send the mass of the physics body on A to Out. An object without a body gives 0."; break;
+					case SWEntityOp.MassCenter: Summary = "Find the center of mass in world coordinates. Connect Vector to a Holo Emitter to mark it."; break;
+					case SWEntityOp.WorldToLocal: Summary = "Convert the world position on Point to a position relative to A. A point at the object’s origin gives zero."; break;
+					case SWEntityOp.LocalToWorld: Summary = "Convert an offset from A to world coordinates. A Point of (100, 0, 0) follows a spot in front of the object."; break;
+					case SWEntityOp.Bearing: Summary = "Find the horizontal angle from A to the world position on Point. Out is in degrees, with 0 straight ahead."; break;
+					case SWEntityOp.Elevation: Summary = "Find the vertical angle from A to the world position on Point. Positive degrees mean above the object’s horizon."; break;
+					case SWEntityOp.Name: Summary = "Send the object’s name to a Text Screen through Name."; break;
+					case SWEntityOp.IsValidEntity: Summary = "Out gives 1 while A points to an object that still exists. Remove the object to see it fall to 0."; break;
+					case SWEntityOp.IsPlayer: Summary = "Send 1 on Out when A belongs to a player. Try it with the Entity output of a Button."; break;
+					case SWEntityOp.Equal: Summary = "Check whether A and B refer to the same object. Two empty inputs also match."; break;
+					case SWEntityOp.NotEqual: Summary = "Send 1 if A and B refer to different objects, or if only one points to an object."; break;
+					case SWEntityOp.Select: Summary = "Send one of eight objects to Entity. Set Choice to 1 for A through 8 for H."; break;
+				}
+				Tip( "Try it", "Link an Entity Marker to a prop and connect it to A. Move or turn the prop and use the Debugging Tool to watch the outputs." );
+				In( Lines, "Inspect A, compare A to B or choose among all eight in Select." );
+				In( "Choice", "Use 1 for A through 8 for H." );
+				In( "Point", "Position to convert or use for bearing and elevation." );
+				Out( "Out", "Mass, angle in degrees or a 1 or 0 from a test, depending on the operation." );
+				Out( "Entity, Name", "Selected object and its name." );
+				Out( "Vector, Angle", "Vector result for position, motion or coordinate conversion, or the rotation from Angles." );
+				Out( "Forward, Right, Up", "The selected object’s three world directions." );
+				break;
+			case "SWPlaceCalendar":
+				switch ( (SWCalendarOp)index )
+				{
+					case SWCalendarOp.ServerTime: Summary = "Read elapsed game time in seconds. Keep Clk at 1 to run, then set it to 0 to hold a reading."; break;
+					case SWCalendarOp.OsTime: Summary = "Get the host’s local time as seconds since midnight. At noon Out reads 43200."; break;
+					case SWCalendarOp.OsDate: Summary = "Get the host’s date as the year times 366 plus the day of the year. Feed Out to the decoder’s Date input."; break;
+					case SWCalendarOp.TimeDateDecoder: Summary = "Split clock and calendar signals into separate numbers. Day counts from the beginning of the year."; break;
+				}
+				Tip( "Try it", "Wire OS Time to Time on a Time/Date Decoder and OS Date to Date. Connect Hours and Minutes to a Screen. For elapsed game time, hold Server Time’s Clk at 1." );
+				In( "Clk", "Server Time samples while nonzero and keeps the last sample while off." );
+				In( "Time, Date", "Decoder inputs. Time is seconds since midnight. Date is year × 366 plus day of year." );
+				Out( "Out", "Game seconds, host time, encoded date or the decoder’s Time input." );
+				Out( "Hours, Minutes, Seconds, Year, Day", "Individual clock and calendar numbers in decoder mode." );
+				break;
+			case "SWPlaceQuadratic":
+				Start( "Solve A × x² + B × x + C = 0 for real values of x.", "Try A = 1, B = −5 and C = 6. The answers are 3 and 2." );
+				In( "A, B, C", "Squared term, linear term and constant. A must be nonzero." );
+				Out( "Out", "1 when the equation has real roots." );
+				Out( "Pos, Neg", "Roots using plus and minus in the formula. Both read 0 for an invalid equation." );
+				break;
+			case "SWPlaceGridRam":
+				Start( "Store numbers on a 64 × 64 grid.", "Choose the same read and write coordinates, set Data and pulse Clk. Change the read coordinates to look at another cell." );
+				In( "AddrReadX, AddrReadY", "Column and row to read, both from 0 to 63." );
+				In( "AddrWriteX, AddrWriteY", "Column and row to change, both from 0 to 63." );
+				In( "Data, Clk", "Write Data to the chosen cell while Clk is positive." );
+				In( "Reset", "Clear the grid and block writes while high." );
+				Out( "Out", "Value at the read position. Outside the grid gives 0." );
+				break;
+			case "SWPlaceWriteOnly":
+				Start( "Send numbers to four cells with no way to read them back.", "Choose address 0 and pulse Clk with a number on Data. This gate intentionally has no readout. Use RAM if you need to retrieve the number." );
+				In( "AddrWrite", "Destination cell from 0 to 3." );
+				In( "Data, Clk", "Store Data while Clk is positive." );
+				Out( "Out", "Always 0, even after a write." );
+				break;
+		}
+	}
+
+	void Tools( string id, Component subject )
+	{
+		switch ( id )
+		{
+			case "SWWiringTool":
+				Start( "Connect a device that needs a signal to the one that supplies it.", "Aim at an Indicator. Select input A and left-click. Aim at a Button, choose Pressed and left-click. A single compatible output connects automatically." );
+				Tip( "Choosing ports", "Right-click or scroll to cycle through ports. Hold Shift to choose multiple inputs. A pulse means sending 1 and then 0. Keep a wire high by leaving it positive." );
+				Tip( "Routing and removal", "While routing, right-click a surface to bend the wire and middle-click to undo the last bend. Reload cancels. With no pending wire, Reload disconnects the selected input and Alt + Reload disconnects all inputs." );
+				break;
+			case "SWDebugger":
+				Start( "See what each wire carries without changing the circuit.", "Aim at a device to see inputs and outputs. Left-click to pin its readings while you move around. Pin a Trigger to keep its zone visible." );
+				Tip( "Clean up", "Right-click a device to unpin it. Reload clears all watches. With Quick Switch enabled, Shift + F swaps between debugging and wiring." );
+				break;
+			case "SWPointer":
+				Start( "Send the point under your crosshair to a Pointer Receiver.", "Match the channel on your receivers and hold primary fire over a surface. Connect a Holo Emitter’s Pos to the receiver’s Pos to mark the spot." );
+				Tip( "One receiver", "Right-click a receiver for a direct link. Reload unlinks it. Change channel to resume broadcasts." );
+				break;
+			case "SWWirelinkTool":
+				Start( "Give Expression 2 access to a device through one extra output.", "Click a device to add Wirelink. Connect an E2 Wirelink input to it. Use Inputs() and Outputs() on that connection to list the ports by name." );
+				Tip( "Reading and writing", "ReadOutput reads a named numeric output. WriteInput controls a free numeric input when you have permission. For devices with Memory, connect to that output directly to use numbered cells." );
+				Tip( "Write access", WriteAccess );
+				Tip( "Remove the link", "Click again to remove the added port and its wires. An E2 chip’s own Wirelink is permanent." );
+				break;
+			case "SWPlaceExpression2":
+				Start( "Program a chip and give it the inputs and outputs your build needs.", "Right-click to open the editor. Declare the ports your program needs, then close the editor and left-click to place the chip. Inspect the placed chip to see its current ports." );
+				Tip( "Edit a running chip", "Right-click your chip. Save keeps a local copy. Upload replaces the running program." );
+				Tip( "Custom wires", "Declare an input with [Input] or an output with [Output]. The program chooses each port’s name and type. Use a Graphics input for EGP or a Wirelink input for Memory." );
+				In( "Restart", "Pulse to start the program again." );
+				In( "Pause", "Hold positive to suspend execution. Lower to resume." );
+				Out( "Fault", "1 when the program has a problem. Open the editor to see the error." );
+				Out( "Wirelink", "Permanent connection for another E2 chip. Use it for named ports or shared memory." );
+				Cell( "0–255  ·  Chip memory", "Connect a Wirelink input on another chip you own to this chip’s Wirelink. Keep them within 8,192 units to exchange numbers in these 256 cells. Reloading the program clears them." );
+				Cell( "Send text", "WriteString stores one character per cell and adds a zero at the end. Reserve space for that zero before putting another value after a message." );
+				if ( subject is SW2Chip chip )
+				{
+					foreach ( var pin in chip.Pins().Inputs )
+						if ( pin.Name != "Restart" && pin.Name != "Pause" )
+							In( pin.Name, "The running program receives " + TypeName( pin.Kind ) + " here." );
+					foreach ( var pin in chip.Pins().Outputs )
+						if ( pin.Name != "Wirelink" && pin.Name != "Fault" )
+							Out( pin.Name, "The running program sends " + TypeName( pin.Kind ) + " here." );
+				}
+				else
+				{
+					In( "A, B", "The default chip takes two numbers. Your input declarations replace these ports." );
+					Out( "Out", "Default numeric output. Your program decides its value and can give it a different name." );
+				}
+				break;
+		}
+	}
+
+	string TypeName( SWLink kind )
+	{
+		switch ( kind )
+		{
+			case SWLink.Wire: return "a Wirelink";
+			case SWLink.Text: return "text";
+			case SWLink.Entity: return "an entity";
+			case SWLink.Graphics: return "a graphics canvas";
+			case SWLink.Array: return "an array";
+			case SWLink.Trace: return "a trace result";
+			case SWLink.Vector4: return "a four-component vector";
+			case SWLink.Complex: return "a complex number";
+			default: return "a " + kind.ToString().ToLower();
+		}
+	}
+
+	public static SWGuide Build( string id, Component subject )
+	{
+		var guide = new SWGuide();
+		guide.Tools( id, subject );
+		guide.Displays( id );
+		guide.Storage( id );
+		guide.Connections( id );
+		guide.Controls( id, subject );
+		guide.Detection( id );
+		guide.Physics( id );
+		guide.Vehicles( id );
+		guide.Visuals( id );
+		guide.Effects( id );
+		guide.Timing( id );
+		guide.Gates( id, OperationIndex( subject ) );
+		if ( guide.Rows.Any( r => (r.Page == "Setup" || r.Page == "Inputs") && (r.Text.Contains( "pulse " ) || r.Text.StartsWith( "Pulse " )) ) )
+			guide.Tip( "Sending a pulse", "Connect the input to a Button’s Pressed output. Press and release it once to send 1 and then 0." );
+		if ( subject is SWDevice device && device.ExposeWirelink && !(device is SW2Chip) )
+			guide.Out( "Wirelink", "Connect an E2 Wirelink input here. ReadOutput reads numeric outputs by name. WriteInput can drive free numeric inputs. " + WriteAccess );
+		return guide;
+	}
+
+	public static int OperationIndex( Component subject )
+	{
+		if ( subject is SWPlacement tool ) return tool.GateIndex;
+		if ( subject is SWGate gate ) return (int)gate.Operation;
+		if ( subject is SWFunction function ) return (int)function.Operation;
+		if ( subject is SWMulti multi ) return (int)multi.Operation;
+		if ( subject is SWRange range ) return (int)range.Operation;
+		if ( subject is SWVectorGate vector ) return (int)vector.Operation;
+		if ( subject is SWMeasure measure ) return (int)measure.Operation;
+		if ( subject is SWText text ) return (int)text.Operation;
+		if ( subject is SWAngleGate rotation ) return (int)rotation.Operation;
+		if ( subject is SWEntityGate entity ) return (int)entity.Operation;
+		if ( subject is SWCalendar time ) return (int)time.Operation;
+		return 0;
+	}
+}

@@ -43,8 +43,9 @@ void SWTestCatalog( SWChecks t )
 					var prefab = GameObject.Clone( path );
 					var native = prefab.GetComponent<WheelEntity>();
 					t.Check( native.IsValid() && prefab.GetComponentInChildren<WheelJoint>().IsValid(), path + " native wheel with joint" );
-					t.Check( !string.IsNullOrEmpty( SWCatalog.HelpFor( prefab ) ), path + " wheel help" );
+					t.Check( SWCatalog.ToolFor( prefab ) == paths[path], path + " wheel help" );
 					SWCheckPorts( t, SWPorts.For( native ).Inputs, path, false );
+					SWCheckGuide( t, paths[path], wheel, SWPorts.For( native ) );
 					prefab.Destroy();
 					count++;
 					continue;
@@ -62,8 +63,9 @@ void SWTestCatalog( SWChecks t )
 				if ( go == null ) continue;
 				go.WorldPosition = new Vector3( count * 100f, 0f, 0f );
 				t.Check( go.GetComponent<Rigidbody>() != null, path + " body" );
-				t.Check( !string.IsNullOrEmpty( SWCatalog.HelpFor( go ) ), path + " inspection help" );
+				t.Check( SWCatalog.ToolFor( go ) == paths[path], path + " inspection help" );
 				var tip = SWTipText.Target( go );
+				SWCheckGuide( t, paths[path], mode, SWPorts.For( tip ) );
 				t.Check( tip.IsValid() && SWTipText.Title( tip ).Contains( " [" ) && SWTipText.Body( tip ) != null, path + " world tip" );
 				if ( path.StartsWith( "swire/" ) )
 				{

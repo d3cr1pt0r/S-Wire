@@ -14,7 +14,9 @@ Hosts can open **Q → Utilities → S&Wire** to set [server limits](Docs/Server
 
 ## First circuit
 
-Press **Play** in the s&box editor. Hold **Q** and open **S&Wire** beside Tools. Use the first group for wiring, debugging and the pointer. Expand **How to use** for instructions. Release Q to aim in the world.
+Press **Play** in the s&box editor. Hold **Q** and open **S&Wire** beside Tools. Use the first group for wiring, debugging and the pointer. Select a device and expand **How it works**. Release Q to aim in the world.
+
+Start with **Setup** for a circuit to try. **Inputs** and **Outputs** use the names you see while wiring. A pulse means sending 1 and then returning to 0. For devices with special registers, open **Memory** to find addresses and commands. Digital Screen, Console Screen and Character LCD include short programs you can copy directly into an E2 chip. Connect the chip’s **Screen** input to the display’s **Memory** output.
 
 1. Choose **Input, Output → Value**. Set **Value** to `2`, aim at a surface and left-click. Change **Value** to `3` in the same tool and place another chip beside it.
 2. Choose **Chips, Gates → Gate**, set **Operation** to **Add** and place a gate. Choose **Visuals / Screens → Screen** and place a screen.
@@ -66,7 +68,7 @@ Select **Models** for presets specific to a tool or **Gun** for the Turret. **De
 
 For direct links, keep the matching placement tool selected. Right-click a marker, controller, screen or other linkable device, then right-click the desired prop, chair, vehicle or camera. For a list, repeat the target click for each item. Selecting the same item again removes it. With **Clutch**, select the controller, then two props for each pair. With no first prop pending, press **R** on a prop to remove its pairs. **Wire Pointer** links directly by right-clicking a Pointer Receiver. **R** unlinks it. To resume channel operation, change the pointer channel.
 
-Select one device in the context menu, open the **S&Wire** tab and expand **How to use**. Turn off **Show laser** to hide an aiming beam. Ray tools stop the beam at the hit point. Target Finder shows the centerline of its cone to the search radius. A linked constraint uses its marker instead of tracing.
+Select one device in the context menu, open the **S&Wire** tab and expand **How it works**. Turn off **Show laser** to hide an aiming beam. Ray tools stop the beam at the hit point. Target Finder shows the centerline of its cone to the search radius. A linked constraint uses its marker instead of tracing.
 
 Open **Q → S&Wire → Input, Output → Button**. Select a thumbnail above the button settings. The tabs group normal, small and classic buttons and switches. Scroll inside the grid to see more. Hover for names. The M, N and S badges mark Mini, Nano and Small variants. **Input, Output → Dynamic Button**, chips and gates use the same inline grid.
 
@@ -299,6 +301,8 @@ For script authors, look up press and control interfaces on the device’s game 
 ## Development and verification
 
 [Assets/swire](Assets/swire) contains the editor-loaded `.csx` scripts, `.prefab` files, `.sent` spawn entries and metadata. No extra Lua installation or standalone game project is needed. Edit device behavior in the scripts. Change generated tool modes, presets, geometry and spawn descriptions in [Tools/build_devices.py](Tools/build_devices.py) before regenerating. Preserve each asset's `.meta` alongside its source. Keep the imported compiled device resources and Digital Screen shader. The remaining compiled files and `.sbox` are editor outputs.
+
+Keep the [component guides](Assets/swire/guide.csx) in sync with port names, controls and memory maps. The [help checks](Docs/ComponentHelp.md) cover both menus and the editor tests compare the guides with the ports on mounted devices.
 
 The host evaluates signals on physics steps. Pulse handlers capture edges on delivery. Publishing on the next step prevents a circuit with feedback from recursing indefinitely. Device update order can introduce a step of latency per connection. Numeric logic gates treat positive values as high. A pulse input fires when its signal rises above 0.5. Chip labels sample values more slowly than wires, so use a counter to detect short pulses.
 

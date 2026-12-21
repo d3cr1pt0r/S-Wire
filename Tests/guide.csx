@@ -49,3 +49,134 @@ void CheckGuide( SWChecks t )
 	}
 	finally { scene.Destroy(); }
 }
+
+// Match the names used by real cables, including inherited and optional pins.
+void SWCheckGuidePins( SWChecks t, SWGuide guide, string id, List<SWPin> pins, string page )
+{
+	foreach ( var pin in pins )
+	{
+		int matches = 0;
+		foreach ( var row in guide.Rows )
+			if ( row.Page == page && (", " + row.Names + ", ").Contains( ", " + pin.Name + ", " ) &&
+				!string.IsNullOrWhiteSpace( row.Text ) ) matches++;
+		t.Check( matches == 1, id + " " + page + " guide for " + pin.Name );
+	}
+}
+
+void SWCheckGuide( SWChecks t, string id, Component subject, SWPorts ports )
+{
+	var guide = SWGuide.Build( id, subject );
+	t.Check( !string.IsNullOrWhiteSpace( guide.Summary ) && guide.Rows.Any( r => r.Page == "Setup" ), id + " guide setup" );
+	SWCheckGuidePins( t, guide, id, ports.Inputs, "Inputs" );
+	SWCheckGuidePins( t, guide, id, ports.Outputs, "Outputs" );
+	if ( subject is SWMemory || subject is SW2Chip || ports.Outputs.Any( p => p.Name == "Memory" && p.Reference ) )
+		t.Check( guide.Rows.Any( r => r.Page == "Memory" && !string.IsNullOrWhiteSpace( r.Text ) ), id + " memory page" );
+}
+
+void CheckComponentHelp( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var obj = new GameObject();
+			var screen = obj.AddComponent<ScreenPanel>();
+			var panel = screen.GetPanel();
+			var tab = panel.AddChild<SWTab>();
+			var tool = new GameObject().AddComponent<SWPlaceDigital>();
+			tab.Present( tool );
+			var help = tab.Descendants.OfType<SWHelp>().First();
+			t.Check( help.Page == "" && !help.Descendants.Any( p => p.HasClass( "guide-row" ) ), "guide starts collapsed" );
+			help.Toggle();
+			t.Check( help.Page == "Setup" && help.Descendants.OfType<SWHelpAction>().Count() == 5, "digital setup and four tabs" );
+			help.ShowPage( "Inputs" );
+			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "PixelG" ), "digital pen guide" );
+			help.ShowPage( "Memory" );
+			var example = help.Descendants.OfType<SWHelpAction>().First( b => b.Code != null ).Code;
+			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == example ), "screen guide offers the displayed program" );
+			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains("1048575") ) &&
+				!help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "PixelG" ), "switch to register reference" );
+			help.Toggle();
+			t.Check( !help.Descendants.Any( p => p.HasClass( "guide-row" ) ), "collapse releases long guide" );
+			var gate = new GameObject().AddComponent<SWGate>();
+			tab.Inspect( gate.GameObject );
+			help = tab.Descendants.OfType<SWHelp>().First();
+			help.Toggle();
+			gate.Operation = SWBinaryOp.Divide;
+			help.Tick();
+			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains("Divide A by B") ), "inspected gate follows operation" );
+			var chip = new GameObject().AddComponent<SW2Chip>();
+			tab.Inspect( chip.GameObject );
+			help = tab.Descendants.OfType<SWHelp>().First();
+			help.Toggle();
+			help.ShowPage( "Inputs" );
+			t.Check( chip.Upload( example ), "digital guide program" );
+			help.Tick();
+			t.Check( help.Page == "Inputs" && help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Screen" ), "guide follows uploaded ports" );
+			var digital = new GameObject().AddComponent<SWDigital>();
+			SWCable.Connect( digital, "Memory", chip, "Screen" );
+			digital.Clk( 0f );
+			for ( int i=0; i<5; i++ ) scene.GameTick( 0.02 );
+			t.Check( chip.Problem == "" && digital.Read(0) == 65280 && digital.Read(1048569) == 2 &&
+				SWPorts.Find( chip, "Width", true ).Port.Value == 32, "guide writes a green pixel even with Clk low" );
+			chip.WorldPosition = digital.WorldPosition + Vector3.Forward * 8193;
+			digital.WriteCell( 1048573, 16 );
+			digital.WriteCell( 0, 0 );
+			for ( int i=0; i<5; i++ ) scene.GameTick( 0.02 );
+			t.Check( digital.Read(0) == 0 && SWPorts.Find( chip, "Width", true ).Port.Value == 16, "remote read succeeds beyond the E2 write limit" );
+			chip.WorldPosition = digital.WorldPosition + Vector3.Forward * 8192;
+			for ( int i=0; i<5; i++ ) scene.GameTick( 0.02 );
+			t.Check( digital.Read(0) == 65280, "screen writes resume at 8192 units" );
+
+			var console = new GameObject().AddComponent<SWConsole>();
+			var lcd = new GameObject().AddComponent<SWLcd>();
+			foreach ( var display in new SWMemoryEndpoint[] { console, lcd } )
+			{
+				string toolId = SWCatalog.ToolFor( display.GameObject );
+				var program = SWGuide.Build( toolId, display ).Rows.First( r => r.Example != null ).Example;
+				var writer = new GameObject().AddComponent<SW2Chip>();
+				t.Check( writer.Upload( program ), toolId + " guide program" );
+				SWCable.Connect( display, "Memory", writer, "Screen" );
+				for ( int i=0; i<5; i++ ) scene.GameTick( 0.02 );
+				t.Check( writer.Problem == "", toolId + " guide runs" );
+			}
+			t.Check( console.Read(2048) == 65 && console.Read(2049) == 90, "guide writes colored A" );
+			t.Check( lcd.Read(0) == 72 && lcd.Read(1) == 73, "guide writes HI" );
+
+			var ranger = new GameObject().AddComponent<SWRanger>();
+			ranger.OutputColour = ranger.OutputIds = ranger.OutputMotion = true;
+			ranger.ExposeWirelink = true;
+			var relay = new GameObject().AddComponent<SWRelay>();
+			relay.Poles = 8;
+			relay.Throws = 10;
+			var bank = new GameObject().AddComponent<SWConstants>();
+			bank.Value2 = bank.Value3 = bank.Value4 = "1";
+			tab.Inspect( bank.GameObject );
+			help = tab.Descendants.OfType<SWHelp>().First();
+			help.Toggle();
+			help.ShowPage( "Outputs" );
+			bank.OutputNames = "speed, torque";
+			help.Tick();
+			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains( "A speed, B torque" ) ), "guide follows Value Bank labels" );
+			bank.ExposeWirelink = true;
+			help.Tick();
+			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wirelink" ), "guide describes added Wirelink" );
+			var panelDevice = new GameObject().AddComponent<SWInteractiveProp>();
+			panelDevice.ButtonCount = panelDevice.SwitchCount = panelDevice.KnobCount = 16;
+			var receiver = new GameObject().AddComponent<SWTextReceiver>();
+			receiver.Matches = string.Join( "\n", Enumerable.Range(1,24) );
+			new GameObject().AddComponent<SWFinder>().MaxTargets = 10;
+			new GameObject().AddComponent<SWRadio>().Signals = 32;
+			new GameObject().AddComponent<SWWheel>();
+			foreach ( var device in scene.GetAllComponents<SWDevice>() )
+			{
+				string id = SWCatalog.ToolFor( device.GameObject );
+				if ( id != "" ) SWCheckGuide( t, id, device, device.Pins() );
+			}
+			foreach ( string id in new string[] { "SWWiringTool", "SWDebugger", "SWPointer", "SWWirelinkTool" } )
+				t.Check( !string.IsNullOrEmpty( SWGuide.Build( id, null ).Summary ), id + " tool guide" );
+		}
+	}
+	finally { scene.Destroy(); }
+}

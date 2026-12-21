@@ -45,10 +45,10 @@ def check_overlap(root, other):
 
 def check_ui(assets):
     for script, selector in (("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports"),
-                             ("worldtip.csx", ".swire-tip")):
+                             ("worldtip.csx", ".swire-tip"), ("tab.csx", ".swhelp")):
         path = assets / "swire" / script
         source = path.read_text()
-        if ".StyleSheet.AddInline(" not in source or selector not in source or ".StyleSheet.Load(" in source:
+        if "StyleSheet.AddInline(" not in source or selector not in source or "StyleSheet.Load(" in source:
             raise ValueError(f"{path} must ship its UI styles inside the script")
 
 def check_model_sources():
@@ -167,6 +167,11 @@ def check_files(game):
             if prefab in tools:
                 raise ValueError(f"Duplicate placement tool for {prefab}")
             tools[prefab] = ("Wire/" + group, title, cls)
+    help_source = (WIRE / "guide.csx").read_text()
+    help_ids = set(re.findall(r'case "(SW\w+)":', help_source))
+    expected_help = {cls for _, _, cls in tools.values()} | {"SWWiringTool", "SWDebugger", "SWPointer", "SWWirelinkTool"}
+    if help_ids != expected_help:
+        raise ValueError(f"Component guide mismatch {help_ids ^ expected_help}")
     guide = (ROOT / "README.md").read_text(encoding="utf-8")
     documented = set()
     device_section = guide.split("## Devices", 1)[1].split("### ", 1)[0]
@@ -267,6 +272,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckConsoleScreen( t );
     CheckDigitalScreen( t );
     CheckGuide( t );
+    CheckComponentHelp( t );
     CheckTransfer( t );
     CheckBeacons( t );
     CheckLocalUtilities( t );

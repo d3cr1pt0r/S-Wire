@@ -119,9 +119,10 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		_list.Selected = gate ? "SWPlaceGate" : id;
 		// Different gate types have different settings sheets. Keep the tree,
 		// search field and scroll position alive while those sheets change.
+		string page = "";
 		if ( gate && _picker.IsValid() )
 		{
-			if ( _help.IsValid() ) _help.Delete( true );
+			if ( _help.IsValid() ) { page = _help.Page; _help.Delete( true ); }
 			if ( _settings.IsValid() ) _settings.Delete( true );
 		}
 		else
@@ -133,9 +134,8 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 			if ( gate ) _picker = _body.AddChild<SWGatePicker>();
 		}
 		if ( gate ) _picker.Bind( this, tool );
-		string hint = mode is SWWiringTool ? "Select an input first, then the matching output. Middle click removes a bend." : mode.Description;
 		_help = _body.AddChild<SWHelp>();
-		_help.Bind( hint );
+		_help.Bind( id, mode, page );
 		_settings = _body.AddChild<UISheet>();
 		if ( tool.IsValid() ) _settings.Target = tool;
 		else _settings.Target = Game.TypeLibrary.GetSerializedObject( mode ).Where( p => UISheet.PropertiesAndButtons( p ) ).ToList();
@@ -169,13 +169,13 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 
 	public bool Inspect( GameObject obj )
 	{
-		string hint = SWCatalog.HelpFor( obj );
-		if ( string.IsNullOrEmpty( hint ) ) return false;
+		string id = SWCatalog.ToolFor( obj );
+		if ( id == "" ) return false;
 		_inspected = obj;
 		_body.DeleteChildren( true );
 		_body.ScrollOffset = Vector2.Zero;
 		TitleRow( obj.Name );
-		_body.AddChild<SWHelp>().Bind( hint );
+		_body.AddChild<SWHelp>().Bind( id, obj.GetComponentInParent<SWDevice>() );
 		_body.AddChild<GameObjectInspector>();
 		return true;
 	}
@@ -193,27 +193,177 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 	""";
 }
 
+public sealed class SWHelpAction : Sandbox.UI.Panel
+{
+	public SWHelp Guide;
+	public string Page;
+	public string Code;
+	public Sandbox.UI.Label Caption;
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( Code != null )
+		{
+			Clipboard.SetText( Code );
+			Caption.Text = "Copied";
+		}
+		else if ( Page == "" ) Guide.Toggle();
+		else Guide.ShowPage( Page );
+	}
+}
+
 public sealed class SWHelp : Sandbox.UI.Panel
 {
-	Sandbox.UI.Label _header;
-	Sandbox.UI.Label _text;
-	bool _open;
-	public void Bind( string text )
+	string _id;
+	Component _subject;
+	Sandbox.UI.Label _arrow;
+	Sandbox.UI.Panel _body;
+	Sandbox.UI.Panel _content;
+	List<SWHelpAction> _tabs = new List<SWHelpAction>();
+	SWGuide _guide;
+	int _operation;
+	bool _linked;
+	string _portNames;
+	public string Page { get; private set; } = "";
+
+	Sandbox.UI.Label Label( Sandbox.UI.Panel parent, string css, string text )
 	{
-		Style.Set( "flex-direction:column; cursor:pointer; padding:9px; border-radius:5px; background-color:#203447; color:#d5eef9; font-size:14px;" );
-		_header = AddChild<Sandbox.UI.Label>();
-		_header.Text = "▸  How to use";
-		_text = AddChild<Sandbox.UI.Label>();
-		_text.Text = text;
-		_text.Style.Set( "white-space:normal; margin-top:6px; display:none;" );
+		var label = parent.AddChild<Sandbox.UI.Label>();
+		label.Classes = css;
+		label.Tokenize = false;
+		label.IsRich = false;
+		label.Text = text;
+		return label;
 	}
+
+	SWHelpAction Action( Sandbox.UI.Panel parent, string page )
+	{
+		var button = parent.AddChild<SWHelpAction>();
+		button.Classes = page == "" ? "guide-heading" : "guide-tab";
+		button.Guide = this;
+		button.Page = page;
+		return button;
+	}
+
+	public void Bind( string id, Component subject, string page = "" )
+	{
+		_id = id;
+		_subject = subject;
+		Classes = "swhelp";
+		StyleSheet.AddInline( Sheet, "swire/help" );
+		var header = Action( this, "" );
+		Label( header, "guide-icon", "menu_book" );
+		Label( header, "guide-title", "How it works" );
+		_arrow = Label( header, "guide-icon", "expand_more" );
+		_body = AddChild<Sandbox.UI.Panel>();
+		_body.Classes = "guide-body";
+		if ( page != "" ) Open( page );
+	}
+
 	public void Toggle()
 	{
-		_open = !_open;
-		_header.Text = _open ? "▾  How to use" : "▸  How to use";
-		_text.Style.Display = _open ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		if ( Page == "" ) { Open( "Setup" ); return; }
+		Page = "";
+		_arrow.Text = "expand_more";
+		_body.DeleteChildren( true );
+		_tabs.Clear();
+		_guide = null;
 	}
-	protected override void OnClick( Sandbox.UI.MousePanelEvent e ) { Toggle(); }
+
+	string PortNames()
+	{
+		if ( _subject is SW2Chip chip ) return chip.Schema;
+		if ( _subject is SWConstants bank ) return bank.OutputNames;
+		return "";
+	}
+
+	// A new operation, E2 upload or port rename can leave the same menu open.
+	public override void Tick()
+	{
+		base.Tick();
+		if ( Page == "" || !_subject.IsValid() ) return;
+		if ( _operation != SWGuide.OperationIndex( _subject ) || (_subject is SWDevice device && _linked != device.ExposeWirelink)
+			|| _portNames != PortNames() ) Open( Page );
+	}
+
+	void Open( string page )
+	{
+		_operation = SWGuide.OperationIndex( _subject );
+		_linked = _subject is SWDevice device && device.ExposeWirelink;
+		_portNames = PortNames();
+		_guide = SWGuide.Build( _id, _subject );
+		_arrow.Text = "expand_less";
+		_body.DeleteChildren( true );
+		_tabs.Clear();
+		Label( _body, "guide-summary", _guide.Summary );
+		var bar = _body.AddChild<Sandbox.UI.Panel>();
+		bar.Classes = "guide-bar";
+		foreach ( string name in new string[] { "Setup", "Inputs", "Outputs", "Memory" } )
+		{
+			if ( !_guide.Rows.Any( r => r.Page == name ) ) continue;
+			var tab = Action( bar, name );
+			Label( tab, "guide-caption", name );
+			_tabs.Add( tab );
+		}
+		if ( _tabs.Count <= 1 ) bar.Style.Display = Sandbox.UI.DisplayMode.None;
+		_content = _body.AddChild<Sandbox.UI.Panel>();
+		_content.Classes = "guide-content";
+		ShowPage( page );
+	}
+
+	public void ShowPage( string page )
+	{
+		if ( !_tabs.Any( tab => tab.Page == page ) ) page = "Setup";
+		Page = page;
+		foreach ( var tab in _tabs ) tab.SetClass( "chosen", tab.Page == page );
+		_content.DeleteChildren( true );
+		foreach ( var item in _guide.Rows )
+		{
+			if ( item.Page != page ) continue;
+			var row = _content.AddChild<Sandbox.UI.Panel>();
+			row.Classes = "guide-row";
+			Label( row, "guide-key", item.Title );
+			Label( row, "guide-copy", item.Text );
+			if ( item.Example != null )
+			{
+				Label( row, "guide-code", item.Example );
+				var copy = Action( row, "Copy" );
+				copy.Code = item.Example;
+				copy.Caption = Label( copy, "guide-caption", "Copy code" );
+			}
+		}
+	}
+
+	const string Sheet = """
+	.swhelp {
+		flex-direction: column; font-family: Inter; font-size: 14px; font-weight: 400; color: #d3e2ef;
+		background-color: #121e2a; border-radius: 7px; border: 1px solid #35495c;
+		.guide-heading, .guide-tab { cursor: pointer; align-items: center; flex-shrink: 0; border-radius: 5px; }
+		.guide-heading { padding: 9px 12px; gap: 9px; color: #e6f4ff; background-color: #203447; }
+		.guide-heading:hover, .guide-tab:hover { background-color: #2a435a; }
+		.guide-icon { font-family: Material Symbols Outlined; font-size: 19px; color: #86d9c6; pointer-events: none; }
+		.guide-title { font-weight: 650; flex-grow: 1; pointer-events: none; }
+		.guide-body, .guide-content, .guide-row { flex-direction: column; flex-shrink: 0; min-width: 0; width: 100%; }
+		.guide-summary, .guide-copy, .guide-key { white-space: normal; flex-shrink: 0; width: 100%; }
+		.guide-summary { color: #f0f7ff; font-size: 15px; padding: 12px; }
+		.guide-bar { padding: 0 10px 10px; gap: 4px; flex-wrap: wrap; flex-shrink: 0; }
+		.guide-tab { flex-grow: 1; justify-content: center; padding: 6px 9px; color: #bccee1; background-color: #1d3043; }
+		.guide-caption { font-size: 13px; font-weight: 600; pointer-events: none; }
+		.guide-tab.chosen { background-color: #24534e; color: #a4ffdf; }
+		.guide-row { border-top: 1px solid #2a3c4d; padding: 10px 12px; gap: 4px; }
+		.guide-key { color: #86e5cd; font-weight: 650; }
+		.guide-code { font-family: Inconsolata; font-size: 15px; white-space: pre; margin-top: 4px; padding: 9px; background-color: #0a141e; border-radius: 4px; }
+	}
+	.sandbox-light .swhelp {
+		background-color: #f8fbff; border-color: #bccedf; color: #274258;
+		.guide-heading, .guide-tab { background-color: #dce9f4; color: #1d3b53; }
+		.guide-heading:hover, .guide-tab:hover { background-color: #c9deef; }
+		.guide-summary { color: #122e44; }
+		.guide-row { border-color: #cedeea; }
+		.guide-icon, .guide-key { color: #066553; }
+		.guide-code { background-color: #e6eef4; }
+		.guide-tab.chosen { background-color: #b7ecdd; color: #084c3c; }
+	}
+	""";
 }
 
 // One entry per category or operation. TreeView pools its visible rows, so

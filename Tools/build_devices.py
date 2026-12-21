@@ -607,7 +607,6 @@ def build_catalog():
     names = {key: title for key, _, title, *_ in DEVICES}
     names.update({k: title for k, (_, title, _) in NATIVE.items()})
     names["demo"] = "Counting Board"
-    HELP["demo"] = "Watch the clock drive a counter and indicator. Read the total on the screen."
 
     def tool(key):
         return "SWPlacement" if key == "demo" else "SWPlace" + "".join(part.title() for part in key.split("_"))
@@ -626,20 +625,19 @@ def build_catalog():
     bases = ("SWDataPort", "SWArray", "SWInput", "SWGraphics", "SWLight", "SWLocator")
     for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in bases):
         lines.append(f'\t\tif ( device is {cls} ) return "Wire {names[key]}";')
-    lines += ['\t\treturn "Wire " + device.DeviceName;', "\t}", "\tpublic static string HelpFor( GameObject obj )", "\t{",
+    # Resolve inspection to exactly the same guide as the placement tool.
+    lines += ['\t\treturn "Wire " + device.DeviceName;', "\t}", "\tpublic static string ToolFor( GameObject obj )", "\t{",
               '\t\tif ( !obj.IsValid() ) return "";',
               '\t\tvar device = obj.GetComponentInParent<SWDevice>();',
-              '\t\tif ( device.IsValid() )',
-              '\t\t{',
-              f'\t\t\tif ( device is SWClock && obj.GetComponentInChildren<SWCounter>().IsValid() ) return "{HELP["demo"]}";',
-              '\t\t\treturn Help( device );',
-              '\t\t}']
+              '\t\tif ( !device.IsValid() )',
+              '\t\t{']
     for key, cls in zip(NATIVE, ("CameraFeed", "TVEntity", "WheelEntity")):
-        lines.append(f'\t\tif ( obj.GetComponentInParent<{cls}>().IsValid() ) return "{HELP[key]}";')
-    lines += ['\t\treturn "";', "\t}", "\tpublic static string Help( SWDevice device )", "\t{"]
-    lines.append(f'\t\tif ( device is SWWheel ) return "{HELP["wheel"]}";')
-    for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in ("SWDataPort", "SWArray", "SWInput", "SWGraphics")):
-        lines.append(f'\t\tif ( device is {cls} ) return {json.dumps(HELP[key], ensure_ascii=False)};')
+        lines.append(f'\t\t\tif ( obj.GetComponentInParent<{cls}>().IsValid() ) return "{tool(key)}";')
+    lines += ['\t\t\treturn "";', '\t\t}',
+              f'\t\tif ( device is SWWheel ) return "{tool("wheel")}";',
+              f'\t\tif ( device is SWClock && device.GetComponentInChildren<SWCounter>().IsValid() ) return "{tool("demo")}";']
+    for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in bases):
+        lines.append(f'\t\tif ( device is {cls} ) return "{tool(key)}";')
     lines += ['\t\treturn "";', "\t}", "\tpublic static void Gates( SWGatePicker menu )", "\t{"]
     source = "\n".join((OUT / f"{n}.csx").read_text() for n in ("gates", "vectors", "text", "advancedgates"))
     for key, enum, category in [

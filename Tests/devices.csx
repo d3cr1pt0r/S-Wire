@@ -32,6 +32,18 @@ void CheckWireTab( SWChecks t )
 			var tree = picker.Tree;
 			var groups = tree.Roots.ToList();
 			t.Check( groups.Count == 15 && groups.Sum( g => g.Gates.Count ) == 192, "all gate categories and operations" );
+			var modes = gun.GameObject.GetComponents<SWPlacement>( true ).ToList();
+			foreach ( var group in groups )
+				foreach ( var item in group.Gates )
+				{
+					var mode = modes.First( m => m.ToolId == item.Tool );
+					int originalIndex = mode.GateIndex;
+					mode.GateIndex = item.Index;
+					var guide = SWGuide.Build( item.Tool, mode );
+					t.Check( !string.IsNullOrWhiteSpace( guide.Summary ) && guide.Rows.Any( r => r.Page == "Setup" ),
+						"guide for " + group.Title + " / " + item.Title );
+					mode.GateIndex = originalIndex;
+				}
 			var logic = groups.First( g => g.Title == "Logic" );
 			var unary = logic.Gates.First( x => x.Title == "NOT" );
 			var selected = gun.GetMode<SWPlaceGate>();
