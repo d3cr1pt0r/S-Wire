@@ -277,6 +277,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckComponentHelp( t );
     CheckTransfer( t );
     CheckBeacons( t );
+    CheckBeaconPorts( t );
     CheckLocalUtilities( t );
     CheckWater( t );
     CheckMenuCategories( t );

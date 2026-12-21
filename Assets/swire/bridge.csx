@@ -57,7 +57,7 @@ public sealed class SWWirelinkTool : ToolMode
 		if ( target.Scene != Scene || (target.WorldPosition - Player.EyeTransform.Position).Length > 4096f || !CanTarget( target.GameObject ) ) return;
 		if ( !FireToolAction( ToolInput.Primary, true ) ) return;
 		target.ExposeWirelink = !target.ExposeWirelink;
-		if ( !target.ExposeWirelink )
+		if ( !target.ExposeWirelink && !target.TracksOutputChanges )
 		{
 			foreach ( var cable in Scene.GetAllComponents<SWCable>().ToList() )
 			{

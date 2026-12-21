@@ -302,13 +302,17 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		// Validate the whole edit before a mode setter can disconnect anything.
 		if ( this is SWPlaceClock && !SWClock.ValidSettings( settings ) ) return null;
 		if ( this is SWPlaceGate && !SWGate.ValidSettings( settings ) ) return null;
+		if ( this is SWPlaceBeacon && !SWBeacon.ValidSettings( settings ) ) return null;
 		var existing = force ? null : Match( support );
 		if ( existing != null )
 		{
 			int previous = existing.BodyId;
 			var function = existing as SWFunction;
 			var unary = function == null ? SWUnaryOp.Identity : function.Operation;
-			ApplyConfiguration( existing, settings );
+			var beacon = existing as SWBeacon;
+			if ( beacon != null ) beacon.BeginEdit();
+			try { ApplyConfiguration( existing, settings ); }
+			finally { if ( beacon != null ) beacon.EndEdit(); }
 			if ( function != null && !SWLimits.On(SWLimits.UnaryGroup(function.Operation)) ) function.Operation = unary;
 			if ( previous != existing.BodyId ) existing.CustomModel = "";
 			existing.RefreshBody();

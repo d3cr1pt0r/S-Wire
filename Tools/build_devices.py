@@ -53,7 +53,7 @@ DEVICES = [
     ("locator", "SWLocator", "Locator", "Sensors", "Output a beacon position and VX, VY and VZ velocity components."),
     ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority."),
     ("trigger", "SWTrigger", "Trigger", "Sensors", "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers."),
-    ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Right-click the sensor and a beacon to link. Or wire Target to a position or finder channel such as 2. Local axes are right, forward and up."),
+    ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Right-click the sensor, then a Locator. Choose measurements. Removing a group disconnects its wires. With none selected you get Distance."),
     ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read Pos, Dist, HitNormal, Entity and Vel. Enable extra motion, colour or ID outputs as needed."),
     ("probe", "SWEntityProbe", "Entity Probe", "Sensors", "Inspect the object under a Ranger. Read mass, frozen state and a vector property."),
     ("water", "SWWater", "Water Sensor", "Sensors", "Detect whether the device is inside water."),
@@ -553,6 +553,9 @@ def build_tools():
                                   '\t\tset => _shootSound = value;',
                                   '\t}'])
                     continue
+                if key == "beacon" and field in ("OutputDistance", "LocalAxes"):
+                    # Older sensors default to world offsets. New placements use Wiremod axes.
+                    default = " = true;"
                 if key == "light":
                     # Lamp shares the light driver but starts white and switched on.
                     default = {"Colour": " = Color.Black;", "Brightness": " = 2f;", "Distance": " = 256f;",

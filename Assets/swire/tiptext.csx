@@ -123,6 +123,7 @@ public static class SWTipText
 		if ( target is SWDrive drive ) return "Capacity = " + N(drive.Size.Value) + " cells";
 		if ( target is SWDupeDrive dupe ) return "Size = " + N(dupe.Size.Value) + " cells";
 		if ( target is SWArray array ) return "Elements = " + N(array.Count.Value);
+		if ( target is SWBeacon beacon ) return beacon.MeasurementsText();
 		if ( target is SWVectorSource vector ) return XYZ( vector.Sample );
 		// Some devices have no numeric Out. Don't show an inherited, unused
 		// register, private entry text or the contents of storage as a fallback.

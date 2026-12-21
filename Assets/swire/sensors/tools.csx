@@ -106,16 +106,22 @@ public sealed class SWPlaceBeacon : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/beacon.prefab";
 	public override string ToolId => "SWPlaceBeacon";
-	public override string Description => "Right-click the sensor and a beacon to link. Or wire Target to a position or finder channel such as 2. Local axes are right, forward and up.";
+	public override string Description => "Right-click the sensor, then a Locator. Choose measurements. Removing a group disconnects its wires. With none selected you get Distance.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 300;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, Title( "Find nearest locator when unlinked" )] public bool AutoFind { get; set; }
-	[Property] public bool LocalAxes { get; set; }
+	[Property, Title( "Distance" )] public bool OutputDistance { get; set; } = true;
+	[Property, Title( "Relative XYZ" )] public bool OutputRelative { get; set; }
+	[Property, Title( "Bearing and elevation" )] public bool OutputAngles { get; set; }
+	[Property, Title( "World XYZ" )] public bool OutputWorld { get; set; }
+	[Property, Title( "Direction" )] public bool OutputDirection { get; set; }
 	[Property] public bool NormalizeDirection { get; set; }
+	[Property, Title( "Target velocity" )] public bool OutputVelocity { get; set; }
 	[Property] public bool NormalizeVelocity { get; set; }
-	[Property] public float MaxRange { get; set; }
+	[Property, Title( "Local axes for XYZ and Offset" )] public bool LocalAxes { get; set; } = true;
+	[Property, Title( "Find nearest locator when unlinked" )] public bool AutoFind { get; set; }
+	[Property, Title( "Search range (0 for unlimited)" )] public float MaxRange { get; set; }
 	public override string Settings() => WriteConfiguration<SWBeacon>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWBeacon>();
 }

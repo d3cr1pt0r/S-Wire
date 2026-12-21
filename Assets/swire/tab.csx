@@ -194,7 +194,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		var device = obj.GetComponentInParent<SWDevice>();
 		_body.AddChild<SWHelp>().Bind( id, device );
 		var inspector = _body.AddChild<GameObjectInspector>();
-		_housingInspector = device is SWClock || device is SWGate ? inspector : null;
+		_housingInspector = device is SWClock || device is SWGate || device is SWBeacon ? inspector : null;
 		return true;
 	}
 
@@ -300,7 +300,7 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		base.Tick();
 		if ( Page == "" || !_subject.IsValid() ) return;
 		if ( _operation != SWGuide.OperationIndex( _subject ) || (_subject is SWDevice device && _linked != device.ExposeWirelink)
-			|| _portNames != PortNames() || _guide.ClockChanged( _subject ) ) Open( Page );
+			|| _portNames != PortNames() || _guide.ClockChanged( _subject ) || _guide.BeaconChanged( _subject ) ) Open( Page );
 	}
 
 	void Open( string page )

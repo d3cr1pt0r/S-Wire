@@ -533,7 +533,121 @@ public sealed class SWGuide
 		Out( "Magnitude", "Distance from the world origin." );
 	}
 
-	void Detection( string id )
+	int _measurements;
+	bool _localAxes, _unitDirection, _unitVelocity, _autoFind;
+	float _searchRange;
+	GameObject _linkedBeacon;
+	SWCable _targetWire;
+
+	// Compare only choices that affect the current instructions. In particular,
+	// normalizing a hidden group shouldn't replace the open guide.
+	public bool BeaconChanged( Component subject )
+	{
+		if ( subject is SWPlaceBeacon tool )
+			return _measurements != PreviewGroups( tool ) || _localAxes != tool.LocalAxes ||
+				(tool.OutputDirection && _unitDirection != tool.NormalizeDirection) ||
+				(tool.OutputVelocity && _unitVelocity != tool.NormalizeVelocity) ||
+				_autoFind != tool.AutoFind || (_autoFind && _searchRange != tool.MaxRange);
+		if ( subject is SWBeacon sensor )
+			return _measurements != sensor.Measurements || _localAxes != sensor.LocalAxes ||
+				(sensor.OutputDirection && _unitDirection != sensor.NormalizeDirection) ||
+				(sensor.OutputVelocity && _unitVelocity != sensor.NormalizeVelocity) ||
+				_autoFind != sensor.AutoFind || (_autoFind && _searchRange != sensor.MaxRange) ||
+				_targetWire != SWCable.At( sensor, "Target" ) || _linkedBeacon != sensor.LinkedObject;
+		return false;
+	}
+
+	int PreviewGroups( SWPlaceBeacon tool )
+	{
+		int flags = (tool.OutputDistance ? 1 : 0) | (tool.OutputRelative ? 2 : 0) | (tool.OutputAngles ? 4 : 0) |
+			(tool.OutputWorld ? 8 : 0) | (tool.OutputDirection ? 16 : 0) | (tool.OutputVelocity ? 32 : 0);
+		return flags == 0 ? 1 : flags;
+	}
+
+	void Beacon( Component subject )
+	{
+		if ( subject is SWBeacon sensor )
+		{
+			_measurements = sensor.Measurements;
+			_localAxes = sensor.LocalAxes;
+			_unitDirection = sensor.NormalizeDirection;
+			_unitVelocity = sensor.NormalizeVelocity;
+			_autoFind = sensor.AutoFind;
+			_searchRange = sensor.MaxRange;
+			_targetWire = SWCable.At( sensor, "Target" );
+			_linkedBeacon = sensor.LinkedObject;
+		}
+		else if ( subject is SWPlaceBeacon tool )
+		{
+			_measurements = PreviewGroups( tool );
+			_localAxes = tool.LocalAxes;
+			_unitDirection = tool.NormalizeDirection;
+			_unitVelocity = tool.NormalizeVelocity;
+			_autoFind = tool.AutoFind;
+			_searchRange = tool.MaxRange;
+		}
+		else { _measurements = 1; _localAxes = true; }
+
+		var names = new List<string>();
+		string example = "";
+		string axes = _localAxes ? "right, forward and up" : "along the world X, Y and Z axes";
+		if ( (_measurements & 1) != 0 )
+		{
+			names.Add( "Distance" );
+			Out( "Distance", "Straight-line distance in world units." );
+			example += " Distance reads 100.";
+		}
+		if ( (_measurements & 2) != 0 )
+		{
+			names.Add( _localAxes ? "local XYZ" : "world-aligned XYZ offset" );
+			Out( "X, Y, Z", "Displacement in units, " + axes + "." );
+			example += _localAxes ? " X reads 0 and Y reads 100." : " X reads 100.";
+		}
+		if ( (_measurements & 4) != 0 )
+		{
+			names.Add( "Bearing and Elevation" );
+			Out( "Bearing, Elevation", "Degrees from straight ahead. Right and up are positive." );
+			example += " Bearing and Elevation read 0.";
+		}
+		if ( (_measurements & 8) != 0 )
+		{
+			names.Add( "world position" );
+			Out( "World_X, World_Y, World_Z", "Absolute target coordinates in world units." );
+			example += " World_X reads 100 more than the sensor’s world X.";
+		}
+		if ( (_measurements & 16) != 0 )
+		{
+			names.Add( _unitDirection ? "unit direction" : "direction" );
+			Out( "Direction_X, Direction_Y, Direction_Z", _unitDirection ?
+				"Normalize Direction is on. The world displacement has length 1 except at zero distance." :
+				"World displacement in units. Normalize Direction is off, so length equals distance." );
+			example += _unitDirection ? " Direction_X reads 1." : " Direction_X reads 100.";
+		}
+		if ( (_measurements & 32) != 0 )
+		{
+			names.Add( _unitVelocity ? "unit velocity" : "target velocity" );
+			Out( "Velocity_X, Velocity_Y, Velocity_Z", _unitVelocity ?
+				"Normalize Velocity is on. Motion has length 1 in world axes. At rest all three read 0." :
+				"Target motion in world units per second. Normalize Velocity is off." );
+			example += " Velocity_X reads 0 at rest, then " + (_unitVelocity ? "1" : "20") + " at 20 units/s along +X.";
+		}
+		Start( "Measure " + string.Join( ", ", names ) + " from a beacon.",
+			"Face the sensor along world +X, level. Right-click it, then right-click a Locator 100 units ahead. Leave Target unwired. Connect Screen A to " + Rows[0].Names.Split( ',' )[0] + "." + example );
+		if ( _targetWire.IsValid() ) Tip( "Current target", "Target is wired to " + _targetWire.Output + ". It takes priority over direct links." );
+		else if ( _linkedBeacon.IsValid() ) Tip( "Current target", "Linked to " + _linkedBeacon.Name + ". Reload clears the direct link." );
+		Tip( "Choosing outputs", "Distance is the default and returns if all groups are off. Updates disconnect every wire on removed outputs. Adding them back requires rewiring. Other wires stay connected. Normalizing changes values only." );
+		Tip( "Tracking", "Right-click the sensor then a Locator, Waypoint or Target Finder. Reload clears direct links. Measurements update each physics step and return to zero without a target. Shift + right-click copies settings." );
+		Tip( "Search", _autoFind ? "When unlinked, search for the nearest Locator every 0.2 seconds " +
+			(_searchRange > 0 ? "within " + _searchRange + " units." : "at any distance.") : "Automatic search is off. Enable it to find a nearby Locator when unlinked." );
+		In( "Target", "A position vector or a numbered Target Finder output such as 2. A wire overrides the direct link. A directly linked Finder uses channel 1." );
+		In( "Restart", "Pulse to return to the first waypoint." );
+		Out( "Magnitude", "Distance in units, always available." );
+		Out( "Offset", "Vector displacement in units, " + axes + "." );
+		Out( "Found", "1 with a target, otherwise 0." );
+		Out( "Arrived", "Pulses on entering a waypoint’s radius. The sensor advances if another point is linked." );
+	}
+
+	void Detection( string id, Component subject )
 	{
 		switch ( id )
 		{
@@ -573,17 +687,7 @@ public sealed class SWGuide
 				Out( "VX, VY, VZ", "Velocity along each world axis in units per second." );
 				break;
 			case "SWPlaceBeacon":
-				Start( "Find the direction and distance to a beacon, moving target or waypoint.", "Right-click the sensor and select a Locator. Connect Bearing and Distance to a two-row Screen. Turn the sensor to see the bearing change." );
-				In( "Target", "A position or a numbered Target Finder output such as 2. A wire overrides the manual link." );
-				In( "Restart", "Pulse to go back to the first waypoint." );
-				Out( "Found", "1 when a target is available." );
-				Out( "Offset, X, Y, Z", "Displacement to the target, as a vector or components. Local axes are right, forward and up." );
-				Out( "Distance, Magnitude", "Straight-line distance to the current target." );
-				Out( "World_X, World_Y, World_Z", "Target coordinates in world space." );
-				Out( "Direction_X, Direction_Y, Direction_Z", "World direction toward the target. Normalize Direction makes its length 1." );
-				Out( "Velocity_X, Velocity_Y, Velocity_Z", "Target motion in world space. Normalize Velocity keeps only the direction." );
-				Out( "Bearing, Elevation", "Horizontal and vertical angles from the sensor in degrees." );
-				Out( "Arrived", "Pulses on entering a waypoint’s radius. The sensor advances if another point is linked." );
+				Beacon( subject );
 				break;
 			case "SWPlaceTargetFinder":
 				Start( "Pick targets in a search area and track their positions.", "The finder starts by looking for NPCs. Enable Props or Players for those targets. Connect a Gimbal’s Target to 1_Pos and watch Valid before using the position." );
@@ -1760,7 +1864,7 @@ public sealed class SWGuide
 		guide.Storage( id );
 		guide.Connections( id );
 		guide.Controls( id, subject );
-		guide.Detection( id );
+		guide.Detection( id, subject );
 		guide.Physics( id );
 		guide.Vehicles( id );
 		guide.Visuals( id );

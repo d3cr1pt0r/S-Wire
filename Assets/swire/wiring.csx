@@ -98,10 +98,16 @@ public sealed class SWWiringTool : ToolMode
 		var choice = Stage == SWStage.Output ? Output : null;
 		if ( choice != null )
 		{
-			if ( !_dynamic.IsValid() || !_dynamic.TracksInputChanges || _layout == _dynamic.PortLayout ) return;
-			obj = _focus;
+			if ( choice.Device is SWDevice source && source.OutputRevision( choice.Pin.Name ) != choice.Revision )
+			{
+				Cancel();
+				choice = null;
+			}
+			else if ( !_dynamic.IsValid() || !(_dynamic.TracksInputChanges || _dynamic.TracksOutputChanges) || _layout == _dynamic.PortLayout ) return;
+			else obj = _focus;
 		}
 		if ( obj == _focus && obj.IsValid() && (!_dynamic.IsValid() || (_dynamic.PortLayout == _layout && CurrentSchema() == _schema)) ) return;
+		var input = obj == _focus && _dynamic.IsValid() && _dynamic.TracksOutputChanges ? Receiver : null;
 		_dynamic = obj.IsValid() ? obj.GetComponentInParent<SWDevice>() : null;
 		_layout = _dynamic.IsValid() ? _dynamic.PortLayout : 0;
 		_schema = CurrentSchema();
@@ -120,6 +126,11 @@ public sealed class SWWiringTool : ToolMode
 		{
 			foreach ( var component in obj.GetComponents<Component>() ) AddPins( component );
 		}
+		if ( input != null )
+		{
+			for ( int i = 0; i < _inputs.Count; i++ )
+				if ( _inputs[i].Device == input.Device && _inputs[i].Pin.Name == input.Pin.Name ) _index = i;
+		}
 		if ( choice == null ) return;
 		var point = choice.Device.WorldTransform.PointToWorld( choice.Point );
 		int index = -1;
@@ -127,6 +138,7 @@ public sealed class SWWiringTool : ToolMode
 		{
 			var socket = _outputs[i];
 			socket.Point = socket.Device.WorldTransform.PointToLocal( point );
+			if ( socket.Device is SWDevice device ) socket.Revision = device.OutputRevision( socket.Pin.Name );
 			if ( socket.Device == choice.Device && socket.Pin.Name == choice.Pin.Name && socket.Pin.Kind == choice.Pin.Kind ) index = i;
 		}
 		if ( index < 0 ) Cancel();
@@ -211,7 +223,13 @@ public sealed class SWWiringTool : ToolMode
 		int match = PreferredOutput();
 		if ( match < 0 ) return false;
 		_outputIndex = match;
-		foreach ( var item in _outputs ) item.Point = item.Device.WorldTransform.PointToLocal( hit );
+		// Capture revisions when locking the source, even if a quick edit
+		// restored the layout since the player first aimed at the device.
+		foreach ( var item in _outputs )
+		{
+			item.Point = item.Device.WorldTransform.PointToLocal( hit );
+			if ( item.Device is SWDevice device ) item.Revision = device.OutputRevision( item.Pin.Name );
+		}
 		Stage = SWStage.Output;
 		return true;
 	}
@@ -246,11 +264,12 @@ public sealed class SWWiringTool : ToolMode
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	public void ConnectRequest( Component source, string output, Vector3 from, Component target, string input, Vector3 to,
-		GameObject[] anchors, Vector3[] offsets, float width, Color tint, int revision )
+		GameObject[] anchors, Vector3[] offsets, float width, Color tint, int revision, int outputRevision = 0 )
 	{
 		if ( !Networking.IsHost || !Active || !Player.IsValid() ) return;
 		if ( !Allowed( source, from ) || !Allowed( target, to ) ) return;
 		if ( target is SWDevice device && (input == null || revision != device.InputRevision( input )) ) return;
+		if ( source is SWDevice sender && (output == null || outputRevision != sender.OutputRevision( output )) ) return;
 		if ( anchors == null || offsets == null || anchors.Length != offsets.Length || anchors.Length > 8 ) return;
 		if ( !(width >= 0.1f && width <= 3f) ) return;
 		for ( int i = 0; i < anchors.Length; i++ )
@@ -296,7 +315,7 @@ public sealed class SWWiringTool : ToolMode
 			var output = _outputs[index];
 			if ( !item.Pin.Compatible( output.Pin, output.Device ) ) continue;
 			ConnectRequest( output.Device, output.Pin.Name, output.Point, item.Device, item.Pin.Name, item.Point,
-				_anchors.ToArray(), _offsets.ToArray(), Width, Tint, item.Revision );
+				_anchors.ToArray(), _offsets.ToArray(), Width, Tint, item.Revision, output.Revision );
 			count++;
 		}
 		if ( count > 0 ) Cancel();
@@ -344,7 +363,7 @@ public sealed class SWWiringTool : ToolMode
 	{
 		// Sandbox suspends tool controls while editing. Keep the existing aim
 		// and refresh the HUD without treating menu clicks as wiring actions.
-		if ( !SpawnMenuHost.IsOpen || !(_dynamic.IsValid() && _dynamic.TracksInputChanges || _selected.Any( x => x.Device is SWDevice d && d.TracksInputChanges )) ) return;
+		if ( !SpawnMenuHost.IsOpen || !(_dynamic.IsValid() && (_dynamic.TracksInputChanges || _dynamic.TracksOutputChanges) || _selected.Any( x => x.Device is SWDevice d && d.TracksInputChanges )) ) return;
 		Focus( _focus );
 		Readout();
 		ShowPorts( SpawnMenuHost.GetActiveMode() is ContextMenuHost );

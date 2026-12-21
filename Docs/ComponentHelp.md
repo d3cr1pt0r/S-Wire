@@ -4,6 +4,12 @@
 
 The placement and inspection guides describe what players can do in S&Wire. The baseline is the [original Wiremod at d2535e0ae77755695079c32d7b75c7dba528f3ce](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua). The [per-tool source index](WiremodParityReview.md) links the tools in `lua/wire/stools` and their server, shared and client implementations in `lua/entities`. See [component comparisons](ComponentParity.md) for placement, settings, effects, timing, ownership, cleanup and known differences. Gate operations are in `lua/wire/gates`. The mode updates below also change wiring and toolgun hints.
 
+## Beacon Sensor · 21 December 2026
+
+[Beacon Sensor](BeaconPorts.md) shows the chosen measurements in Q and the active outputs on the placed sensor. Start with Distance. Right-click the sensor and a Locator 100 units ahead. With the sensor level and facing world +X, Distance and Direction_X both read 100 if Direction is on. Normalize Direction changes Direction_X to 1 without changing its wires. Turning off Direction disconnects its receivers. Distance returns when no group is selected.
+
+`CheckBeaconHelp` compares both guides for all 64 choices. Scripted Play checked both open panels, including [Q with normalization](beacon-q.png) and the [inspector with the wiring HUD](beacon-inspector.png). Physical input remains open.
+
 ## Gate · 21 December 2026
 
 [Gate](GatePorts.md) follows the selected operation in Q and the placed device in the inspector. With 2 and 3 wired, Add shows 5 and [Multiply shows 6](gate-q.png). Both keep the same eight available inputs. Divide removes C through H. [Percent shows Value and Max](gate-inspector.png) and needs fresh wires when switching from a lettered operation. Wire 3 and 4 to get 75. Out stays connected throughout.

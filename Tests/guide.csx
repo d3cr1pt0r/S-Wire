@@ -323,3 +323,88 @@ void CheckGateHelp( SWChecks t, SWPlaceGate place, SWGate gate )
 	live.Tick();
 	t.Check( live.Page == "Outputs" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wirelink" ), "Gate optional Wirelink" );
 }
+
+// Independent order from gmod_wire_sensor.Setup plus the permanent S&Wire pins.
+string BeaconOutputs( int mask )
+{
+	string outputs = "";
+	if ( mask == 0 || (mask & 1) != 0 ) outputs += "Distance,";
+	if ( (mask & 2) != 0 ) outputs += "X,Y,Z,";
+	if ( (mask & 4) != 0 ) outputs += "Bearing,Elevation,";
+	if ( (mask & 8) != 0 ) outputs += "World_X,World_Y,World_Z,";
+	if ( (mask & 16) != 0 ) outputs += "Direction_X,Direction_Y,Direction_Z,";
+	if ( (mask & 32) != 0 ) outputs += "Velocity_X,Velocity_Y,Velocity_Z,";
+	return outputs + "Magnitude,Offset,Found,Arrived";
+}
+
+void BeaconChoices( SWPlaceBeacon tool, int mask )
+{
+	tool.OutputDistance = (mask & 1) != 0;
+	tool.OutputRelative = (mask & 2) != 0;
+	tool.OutputAngles = (mask & 4) != 0;
+	tool.OutputWorld = (mask & 8) != 0;
+	tool.OutputDirection = (mask & 16) != 0;
+	tool.OutputVelocity = (mask & 32) != 0;
+}
+
+void CheckBeaconHelp( SWChecks t, SWPlaceBeacon tool, SWBeacon sensor )
+{
+	var panel = new GameObject().AddComponent<ScreenPanel>().GetPanel();
+	var q = panel.AddChild<SWTab>();
+	var inspector = panel.AddChild<SWTab>();
+	q.Present( tool );
+	inspector.Inspect( sensor.GameObject );
+	var preview = q.Descendants.OfType<SWHelp>().First();
+	var live = inspector.Descendants.OfType<SWHelp>().First();
+	preview.Toggle();
+	live.Toggle();
+	live.ShowPage( "Outputs" );
+	for ( int i = 0; i < 64; i++ )
+	{
+		int before = sensor.PortLayout;
+		BeaconChoices( tool, i );
+		preview.Tick();
+		t.Check( sensor.PortLayout == before, "Beacon preview leaves device alone " + i );
+		tool.Build( sensor.GameObject, Transform.Zero, false, false, tool.Settings() );
+		live.Tick();
+		var pins = sensor.Pins();
+		string outputs = BeaconOutputs( i );
+		t.Check( pins.Inputs.Count == 2 && pins.Inputs[0].Name == "Target" && pins.Inputs[0].Kind == SWLink.Vector &&
+			pins.Inputs[0].BeaconInput && pins.Inputs[1].Name == "Restart" && pins.Inputs[1].Kind == SWLink.Number &&
+			string.Join( ",", pins.Outputs.Select( x => x.Name ) ) == outputs &&
+			pins.Outputs.All( x => x.Kind == SWLink.Number && x.Reference == (x.Name == "Offset") && (x.Reference || x.Port != null) ), "Beacon ordered pins " + i );
+		var guide = SWGuide.Build( "SWPlaceBeacon", tool );
+		var example = guide.Rows.First( r => r.Title == "Try it" ).Text;
+		t.Check( preview.Page == "Setup" && example.Contains( "Locator 100 units ahead" ) &&
+			example.Contains( "Screen A to " + outputs.Split( ',' )[0] + "." ) && example.Contains( "read" ) &&
+			preview.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == example ), "Beacon Q example " + i );
+		t.Check( live.Page == "Outputs" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.HasClass( "guide-summary" ) && l.Text == guide.Summary ) &&
+			string.Join( ",", live.Descendants.OfType<Sandbox.UI.Label>().Where( l => l.HasClass( "guide-key" ) ).Select( l => l.Text ) ).Replace( " ", "" ) == outputs, "Beacon inspector " + i );
+		foreach ( var subject in new Component[] { tool, sensor } )
+		{
+			var view = SWGuide.Build( "SWPlaceBeacon", subject );
+			SWCheckGuide( t, "SWPlaceBeacon", subject, pins );
+			t.Check( string.Join( ",", view.Rows.Where( r => r.Page == "Inputs" ).Select( r => r.Names ) ) == "Target,Restart" &&
+				string.Join( ",", view.Rows.Where( r => r.Page == "Outputs" ).Select( r => r.Names ) ).Replace( " ", "" ) == outputs &&
+				!view.Rows.Any( r => r.Page == "Memory" ) && view.Rows.Any( r => r.Title == "Try it" && r.Text == example ), "Beacon exact guide " + i );
+		}
+	}
+	var same = sensor.Pins();
+	tool.NormalizeDirection = sensor.NormalizeDirection = true;
+	tool.NormalizeVelocity = sensor.NormalizeVelocity = true;
+	preview.Tick();
+	live.Tick();
+	t.Check( same == sensor.Pins() && preview.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains( "Direction_X reads 1." ) && l.Text.Contains( "then 1 at 20" ) ) &&
+		live.Descendants.OfType<Sandbox.UI.Label>().Count( l => l.Text.Contains( "length 1" ) ) == 2, "Beacon normalizing updates text only" );
+	tool.AutoFind = true;
+	tool.MaxRange = 432;
+	preview.Tick();
+	t.Check( preview.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains( "432 units" ) ), "Beacon preview search range" );
+	preview.Toggle();
+	tool.Copy( sensor );
+	preview.Tick();
+	sensor.ExposeWirelink = true;
+	live.Tick();
+	t.Check( preview.Page == "" && live.Page == "Outputs" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wirelink" ), "Beacon collapsed Q and live Wirelink" );
+	sensor.ExposeWirelink = false;
+}

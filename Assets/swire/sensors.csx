@@ -157,11 +157,129 @@ public sealed class SWBeacon : SWVectorSource
 		}
 		set => _wiredTarget = value;
 	}
-	[Property, ClientEditable, Title( "Find nearest locator when unlinked" )] public bool AutoFind { get; set; }
-	[Property, ClientEditable] public bool LocalAxes { get; set; }
+
+	// Store the requested switches separately from the effective fallback.
+	int _groups = 1;
+	public int Measurements => _groups == 0 ? 1 : _groups;
+	protected override int Layout => Measurements;
+	[Sync( SyncFlags.FromHost )] public NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	public override int OutputRevision( string name ) => RetiredOutputs.ContainsKey( name ) ? RetiredOutputs[name] : 0;
+
+	SWPorts _beforeEdit;
+	public void BeginEdit() { _beforeEdit = Pins(); }
+	public void EndEdit()
+	{
+		var previous = _beforeEdit;
+		_beforeEdit = null;
+		if ( previous != null && previous != Pins() ) OutputsChanged( previous );
+	}
+	void SelectGroup( int bit, bool enabled )
+	{
+		int next = enabled ? _groups | bit : _groups & ~bit;
+		if ( _groups == next ) return;
+		var previous = _beforeEdit == null && Networking.IsHost && GameObject.IsValid() && Active ? Pins() : null;
+		_groups = next;
+		if ( previous != null && previous != Pins() ) OutputsChanged( previous );
+	}
+	protected override void OutputsChanged( SWPorts previous )
+	{
+		SWCable.ReconcileOutputs( this, previous, RetiredOutputs );
+		// SWVectorSource publishes the sample for Offset even when XYZ is hidden.
+		if ( OutputRelative && !previous.Outputs.Any( p => p.Name == "X" ) )
+		{
+			Send( X, 0 );
+			Send( Y, 0 );
+			Send( Z, 0 );
+		}
+		foreach ( var pin in previous.Outputs )
+			if ( pin.Port != null && SWPorts.Find( this, pin.Name, true ) == null ) Send( pin.Port, 0 );
+	}
+
+	public void RestoreMeasurement( string name )
+	{
+		// Pre-selection saves always exposed Distance, even if it wasn't wired.
+		if ( name == "X" || name == "Y" || name == "Z" ) OutputRelative = true;
+		if ( name == "Bearing" || name == "Elevation" ) OutputAngles = true;
+		for ( int i = 0; i < AxisNames.Length; i++ )
+			if ( name == AxisNames[i] ) SelectGroup( 8 << (i / 3), true );
+	}
+
+	public static bool ValidSettings( string settings )
+	{
+		try
+		{
+			foreach ( var pair in Json.ParseToJsonObject( settings ) )
+			{
+				if ( pair.Value == null ) return false;
+				switch ( pair.Key )
+				{
+					case "Caption": pair.Value.GetValue<string>(); break;
+					case "Housing": pair.Value.GetValue<int>(); break;
+					case "MaxRange": if ( !float.IsFinite( pair.Value.GetValue<float>() ) ) return false; break;
+					case "OutputDistance": case "OutputRelative": case "OutputAngles":
+					case "OutputWorld": case "OutputDirection": case "OutputVelocity":
+					case "NormalizeDirection": case "NormalizeVelocity": case "AutoFind": case "LocalAxes":
+						pair.Value.GetValue<bool>(); break;
+					default: return false;
+				}
+			}
+			return true;
+		}
+		catch ( Exception ) { return false; }
+	}
+
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Distance" )] public bool OutputDistance
+	{
+		get => (_groups & 1) != 0;
+		set => SelectGroup( 1, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Relative XYZ" )] public bool OutputRelative
+	{
+		get => (_groups & 2) != 0;
+		set => SelectGroup( 2, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Bearing and elevation" )] public bool OutputAngles
+	{
+		get => (_groups & 4) != 0;
+		set => SelectGroup( 4, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "World XYZ" )] public bool OutputWorld
+	{
+		get => (_groups & 8) != 0;
+		set => SelectGroup( 8, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Direction" )] public bool OutputDirection
+	{
+		get => (_groups & 16) != 0;
+		set => SelectGroup( 16, value );
+	}
+	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public bool NormalizeDirection { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Target velocity" )] public bool OutputVelocity
+	{
+		get => (_groups & 32) != 0;
+		set => SelectGroup( 32, value );
+	}
+	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public bool NormalizeVelocity { get; set; }
-	SWOutput[] _axes = new SWOutput[9];
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Local axes for XYZ and Offset" )] public bool LocalAxes { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Find nearest locator when unlinked" )] public bool AutoFind { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Search range (0 for unlimited)" )] public float MaxRange { get; set; }
+
+	SWOutput _distance = new SWOutput();
+	SWOutput[] _axes = new SWOutput[] {
+		new SWOutput(), new SWOutput(), new SWOutput(),
+		new SWOutput(), new SWOutput(), new SWOutput(),
+		new SWOutput(), new SWOutput(), new SWOutput() };
 	static readonly string[] AxisNames = "World_X World_Y World_Z Direction_X Direction_Y Direction_Z Velocity_X Velocity_Y Velocity_Z".Split( ' ' );
 	void Axes( int index, Vector3 v )
 	{
@@ -173,7 +291,6 @@ public sealed class SWBeacon : SWVectorSource
 	public SWOutput Elevation { get; set; } = new SWOutput();
 	public SWOutput Arrived { get; set; } = new SWOutput();
 	public override string DeviceName => "Beacon";
-	[Property, ClientEditable] public float MaxRange { get; set; }
 	SWOutput _found = new SWOutput();
 	SWLocator _nearest;
 	float _scan;
@@ -225,7 +342,7 @@ public sealed class SWBeacon : SWVectorSource
 			}
 			if ( _nearest.IsValid() && _nearest.Active ) { tracked = _nearest.GameObject; point = tracked.WorldPosition; valid = true; }
 		}
-		Send(_found,valid ? 1f : 0f);
+		Send( _found, valid ? 1f : 0f );
 		var offset = point - WorldPosition;
 		if ( _goal.IsValid() && _goal.Active && Target.IsValid() && Target.Active )
 		{
@@ -244,15 +361,22 @@ public sealed class SWBeacon : SWVectorSource
 			_inside = reached;
 		}
 		if ( _goal.IsValid() && _goal.Active ) tracked = _goal.GameObject;
-		var body = tracked.IsValid() ? tracked.GetComponentInParent<Rigidbody>() : null;
-		var velocity = body.IsValid() ? body.Velocity : Vector3.Zero;
-		Axes( 0, valid ? WorldPosition + offset : Vector3.Zero );
-		Axes( 3, NormalizeDirection ? offset.Normal : offset );
-		Axes( 6, NormalizeVelocity ? velocity.Normal : velocity );
+		if ( (Measurements & 1) != 0 ) Send( _distance, offset.Length );
+		if ( OutputWorld ) Axes( 0, valid ? WorldPosition + offset : Vector3.Zero );
+		if ( OutputDirection ) Axes( 3, NormalizeDirection ? offset.Normal : offset );
+		if ( OutputVelocity )
+		{
+			var body = valid && tracked.IsValid() ? tracked.GetComponentInParent<Rigidbody>() : null;
+			var velocity = body.IsValid() ? body.Velocity : Vector3.Zero;
+			Axes( 6, NormalizeVelocity ? velocity.Normal : velocity );
+		}
 		var local = WorldRotation.Inverse * offset;
-		float deg = 180f / MathF.PI;
-		Send( Bearing, -MathF.Atan2( local.y, local.x ) * deg );
-		Send( Elevation, MathF.Atan2( local.z, MathF.Sqrt( local.x * local.x + local.y * local.y ) ) * deg );
+		if ( OutputAngles )
+		{
+			float deg = 180f / MathF.PI;
+			Send( Bearing, -MathF.Atan2( local.y, local.x ) * deg );
+			Send( Elevation, MathF.Atan2( local.z, MathF.Sqrt( local.x * local.x + local.y * local.y ) ) * deg );
+		}
 		return LocalAxes ? new Vector3( -local.y, local.x, local.z ) : offset;
 	}
 
@@ -260,29 +384,49 @@ public sealed class SWBeacon : SWVectorSource
 	{
 		base.ReleaseOutputs();
 		foreach ( var axis in _axes ) Send( axis, 0f );
+		Send( _distance, 0f );
 		Send( _found, 0f );
 		Send( Bearing, 0f );
 		Send( Elevation, 0f );
 	}
 
+	string Triple( int i ) => _axes[i].Value.ToString( "F3" ) + ", " + _axes[i+1].Value.ToString( "F3" ) + ", " + _axes[i+2].Value.ToString( "F3" );
+	public string MeasurementsText()
+	{
+		var lines = new List<string>();
+		if ( (Measurements & 1) != 0 ) lines.Add( "Distance = " + _distance.Value.ToString( "F3" ) );
+		if ( OutputRelative ) lines.Add( "Offset = " + X.Value.ToString( "F3" ) + ", " + Y.Value.ToString( "F3" ) + ", " + Z.Value.ToString( "F3" ) );
+		if ( OutputAngles ) lines.Add( "Bearing, Elevation = " + Bearing.Value.ToString( "F3" ) + ", " + Elevation.Value.ToString( "F3" ) );
+		if ( OutputWorld ) lines.Add( "World = " + Triple( 0 ) );
+		if ( OutputDirection ) lines.Add( "Direction = " + Triple( 3 ) );
+		if ( OutputVelocity ) lines.Add( "Velocity = " + Triple( 6 ) );
+		return string.Join( "\n", lines );
+	}
+
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		p.Reference( "Offset" );
-		p.Output("Found",_found);
 		if ( p.Link( "Target", SWLink.Vector, true ) ) Target = p.Source as SWVectorSource;
-		p.Output( "Distance", Magnitude );
 		if ( p.Registering )
 		{
-			for ( int i = 0; i < _axes.Length; i++ )
+			if ( (Measurements & 1) != 0 ) p.Output( "Distance", _distance );
+			if ( OutputRelative )
 			{
-				_axes[i] = new SWOutput();
-				p.Output( AxisNames[i], _axes[i] );
+				p.Output( "X", X );
+				p.Output( "Y", Y );
+				p.Output( "Z", Z );
 			}
+			if ( OutputAngles )
+			{
+				p.Output( "Bearing", Bearing );
+				p.Output( "Elevation", Elevation );
+			}
+			for ( int i = 0; i < _axes.Length; i++ )
+				if ( (Measurements & (8 << (i / 3))) != 0 ) p.Output( AxisNames[i], _axes[i] );
+			p.Output( "Magnitude", Magnitude );
+			p.Reference( "Offset" );
+			p.Output( "Found", _found );
+			p.Output( "Arrived", Arrived );
 		}
-		p.Output( "Bearing", Bearing );
-		p.Output( "Elevation", Elevation );
-		p.Output( "Arrived", Arrived );
 		if ( p.Pulse( "Restart" ) ) Restart();
 	}
 }

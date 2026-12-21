@@ -68,9 +68,23 @@ public class SWDevice : Component
 	SWPorts _pins;
 	int _layout;
 	protected virtual int Layout => 0;
-	[Property, Hide, Sync( SyncFlags.FromHost )] public bool ExposeWirelink { get; set; }
+	bool _exposeWirelink;
+	[Property, Hide, Sync( SyncFlags.FromHost )] public bool ExposeWirelink
+	{
+		get => _exposeWirelink;
+		set
+		{
+			if ( value == _exposeWirelink ) return;
+			var previous = !value && TracksOutputChanges && Networking.IsHost && GameObject.IsValid() && Active ? Pins() : null;
+			_exposeWirelink = value;
+			if ( previous != null ) OutputsChanged( previous );
+		}
+	}
+	protected virtual void OutputsChanged( SWPorts previous ) {}
 	public int PortLayout => ExposeWirelink ? ~Layout : Layout;
 	public bool TracksInputChanges => this is SWClock || this is SWGate;
+	public bool TracksOutputChanges => this is SWBeacon;
+	public virtual int OutputRevision( string name ) => 0;
 	public virtual int InputRevision( string name ) => 0;
 
 	// Host cable bindings, independent of signal levels. Zero is a valid signal.

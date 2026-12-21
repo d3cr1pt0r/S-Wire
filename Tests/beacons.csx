@@ -113,6 +113,13 @@ void CheckFinder( SWChecks t )
 			var second = new GameObject().AddComponent<SWBeacon>();
 			t.Check( SWCable.Connect( finder, "2", second, "Target" ).IsValid(), "numbered target carries both a flag and a beacon" );
 			t.Near( second.Calculate(0.02f).x, 140f, "numbered beacon uses the selected target" );
+			var provider = second.Target;
+			second.OutputWorld = true;
+			second.OutputDistance = false;
+			second.OutputAngles = true;
+			second.OutputWorld = false;
+			t.Check( second.Target == provider && second.Wired( "Target" ) && second.Calculate( 0.02f ).x == 140f &&
+				scene.GetAllComponents<SWChannelSource>().Count() == 3, "Beacon edits retain numbered Finder channel without duplicate helpers" );
 			SWCable.Unlink( second, "Target" );
 			t.Check( second.ToggleLink(a) && second.Calculate(0.02f).x == 80f, "direct locator link" );
 			second.LocalAxes = true;

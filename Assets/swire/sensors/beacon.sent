@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/beacon.prefab",
   "Title": "Wire Beacon Sensor",
-  "Description": "Right-click the sensor and a beacon to link. Or wire Target to a position or finder channel such as 2. Local axes are right, forward and up.",
+  "Description": "Right-click the sensor, then a Locator. Choose measurements. Removing a group disconnects its wires. With none selected you get Distance.",
   "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0
