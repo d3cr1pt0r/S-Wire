@@ -5,7 +5,59 @@ public enum SWLatchMode { Latch, Transparent, SR, RS, Toggle, ToggleWhile }
 [Icon( "lock" ), Title( "Wire Latch" )]
 public sealed class SWLatch : SWNumber
 {
-	[Property, ClientEditable] public SWLatchMode Mode { get; set; }
+	public static bool ValidSettings( string settings )
+	{
+		try
+		{
+			foreach ( var pair in Json.ParseToJsonObject( settings ) )
+			{
+				if ( pair.Value == null ) return false;
+				switch ( pair.Key )
+				{
+					case "Mode":
+						string name = pair.Value.GetValue<string>();
+						if ( !Enum.TryParse<SWLatchMode>( name, out var mode ) || mode.ToString() != name || (int)mode < 0 || (int)mode > 5 ) return false;
+						break;
+					case "Caption": pair.Value.GetValue<string>(); break;
+					case "Housing": pair.Value.GetValue<int>(); break;
+					case "OnValue": case "OffValue": pair.Value.GetValue<float>(); break;
+					default: return false;
+				}
+			}
+			return true;
+		}
+		catch ( Exception ) { return false; }
+	}
+
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	SWLatchMode _mode;
+	protected override int Layout => (int)Mode;
+	bool ToggleMode => Mode == SWLatchMode.Toggle || Mode == SWLatchMode.ToggleWhile;
+	bool SetReset => Mode == SWLatchMode.SR || Mode == SWLatchMode.RS;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWLatchMode Mode
+	{
+		get => _mode;
+		set
+		{
+			if ( value == _mode || (int)value < 0 || (int)value > 5 ) return;
+			var previous = BeforePortEdit();
+			bool toggle = ToggleMode;
+			bool sr = SetReset;
+			_mode = value;
+			if ( previous != null ) InputsChanged( previous );
+			if ( !SetReset ) { _set = false; _reset = 0; }
+			else _requestedClock = false;
+			if ( !ToggleMode ) { _toggle = false; _onValue = _offValue = 0; }
+			if ( Mode != SWLatchMode.ToggleWhile ) While = 0;
+			if ( ToggleMode || SetReset ) Data = 0;
+			if ( toggle != ToggleMode || sr != SetReset ) _stored = 0;
+			// A mode edit cannot manufacture an edge from a retained high Clk.
+			_clock = _requestedClock;
+			RefreshClock();
+			UpdateStore();
+		}
+	}
 	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
 	[Property, ClientEditable] public float OffValue { get; set; }
 	public float Data { get; set; }
@@ -14,7 +66,7 @@ public sealed class SWLatch : SWNumber
 	bool _toggle;
 	float _stored;
 	bool _set;
-	bool _reset;
+	float _reset;
 
 	float _onValue;
 	float _offValue;
@@ -38,31 +90,21 @@ public sealed class SWLatch : SWNumber
 		RefreshClock();
 	}
 
-	public void S( float value )
-	{
-		_set = value > 0f;
-		if ( _set && !_reset ) _stored = 1f;
-	}
+	public void S( float value ) { _set = value > 0; UpdateStore(); }
+	public void R( float value ) { _reset = value; UpdateStore(); }
 
-	public void R( float value )
-	{
-		_reset = value > 0f;
-		if ( _reset && (!_set || Mode == SWLatchMode.RS) )
-		{
-			_stored = 0f;
-			_toggle = false;
-		}
-	}
-
-	public override string DeviceName => Mode.ToString();
-	public override float Evaluate( float dt )
+	void UpdateStore()
 	{
 		if ( Mode == SWLatchMode.Transparent && _clock ) _stored = Data;
-		if ( Mode == SWLatchMode.SR || Mode == SWLatchMode.RS )
-		{
-			if ( _set && !_reset ) _stored = 1f;
-			if ( _reset && (!_set || Mode == SWLatchMode.RS) ) _stored = 0f;
-		}
+		if ( !SetReset ) return;
+		if ( _set && (Mode == SWLatchMode.RS ? _reset < 1 : _reset <= 0) ) _stored = 1;
+		else if ( _reset > 0 && (!_set || Mode == SWLatchMode.RS) ) _stored = 0;
+	}
+
+	public override string DeviceName => Mode == SWLatchMode.ToggleWhile ? "Toggle While" : Mode.ToString();
+	public override float Evaluate( float dt )
+	{
+		UpdateStore();
 		if ( Mode == SWLatchMode.ToggleWhile ) RefreshClock();
 		if ( Mode == SWLatchMode.Toggle || Mode == SWLatchMode.ToggleWhile )
 			return _toggle ? (Wired( "OnValue" ) ? _onValue : OnValue) : (Wired( "OffValue" ) ? _offValue : OffValue);
@@ -72,17 +114,21 @@ public sealed class SWLatch : SWNumber
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Data" ) )
+		if ( SetReset || p.Releasing )
 		{
-			Data = p.Value;
-			if ( Mode == SWLatchMode.Transparent && _clock ) _stored = Data;
+			if ( p.Number( "S" ) ) S( p.Value );
+			if ( p.Number( "R" ) ) R( p.Value );
+			if ( !p.Releasing ) return;
 		}
+		if ( !ToggleMode || p.Releasing )
+		{
+			if ( p.Number( "Data" ) ) { Data = p.Value; UpdateStore(); }
+		}
+		if ( p.Number( "Clk" ) ) Clk( p.Value );
+		if ( !ToggleMode && !p.Releasing ) return;
 		if ( p.Number( "OnValue" ) ) _onValue = p.Value;
 		if ( p.Number( "OffValue" ) ) _offValue = p.Value;
-		if ( p.Number( "While" ) ) { While = p.Value; RefreshClock(); }
-		if ( p.Number( "Clk" ) ) Clk( p.Value );
-		if ( p.Number( "S" ) ) S( p.Value );
-		if ( p.Number( "R" ) ) R( p.Value );
+		if ( (Mode == SWLatchMode.ToggleWhile || p.Releasing) && p.Number( "While" ) ) { While = p.Value; RefreshClock(); }
 	}
 }
 

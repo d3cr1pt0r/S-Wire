@@ -17,6 +17,7 @@ public sealed class SWPlaceVthruster : SWPlacement
 	[Property, Title( "Exhaust effect" )] public SWThrustEffect Exhaust { get; set; } = SWThrustEffect.Fire;
 	[Property, Title( "Thrust sound" )] public SWThrustSound ThrustSound { get; set; } = SWThrustSound.Off;
 	[Property] public float ForceMin { get; set; }
+	[Property, Title( "Use Pitch and Yaw" )] public bool AngleInputs { get; set; }
 	[Property, Title( "Direction space" )] public SWThrustSpace Axes { get; set; }
 	[Property] public bool UseMagnitude { get; set; }
 	public override string Settings() => WriteConfiguration<SWVectorThruster>();

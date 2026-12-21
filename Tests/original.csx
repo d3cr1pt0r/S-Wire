@@ -13,6 +13,7 @@ void CheckTraceLinks( SWChecks t )
 			t.Check( ranger.Pins().Inputs.Any( p => p.Name == "SelectValue" ) && ranger.Pins().Inputs.Any( p => p.Name == "Length" ), "ranger controls" );
 			t.Check( ranger.Pins().Outputs.Any( p => p.Name == "RangerData" && p.Kind == SWLink.Ranger ), "ranger trace" );
 			t.Check( new GameObject().AddComponent<SWTurret>().Pins().Outputs.Any( p => p.Name == "Bullet" && p.Kind == SWLink.Ranger ), "turret trace" );
+			ranger.OutputPosition = ranger.OutputNormal = ranger.OutputMotion = ranger.OutputAngle = ranger.OutputValue = true;
 			t.Check( SWPorts.Find( ranger, "Pos X", true )?.Port == ranger.X && SWPorts.Find( ranger, "HitNormal", true )?.Slot == 1, "ranger position and normal" );
 			t.Check( SWPorts.Find( ranger, "Vel", true )?.Slot == 2 && SWPorts.Find( ranger, "Ang", true )?.Slot == 3, "ranger velocity and angle" );
 			var detail = new GameObject();
@@ -26,7 +27,7 @@ void CheckTraceLinks( SWChecks t )
 			scene.GameTick( 0.04 );
 			ranger.OutputMotion = true;
 			ranger.OutputColour = true;
-			ranger.OutputIds = true;
+			ranger.OutputSteamId = ranger.OutputUniqueId = ranger.OutputIds = true;
 			t.Check( SWPorts.Find( ranger, "SteamID", true )?.Kind == SWLink.Text, "ranger player ID type" );
 			scene.GameTick( 0.04 );
 			t.Near( SWPorts.Find( ranger, "Col G", true ).Port.Value, 127.5f, "ranger tint green" );
@@ -134,6 +135,7 @@ void CheckOriginalControls( SWChecks t )
 			t.Near( input.Evaluate(1f), 6f, "advanced input rate" );
 			t.Near( input.Evaluate(10f), 10f, "advanced input upper bound" );
 			var button = new GameObject().AddComponent<SWDynamicButton>();
+			button.OutputEntity = true;
 			t.Check( button.OnColor == Color.Green && button.OffColor == Color.Red && SWPorts.Find(button,"Entity",true) != null && SWPorts.Find(button,"EntID",true) != null, "dynamic button colours and user" );
 			var entry = new GameObject().AddComponent<SWTextEntry>();
 			t.Check( entry.DisableUse && SWPorts.Find( entry, "Block Input", false ) != null && SWPorts.Find( entry, "Entered", true ) != null, "entry prompt defaults" );
@@ -377,6 +379,7 @@ void CheckOptical( SWChecks t )
 			var src = new GameObject().AddComponent<SWDupeDrive>();
 			src.WriteCell(1f, 35f);
 			var dst = new GameObject().AddComponent<SWDupeDrive>();
+			socket.ArrayInput = plug.ArrayInput = true;
 			SWCable.Connect(src,"Array",plug,"In");
 			SWCable.Connect(socket,"Out",dst,"Data");
 			for ( int i=0; i<10; i++ ) scene.GameTick(.02);

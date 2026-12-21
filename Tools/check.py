@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
 WIRE = ASSETS / "swire"
 TESTS = ROOT / "Tests"
-DIGITAL_ASSETS = ("swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader")
+SCREEN_ASSETS = ("swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader",
+                 "swire/media/monitor.vmat", "shaders/swire_monitor.shader")
 EMITTER_ASSETS = [p.relative_to(ASSETS).as_posix() for p in sorted(WIRE.rglob("*.semit"))]
 STARTUP_SCENE = "scenes/swire_testing.scene"
 
@@ -102,11 +103,11 @@ def check_workshop(item):
     for name, data in resources(ASSETS):
         if (item / name).read_bytes() != data:
             raise ValueError(f"Workshop device asset differs: {name}")
-    for source in (*DIGITAL_ASSETS, *EMITTER_ASSETS):
+    for source in (*SCREEN_ASSETS, *EMITTER_ASSETS):
         compiled = item / (source + "_c")
         if not compiled.is_file() or not compiled.stat().st_size:
             raise ValueError(f"Missing compiled asset in Workshop item: {compiled}")
-    print(f"Verified {len(expected)} Workshop scripts, embedded UI styles, Digital Screen assets and emitter definitions")
+    print(f"Verified {len(expected)} Workshop scripts, embedded UI styles, Digital and RT Screen assets and emitter definitions")
 
 def check_tool_inputs():
     """Only player-written content and search filters belong in plain text boxes."""
@@ -136,7 +137,7 @@ def check_files(game):
     ids = set()
     sources = [p for p in WIRE.rglob("*") if p.suffix in {".prefab", ".sent", ".semit", ".csx", ".sound", ".wav"}]
     sources.append(ASSETS / scene)
-    sources.extend(ASSETS / source for source in DIGITAL_ASSETS)
+    sources.extend(ASSETS / source for source in SCREEN_ASSETS)
     sources.extend(check_model_sources())
     for path in sources:
         if not path.is_file():
@@ -264,6 +265,9 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckLogic( t );
     CheckBasicGates( t );
     CheckGatePorts( t );
+    CheckLatchModes( t );
+    CheckOperationModes( t );
+    CheckModeSaves( t );
     CheckClock( t );
     CheckExpression2( t );
     CheckExpression2Examples( t );
@@ -334,7 +338,7 @@ else Log.Warning( "MARKER skipped while playing" );
     try:
         with script.open("x") as f:
             f.write(body)
-        for _ in range(120):
+        for _ in range(480):
             time.sleep(0.25)
             with log.open("rb") as f:
                 f.seek(start)

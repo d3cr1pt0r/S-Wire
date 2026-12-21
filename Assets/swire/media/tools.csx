@@ -133,12 +133,13 @@ public sealed class SWPlaceRtScreen : SWPlacement
 {
 	public override string AssetPath => "swire/media/rt_screen.prefab";
 	public override string ToolId => "SWPlaceRtScreen";
-	public override string Description => "Connect Camera to Video. Set the origin and visible fraction on each axis with Scroll and Scale.";
+	public override string Description => "Connect Camera to Video, choose a screen effect and adjust the framing with Scroll and Scale.";
 	public override float Depth => 22f;
 	public override float Span => 20f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool StartActive { get; set; } = true;
 	[Property] public float RenderRange { get; set; } = 4096f;
+	[Property, Title( "Screen effect" )] public SWMonitorEffect Effect { get; set; }
 	public override string Settings() => WriteConfiguration<SWRenderScreen>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRenderScreen>();
 }

@@ -78,6 +78,7 @@ void CheckControls( SWChecks t )
 			signal.PadKey = SWPadKey.Eight;
 			signal.A = 1f;
 			var screen = new GameObject().AddComponent<SWScreen>();
+			screen.TwoRows = true;
 			SWCable.Connect( numbers, "Key8", screen, "A" );
 			signal.Evaluate( 0.02f );
 			numbers.Evaluate( 0.02f );

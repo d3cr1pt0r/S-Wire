@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/ranger.prefab",
   "Title": "Wire Ranger",
-  "Description": "Aim the face or wire a direction or target position. Read Pos, Dist, HitNormal, Entity and Vel. Enable extra motion, colour or ID outputs as needed.",
+  "Description": "Aim the face or wire a direction or target position. Read Dist and Hit. Choose additional measurements for position, motion, colour, values and identity.",
   "Category": "Wire/Detection",
   "__references": [],
   "__version": 0

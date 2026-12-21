@@ -78,6 +78,8 @@ public class SWThrust : SWDevice
 				}
 			}
 		}
+		if ( this is SWVectorThruster vector && _fx.IsValid() && vector.ExhaustAxis.Length > 0 )
+			_fx.WorldRotation = Rotation.FromToRotation( Vector3.Up, vector.ExhaustAxis );
 		if ( _lastSound != LoopPath )
 		{
 			if ( _loop.IsValid() ) _loop.Stop();
@@ -117,15 +119,43 @@ public sealed class SWThruster : SWThrust
 public sealed class SWVectorThruster : SWThrust
 {
 	[Property, ClientEditable] public float ForceMin { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	bool _angleInputs;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Use Pitch and Yaw" )] public bool AngleInputs
+	{
+		get => _angleInputs;
+		set
+		{
+			if ( _angleInputs == value ) return;
+			var old = BeforePortEdit();
+			_angleInputs = value;
+			X = Y = Z = Pitch = Yaw = 0;
+			_hasPitch = _hasYaw = false;
+			_vector = Direction = null;
+			if ( old != null )
+			{
+				Running = false;
+				AppliedForce = 0;
+				InputsChanged( old );
+			}
+		}
+	}
+	protected override int Layout => AngleInputs ? 1 : 0;
+	bool _hasPitch, _hasYaw;
+	SWVectorSource _vector;
+	[Sync( SyncFlags.FromHost )] public Vector3 ExhaustAxis { get; set; }
 	public SWVectorSource Direction { get; set; }
 	public SWDevice Entity { get; set; }
 	[Property, Hide] public bool LocalAxes { get; set; } = true;
 	[Property, Hide] public bool WorldZ { get; set; }
+	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable, Title( "Direction space" )] public SWThrustSpace Axes
 	{
 		get => WorldZ ? SWThrustSpace.LocalXYWorldZ : LocalAxes ? SWThrustSpace.Local : SWThrustSpace.World;
 		set { LocalAxes = value != SWThrustSpace.World; WorldZ = value == SWThrustSpace.LocalXYWorldZ; }
 	}
+	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public bool UseMagnitude { get; set; }
 	public float Pitch { get; set; }
 	public float Yaw { get; set; }
@@ -142,8 +172,14 @@ public sealed class SWVectorThruster : SWThrust
 		if ( Mul == 0f && !UseMagnitude ) return false;
 		var body = Entity == null ? Body : ControlledBody( Entity );
 		if ( !body.IsValid() || body.IsProxy ) return false;
-		var axis = Direction == null ? new Vector3( X, Y, Z ) : SWVectorSource.Read( Direction );
-		if ( Wired( "Pitch" ) || Wired( "Yaw" ) ) axis = Rotation.From( new Angles( Pitch, Yaw, 0f ) ).Forward;
+		var source = _vector ?? Direction;
+		var axis = source == null ? new Vector3( X, Y, Z ) : SWVectorSource.Read( source );
+		if ( AngleInputs )
+		{
+			if ( !_hasPitch && !_hasYaw ) return false;
+			float pitch = Pitch * MathF.PI / 180, yaw = Yaw * MathF.PI / 180;
+			axis = new Vector3( MathF.Cos( pitch ) * MathF.Cos( yaw ), MathF.Sin( pitch ), MathF.Cos( pitch ) * MathF.Sin( yaw ) );
+		}
 		if ( axis.Length < 0.0001f || !float.IsFinite( axis.Length ) ) return false;
 		var thrust = LocalAxes || WorldZ ? WorldRotation * -axis : -axis;
 		if ( WorldZ ) thrust.z = -axis.z;
@@ -151,21 +187,30 @@ public sealed class SWVectorThruster : SWThrust
 		if ( !Bidirectional && mul < 0 || !UseMagnitude && MathF.Abs(mul) <= MathF.Max(0.01f,ForceMin) || thrust.Length < 0.0001f ) return false;
 		var max = MathF.Abs(ForceMax);
 		AppliedForce = SWMath.Limit(Force*mul,-max,max)*50f;
-		body.ApplyForceAt( WorldPosition, thrust.Normal * AppliedForce );
+		if ( AppliedForce == 0 ) return false;
+		ExhaustAxis = -thrust.Normal;
+		body.ApplyForceAt( WorldPosition, -ExhaustAxis * AppliedForce );
 		return true;
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Link( "Vector", SWLink.Vector ) || p.Link( "Direction", SWLink.Vector ) ) Direction = p.Source as SWVectorSource;
-		if ( p.Link( "Entity", SWLink.Entity ) ) Entity = p.Source as SWDevice;
-		if ( p.Number( "X" ) ) X = p.Value;
-		if ( p.Number( "Y" ) ) Y = p.Value;
-		if ( p.Number( "Z" ) ) Z = p.Value;
 		if ( p.Number( "Mul" ) ) Mul = p.Value;
-		if ( p.Number( "Pitch" ) ) Pitch = p.Value;
-		if ( p.Number( "Yaw" ) ) Yaw = p.Value;
+		if ( AngleInputs || p.Releasing )
+		{
+			if ( p.Number( "Pitch" ) ) { Pitch = p.Value; _hasPitch = !p.Releasing; }
+			if ( p.Number( "Yaw" ) ) { Yaw = p.Value; _hasYaw = !p.Releasing; }
+		}
+		if ( !AngleInputs || p.Releasing )
+		{
+			if ( p.Number( "X" ) ) X = p.Value;
+			if ( p.Number( "Y" ) ) Y = p.Value;
+			if ( p.Number( "Z" ) ) Z = p.Value;
+			if ( p.Link( "Vector", SWLink.Vector ) ) _vector = p.Source as SWVectorSource;
+			if ( p.Link( "Direction", SWLink.Vector ) ) Direction = p.Source as SWVectorSource;
+		}
+		if ( p.Link( "Entity", SWLink.Entity ) ) Entity = p.Source as SWDevice;
 	}
 }
 
@@ -331,8 +376,27 @@ public sealed class SWFreezer : SWDevice
 public sealed class SWRadio : SWMemoryEndpoint
 {
 	[Property, ClientEditable] public int Channel { get; set; } = 1;
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	int _signals = 4;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Range( 1, 32 )] public int Signals { get; set; } = 4;
+	[Property, ClientEditable, Range( 1, 32 )] public int Signals
+	{
+		get => _signals;
+		set
+		{
+			if ( _signals == value || value < 1 || value > 32 ) return;
+			var old = BeforePortEdit();
+			_signals = value;
+			if ( old == null ) return;
+			CommitPorts( old );
+			for ( int i = value; i < _received.Length; i++ )
+			{
+				_received[i] = 0;
+				Send( _outputs[i], 0 );
+			}
+		}
+	}
 	[Property, ClientEditable] public bool Secure { get; set; }
 	int _channel;
 	public int Frequency => Wired( "Channel" ) ? _channel : Channel;
@@ -391,11 +455,14 @@ public sealed class SWRadio : SWMemoryEndpoint
 	{
 		if ( !Active || !(address >= 0f && address < Layout) ) return false;
 		Join();
-		int line = (int)address;
+		Broadcast( (int)address, value );
+		return true;
+	}
+	void Broadcast( int line, float value )
+	{
 		_data[line] = SWMath.Clean( value );
 		foreach ( var peer in _subscribers )
-			if ( peer != this ) peer._received[line] = _data[line];
-		return true;
+			if ( peer != this && line < peer.Layout ) peer._received[line] = _data[line];
 	}
 	protected override void Step( float dt )
 	{
@@ -413,10 +480,12 @@ public sealed class SWRadio : SWMemoryEndpoint
 	}
 	protected override void DefinePorts( SWPorts p )
 	{
-		if ( p.Number( "Channel" ) ) { _channel = (int)p.Value; if ( Active ) Join(); return; }
+		if ( !p.Registering && p.Number( "Channel" ) ) { _channel = (int)p.Value; if ( Active ) Join(); return; }
 		if ( !p.Registering )
 		{
-			if ( p.Changed ) WriteCell( p.Index, p.Value );
+			// Retired lines no longer pass the public address bounds check.
+			if ( p.Releasing && p.Index >= Layout && _subscribers != null ) Broadcast( p.Index, 0 );
+			else if ( p.Changed ) WriteCell( p.Index, p.Value );
 			return;
 		}
 		for ( int i = 0; i < Layout; i++ )
@@ -426,6 +495,7 @@ public sealed class SWRadio : SWMemoryEndpoint
 			if ( _outputs[i] == null ) _outputs[i] = new SWOutput();
 			p.Output( id, _outputs[i] );
 		}
+		p.Number( "Channel" );
 		p.Reference( "Memory" );
 	}
 }

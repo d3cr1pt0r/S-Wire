@@ -30,6 +30,7 @@ public class SWInteractive : SWTextSource
 		CursorY = SWMath.Limit( CursorY, 0f, 1f );
 	}
 	Player _user;
+	protected GameObject CurrentUser => _user.IsValid() ? _user.GameObject : null;
 	protected GameObject Operator => Held && _user.IsValid() ? _user.GameObject : null;
 	protected override void ReleaseOutputs()
 	{
@@ -116,13 +117,45 @@ public class SWInteractive : SWTextSource
 
 public class SWButtonBase : SWInteractive
 {
-	public override GameObject EntityAt( int slot ) => Operator;
+	GameObject _activator;
+	public override GameObject EntityAt( int slot ) => OutputEntity && Pushed && _activator.IsValid() ? _activator : null;
 	public override string DeviceName => "Button";
 	SWOutput _entId = new SWOutput();
-	[Property, ClientEditable] public bool Toggle { get; set; }
+	bool _toggle;
+	bool _entity;
+	protected override int Layout => (Toggle ? 1 : 0) + (OutputEntity ? 2 : 0);
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool Toggle
+	{
+		get => _toggle;
+		set
+		{
+			if ( _toggle == value ) return;
+			var old = BeforePortEdit();
+			_toggle = value;
+			if ( old != null ) InputsChanged( old );
+			if ( !value ) { Pushed = Held; _activator = Held ? CurrentUser : null; }
+		}
+	}
 	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
 	[Property, ClientEditable] public float OffValue { get; set; }
 
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Entity" )] public bool OutputEntity
+	{
+		get => _entity;
+		set
+		{
+			if ( _entity == value ) return;
+			var old = BeforePortEdit();
+			_entity = value;
+			if ( !value ) _activator = null;
+			if ( old != null ) OutputsChanged( old );
+			if ( !value ) _entId.Emit( this, 0 );
+		}
+	}
 	[Sync( SyncFlags.FromHost )] public bool Pushed { get; private set; }
 	protected virtual Color CapColor => Pushed ? new Color(0.68f,0.95f,0.68f) : Color.White;
 	protected override void AnimateBody( SWModel model, float dt ) => model.Animate( Display, Pushed, CapColor, dt );
@@ -142,27 +175,31 @@ public class SWButtonBase : SWInteractive
 	protected override void ReleaseOutputs()
 	{
 		Pushed = false;
+		_activator = null;
 		Send( _entId, 0f );
 		base.ReleaseOutputs();
 	}
-	public void SetState( float n ) { Pushed = n > 0f; }
-	public void Flip() { Pushed = !Pushed; }
+	public void SetState( float n ) { Pushed = n != 0; _activator = null; }
+	public void Flip() { Pushed = !Pushed; _activator = null; }
 	public override void Touch( float x, float y, bool down )
 	{
 		if ( !Toggle ) Pushed = down;
 		else if ( down && !Held ) Flip();
+		if ( !Pushed ) _activator = null;
+		else if ( down && !Held && OutputEntity ) _activator = CurrentUser;
 	}
 	public override float Evaluate( float dt )
 	{
-		Send( _entId, EntityNumber( Operator ) );
+		Send( _entId, EntityNumber( EntityAt( 1 ) ) );
 		return Pushed ? OnValue : OffValue;
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		p.Reference( "Entity", SWLink.Entity, 1 );
-		p.Output( "EntID", _entId );
+		if ( OutputEntity ) p.Output( "EntID", _entId );
+		if ( OutputEntity ) p.Reference( "Entity", SWLink.Entity, 1 );
+		if ( !Toggle && !p.Releasing ) return;
 		if ( p.Number( "Set" ) && p.Changed ) SetState( p.Value );
 		if ( p.Pulse( "Toggle" ) ) Flip();
 	}
@@ -371,9 +408,63 @@ public sealed class SWInteractiveProp : SWInteractive
 {
 	public override string DeviceName => "Interactive Panel";
 	[Property, ClientEditable] public bool OpenPanel { get; set; } = true;
-	[Property, ClientEditable, Range(0,16)] public int SwitchCount { get; set; } = 2;
-	[Property, ClientEditable, Range(0,16)] public int KnobCount { get; set; } = 1;
-	[Property, ClientEditable, Range(0,16)] public int ButtonCount { get; set; } = 1;
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	protected override void CommitPorts( SWPorts previous )
+	{
+		OutputsChanged( previous );
+		for ( int i = 0; i < 48; i++ )
+		{
+			if ( Valid( i ) ) continue;
+			State.Remove( i );
+			Send( _pins[i], 0f );
+			if ( i < 32 ) continue;
+			_holding[i-32] = null;
+			_expires[i-32] = 0;
+			if ( _down == i ) _down = -1;
+		}
+	}
+	int _switchCount = 2;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 0, 16 )] public int SwitchCount
+	{
+		get => _switchCount;
+		set
+		{
+			value = Math.Clamp( value, 0, 16 );
+			if ( _switchCount == value ) return;
+			var old = BeforePortEdit();
+			_switchCount = value;
+			if ( old != null ) CommitPorts( old );
+		}
+	}
+	int _knobCount = 1;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 0, 16 )] public int KnobCount
+	{
+		get => _knobCount;
+		set
+		{
+			value = Math.Clamp( value, 0, 16 );
+			if ( _knobCount == value ) return;
+			var old = BeforePortEdit();
+			_knobCount = value;
+			if ( old != null ) CommitPorts( old );
+		}
+	}
+	int _buttonCount = 1;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 0, 16 )] public int ButtonCount
+	{
+		get => _buttonCount;
+		set
+		{
+			value = Math.Clamp( value, 0, 16 );
+			if ( _buttonCount == value ) return;
+			var old = BeforePortEdit();
+			_buttonCount = value;
+			if ( old != null ) CommitPorts( old );
+		}
+	}
 	[Sync( SyncFlags.FromHost )] public NetDictionary<int,float> State { get; set; } = new NetDictionary<int,float>();
 	SWOutput[] _pins = new SWOutput[48];
 	Player[] _holding = new Player[16];
@@ -442,7 +533,8 @@ public sealed class SWInteractiveProp : SWInteractive
 	int _opened;
 	public void Adjust( int slot, float value )
 	{
-		if ( !_viewer.IsValid() ) return;
+		if ( !_viewer.IsValid() || !Valid( slot ) ) return;
+		if ( slot < 16 ) Sound.Play( "sounds/ui/ui.weapon.switch.sound", WorldPosition );
 		if ( slot >= 32 ) _down = value > 0 ? slot : -1;
 		SetControl( _viewer, slot, value );
 	}
@@ -505,7 +597,7 @@ public sealed class SWInteractiveProp : SWInteractive
 	}
 	protected override void OnUpdate()
 	{
-		Show( OpenPanel ? "USE TO OPEN\n" + Count(0) + " SW    " + Count(16) + " KN    " + Count(32) + " BTN" : "SW1     SW2\n< " + SWMath.Format( Reading * 100f ) + " >" );
+		Show( OpenPanel ? "USE TO OPEN\n" + Count(0) + " SW    " + Count(16) + " KN    " + Count(32) + " BTN" : (Valid(0) ? "SW1" : "") + (Valid(1) ? "     SW2" : "") + (Valid(16) ? "\n< " + SWMath.Format( Reading * 100f ) + " >" : "") );
 		if ( !_window.IsValid() ) return;
 		if ( !Near(_viewer) || SpawnMenuHost.IsOpen || !OpenPanel || Layout != _opened || Input.EscapePressed ) { ClosePanel(); return; }
 		_refresh -= Time.Delta;

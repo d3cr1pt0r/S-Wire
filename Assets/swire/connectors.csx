@@ -12,6 +12,8 @@ public class SWConnector : SWMemory
 	public SWOutput[] Lines = new SWOutput[8];
 	public float Eject { get; set; }
 	public SWArray InputArray { get; set; }
+	public bool UsesArray => this is SWLineConnector line && line.ArrayInput;
+	public SW2Value ReceivedItems { get; private set; }
 	List<float> _received = new List<float>();
 	public override List<float> NumericArray => _received;
 	float _scan;
@@ -65,6 +67,7 @@ public class SWConnector : SWMemory
 			_joint.BreakForce = SWMath.Limit( limit, 0f, 1000000f );
 			_joint.EnableCollision = false;
 			_latched = true;
+			if ( Mode == 0 && Scene.Camera.IsValid() ) Sound.Play( "sounds/ui/ui.weapon.switch.sound", WorldPosition );
 		}
 	}
 
@@ -84,15 +87,25 @@ public class SWConnector : SWMemory
 		return Plug != other.Plug && Released != other && other.Released != this && InRange( other );
 	}
 
+	public void ClearSignals()
+	{
+		_received.Clear();
+		ReceivedItems = null;
+		for ( int i = 0; i < Count; i++ ) Send( Lines[i], 0 );
+	}
+
 	void Unpair()
 	{
 		Unseat();
 		if ( Peer.IsValid() && Peer.Peer == this )
 		{
 			Peer.Unseat();
-			Peer.Peer = null;
+			var other = Peer;
+			other.Peer = null;
+			if ( Mode == 0 ) other.ClearSignals();
 		}
 		Peer = null;
+		if ( Mode == 0 ) ClearSignals();
 	}
 
 	void Search()
@@ -122,9 +135,19 @@ public class SWConnector : SWMemory
 		if ( !Matches( Peer ) || !Peer.Local.IsValid() || !Peer.Local.Active || !Peer.Local.AcceptsWriteFrom( this ) ) return null;
 		return Peer.Local;
 	}
+	// Wiremod skips missing and nonnumeric entries in a mixed pair. An
+	// unplug or a retired input clears the whole previously sent frame.
+	public float Sent( int index, float missing )
+	{
+		if ( !UsesArray ) return Input[index];
+		if ( !InputArray.IsValid() || !InputArray.Active ) return 0;
+		if ( index >= InputArray.CountUsed || InputArray.ArrayValue != null && InputArray.ArrayValue.Items.Values[index].Kind != "n" ) return missing;
+		return InputArray.Read( index + 1 );
+	}
+
 	public override float Read( float address )
 	{
-		if ( Mode != 2 ) return Peer.IsValid() && address >= 0f && address < Count ? Peer.Input[(int)address] : 0f;
+		if ( Mode != 2 ) return Peer.IsValid() && address >= 0f && address < Count ? Peer.Sent( (int)address, 0 ) : 0f;
 		var memory = Remote();
 		return memory == null ? 0f : memory.Read( address );
 	}
@@ -147,13 +170,22 @@ public class SWConnector : SWMemory
 			if ( !Peer.IsValid() && Eject <= 0f ) Search();
 		}
 		bool paired = Peer.IsValid() && Peer.Active && (Mode == 1 || Peer.Peer == this) && Eject <= 0f;
-		if ( paired || _linked )
-			for ( int i = 0; i < Count; i++ ) Send( Lines[i], paired ? Peer.Input[i] : 0f );
+		if ( !UsesArray && (paired || _linked) )
+			for ( int i = 0; i < Count; i++ ) Send( Lines[i], paired ? Peer.Sent( i, Lines[i]?.Value ?? 0 ) : 0 );
 		_received.Clear();
-		if ( Mode == 0 && paired && Peer.InputArray.IsValid() && Peer.InputArray.Active )
+		ReceivedItems = null;
+		if ( UsesArray && paired )
 		{
-			var source = Peer.InputArray;
-			for ( int i=1; i<=source.CountUsed; i++ ) _received.Add( source.Read(i) );
+			if ( Peer.UsesArray )
+			{
+				var source = Peer.InputArray;
+				if ( source.IsValid() && source.Active )
+				{
+					for ( int i = 1; i <= source.CountUsed; i++ ) _received.Add( source.Read( i ) );
+					ReceivedItems = source.ArrayValue;
+				}
+			}
+			else for ( int i = 0; i < 8; i++ ) _received.Add( Peer.Input[i] );
 		}
 		_linked = paired;
 		Send( Connected, paired ? 1f : 0f );
@@ -190,11 +222,12 @@ public class SWConnector : SWMemory
 				Unpair();
 			}
 		}
-		if ( Mode == 0 )
+		if ( Mode == 0 && (UsesArray || p.Releasing) )
 		{
 			if ( p.Link( "In", SWLink.Array ) ) InputArray = p.Source as SWArray;
 			p.Reference( "Out", SWLink.Array, 1 );
 		}
+		if ( UsesArray && !p.Releasing ) return;
 		if ( Mode == 2 )
 		{
 			if ( p.Link( "Memory", SWLink.Bank ) ) Local = p.Source as SWMemoryEndpoint;
@@ -210,8 +243,33 @@ public class SWConnector : SWMemory
 	}
 }
 
+public class SWLineConnector : SWConnector
+{
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	bool _arrayInput;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Use array ports" )] public bool ArrayInput
+	{
+		get => _arrayInput;
+		set
+		{
+			if ( _arrayInput == value ) return;
+			var old = BeforePortEdit();
+			_arrayInput = value;
+			if ( old == null ) return;
+			CommitPorts( old );
+			for ( int i = 0; i < Input.Length; i++ ) Input[i] = 0;
+			InputArray = null;
+			ClearSignals();
+			if ( Peer.IsValid() ) Peer.ClearSignals();
+		}
+	}
+	protected override int Layout => ArrayInput ? 1 : 0;
+}
+
 [Icon( "memory" ), Title( "Wire Plug" )]
-public sealed class SWPlug : SWConnector
+public sealed class SWPlug : SWLineConnector
 {
 	public override string DeviceName => "Plug";
 
@@ -219,7 +277,7 @@ public sealed class SWPlug : SWConnector
 }
 
 [Icon( "memory" ), Title( "Wire Socket" )]
-public sealed class SWSocketDevice : SWConnector
+public sealed class SWSocketDevice : SWLineConnector
 {
 	public override string DeviceName => "Socket";
 	[Property, ClientEditable] public float BreakForce { get; set; } = 5000f;

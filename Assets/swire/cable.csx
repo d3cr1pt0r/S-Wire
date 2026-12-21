@@ -46,6 +46,7 @@ public sealed class SWCable : Component
 	[Property, Hide] public Component Target { get; set; }
 	// Old prefab instances can inherit new defaults. Their saved cables are
 	// the evidence of which formerly permanent measurements they use.
+	[Property, Hide] public bool ModePorts { get; set; }
 	[Property, Hide] public bool SelectedMeasurements { get; set; }
 	[Property, Hide] public string Output { get; set; }
 	[Property, Hide] public string InputName { get; set; }
@@ -149,6 +150,7 @@ public sealed class SWCable : Component
 		Unlink( target, input );
 		var cable = target.GameObject.AddComponent<SWCable>( false );
 		cable.Source = source;
+		cable.ModePorts = true;
 		cable.SelectedMeasurements = source is SWBeacon;
 		cable.Target = target;
 		cable.Output = output;
@@ -160,6 +162,36 @@ public sealed class SWCable : Component
 	void Bind()
 	{
 		if ( _input != null || !Source.IsValid() || !Target.IsValid() || Target.GameObject != GameObject ) return;
+		if ( !ModePorts )
+		{
+			if ( !Source.Active || !Target.Active ) return;
+			if ( Target is SWLineConnector receiver && InputName == "In" ) receiver.ArrayInput = true;
+			if ( Source is SWLineConnector sender && Output == "Out" ) sender.ArrayInput = true;
+			if ( Target is SWVectorThruster jet && (InputName == "Pitch" || InputName == "Yaw") )
+				jet.AngleInputs = true;
+			if ( Source is SWRanger ranger )
+			{
+				ranger.RestoreMeasurement( Output );
+			}
+			if ( Source is SWButtonBase button && (Output == "Entity" || Output == "EntID") )
+			{
+				button.OutputEntity = true;
+			}
+			if ( Target is SWAngleGate angles )
+			{
+				if ( angles.Operation == SWAngleOp.Scale && InputName == "Scalar" ) InputName = "B";
+				if ( angles.Operation == SWAngleOp.ClampAngles ) InputName = InputName == "B" ? "Min" : InputName == "C" ? "Max" : InputName;
+			}
+			if ( Target is SWVectorGate vectorGate )
+			{
+				InputName = vectorGate.LegacyInput( InputName );
+			}
+			if ( Target is SWText textGate )
+			{
+				InputName = textGate.LegacyInput( InputName );
+			}
+			ModePorts = true;
+		}
 		if ( Source is SWBeacon beacon && !SelectedMeasurements )
 		{
 			if ( !Source.Active || !Target.Active ) return;
@@ -185,6 +217,7 @@ public sealed class SWCable : Component
 				if ( output.Kind == SWLink.Array )
 				{
 					var array = view.AddComponent<SWArrayChannel>();
+					if ( owner is SWLineConnector ) array.Capacity = 4096;
 					array.Device = owner;
 					array.Refresh();
 					_channel = array;
@@ -228,6 +261,17 @@ public sealed class SWCable : Component
 		_down = down;
 	}
 
+	bool InvalidModeBinding()
+	{
+		bool dynamicInput = Target is SWDevice device && device.TracksInputChanges;
+		bool dynamicOutput = Source is SWDevice sender && sender.TracksOutputChanges;
+		if ( !dynamicInput && !dynamicOutput ) return false;
+		var input = SWPorts.Find( Target, InputName, false );
+		var output = SWPorts.Find( Source, Output, true );
+		if ( input == null || output == null ) return dynamicInput && input == null || dynamicOutput && output == null;
+		return !input.Compatible( output, Source );
+	}
+
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost ) return;
@@ -236,7 +280,8 @@ public sealed class SWCable : Component
 			// Undo destroys the source object. Its outgoing cables live on
 			// surviving receivers, which need their own network refresh.
 			var owner = GameObject;
-			bool refresh = Source is SWGate || Target is SWGate || Source is SWBeacon || Target is SWBeacon;
+			bool refresh = Source is SWDevice a && (a.TracksInputChanges || a.TracksOutputChanges) ||
+				Target is SWDevice b && (b.TracksInputChanges || b.TracksOutputChanges);
 			RemoveCable();
 			if ( refresh && owner.IsValid() && owner.Network.Active ) owner.Network.Refresh();
 			return;
@@ -246,9 +291,7 @@ public sealed class SWCable : Component
 			Bind();
 			// Older saves can contain inputs absent from the committed layout.
 			// Wait until both endpoints are loaded before discarding them.
-			if ( _input == null && Source.Active && Target.Active &&
-				(Target is SWDevice device && device.TracksInputChanges && SWPorts.Find( Target, InputName, false ) == null ||
-				Source is SWDevice sender && sender.TracksOutputChanges && SWPorts.Find( Source, Output, true ) == null) )
+			if ( _input == null && Source.Active && Target.Active && InvalidModeBinding() )
 			{
 				var owner = GameObject;
 				RemoveCable();

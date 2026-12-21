@@ -96,9 +96,9 @@ public sealed class SWPattern
 		if ( Error.Length > 0 ) return false;
 		if ( --_budget < 0 ) return Fail( "Pattern work limit" );
 		int n = _pattern.Length;
-		if ( p == n ) return true;
+		if ( p == n ) { _end = i; return true; }
 		char t = _pattern[p];
-		if ( t == '$' && p + 1 == n ) return i == _input.Length;
+		if ( t == '$' && p + 1 == n ) { _end = i; return i == _input.Length; }
 		if ( t == '(' )
 		{
 			int slot = _count++;
@@ -164,7 +164,40 @@ public sealed class SWPattern
 			if ( Seek( k, end+1 ) ) return true;
 		return false;
 	}
-	public bool Find( string input, string pattern, bool ignoreCase )
+	int _end;
+	// Share the receiver's Lua matcher and one bounded work budget across all matches.
+	public string Substitute( string input, string pattern, string replacement )
+	{
+		if ( !Prepare( input, pattern, false ) ) return "";
+		string result = "";
+		bool anchored = _pattern.StartsWith( "^" );
+		for ( int i = 0; i <= input.Length && result.Length < 256; )
+		{
+			_count = 0;
+			if ( Seek( i, anchored ? 1 : 0 ) )
+			{
+				for ( int j = 0; j < replacement.Length && result.Length < 256; j++ )
+				{
+					char c = replacement[j];
+					if ( c != '%' ) { result += c; continue; }
+					if ( ++j >= replacement.Length ) return "";
+					c = replacement[j];
+					if ( c == '%' ) result += "%";
+					else if ( c == '0' || c == '1' && _count == 0 ) result += input.Substring( i, _end - i );
+					else if ( c >= '1' && c <= '9' && c - '1' < _count ) result += _values[c - '1'];
+					else return "";
+				}
+				if ( _end > i ) { i = _end; if ( anchored ) { result += input.Substring( i ); break; } continue; }
+			}
+			if ( Error.Length > 0 ) return "";
+			if ( i == input.Length ) break;
+			result += input[i++];
+			if ( anchored ) { result += input.Substring( i ); break; }
+		}
+		return SWText.Clip( result, 256 );
+	}
+
+	bool Prepare( string input, string pattern, bool ignoreCase )
 	{
 		Error = "";
 		Captures = "";
@@ -194,10 +227,17 @@ public sealed class SWPattern
 			if ( p > n ) return Fail( "Incomplete pattern" );
 		}
 		if ( depth != 0 ) return Fail( "Unbalanced capture" );
+		return true;
+	}
+	public bool Find( string input, string pattern, bool ignoreCase )
+	{
+		if ( !Prepare( input, pattern, ignoreCase ) ) return false;
+		int n = _pattern.Length;
 		bool anchor = n > 0 && _pattern[0] == '^';
 		for ( int i = 0; i <= (anchor ? 0 : _input.Length) && Error.Length == 0; i++ )
 		{
 			if ( !Seek( i, anchor ? 1 : 0 ) ) continue;
+			if ( _count == 0 ) Captures = _input.Substring( i, _end - i );
 			for ( int k = 0; k < _count; k++ ) Captures += (k == 0 ? "" : ",") + _values[k];
 			return true;
 		}

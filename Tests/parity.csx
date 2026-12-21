@@ -33,8 +33,11 @@ void CheckWorkshopControls( SWChecks t )
 			t.Near( light.Beam.g, 32f/255f, "independent second typed vector on light" );
 			t.Check( display.Content == "hello:world", "typed string preserves colon" );
 			t.Near( number.Red, 42f, "typed number" );
-			values.Type2 = SWConstantKind.Number;
-			values.Value2 = "Vector:128,0,64"; // older save format
+			var legacy = SWCable.At( light, "RGB" );
+			bankTool.Type2 = SWConstantKind.Number;
+			bankTool.Value2 = "Vector:128,0,64"; // older save format
+			bankTool.Build( values.GameObject, Transform.Zero, false, false, bankTool.Settings() );
+			t.Check( SWCable.At( light, "RGB" ) == legacy, "final legacy type remains vector" );
 			SWSendLevel( number, "PackedRGB", 0x112233 );
 			t.Check( number.Red == 17 && number.Green == 34 && number.Blue == 51, "packed pixel channels" );
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );

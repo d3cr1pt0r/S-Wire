@@ -2,6 +2,8 @@
 
 Baseline S&Wire 93a253f, compared with [Wiremod d2535e0](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce). The Workshop port is secondary. This review covers behavior, player controls and placement. A matching name alone does not establish parity.
 
+For the subsequent mode changes and current tests, see the [30-row review](ModePortEvidence.md#final-review). The original comparison below records its own baseline.
+
 ## Findings
 
 Of 106 upstream placement tools, 14 were excluded. **89 of the other 92 have a local implementation.** CPU, SPU and FPGA are still missing. The 89 tools correspond to 93 local devices because Value has a separate bank, both kinds of plugs have separate sockets, and Optical Disk also has a lock. Another 16 local utilities bring the behavior pass to **109 addon devices**. No row certifies full equivalence.
@@ -292,11 +294,11 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Balloon Deployer | Length, Force, Weld?, Popable?, BalloonType, Deploy, Retract | Out, Deployed, BalloonEntity · Entity |
 | Beacon Sensor | Target · Vector, Restart | Distance (default), Magnitude, Offset, Found, Arrived. [Other measurement choices](BeaconPorts.md) |
 | Buoyancy | Percent, Entity · Entity | Out |
-| Button | Set, Toggle | Out, Entity · Entity, EntID, Pressed |
+| Button | — | Out, Pressed |
 | Camera Controller | Seat · Entity, Vehicles · EntityList, Distance, MaxDistance, FLIR, UnRoll, Direction · Vector, Parent · Entity, FilterEntities · EntityList, Activated, X, Y, Z, Pitch, Yaw, Roll, FOV, Camera · Video, Position · Vector, Angle · Vector | X, Y, Z, Magnitude, On, HitPos, CamPos · Vector, CamDir · Vector, CamAng · Angle, Trace · Ranger |
 | [Clock](ClockPorts.md) · Square by default | Run, Reset, PulseTime, GapTime, Min, Max · [other waves](ClockPorts.md#inventory-and-acceptance-criteria) | Out |
 | Clutch | Target · Entity, Strength, Range, NoCollide, Friction, Pairs · EntityList | Out |
-| Colorer | Fire, R, G, B, A, Length, RGB · Vector | Out, R, G, B, A |
+| Colorer | Fire, R, G, B, A, Length, RGB · Vector | Out |
 | Constraint Latch | Target · Entity, Strength, Range, NoCollide, Ent1 · Entity, Ent2 · Entity, Activate | Out, Welded |
 | Counter | Data, Clk, Increment, Decrement, Reset | Out |
 | Damage Detector | On, Reset, Entity · Entity, Entities · EntityList | Out, Clk, Damage, Victim · Entity, Victims · EntityList, Attacker · Entity, Position · Vector, Force · Vector, Type · Text |
@@ -310,7 +312,7 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Detonator | Trigger, Entity · Entity | Out |
 | Dual Input | — | Out |
 | Dupe Drive | AddrRead, Index, Value, Write, Append, Clear, AllowWrite, Store, Data · Array | Out, Count, Found, Array · Array, Memory, Size |
-| Dynamic Button | Set, Toggle | Out, Entity · Entity, EntID |
+| Dynamic Button | — | Out |
 | Entity Marker | Ranger · Ranger | X, Y, Z, Magnitude, Valid, Entity · Entity, Position |
 | Entity Probe | Ranger · Ranger, Entity · Entity | X, Y, Z, Magnitude, Vector, Mass, Valid, Frozen |
 | Exit Point | Entity · Entity, Entities · EntityList, Enable, Angle · Vector, Local Angle · Vector, Position · Vector, Local Position · Vector | Out |
@@ -329,7 +331,7 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Graphics Tablet | — | Out, X, Y, Use, OnScreen |
 | Gyroscope | — | X, Y, Z, Magnitude, Angle · Angle, Pitch, Yaw, Roll |
 | HUD Indicator | A, Seat · Entity, Seats · EntityList, HideHUD | Out |
-| Holo Emitter | X, Y, Z, Size, Draw, FadeTime, LineBeam, GroundBeam, Active, Clear, Local, Grid · Grid, Pos · Vector, Color · Vector | Out, Memory |
+| Holo Emitter | Pos · Vector, X, Y, Z, Local, Color · Vector, FadeTime, LineBeam, GroundBeam, Size, Clear, Active, Grid · Grid, Draw | Out, Memory |
 | Holo Grid | UseGPS, Reference · Entity | Out, Grid · Grid |
 | Hoverball | ZVelocity, HoverMode, On, ZTarget, TargetZ, Up, Down, Speed, Resistance, Toggle | X, Y, Z, Magnitude, Position · Vector, Distance, Error, TargetZ |
 | Hydraulic | Target · Entity, Strength, Range, NoCollide, Length, In, Out, Constant, Damping | Out, Length, Target Length, Constant, Damping |
@@ -340,8 +342,8 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Keyboard | Kick, Reset Output String, Prompt | Out, User · Entity, Output · Text, OutputChar · Text, Memory, InUse, Clk, ActiveKeys · Array |
 | Keypad | Clear | Out, Valid, Invalid |
 | Lamp | Red, Green, Blue, RGB · Vector, Brightness, Distance, On, TurnOn, TurnOff, Toggle, Trigger, Angle, FOV, Texture · Text | — |
-| Latch | Data, OnValue, OffValue, While, Clk, S, R | Out |
-| Light | Red, Green, Blue, RGB · Vector, Brightness, Distance, On, TurnOn, TurnOff, Toggle, Trigger | — |
+| Latch | Data, Clk | Out |
+| Light | On, Red, Green, Blue, RGB · Vector, SpriteSize, Brightness, Distance, TurnOn, TurnOff, Toggle, Trigger | — |
 | Locator | — | X, Y, Z, Magnitude, Position, VX, VY, VZ |
 | Materializer | Length, Paint, Material · Text | Out |
 | Motor | Target · Entity, Strength, Range, NoCollide, Mul, Torque, Friction | Out, Angle |
@@ -351,7 +353,7 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Optical Disk Lock | Disable | Out, Locked, DiskEntity · Entity |
 | Optical Head | Read, Write, Value, Range | Out, LocalSector, Stack, Sector, Track, Address, Data |
 | Painter | Length, Paint, Clear, Decal · Text | Out |
-| Plug | Eject, In · Array, A, B, C, D, E, F, G, H | Connected, Out · Array, A, B, C, D, E, F, G, H |
+| Plug | Eject, A, B, C, D, E, F, G, H | Connected, A, B, C, D, E, F, G, H |
 | Pod Controller | Seat · Entity, Disable, Vehicle · Entity, Eject, Lock | Out, Vehicle · Entity, MouseX, MouseY, Space, Shift, Ctrl, Mouse1, Mouse2, R, E, F, Alt, Duck, Use, Zoom, AimPos · Vector, AimVector · Vector, Entity · Entity, AimEntity · Entity, Bearing, Elevation, Distance, Active, W, S, A, D, Pitch, Yaw, Speed, Driver · Entity |
 | Pointer Receiver | — | X, Y, Z, Magnitude, Active, RangerData · Ranger, Distance, Pos, Normal · Vector, Entity · Entity |
 | Prop Spawner | SpawnEffect, Spawn, Undo, UndoEnt · Entity, UndoSelected, Template · Entity | Out, LastSpawned · Entity, Props · EntityList |
@@ -359,24 +361,26 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | RGB Pixel | Color · Vector, RGB, PackedRGB, Red, Green, Blue | — |
 | ROM | AddrRead, AllowWrite, Data · Array, Clear | Out, Memory, Size |
 | RT Camera | Active, FOV | Video · Video |
-| Radio | Channel, 1, 2, 3, 4 | 1, 2, 3, 4, Memory |
-| Ranger | Ignore Entity · Entity, Ignore · EntityList, Target · Vector, X, Y, Direction · Vector, Length, SelectValue | Pos X, Pos Y, Pos Z, Pos · Vector, Entity · Entity, HitNormal · Vector, Vel · Vector, Ang · Angle, RangerData · Ranger, Val, ValSize, Hit, Dist, HitNormal X, HitNormal Y, HitNormal Z |
+| RT Screen | Active, Camera · Video, Scroll X, Scroll Y, Scale X, Scale Y | — |
+| Radio | 1, 2, 3, 4, Channel | 1, 2, 3, 4, Memory |
+| Ranger | X, Y, SelectValue, Length, Target · Vector, Ignore · EntityList, Ignore Entity · Entity, Direction · Vector | Dist, RangerData · Ranger, Hit |
 | Read Port | Memory · Memory, Address, Clk | Out |
-| Relay | Switch, 1A, 2A | A |
+| Relay | 1A, 2A, Switch | A |
 | Satellite Dish | Receiver · Transfer | Out |
+| Screen | A, Hold | — |
 | Server Info | — | Out, Players, MaxPlayers, Uptime, ServerName · Text |
 | Signal Bridge | A | Out |
 | Signal Pop | Trigger, Target · Entity | Out |
 | Simple Explosive | Detonate | Out |
-| Socket | Eject, In · Array, A, B, C, D, E, F, G, H | Connected, Out · Array, A, B, C, D, E, F, G, H |
+| Socket | Eject, A, B, C, D, E, F, G, H | Connected, A, B, C, D, E, F, G, H |
 | Sound Emitter | Sample, Level, SampleName · Text, Repeat, Volume, PitchRelative, Play, Stop, Toggle, A | Memory, Properties · Array, Duration, Property Sound |
 | Spark Light | Lit | Out |
-| Speedometer | — | X, Y, Z, Magnitude, Velocity, Out, MPH, KPH, AngVel_P, AngVel_Y, AngVel_R |
+| Speedometer | — | Out, MPH, KPH, Velocity · Vector, Magnitude |
 | Switch | Toggle, Set | Out |
-| Target Finder | Hold, Next, Ignore Entity · Entity, Ignore · EntityList, Origin · Vector, 1-NextTarget, 1-HoldTarget | X, Y, Z, Magnitude, Count, Valid, Distance, Entity · Entity, Position, 1, 1_Ent · Entity, 1_Pos · Vector |
+| Target Finder | 1-NextTarget, 1-HoldTarget, Hold, Ignore · EntityList, Next, Ignore Entity · Entity, Origin · Vector | 1, 1_Ent · Entity, 1_Pos · Vector, X, Y, Z, Magnitude, Count, Valid, Distance, Entity · Entity, Position · Vector |
 | Teleporter | X, Y, Z, Sound, Jump, TargetPos · Vector, TargetAngle · Vector, Entity · Entity | Out |
 | Text Entry | Block Input, Reset, Prompt | Out, User · Entity, Text · Text, Entered, Key, In Use |
-| Text Receiver | Clear | Out, Clk, Message, Player · Entity, Match 1, Matches 1 · Text, PatternError · Text |
+| Text Receiver | Clear | Message · Text, Player · Entity, Clk, Match 1, Out |
 | Thruster | A, Mul, Activate, Reverse, Power | — |
 | Timed Pop | Delay, Start, Cancel | Out, Remaining |
 | [Timer](#timer-modes-and-acceptance-checks) | Run, Reset (default) | Out |
@@ -388,10 +392,45 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Value | — | Out |
 | Value Bank | — | Out, Value1, A, B, C, D, E, F, G, H, String · Text, Vector · Vector, Angle · Angle |
 | Vector | InX, InY, InZ | X, Y, Z, Magnitude, Vector |
-| Vector Thruster | Vector · Vector, Direction · Vector, Entity · Entity, X, Y, Z, Mul, Pitch, Yaw | — |
+| Vector Thruster | Mul, X, Y, Z, Vector · Vector, Direction · Vector, Entity · Entity | — |
 | Vehicle Controller | Lock, Engine, Throttle, Steering, Handbrake, Boost, Vehicle · Entity | Out, Speed, Gear, Vehicle · Entity |
 | Water Sensor | — | Out, Depth |
 | Waypoint | Next · Waypoint | X, Y, Z, Magnitude, Position, VX, VY, VZ, Waypoints · EntityList |
 | Weight | Weight, Entity · Entity | Out, Weight |
 | Wheel | A: Go, B: Break, C: SpeedMod, Forward, Reverse, Brake, TurnLeft, TurnRight, Speed, Torque | Out |
 | Write Port | Memory · Memory, Address, Data, Clk | Out |
+
+## Mode inventories and evidence
+
+See the [final checks](ModePortEvidence.md#final-review), [network results](ModePortEvidence.md#network-play) and [eleven corrected cable faults](ComponentPorts-Phase2.md#eleven-initial-failures).
+
+- [01 Clock](ClockPorts.md)
+- [02 Latch](ModePortEvidence.md#02-latch)
+- [03 Function](ModePortEvidence.md#03-function)
+- [04 Multi Gate](ModePortEvidence.md#04-multi-gate)
+- [05 Vector Measure](ModePortEvidence.md#05-vector-measure)
+- [06 Calendar](ModePortEvidence.md#06-calendar)
+- [07 Text Gate](ModePortEvidence.md#07-text-gate)
+- [08 Vector Gate](ModePortEvidence.md#08-vector-gate)
+- [09 Angle Gate](ModePortEvidence.md#09-angle-gate)
+- [10 Entity Gate](ModePortEvidence.md#10-entity-gate)
+- [11 Button](ModePortEvidence.md#11-button)
+- [12 Dynamic Button](ModePortEvidence.md#12-dynamic-button)
+- [13 Colorer](ModePortEvidence.md#13-colorer)
+- [14 Speedometer](ModePortEvidence.md#14-speedometer)
+- [15 Screen](ModePortEvidence.md#15-screen)
+- [16 Gate](GatePorts.md)
+- [17 Relay](ModePortEvidence.md#17-relay)
+- [18 Radio](ModePortEvidence.md#18-radio)
+- [19 Target Finder](ModePortEvidence.md#19-target-finder)
+- [20 Interactive Panel](ModePortEvidence.md#20-interactive-panel)
+- [21 Ranger](ModePortEvidence.md#21-ranger)
+- [22 Text Receiver](ModePortEvidence.md#22-text-receiver)
+- [23 Value Bank](ModePortEvidence.md#23-value-bank)
+- [24 Beacon Sensor](BeaconPorts.md)
+- [25 Vector Thruster](ModePortEvidence.md#25-vector-thruster)
+- [26 Plug](ModePortEvidence.md#26-plug)
+- [27 Socket](ModePortEvidence.md#27-socket)
+- [28 Light](ModePortEvidence.md#28-light)
+- [29 Holo Emitter](ModePortEvidence.md#29-holo-emitter)
+- [30 RT Screen](ModePortEvidence.md#30-rt-screen)

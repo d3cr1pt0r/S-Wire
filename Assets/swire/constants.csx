@@ -32,22 +32,111 @@ public sealed class SWConstants : SWTextSource
 	[Property, ClientEditable, Description( "Enter labels for A through H separated by commas." )] public string OutputNames { get; set; } = "";
 	[Property, ClientEditable] public Vector3 VectorValue { get; set; }
 	[Property, ClientEditable, Title( "Angle (pitch, yaw, roll)" )] public Vector3 AngleValue { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	SWConstantKind _type1;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Type 1" )] public SWConstantKind Type1 { get; set; }
+	[Property, ClientEditable, Title( "Type 1" )] public SWConstantKind Type1
+	{
+		get => _type1;
+		set
+		{
+			if ( _type1 == value || (int)value < 0 || (int)value > 3 ) return;
+			var old = BeforePortEdit();
+			_type1 = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	string _value1 = "0";
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Value 1" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value1 { get; set; } = "0";
+	[Property, ClientEditable, Title( "Value 1" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value1
+	{
+		get => _value1;
+		set
+		{
+			if ( _value1 == value ) return;
+			var old = BeforePortEdit();
+			_value1 = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	SWConstantKind _type2;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Type 2" )] public SWConstantKind Type2 { get; set; }
+	[Property, ClientEditable, Title( "Type 2" )] public SWConstantKind Type2
+	{
+		get => _type2;
+		set
+		{
+			if ( _type2 == value || (int)value < 0 || (int)value > 3 ) return;
+			var old = BeforePortEdit();
+			_type2 = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	string _value2 = "";
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Value 2" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value2 { get; set; } = "";
+	[Property, ClientEditable, Title( "Value 2" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value2
+	{
+		get => _value2;
+		set
+		{
+			if ( _value2 == value ) return;
+			var old = BeforePortEdit();
+			_value2 = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	SWConstantKind _type3;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Type 3" )] public SWConstantKind Type3 { get; set; }
+	[Property, ClientEditable, Title( "Type 3" )] public SWConstantKind Type3
+	{
+		get => _type3;
+		set
+		{
+			if ( _type3 == value || (int)value < 0 || (int)value > 3 ) return;
+			var old = BeforePortEdit();
+			_type3 = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	string _value3 = "";
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Value 3" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value3 { get; set; } = "";
+	[Property, ClientEditable, Title( "Value 3" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value3
+	{
+		get => _value3;
+		set
+		{
+			if ( _value3 == value ) return;
+			var old = BeforePortEdit();
+			_value3 = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	SWConstantKind _type4;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Type 4" )] public SWConstantKind Type4 { get; set; }
+	[Property, ClientEditable, Title( "Type 4" )] public SWConstantKind Type4
+	{
+		get => _type4;
+		set
+		{
+			if ( _type4 == value || (int)value < 0 || (int)value > 3 ) return;
+			var old = BeforePortEdit();
+			_type4 = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	string _value4 = "";
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Value 4" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value4 { get; set; } = "";
+	[Property, ClientEditable, Title( "Value 4" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value4
+	{
+		get => _value4;
+		set
+		{
+			if ( _value4 == value ) return;
+			var old = BeforePortEdit();
+			_value4 = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
 
 	SWConstantKind[] _types = new SWConstantKind[4];
 	string[] _sources = new string[4];
@@ -62,6 +151,20 @@ public sealed class SWConstants : SWTextSource
 		float parsed;
 		return float.TryParse(value.Trim(),out parsed) ? SWMath.Clean(parsed) : 0f;
 	}
+	// Legacy values use a type prefix. A literal text value may itself contain colons.
+	public static SWConstantKind EffectiveKind( SWConstantKind type, string source )
+	{
+		if ( type != SWConstantKind.Number || string.IsNullOrEmpty( source ) ) return type;
+		int colon = source.IndexOf( ':' );
+		if ( colon < 0 ) return type;
+		switch ( source.Substring( 0, colon ).Trim().ToLowerInvariant() )
+		{
+			case "vector": return SWConstantKind.Vector;
+			case "angle": return SWConstantKind.Angle;
+			case "string": return SWConstantKind.Text;
+		}
+		return type;
+	}
 	void RefreshSlot( int i )
 	{
 		var source = SourceAt(i) ?? "";
@@ -69,16 +172,8 @@ public sealed class SWConstants : SWTextSource
 		if ( source == _sources[i] && type == _types[i] ) return;
 		_sources[i] = source;
 		_types[i] = type;
-		// Old banks stored a type prefix in the value. Never strip colons from new text.
-		int colon = type == SWConstantKind.Number ? source.IndexOf(':') : -1;
-		if ( colon >= 0 )
-		{
-			var tag = source.Substring(0,colon).Trim().ToLowerInvariant();
-			if ( tag == "vector" ) type = SWConstantKind.Vector;
-			if ( tag == "angle" ) type = SWConstantKind.Angle;
-			if ( tag == "string" ) type = SWConstantKind.Text;
-		}
-		string value = SWText.Clip(source.Substring(colon+1),256);
+		type = EffectiveKind( type, source );
+		string value = SWText.Clip( source.Substring( _types[i] == SWConstantKind.Number ? source.IndexOf( ':' ) + 1 : 0 ), 256 );
 		_strings[i] = value;
 		_kinds[i] = type == SWConstantKind.Vector ? SWLink.Vector : type == SWConstantKind.Angle ? SWLink.Angle : type == SWConstantKind.Text ? SWLink.Text : SWLink.Number;
 		if ( _kinds[i] == SWLink.Number ) _values[i] = Parse(value);
@@ -158,6 +253,7 @@ public sealed class SWConstants : SWTextSource
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		foreach ( var number in _numbers ) Send( number, 0 );
 		Send( A, 0f );
 		Send( B, 0f );
 		Send( C, 0f );

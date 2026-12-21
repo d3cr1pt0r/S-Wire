@@ -23,7 +23,6 @@ public sealed class SW2TypedPin : Component
 
 public sealed class SW2ArrayPin : SWArray
 {
-	public SW2Value ArrayValue;
 	public override bool Writable => false;
 	public void Set( SW2Value value )
 	{
@@ -297,7 +296,7 @@ public sealed class SW2Chip : SWDevice
 					if ( typed.Value.EqualContents(Machine.Fields[i]) ) continue;
 					v = typed.Value.Snapshot();
 				}
-				else if ( kind == "r" && src is SW2ArrayPin output && output.ArrayValue != null )
+				else if ( kind == "r" && src is SWArray output && output.ArrayValue != null )
 				{
 					if ( output.ArrayValue.EqualContents(Machine.Fields[i]) ) continue;
 					v = output.ArrayValue.Snapshot();

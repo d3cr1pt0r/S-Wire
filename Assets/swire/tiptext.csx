@@ -81,7 +81,8 @@ public static class SWTipText
 		if ( target is SWIndicator indicator ) return Levels( indicator.OffValue, indicator.OnValue, indicator.A ) +
 			"\n" + RGB( Color.Lerp( indicator.Low, indicator.High, indicator.Level ) );
 		if ( target is SWPixel pixel ) return RGB( pixel.Pixel );
-		if ( target is SWLight light ) return (light.Beam == Color.Black ? "Off" : "On") + "   Distance = " + N(light.Radius) +
+		if ( target is SWLight bulb ) return RGB( bulb.SpriteTint ) + "   Sprite = " + N( bulb.Diameter ) + (bulb.Glow ? "   Glow = " + N( bulb.GlowIntensity ) + " × " + N( bulb.GlowRadius ) : "");
+		if ( target is SWLightDriver light ) return (light.Beam == Color.Black ? "Off" : "On") + "   Distance = " + N(light.Radius) +
 			(light is SWLamp ? "   FOV = " + N(light.Cone * 2f) : "");
 		if ( target is SWGps gps ) return "Position = " + XYZ( gps.WorldPosition );
 		if ( target is SWGyroscope gyro ) return "Angles = " + XYZ( gyro.Sample );

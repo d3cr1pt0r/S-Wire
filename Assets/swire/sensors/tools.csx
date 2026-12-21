@@ -42,8 +42,8 @@ public sealed class SWPlaceSpeed : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 303;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public bool LocalAxes { get; set; }
-	[Property] public bool Angular { get; set; }
+	[Property, Title( "Split into local X, Y, Z" )] public bool LocalAxes { get; set; }
+	[Property, Title( "Angular velocity" )] public bool Angular { get; set; }
 	public override string Settings() => WriteConfiguration<SWSpeedometer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSpeedometer>();
 }
@@ -132,7 +132,7 @@ public sealed class SWPlaceRanger : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/ranger.prefab";
 	public override string ToolId => "SWPlaceRanger";
-	public override string Description => "Aim the face or wire a direction or target position. Read Pos, Dist, HitNormal, Entity and Vel. Enable extra motion, colour or ID outputs as needed.";
+	public override string Description => "Aim the face or wire a direction or target position. Read Dist and Hit. Choose additional measurements for position, motion, colour, values and identity.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 300;
@@ -142,9 +142,17 @@ public sealed class SWPlaceRanger : SWPlacement
 	[Property] public bool ZeroOnMiss { get; set; } = true;
 	[Property] public bool IgnoreWorld { get; set; }
 	[Property] public bool TraceWater { get; set; }
-	[Property, Title( "Velocity and angle components" )] public bool OutputMotion { get; set; }
-	[Property, Title( "Hit colour" )] public bool OutputColour { get; set; }
-	[Property, Title( "Entity and player IDs" )] public bool OutputIds { get; set; }
+	[Property, Title( "High resolution" )] public bool HighResolution { get; set; }
+	[Property, Title( "Output Distance" )] public bool OutputDistance { get; set; } = true;
+	[Property, Title( "Output Position" )] public bool OutputPosition { get; set; }
+	[Property, Title( "Output Velocity" )] public bool OutputMotion { get; set; }
+	[Property, Title( "Output Angle" )] public bool OutputAngle { get; set; }
+	[Property, Title( "Output Colour" )] public bool OutputColour { get; set; }
+	[Property, Title( "Output Value" )] public bool OutputValue { get; set; }
+	[Property, Title( "Output Steam ID" )] public bool OutputSteamId { get; set; }
+	[Property, Title( "Output Unique ID" )] public bool OutputUniqueId { get; set; }
+	[Property, Title( "Output Entity and ID" )] public bool OutputIds { get; set; }
+	[Property, Title( "Output Hit normal" )] public bool OutputNormal { get; set; }
 	public override string Settings() => WriteConfiguration<SWRanger>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRanger>();
 }

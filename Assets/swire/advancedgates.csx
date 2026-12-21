@@ -3,7 +3,26 @@ public enum SWCalendarOp { ServerTime, OsTime, OsDate, TimeDateDecoder }
 [Title( "Wire Time and Date" )]
 public sealed class SWCalendar : SWNumber
 {
-	[Property, ClientEditable] public SWCalendarOp Operation { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	SWCalendarOp _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWCalendarOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWCalendarOp.TimeDateDecoder ) return;
+			var previous = BeforePortEdit();
+			_operation = value;
+			if ( previous != null ) CommitPorts( previous );
+			_saved = Clock = SecondsOfDay = Date = 0;
+			if ( previous != null )
+				foreach ( var pin in previous.Outputs )
+					if ( pin.Port != null && SWPorts.Find( this, pin.Name, true ) == null ) pin.Port.Emit( this, 0 );
+		}
+	}
+	protected override int Layout => (int)Operation;
 	public override string DeviceName => Operation.ToString();
 	public float Clock, SecondsOfDay, Date;
 	public SWOutput Hours = new SWOutput();
@@ -23,10 +42,10 @@ public sealed class SWCalendar : SWNumber
 		if ( Operation == SWCalendarOp.TimeDateDecoder )
 		{
 			Send( Hours, MathF.Floor( SecondsOfDay / 3600f ) );
-			Send( Minutes, MathF.Floor( SecondsOfDay / 60f ) % 60f );
-			Send( Seconds, MathF.Floor( SecondsOfDay ) % 60f );
+			Send( Minutes, (MathF.Floor( SecondsOfDay / 60f ) % 60f + 60f) % 60f );
+			Send( Seconds, (MathF.Floor( SecondsOfDay ) % 60f + 60f) % 60f );
 			Send( Year, MathF.Floor( Date / 366f ) );
-			Send( Day, MathF.Floor( Date ) % 366f );
+			Send( Day, (MathF.Floor( Date ) % 366f + 366f) % 366f );
 			return SecondsOfDay;
 		}
 		var now = DateTime.Now;
@@ -40,8 +59,9 @@ public sealed class SWCalendar : SWNumber
 	}
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		if ( p.Number( "Clk" ) ) Clock = p.Value;
+		if ( Operation != SWCalendarOp.TimeDateDecoder ) base.DefinePorts( p );
+		if ( (Operation == SWCalendarOp.ServerTime || p.Releasing) && p.Number( "Clk" ) ) Clock = p.Value;
+		if ( Operation != SWCalendarOp.TimeDateDecoder && !p.Releasing ) return;
 		if ( p.Number( "Time" ) ) SecondsOfDay = p.Value;
 		if ( p.Number( "Date" ) ) Date = p.Value;
 		p.Output( "Hours", Hours ); p.Output( "Minutes", Minutes ); p.Output( "Seconds", Seconds );
@@ -135,7 +155,27 @@ public enum SWAngleOp
 [Title( "Wire Angle Gate" )]
 public sealed class SWAngleGate : SWVectorSource
 {
-	[Property, ClientEditable] public SWAngleOp Operation { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	SWAngleOp _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWAngleOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWAngleOp.ToStringValue ) return;
+			var previous = BeforePortEdit();
+			_operation = value;
+			if ( previous != null ) CommitPorts( previous );
+			_previous = Vector3.Zero;
+			if ( value != SWAngleOp.Compose ) Pitch = Yaw = Roll = 0;
+			if ( value != SWAngleOp.Scale ) Scalar = 0;
+			if ( value != SWAngleOp.Select ) Choice = 0;
+			if ( value != SWAngleOp.ClampNumbers ) Min = Max = 0;
+		}
+	}
+	protected override int Layout => (int)Operation;
 	public override string DeviceName => "Angle " + Operation;
 	public SWVectorSource[] Inputs = new SWVectorSource[8];
 	public float Pitch, Yaw, Roll, Scalar, Choice, Min, Max;
@@ -168,9 +208,11 @@ public sealed class SWAngleGate : SWVectorSource
 			case SWAngleOp.Divide: return new Vector3( SWMath.Divide(a.x,b.x), SWMath.Divide(a.y,b.y), SWMath.Divide(a.z,b.z) );
 			case SWAngleOp.Compose: return new Vector3( Pitch, Yaw, Roll );
 			case SWAngleOp.Normalize: return new Vector3( SWMath.Wrap(a.x,360f), SWMath.Wrap(a.y,360f), SWMath.Wrap(a.z,360f) );
-			case SWAngleOp.Round: return new Vector3( MathF.Round(a.x), MathF.Round(a.y), MathF.Round(a.z) );
+			case SWAngleOp.Round: return new Vector3( MathF.Round(a.x, MidpointRounding.AwayFromZero), MathF.Round(a.y, MidpointRounding.AwayFromZero), MathF.Round(a.z, MidpointRounding.AwayFromZero) );
 			case SWAngleOp.Delta: return (a-prev)*SWMath.Divide(1f,dt);
-			case SWAngleOp.Select: return Read( Inputs[Math.Clamp((int)Choice,1,8)-1] );
+			case SWAngleOp.Select:
+				float pick = Math.Clamp( Choice, 1f, 8f );
+				return pick == MathF.Floor( pick ) ? Read( Inputs[(int)pick-1] ) : Vector3.Zero;
 			case SWAngleOp.ShiftLeft: return new Vector3( a.y, a.z, a.x );
 			case SWAngleOp.ShiftRight: return new Vector3( a.z, a.x, a.y );
 			case SWAngleOp.ClampNumbers: return ClampAxes( a, new Vector3(Min,Min,Min), new Vector3(Max,Max,Max) );
@@ -187,20 +229,42 @@ public sealed class SWAngleGate : SWVectorSource
 	protected override void ReleaseOutputs() { base.ReleaseOutputs(); Send( Result, 0f ); }
 	protected override void DefinePorts( SWPorts p )
 	{
-		for ( int i = 0; i < 8; i++ )
+		var op = Operation;
+		bool release = p.Releasing;
+		if ( (op == SWAngleOp.Select || release) && p.Number( "Choice" ) ) Choice = p.Value;
+		int count = release || op == SWAngleOp.Add || op == SWAngleOp.Select ? 8 : op == SWAngleOp.Compose ? 0 :
+			op == SWAngleOp.Subtract || op == SWAngleOp.Multiply || op == SWAngleOp.Divide || op == SWAngleOp.Equal || op == SWAngleOp.NotEqual ? 2 : 1;
+		for ( int i = 0; i < count; i++ )
 			if ( p.Link( "ABCDEFGH".Substring( i, 1 ), SWLink.Angle ) ) Inputs[i] = p.Source as SWVectorSource;
-		if ( p.Number( "Pitch" ) ) Pitch = p.Value;
-		if ( p.Number( "Yaw" ) ) Yaw = p.Value;
-		if ( p.Number( "Roll" ) ) Roll = p.Value;
-		if ( p.Number( "Scalar" ) ) Scalar = p.Value;
-		if ( p.Number( "Choice" ) ) Choice = p.Value;
-		if ( p.Number( "Min" ) ) Min = p.Value;
-		if ( p.Number( "Max" ) ) Max = p.Value;
-		p.Reference( "Angle", SWLink.Angle );
-		p.Output( "Pitch", X ); p.Output( "Yaw", Y ); p.Output( "Roll", Z );
-		p.Output( "Out", Result );
-		p.Reference( "Forward", SWLink.Vector, 1 ); p.Reference( "Right", SWLink.Vector, 2 ); p.Reference( "Up", SWLink.Vector, 3 );
-		p.Reference( "String", SWLink.Text, 1 );
+		if ( op == SWAngleOp.Compose || release )
+		{
+			if ( p.Number( "Pitch" ) ) Pitch = p.Value;
+			if ( p.Number( "Yaw" ) ) Yaw = p.Value;
+			if ( p.Number( "Roll" ) ) Roll = p.Value;
+		}
+		if ( (op == SWAngleOp.Scale || release) && p.Number( "B" ) ) Scalar = p.Value;
+		if ( op == SWAngleOp.ClampNumbers || release )
+		{
+			if ( p.Number( "Min" ) ) Min = p.Value;
+			if ( p.Number( "Max" ) ) Max = p.Value;
+		}
+		if ( op == SWAngleOp.ClampAngles || release )
+		{
+			if ( p.Link( "Min", SWLink.Angle ) ) Inputs[1] = p.Source as SWVectorSource;
+			if ( p.Link( "Max", SWLink.Angle ) ) Inputs[2] = p.Source as SWVectorSource;
+		}
+		switch ( op )
+		{
+			case SWAngleOp.Decompose: p.Output( "Pitch", X ); p.Output( "Yaw", Y ); p.Output( "Roll", Z ); break;
+			case SWAngleOp.Directions:
+				p.Reference( "Forward", SWLink.Vector, 1 );
+				p.Reference( "Up", SWLink.Vector, 3 );
+				p.Reference( "Right", SWLink.Vector, 2 );
+				break;
+			case SWAngleOp.Equal: case SWAngleOp.NotEqual: p.Output( "Out", Result ); break;
+			case SWAngleOp.ToStringValue: p.Reference( "String", SWLink.Text, 1 ); break;
+			default: p.Reference( "Angle", SWLink.Angle ); break;
+		}
 	}
 }
 
@@ -213,7 +277,24 @@ public enum SWEntityOp
 [Title( "Wire Entity Gate" )]
 public sealed class SWEntityGate : SWVectorSource
 {
-	[Property, ClientEditable] public SWEntityOp Operation { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	SWEntityOp _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWEntityOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWEntityOp.Select ) return;
+			var previous = BeforePortEdit();
+			_operation = value;
+			if ( previous != null ) CommitPorts( previous );
+			_selected = null;
+			if ( value != SWEntityOp.Select ) Choice = 0;
+		}
+	}
+	protected override int Layout => (int)Operation;
 	public override string DeviceName => "Entity " + Operation;
 	public SWDevice[] Inputs = new SWDevice[8];
 	public SWVectorSource Point;
@@ -229,7 +310,8 @@ public sealed class SWEntityGate : SWVectorSource
 	}
 	public override Vector3 Calculate( float dt )
 	{
-		var obj = Resolve( Inputs[Operation == SWEntityOp.Select ? Math.Clamp((int)Choice,1,8)-1 : 0] );
+		bool select = Operation == SWEntityOp.Select;
+		var obj = select && (Choice < 1 || Choice > 8 || Choice != MathF.Floor( Choice )) ? null : Resolve( Inputs[select ? (int)Choice-1 : 0] );
 		_selected = obj;
 		var value = Vector3.Zero;
 		float n = 0f;
@@ -248,7 +330,7 @@ public sealed class SWEntityGate : SWVectorSource
 					value = new Vector3( a.pitch, a.yaw, a.roll ); break;
 				case SWEntityOp.Velocity: if ( body.IsValid() ) value = body.Velocity; break;
 				case SWEntityOp.LocalVelocity: if ( body.IsValid() ) value = obj.WorldRotation.Inverse * body.Velocity; break;
-				case SWEntityOp.AngularVelocity: if ( body.IsValid() ) value = body.AngularVelocity; break;
+				case SWEntityOp.AngularVelocity: if ( body.IsValid() ) value = body.AngularVelocity * (180f / MathF.PI); break;
 				case SWEntityOp.Mass: if ( body.IsValid() ) n = body.Mass; break;
 				case SWEntityOp.MassCenter: if ( body.IsValid() ) value = body.WorldTransform.PointToWorld( body.MassCenter ); break;
 				case SWEntityOp.WorldToLocal: value = tx.PointToLocal( v ); break;
@@ -269,13 +351,27 @@ public sealed class SWEntityGate : SWVectorSource
 	protected override void ReleaseOutputs() { _selected = null; base.ReleaseOutputs(); Send( Result, 0f ); }
 	protected override void DefinePorts( SWPorts p )
 	{
-		for ( int i = 0; i < 8; i++ )
-			if ( p.Link( "ABCDEFGH".Substring(i,1), SWLink.Entity ) ) Inputs[i] = p.Source as SWDevice;
-		if ( p.Link( "Point", SWLink.Vector ) ) Point = p.Source as SWVectorSource;
-		if ( p.Number( "Choice" ) ) Choice = p.Value;
-		p.Output( "Out", Result ); p.Reference( "Entity", SWLink.Entity );
-		p.Reference( "Vector", SWLink.Vector ); p.Reference( "Angle", SWLink.Angle );
-		p.Reference( "Forward", SWLink.Vector, 1 ); p.Reference( "Right", SWLink.Vector, 2 ); p.Reference( "Up", SWLink.Vector, 3 );
-		p.Reference( "Name", SWLink.Text, 1 );
+		bool select = Operation == SWEntityOp.Select;
+		bool compare = Operation == SWEntityOp.Equal || Operation == SWEntityOp.NotEqual;
+		if ( (select || p.Releasing) && p.Number( "Choice" ) ) Choice = p.Value;
+		int count = select || p.Releasing ? 8 : compare ? 2 : 1;
+		for ( int i = 0; i < count; i++ )
+			if ( p.Link( "ABCDEFGH".Substring( i, 1 ), SWLink.Entity ) ) Inputs[i] = p.Source as SWDevice;
+		if ( (p.Releasing || Operation == SWEntityOp.WorldToLocal || Operation == SWEntityOp.LocalToWorld ||
+			Operation == SWEntityOp.Bearing || Operation == SWEntityOp.Elevation) && p.Link( "Point", SWLink.Vector ) ) Point = p.Source as SWVectorSource;
+		switch ( Operation )
+		{
+			case SWEntityOp.Select: p.Reference( "Entity", SWLink.Entity ); break;
+			case SWEntityOp.Angles: p.Reference( "Angle", SWLink.Angle ); break;
+			case SWEntityOp.Name: p.Reference( "Name", SWLink.Text, 1 ); break;
+			case SWEntityOp.Directions:
+				p.Reference( "Forward", SWLink.Vector, 1 );
+				p.Reference( "Right", SWLink.Vector, 2 );
+				p.Reference( "Up", SWLink.Vector, 3 );
+				break;
+			case SWEntityOp.Mass: case SWEntityOp.Bearing: case SWEntityOp.Elevation: case SWEntityOp.IsValidEntity:
+			case SWEntityOp.IsPlayer: case SWEntityOp.Equal: case SWEntityOp.NotEqual: p.Output( "Out", Result ); break;
+			default: p.Reference( "Vector", SWLink.Vector ); break;
+		}
 	}
 }

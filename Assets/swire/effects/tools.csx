@@ -12,7 +12,7 @@ public sealed class SWPlaceColorer : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public bool OutputColour { get; set; }
+	[Property, Title( "Output Colour" )] public bool OutputColour { get; set; }
 	[Property] public float Length { get; set; } = 2000f;
 	public override string Settings() => WriteConfiguration<SWColorer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWColorer>();

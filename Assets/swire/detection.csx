@@ -94,8 +94,23 @@ public sealed class SWFinder : SWVectorSource
 	[Property, ClientEditable] public float MinRange { get; set; } = 1f;
 	[Property, ClientEditable] public float ConeDegrees { get; set; } = 45f;
 	[Property, ClientEditable] public Vector3 Dimensions { get; set; } = new Vector3( 256f, 256f, 256f );
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	int _maxTargets = 1;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Range( 1, 10 )] public int MaxTargets { get; set; } = 1;
+	[Property, ClientEditable, Range( 1, 10 )] public int MaxTargets
+	{
+		get => _maxTargets;
+		set
+		{
+			if ( _maxTargets == value || value < 1 || value > 10 ) return;
+			var old = BeforePortEdit();
+			_maxTargets = value;
+			if ( old == null ) return;
+			CommitPorts( old );
+			ResizeChannels( Math.Min( value, SWLimits.Get( "finder_targets" ) ) );
+		}
+	}
 	[Property, ClientEditable, Range( 0, 30 ), Title( "Alternate targets" ), Description( "Extra nearby targets available for cycling. Set to 0 for all within the scan limit." )] public int MaxCandidates { get; set; } = 1;
 	[Property, ClientEditable, Range( 0.1f, 5f )] public float ScanInterval { get; set; } = 1f;
 	[Property, ClientEditable] public bool Players { get; set; }
@@ -302,16 +317,9 @@ public sealed class SWFinder : SWVectorSource
 		_lit.Clear();
 		base.OnDisabled();
 	}
-	public override Vector3 Calculate( float dt )
+	void ResizeChannels( int count )
 	{
-		var center = Origin.IsValid() ? SWVectorSource.Read( Origin ) : WorldPosition;
-		float radius = SWMath.Limit( Radius, 1f, 10000f );
-		if ( LaserEnabled )
-		{
-			ConeOrigin = WorldTransform.PointToLocal( center );
-			AimHit( center + WorldRotation.Up * radius );
-		}
-		_channels = Math.Min( Channels, SWLimits.Get("finder_targets") );
+		_channels = count;
 		if ( _channels != _previous )
 		{
 			for ( int i = _channels; i < _previous; i++ )
@@ -325,6 +333,17 @@ public sealed class SWFinder : SWVectorSource
 			_previous = _channels;
 			_scan = 0f;
 		}
+	}
+	public override Vector3 Calculate( float dt )
+	{
+		var center = Origin.IsValid() ? SWVectorSource.Read( Origin ) : WorldPosition;
+		float radius = SWMath.Limit( Radius, 1f, 10000f );
+		if ( LaserEnabled )
+		{
+			ConeOrigin = WorldTransform.PointToLocal( center );
+			AimHit( center + WorldRotation.Up * radius );
+		}
+		ResizeChannels( Math.Min( Channels, SWLimits.Get( "finder_targets" ) ) );
 		_scan -= dt;
 		if ( _scan <= 0f && Hold <= 0f )
 		{
@@ -365,17 +384,30 @@ public sealed class SWFinder : SWVectorSource
 	}
 	protected override void DefinePorts( SWPorts p )
 	{
+		if ( p.Registering )
+		{
+			for ( int i = 0; i < Channels; i++ )
+			{
+				string id = (i+1).ToString();
+				if ( _valid[i] == null ) _valid[i] = new SWOutput();
+				p.Output( id, _valid[i], i+1 );
+				p.Reference( id + "_Ent", SWLink.Entity, i+1 );
+				p.Reference( id + "_Pos", SWLink.Vector, i+1 );
+				p.Indexed( id + "-NextTarget", i*2 );
+				p.Indexed( id + "-HoldTarget", i*2+1 );
+			}
+		}
 		base.DefinePorts( p );
 		if ( p.Number( "Hold" ) ) Hold = p.Value;
+		if ( p.Link( "Ignore", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
 		if ( p.Pulse( "Next" ) ) Next();
 		if ( p.Link( "Ignore Entity", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
-		if ( p.Link( "Ignore", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
 		if ( p.Link( "Origin", SWLink.Vector ) ) Origin = p.Source as SWVectorSource;
 		p.Output( "Count", Count );
 		p.Output( "Valid", Valid );
 		p.Output( "Distance", Distance );
 		p.Reference( "Entity", SWLink.Entity );
-		p.Reference( "Position" );
+		p.Reference( "Position", SWLink.Vector );
 		if ( !p.Registering )
 		{
 			if ( p.Index < 0 ) return;
@@ -390,16 +422,6 @@ public sealed class SWFinder : SWVectorSource
 				_held[channel] = p.Value > 0f;
 			}
 			return;
-		}
-		for ( int i = 0; i < Channels; i++ )
-		{
-			string id = (i+1).ToString();
-			if ( _valid[i] == null ) _valid[i] = new SWOutput();
-			p.Output( id, _valid[i], i+1 );
-			p.Reference( id + "_Ent", SWLink.Entity, i+1 );
-			p.Reference( id + "_Pos", SWLink.Vector, i+1 );
-			p.Indexed( id + "-NextTarget", i*2 );
-			p.Indexed( id + "-HoldTarget", i*2+1 );
 		}
 	}
 }

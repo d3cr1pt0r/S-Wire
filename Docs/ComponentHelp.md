@@ -56,3 +56,38 @@ The screen programs live entirely in the help text. **Copy code** copies the dis
 - In scripted Play, the spawn menu showed Digital Screen help in dark and light colors. The inspector switched among Sound Emitter, RAM and Digital Screen. Captures showed the register list scrolling down to the settings and the code fitting the panel. The program from the Digital Screen panel read width 32 at both 8,193 and 8,192 units. The first pixel stayed at 0 beyond the write limit and changed to 65280 at the limit.
 - An earlier run during editor startup timed out and logged two rendering failures for Console Screen glyph size and Digital Screen pixel edges. Both passed on subsequent full runs. No rendering code changed.
 - The port checks establish coverage. They cannot establish the meaning of every description. Physical mouse and keyboard interaction, clipboard transfer, every individual device workflow in Play, and multiplayer remain unverified. This review used the existing component comparisons and targeted upstream source checks. It does not establish full gameplay parity.
+
+## Live mode help
+
+See the [final checks](ModePortEvidence.md#final-review), [network results](ModePortEvidence.md#network-play) and [eleven corrected cable faults](ComponentPorts-Phase2.md#eleven-initial-failures). In Q, selecting an option changes the example and active tabs before placement. The inspector follows the device, including a Holo Grid gained or lost through a link. Same-layout choices such as Add and Multiply still change the example. [CheckModeGuide](../Tests/guide.csx) checks guide text and compares both views with ordered typed ports. See the individual Play fixtures for the control transitions exercised.
+
+- [01 Clock](ClockPorts.md)
+- [02 Latch](ModePortEvidence.md#02-latch)
+- [03 Function](ModePortEvidence.md#03-function)
+- [04 Multi Gate](ModePortEvidence.md#04-multi-gate)
+- [05 Vector Measure](ModePortEvidence.md#05-vector-measure)
+- [06 Calendar](ModePortEvidence.md#06-calendar)
+- [07 Text Gate](ModePortEvidence.md#07-text-gate)
+- [08 Vector Gate](ModePortEvidence.md#08-vector-gate)
+- [09 Angle Gate](ModePortEvidence.md#09-angle-gate)
+- [10 Entity Gate](ModePortEvidence.md#10-entity-gate)
+- [11 Button](ModePortEvidence.md#11-button)
+- [12 Dynamic Button](ModePortEvidence.md#12-dynamic-button)
+- [13 Colorer](ModePortEvidence.md#13-colorer)
+- [14 Speedometer](ModePortEvidence.md#14-speedometer)
+- [15 Screen](ModePortEvidence.md#15-screen)
+- [16 Gate](GatePorts.md)
+- [17 Relay](ModePortEvidence.md#17-relay)
+- [18 Radio](ModePortEvidence.md#18-radio)
+- [19 Target Finder](ModePortEvidence.md#19-target-finder)
+- [20 Interactive Panel](ModePortEvidence.md#20-interactive-panel)
+- [21 Ranger](ModePortEvidence.md#21-ranger)
+- [22 Text Receiver](ModePortEvidence.md#22-text-receiver)
+- [23 Value Bank](ModePortEvidence.md#23-value-bank)
+- [24 Beacon Sensor](BeaconPorts.md)
+- [25 Vector Thruster](ModePortEvidence.md#25-vector-thruster)
+- [26 Plug](ModePortEvidence.md#26-plug)
+- [27 Socket](ModePortEvidence.md#27-socket)
+- [28 Light](ModePortEvidence.md#28-light)
+- [29 Holo Emitter](ModePortEvidence.md#29-holo-emitter)
+- [30 RT Screen](ModePortEvidence.md#30-rt-screen)

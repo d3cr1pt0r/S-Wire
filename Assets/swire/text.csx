@@ -24,7 +24,13 @@ public sealed class SWTextChannel : SWTextSource
 		if ( device is SWKeyboard keyboard )
 			return keyboard.Key.Value > 0 && keyboard.Text.Length > 0 ? keyboard.Text.Substring(keyboard.Text.Length - 1) : "";
 		if ( device is SWTextReceiver receiver ) return receiver.TextAt(slot);
-		if ( device is SWEntityGate entity ) return entity.Marked.IsValid() ? entity.Marked.Name : "";
+		if ( device is SWEntityGate entity )
+		{
+			var obj = entity.Marked;
+			if ( !obj.IsValid() ) return "";
+			var player = obj.GetComponentInParent<Player>();
+			return player.IsValid() && player.Network.Owner != null ? player.Network.Owner.DisplayName : obj.Name;
+		}
 		if ( device is SWRanger ranger && slot == 5 ) return ranger.HitSteamId;
 		if ( device is SWVectorSource vector ) return SWAngleGate.Triple( vector.Sample );
 		return "";
@@ -39,7 +45,28 @@ public sealed class SWTextChannel : SWTextSource
 [Icon( "text_fields" ), Title( "Wire Text" )]
 public sealed class SWText : SWTextSource
 {
-	[Property, ClientEditable] public SWTextOp Operation { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	SWTextOp _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWTextOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWTextOp.ToCode ) return;
+			var previous = BeforePortEdit();
+			var old = _operation;
+			_operation = value;
+			if ( previous != null ) CommitPorts( previous );
+			if ( !NumericA( old ) || !NumericA( value ) ) Index = 0;
+			if ( value != SWTextOp.Substring ) End = 0;
+			if ( NumericA( value ) || value == SWTextOp.Literal ) A = null;
+			_lastA = null;
+			if ( previous != null && !NumericResult ) Out.Emit( this, 0 );
+		}
+	}
+	protected override int Layout => (int)Operation;
 	[Property, ClientEditable] public string Literal { get; set; } = "Wire";
 	public SWTextSource A { get; set; }
 	public SWTextSource B { get; set; }
@@ -80,15 +107,15 @@ public sealed class SWText : SWTextSource
 				Array.Reverse( chars );
 				return new string( chars );
 			case SWTextOp.Index:
+				if ( (int)Index == 0 || Index < -a.Length ) return "";
 				int pos = Offset( Index, a.Length );
 				return pos >= a.Length ? "" : a.Substring( pos, 1 );
 			case SWTextOp.Substring:
 				int start = Offset( Index, a.Length );
-				int stop = End == 0f ? a.Length : Math.Min( a.Length, Offset( End, a.Length ) + 1 );
+				int stop = Math.Clamp( End < 0 ? a.Length + (int)End + 1 : (int)End, 0, a.Length );
 				return stop <= start ? "" : a.Substring( start, stop - start );
 			case SWTextOp.Replace:
-				if ( b.Length == 0 ) return a;
-				return Clip( a.Replace( b, Clip( _replacement.IsValid() && _replacement.Active ? _replacement.Text : Literal, 64 ) ), 256 );
+				return new SWPattern().Substitute( a, b, Clip( _replacement.IsValid() && _replacement.Active ? _replacement.Text : Literal, 256 ) );
 			case SWTextOp.Repeat:
 				if ( a.Length == 0 ) return "";
 				int count = Math.Clamp( (int)Index, 0, 256 / a.Length );
@@ -96,11 +123,14 @@ public sealed class SWText : SWTextSource
 				for ( int i = 0; i < count; i++ ) repeated += a;
 				return repeated;
 			case SWTextOp.Select:
-				if ( Index < 3f ) return Index > 0f && Index < 2f ? a : b;
+				if ( Index <= 1 ) return a;
+				if ( Index >= 8 ) return _extra[5].IsValid() && _extra[5].Active ? _extra[5].Text : "";
+				if ( Index != MathF.Floor( Index ) ) return "";
+				if ( Index == 2 ) return b;
 				var pick = _extra[Math.Clamp((int)Index,3,8)-3];
 				return pick.IsValid() && pick.Active ? pick.Text : "";
 			case SWTextOp.FromNumber: return SWMath.Format( Index );
-			case SWTextOp.FromCode: return ((char)Math.Clamp( (int)Index, 0, 255 )).ToString();
+			case SWTextOp.FromCode: return ((char)(Index < 0 || Index > 255 ? 0 : (int)Index)).ToString();
 		}
 		return a;
 	}
@@ -115,7 +145,7 @@ public sealed class SWText : SWTextSource
 
 	public override float Evaluate( float dt )
 	{
-		string a = A == null || !A.Active ? Clip( Literal, 256 ) : A.Text;
+		string a = A == null || !A.Active ? (Operation == SWTextOp.Concat || Operation == SWTextOp.Select || Operation == SWTextOp.Replace ? "" : Clip( Literal, 256 )) : A.Text;
 		string b = B == null || !B.Active ? "" : B.Text;
 		if ( Operation != SWTextOp.Concat && Operation != SWTextOp.Select && Operation != SWTextOp.Replace && a == _lastA && b == _lastB && Literal == _lastLiteral && Index == _lastIndex && End == _lastEnd && Operation == _lastOp )
 			return _numeric;
@@ -129,7 +159,7 @@ public sealed class SWText : SWTextSource
 		{
 			case SWTextOp.Equal: _numeric = a == b ? 1f : 0f; break;
 			case SWTextOp.NotEqual: _numeric = a != b ? 1f : 0f; break;
-			case SWTextOp.Find: _numeric = a.IndexOf( b, Offset( Index, a.Length ) ) + 1; break;
+			case SWTextOp.Find: _numeric = Index > a.Length + 1 ? 0 : a.IndexOf( b, Offset( Index, a.Length ), StringComparison.Ordinal ) + 1; break;
 			case SWTextOp.ToNumber:
 				float number;
 				_numeric = float.TryParse( a, out number ) ? SWMath.Clean( number ) : 0f;
@@ -141,17 +171,55 @@ public sealed class SWText : SWTextSource
 
 	protected override void OnUpdate() { Show( Preview ); }
 
+	bool NumericResult => (int)Operation >= (int)SWTextOp.Equal;
+	bool NumericA( SWTextOp op ) => op == SWTextOp.FromCode || op == SWTextOp.FromNumber;
+	public string LegacyInput( string name )
+	{
+		if ( Operation == SWTextOp.Replace ) return name == "A" ? "String" : name == "B" ? "ToBeReplaced" : name;
+		if ( name != "Index" ) return name;
+		if ( NumericA( Operation ) ) return "A";
+		switch ( Operation )
+		{
+			case SWTextOp.Substring: return "Start";
+			case SWTextOp.Find: return "StartIndex";
+			case SWTextOp.Repeat: return "Num";
+			case SWTextOp.Select: return "Choice";
+		}
+		return name;
+	}
+
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		p.Reference( "String" );
+		if ( NumericResult ) base.DefinePorts( p );
+		else p.Reference( "String", SWLink.Text );
+		var op = Operation;
+		bool release = p.Releasing;
+		if ( op == SWTextOp.Literal && !release ) return;
+		if ( NumericA( op ) || release )
+		{
+			if ( p.Number( "A" ) ) Index = p.Value;
+			if ( !release ) return;
+		}
+		if ( op == SWTextOp.Replace || release )
+		{
+			if ( p.Link( "String", SWLink.Text ) ) A = p.Source as SWTextSource;
+			if ( p.Link( "ToBeReplaced", SWLink.Text ) ) B = p.Source as SWTextSource;
+			if ( p.Link( "Replacer", SWLink.Text ) ) _replacement = p.Source as SWTextSource;
+			if ( !release ) return;
+		}
+		if ( (op == SWTextOp.Select || release) && p.Number( "Choice" ) ) Index = p.Value;
 		if ( p.Link( "A", SWLink.Text ) ) A = p.Source as SWTextSource;
-		if ( p.Link( "B", SWLink.Text ) ) B = p.Source as SWTextSource;
-		for ( int i = 0; i < 6; i++ )
-			if ( p.Link( "CDEFGH".Substring( i, 1 ), SWLink.Text ) ) _extra[i] = p.Source as SWTextSource;
-		if ( p.Link( "Replacer", SWLink.Text ) ) _replacement = p.Source as SWTextSource;
-		if ( p.Number( "Index" ) ) Index = p.Value;
-		if ( p.Number( "End" ) ) End = p.Value;
+		bool letters = op == SWTextOp.Select || op == SWTextOp.Concat;
+		if ( letters || release || op == SWTextOp.Equal || op == SWTextOp.NotEqual || op == SWTextOp.Find )
+			if ( p.Link( "B", SWLink.Text ) ) B = p.Source as SWTextSource;
+		if ( letters || release )
+			for ( int i = 0; i < 6; i++ )
+				if ( p.Link( "CDEFGH".Substring( i, 1 ), SWLink.Text ) ) _extra[i] = p.Source as SWTextSource;
+		if ( (op == SWTextOp.Index || release) && p.Number( "Index" ) ) Index = p.Value;
+		if ( (op == SWTextOp.Substring || release) && p.Number( "Start" ) ) Index = p.Value;
+		if ( (op == SWTextOp.Substring || release) && p.Number( "End" ) ) End = p.Value;
+		if ( (op == SWTextOp.Repeat || release) && p.Number( "Num" ) ) Index = p.Value;
+		if ( (op == SWTextOp.Find || release) && p.Number( "StartIndex" ) ) Index = p.Value;
 	}
 }
 

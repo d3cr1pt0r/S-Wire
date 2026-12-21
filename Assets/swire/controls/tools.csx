@@ -20,6 +20,7 @@ public sealed class SWPlaceDynamicButton : SWPlacement
 	[Property] public bool Toggle { get; set; }
 	[Property] public float OnValue { get; set; } = 1f;
 	[Property] public float OffValue { get; set; }
+	[Property, Title( "Output Entity" )] public bool OutputEntity { get; set; }
 	[Property] public Color OnColor { get; set; } = Color.Green;
 	[Property] public Color OffColor { get; set; } = Color.Red;
 	public override string Settings() => WriteConfiguration<SWDynamicButton>();
@@ -84,9 +85,9 @@ public sealed class SWPlaceInteractiveprop : SWPlacement
 	public override float Span => 20f;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool OpenPanel { get; set; } = true;
-	[Property, Range(0,16)] public int SwitchCount { get; set; } = 2;
-	[Property, Range(0,16)] public int KnobCount { get; set; } = 1;
-	[Property, Range(0,16)] public int ButtonCount { get; set; } = 1;
+	[Property, Range( 0, 16 )] public int SwitchCount { get; set; } = 2;
+	[Property, Range( 0, 16 )] public int KnobCount { get; set; } = 1;
+	[Property, Range( 0, 16 )] public int ButtonCount { get; set; } = 1;
 	public override string Settings() => WriteConfiguration<SWInteractiveProp>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWInteractiveProp>();
 }

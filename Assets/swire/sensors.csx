@@ -94,8 +94,34 @@ public sealed class SWGyroscope : SWVectorSource
 public sealed class SWSpeedometer : SWVectorSource
 {
 	[RequireComponent] public Rigidbody Body { get; set; }
-	[Property, ClientEditable] public bool LocalAxes { get; set; }
-	[Property, ClientEditable] public bool Angular { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	bool _localAxes;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Split into local X, Y, Z" )] public bool LocalAxes
+	{
+		get => _localAxes;
+		set
+		{
+			if ( _localAxes == value ) return;
+			var old = BeforePortEdit();
+			_localAxes = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	bool _angular;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Angular velocity" )] public bool Angular
+	{
+		get => _angular;
+		set
+		{
+			if ( _angular == value ) return;
+			var old = BeforePortEdit();
+			_angular = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	protected override int Layout => (LocalAxes ? 1 : 0) + (Angular ? 2 : 0);
 	public SWOutput Speed { get; set; } = new SWOutput();
 	public SWOutput MPH { get; set; } = new SWOutput();
 	public SWOutput KPH { get; set; } = new SWOutput();
@@ -133,14 +159,26 @@ public sealed class SWSpeedometer : SWVectorSource
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		p.Reference( "Velocity" );
-		p.Output( "Out", Speed );
-		p.Output( "MPH", MPH );
-		p.Output( "KPH", KPH );
-		p.Output( "AngVel_P", AngularPitch );
-		p.Output( "AngVel_Y", AngularYaw );
-		p.Output( "AngVel_R", AngularRoll );
+		if ( LocalAxes )
+		{
+			p.Output( "X", X );
+			p.Output( "Y", Y );
+			p.Output( "Z", Z );
+		}
+		else
+		{
+			p.Output( "Out", Speed );
+			p.Output( "MPH", MPH );
+			p.Output( "KPH", KPH );
+		}
+		if ( Angular )
+		{
+			p.Output( "AngVel_P", AngularPitch );
+			p.Output( "AngVel_Y", AngularYaw );
+			p.Output( "AngVel_R", AngularRoll );
+		}
+		p.Reference( "Velocity", SWLink.Vector );
+		p.Output( "Magnitude", Magnitude );
 	}
 }
 
@@ -162,28 +200,19 @@ public sealed class SWBeacon : SWVectorSource
 	int _groups = 1;
 	public int Measurements => _groups == 0 ? 1 : _groups;
 	protected override int Layout => Measurements;
-	[Sync( SyncFlags.FromHost )] public NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
-	public override int OutputRevision( string name ) => RetiredOutputs.ContainsKey( name ) ? RetiredOutputs[name] : 0;
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
 
-	SWPorts _beforeEdit;
-	public void BeginEdit() { _beforeEdit = Pins(); }
-	public void EndEdit()
-	{
-		var previous = _beforeEdit;
-		_beforeEdit = null;
-		if ( previous != null && previous != Pins() ) OutputsChanged( previous );
-	}
 	void SelectGroup( int bit, bool enabled )
 	{
 		int next = enabled ? _groups | bit : _groups & ~bit;
 		if ( _groups == next ) return;
-		var previous = _beforeEdit == null && Networking.IsHost && GameObject.IsValid() && Active ? Pins() : null;
+		var previous = BeforePortEdit();
 		_groups = next;
 		if ( previous != null && previous != Pins() ) OutputsChanged( previous );
 	}
 	protected override void OutputsChanged( SWPorts previous )
 	{
-		SWCable.ReconcileOutputs( this, previous, RetiredOutputs );
+		base.OutputsChanged( previous );
 		// SWVectorSource publishes the sample for Offset even when XYZ is hidden.
 		if ( OutputRelative && !previous.Outputs.Any( p => p.Name == "X" ) )
 		{
@@ -466,13 +495,100 @@ public sealed class SWRanger : SWVectorSource
 	Vector3 _normal;
 	Vector3 _velocity;
 	Vector3 _angles;
+	[Property, ClientEditable, Title( "High resolution" )] public bool HighResolution { get; set; }
+	float _remaining;
+	protected override void Step( float dt )
+	{
+		if ( _remaining > 0 ) _remaining -= dt;
+		// Do not retain an invalid hit for the rest of the sampling interval.
+		if ( !HighResolution && _remaining > 0.00001f && (Hit.Value == 0 || HitObject.IsValid()) ) return;
+		_remaining = HighResolution ? 0 : Math.Clamp( _remaining + 0.04f, 0, 0.04f );
+		base.Step( dt );
+	}
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	int _measurements = 1;
+	protected override int Layout => _measurements;
+	void SetMeasurement( int flag, bool enabled )
+	{
+		int next = enabled ? _measurements | flag : _measurements & ~flag;
+		if ( next == _measurements ) return;
+		var old = BeforePortEdit();
+		_measurements = next;
+		if ( old != null ) OutputsChanged( old );
+	}
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Velocity and angle components" )] public bool OutputMotion { get; set; }
+	[Property, ClientEditable, Title( "Output Distance" )] public bool OutputDistance
+	{
+		get => (_measurements & 1) != 0;
+		set => SetMeasurement( 1, value );
+	}
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Hit colour" )] public bool OutputColour { get; set; }
+	[Property, ClientEditable, Title( "Output Position" )] public bool OutputPosition
+	{
+		get => (_measurements & 2) != 0;
+		set => SetMeasurement( 2, value );
+	}
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Entity and player IDs" )] public bool OutputIds { get; set; }
-	protected override int Layout => (OutputMotion ? 1 : 0) | (OutputColour ? 2 : 0) | (OutputIds ? 4 : 0);
+	[Property, ClientEditable, Title( "Output Velocity" )] public bool OutputMotion
+	{
+		get => (_measurements & 4) != 0;
+		set => SetMeasurement( 4, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Angle" )] public bool OutputAngle
+	{
+		get => (_measurements & 8) != 0;
+		set => SetMeasurement( 8, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Colour" )] public bool OutputColour
+	{
+		get => (_measurements & 16) != 0;
+		set => SetMeasurement( 16, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Value" )] public bool OutputValue
+	{
+		get => (_measurements & 32) != 0;
+		set => SetMeasurement( 32, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Steam ID" )] public bool OutputSteamId
+	{
+		get => (_measurements & 64) != 0;
+		set => SetMeasurement( 64, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Unique ID" )] public bool OutputUniqueId
+	{
+		get => (_measurements & 128) != 0;
+		set => SetMeasurement( 128, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Entity and ID" )] public bool OutputIds
+	{
+		get => (_measurements & 256) != 0;
+		set => SetMeasurement( 256, value );
+	}
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Hit normal" )] public bool OutputNormal
+	{
+		get => (_measurements & 512) != 0;
+		set => SetMeasurement( 512, value );
+	}
+	public void RestoreMeasurement( string port )
+	{
+		if ( port == "Dist" ) OutputDistance = true;
+		else if ( port == "Pos" || port.StartsWith( "Pos " ) ) OutputPosition = true;
+		else if ( port == "Vel" || port.StartsWith( "Vel " ) ) OutputMotion = true;
+		else if ( port == "Ang" || port.StartsWith( "Ang " ) ) OutputAngle = true;
+		else if ( port.StartsWith( "Col " ) ) OutputColour = true;
+		else if ( port == "Val" || port == "ValSize" ) OutputValue = true;
+		else if ( port == "SteamID" ) OutputSteamId = true;
+		else if ( port == "UniqueID" ) OutputUniqueId = true;
+		else if ( port == "EntID" || port == "Entity" ) OutputIds = true;
+		else if ( port.StartsWith( "HitNormal" ) ) OutputNormal = true;
+	}
 	Vector3 _colour;
 	public string HitSteamId { get; private set; } = "";
 	static readonly string[] DetailNames = { "Vel X", "Vel Y", "Vel Z", "Ang Pitch", "Ang Yaw", "Ang Roll", "Col R", "Col G", "Col B", "Col A", "EntID", "UniqueID" };
@@ -486,6 +602,9 @@ public sealed class SWRanger : SWVectorSource
 			Send( _details[0], _velocity.x );
 			Send( _details[1], _velocity.y );
 			Send( _details[2], _velocity.z );
+		}
+		if ( OutputAngle )
+		{
 			Send( _details[3], _angles.x );
 			Send( _details[4], _angles.y );
 			Send( _details[5], _angles.z );
@@ -500,7 +619,7 @@ public sealed class SWRanger : SWVectorSource
 			Send( _details[8], _colour.z );
 			Send( _details[9], c.a * 255f );
 		}
-		if ( OutputIds )
+		if ( OutputIds || OutputSteamId || OutputUniqueId )
 		{
 			var player = HitObject.IsValid() ? HitObject.GetComponentInParent<Player>() : null;
 			var owner = player.IsValid() ? player.Network.Owner : null;
@@ -580,39 +699,67 @@ public sealed class SWRanger : SWVectorSource
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		p.Output( "Pos X", X );
-		p.Output( "Pos Y", Y );
-		p.Output( "Pos Z", Z );
-		p.Reference( "Pos", SWLink.Vector );
-		p.Reference( "Entity", SWLink.Entity );
-		p.Reference( "HitNormal", SWLink.Vector, 1 );
-		p.Reference( "Vel", SWLink.Vector, 2 );
-		p.Reference( "Ang", SWLink.Angle, 3 );
-		if ( p.Link( "Ignore Entity", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
-		if ( p.Link( "Ignore", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
-		if ( p.Link( "Target", SWLink.Vector ) ) AimTarget = p.Source as SWVectorSource;
 		if ( p.Number( "X" ) ) SkewX = p.Value;
 		if ( p.Number( "Y" ) ) SkewY = p.Value;
-		if ( p.Link( "Direction", SWLink.Vector ) ) Direction = p.Source as SWVectorSource;
-		if ( p.Number( "Length" ) ) Range = p.Value;
 		if ( p.Number( "SelectValue" ) ) SelectValue = (int)p.Value;
-		p.Reference( "RangerData", SWLink.Ranger );
-		p.Output( "Val", ValueOut );
-		p.Output( "ValSize", ValueCount );
-		p.Output( "Hit", Hit );
-		p.Output( "Dist", Dist );
-		p.Output( "HitNormal X", NormalX );
-		p.Output( "HitNormal Y", NormalY );
-		p.Output( "HitNormal Z", NormalZ );
+		if ( p.Number( "Length" ) ) Range = p.Value;
+		if ( p.Link( "Target", SWLink.Vector ) ) AimTarget = p.Source as SWVectorSource;
+		if ( p.Link( "Ignore", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
+		if ( p.Link( "Ignore Entity", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
+		if ( p.Link( "Direction", SWLink.Vector ) ) Direction = p.Source as SWVectorSource;
 		if ( !p.Registering ) return;
-		for ( int i = 0; i < _details.Length; i++ )
+		if ( OutputDistance ) p.Output( "Dist", Dist );
+		if ( OutputPosition )
 		{
-			if ( !(i < 6 ? OutputMotion : i < 10 ? OutputColour : OutputIds) ) continue;
+			p.Reference( "Pos", SWLink.Vector );
+			p.Output( "Pos X", X );
+			p.Output( "Pos Y", Y );
+			p.Output( "Pos Z", Z );
+		}
+		if ( OutputMotion )
+		{
+			p.Reference( "Vel", SWLink.Vector, 2 );
+			Detail( p, 0, 3 );
+		}
+		if ( OutputAngle )
+		{
+			p.Reference( "Ang", SWLink.Angle, 3 );
+			Detail( p, 3, 6 );
+		}
+		if ( OutputColour )
+		{
+			p.Reference( "Col RGB", SWLink.Vector, 4 );
+			Detail( p, 6, 10 );
+		}
+		if ( OutputValue )
+		{
+			p.Output( "Val", ValueOut );
+			p.Output( "ValSize", ValueCount );
+		}
+		if ( OutputSteamId ) p.Reference( "SteamID", SWLink.Text, 5 );
+		if ( OutputUniqueId ) Detail( p, 11, 12 );
+		if ( OutputIds )
+		{
+			Detail( p, 10, 11 );
+			p.Reference( "Entity", SWLink.Entity );
+		}
+		if ( OutputNormal )
+		{
+			p.Reference( "HitNormal", SWLink.Vector, 1 );
+			p.Output( "HitNormal X", NormalX );
+			p.Output( "HitNormal Y", NormalY );
+			p.Output( "HitNormal Z", NormalZ );
+		}
+		p.Reference( "RangerData", SWLink.Ranger );
+		p.Output( "Hit", Hit );
+	}
+	void Detail( SWPorts p, int start, int end )
+	{
+		for ( int i = start; i < end; i++ )
+		{
 			if ( _details[i] == null ) _details[i] = new SWOutput();
 			p.Output( DetailNames[i], _details[i] );
 		}
-		if ( OutputColour ) p.Reference( "Col RGB", SWLink.Vector, 4 );
-		if ( OutputIds ) p.Reference( "SteamID", SWLink.Text, 5 );
 	}
 }
 

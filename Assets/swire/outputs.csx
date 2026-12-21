@@ -2,7 +2,25 @@
 public sealed class SWScreen : SWDevice
 {
 	[Property, ClientEditable] public bool RoundDown { get; set; }
-	[Property, ClientEditable] public bool TwoRows { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	bool _twoRows;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool TwoRows
+	{
+		get => _twoRows;
+		set
+		{
+			if ( _twoRows == value ) return;
+			var old = BeforePortEdit();
+			_twoRows = value;
+			if ( old != null )
+			{
+				InputsChanged( old );
+				if ( !value ) B = Second = 0;
+			}
+		}
+	}
+	protected override int Layout => TwoRows ? 1 : 0;
 	[Property, ClientEditable] public string SecondLabel { get; set; } = "B";
 	public float A { get; set; }
 	public float B { get; set; }
@@ -36,7 +54,7 @@ public sealed class SWScreen : SWDevice
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "A" ) ) A = p.Value;
-		if ( p.Number( "B" ) ) B = p.Value;
+		if ( (TwoRows || p.Releasing) && p.Number( "B" ) ) B = p.Value;
 		if ( p.Number( "Hold" ) ) Hold = p.Value;
 	}
 }
@@ -296,7 +314,7 @@ public sealed class SWDecoder : SWDevice
 	}
 }
 
-public class SWLight : SWDevice
+public class SWLightDriver : SWDevice
 {
 	public override string DeviceName => "Light";
 	[Property, ClientEditable] public Color Colour { get; set; } = Color.White;
@@ -323,7 +341,9 @@ public class SWLight : SWDevice
 		if ( _rgb.IsValid() || Wired("Red") ) c.r = SWMath.Limit(v.x/255f,0,1);
 		if ( _rgb.IsValid() || Wired("Green") ) c.g = SWMath.Limit(v.y/255f,0,1);
 		if ( _rgb.IsValid() || Wired("Blue") ) c.b = SWMath.Limit(v.z/255f,0,1);
-		Beam = (_switched ? _on : StartOn) ? c * SWMath.Limit(Wired("Brightness") ? _brightness : Brightness,0,100) : Color.Black;
+		bool on = _switched ? _on : StartOn;
+		if ( this is SWLight light ) light.SampleLight( on, c );
+		Beam = on ? c * SWMath.Limit(Wired("Brightness") ? _brightness : Brightness,0,100) : Color.Black;
 		Radius = SWMath.Limit(Wired("Distance") ? _distance : Distance,1,8192);
 		if ( this is SWLamp lamp )
 		{
@@ -346,6 +366,11 @@ public class SWLight : SWDevice
 		}
 		_source.LocalPosition = Vector3.Up*(_mountHeight+1f);
 		_source.Enabled = Beam != Color.Black;
+		if ( this is SWLight light )
+		{
+			_source.Enabled = light.Radiant && Beam != Color.Black;
+			light.DrawLight( _source.LocalPosition );
+		}
 		if ( _spot.IsValid() )
 		{
 			var lamp = this as SWLamp;
@@ -364,13 +389,16 @@ public class SWLight : SWDevice
 	protected override void OnDisabled() { if ( _source.IsValid() ) _source.Destroy(); _lastCookie = null; base.OnDisabled(); }
 	protected override void DefinePorts( SWPorts p )
 	{
+		if ( this is SWLight && p.Number("On") ) { _on = p.Value != 0; _switched = true; }
 		if ( p.Number("Red") ) _channels.x = p.Value;
 		if ( p.Number("Green") ) _channels.y = p.Value;
 		if ( p.Number("Blue") ) _channels.z = p.Value;
+		if ( this is SWLight bulb ) bulb.GlowPorts( p );
 		if ( p.Link("RGB",SWLink.Vector) ) _rgb = p.Source as SWVectorSource;
+		if ( this is SWLight light && p.Number( "SpriteSize" ) ) light.WiredSize = p.Value;
 		if ( p.Number("Brightness") ) _brightness = p.Value;
 		if ( p.Number("Distance") ) _distance = p.Value;
-		if ( p.Number("On") ) { _on = p.Value != 0; _switched = true; }
+		if ( this is SWLamp && p.Number("On") ) { _on = p.Value != 0; _switched = true; }
 		if ( p.Pulse("TurnOn") ) { _on = true; _switched = true; }
 		if ( p.Pulse("TurnOff") ) { _on = false; _switched = true; }
 		if ( p.Pulse("Toggle") || p.Pulse("Trigger") ) { _on = !(_switched ? _on : StartOn); _switched = true; }
@@ -378,7 +406,98 @@ public class SWLight : SWDevice
 	}
 }
 
-public sealed class SWLamp : SWLight
+public sealed class SWLight : SWLightDriver
+{
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	bool _glow;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool Glow
+	{
+		get => _glow;
+		set
+		{
+			if ( _glow == value ) return;
+			var old = BeforePortEdit();
+			_glow = value;
+			if ( old != null ) InputsChanged( old );
+		}
+	}
+	protected override int Layout => Glow ? 1 : 0;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool Radiant { get; set; } = true;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool Directional { get; set; }
+	[Property, ClientEditable, Range(0,256)] public float SpriteSize { get; set; } = 128f;
+	[Sync( SyncFlags.FromHost )] public Color SpriteTint { get; set; }
+	[Sync( SyncFlags.FromHost )] public float Diameter { get; set; }
+	[Sync( SyncFlags.FromHost )] public float GlowIntensity { get; set; }
+	[Sync( SyncFlags.FromHost )] public float GlowRadius { get; set; }
+
+	public float WiredSize;
+	float _intensity, _radius;
+	PointLight _glowLight;
+	SpotLight _directional;
+	SpriteRenderer _sprite;
+	GameObject _holder;
+
+	public void GlowPorts( SWPorts p )
+	{
+		if ( !Glow && !p.Releasing ) return;
+		if ( p.Number( "GlowBrightness" ) ) _intensity = p.Value;
+		if ( p.Number( "GlowSize" ) ) _radius = p.Value;
+	}
+
+	public void SampleLight( bool on, Color tint )
+	{
+		SpriteTint = on ? tint : Color.Black;
+		Diameter = SWMath.Limit( Wired( "SpriteSize" ) ? WiredSize : SpriteSize, 0, 256 );
+		GlowIntensity = SWMath.Limit( Wired( "GlowBrightness" ) ? _intensity : Brightness, 0, 10 );
+		GlowRadius = SWMath.Limit( Wired( "GlowSize" ) ? _radius : Distance, 0, 1024 );
+	}
+
+	public void DrawLight( Vector3 mount )
+	{
+		if ( !_holder.IsValid() )
+		{
+			_holder = new GameObject( true, "Wire glow" );
+			_holder.NetworkMode = NetworkMode.Never;
+			_holder.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
+			_holder.Parent = GameObject;
+			_holder.LocalRotation = Rotation.FromPitch( -90 );
+			_sprite = _holder.AddComponent<SpriteRenderer>();
+			_sprite.Sprite = Sprite.FromTexture( Texture.Load( "textures/particles/flares/light_glow_01.vtex" ) );
+			_sprite.Additive = true;
+		}
+		_holder.LocalPosition = mount;
+		bool lit = SpriteTint != Color.Black;
+		_sprite.Enabled = lit && Diameter > 0;
+		_sprite.Size = new Vector2( Diameter, Diameter );
+		_sprite.Color = SpriteTint;
+		if ( Glow && !_glowLight.IsValid() ) _glowLight = _holder.AddComponent<PointLight>();
+		if ( _glowLight.IsValid() )
+		{
+			_glowLight.Enabled = lit && Glow && GlowRadius > 0 && GlowIntensity > 0;
+			_glowLight.LightColor = SpriteTint * GlowIntensity;
+			_glowLight.Radius = GlowRadius;
+		}
+		if ( Directional && !_directional.IsValid() ) _directional = _holder.AddComponent<SpotLight>();
+		if ( _directional.IsValid() )
+		{
+			_directional.Enabled = Directional && lit;
+			_directional.ConeOuter = 45;
+			_directional.ConeInner = 32;
+			_directional.Radius = 1024;
+			_directional.LightColor = Beam;
+		}
+	}
+	protected override void OnDisabled()
+	{
+		if ( _holder.IsValid() ) _holder.Destroy();
+		base.OnDisabled();
+	}
+}
+
+public sealed class SWLamp : SWLightDriver
 {
 	public override string DeviceName => "Lamp";
 	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "vtex", Popup = true ), Title( "Projected texture" )] public string ProjectedTexture { get; set; } = "";

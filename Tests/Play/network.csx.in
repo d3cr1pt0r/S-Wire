@@ -1,0 +1,208 @@
+// Run each step once as a temporary asset in an isolated hosting project.
+// 0 spawn, 1 retire, 2 restore. Join a second local instance, then
+// 3 verify, 4 remote retire, 5 verify, 6 remote restore, 7 verify.
+if ( Game.IsPlaying )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		int step = STEP;
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection( Connection.Local );
+		var inventory = player.GetComponent<PlayerInventory>();
+		var aim = player.EyeTransform;
+		var gun = inventory.GetWeapon<Toolgun>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		int index = 0, failures = 0;
+		bool on = step != 1 && step != 4 && step != 5;
+		void Select( string mode )
+		{
+			if ( step <= 2 && Networking.IsHost || (step == 4 || step == 6) && !Networking.IsHost )
+				inventory.SetToolMode( mode );
+		}
+		void Row( SWPlacement tool, string pin, bool output = false )
+		{
+			var mode = tool.ToolId;
+			var d = scene.GetAllComponents<SWDevice>().FirstOrDefault( x => SWCatalog.ToolFor( x.GameObject ) == mode );
+			int i = index++;
+			if ( step == 3 || step == 5 || step == 7 )
+			{
+				int rev = d == null ? -1 : output ? d.OutputRevision( pin ) : d.InputRevision( pin );
+				bool present = SWPorts.Find( d, pin, output ) != null;
+				if ( present != on || rev != (step == 3 ? 1 : 2) )
+				{
+					failures++;
+					Log.Warning( "PortNet " + mode + " " + pin + " present=" + present + " revision=" + rev );
+				}
+				return;
+			}
+			if ( Networking.IsHost != (step <= 2) ) return;
+			if ( step == 0 && tool is SWPlaceHologrid ) inventory.SetToolMode( mode );
+			if ( step == 0 )
+			{
+				var pos = aim.Position + aim.Forward * 150 + aim.Rotation.Right * (i % 6 - 3) * 40 + Vector3.Up * (i / 6 - 2) * 35;
+				var tx = new Transform( pos, Rotation.LookAt( -aim.Forward ) );
+				tool.PlaceRequest( map, map.WorldTransform.ToLocal( tx ), 0, true, true, tool.Settings(), false );
+			}
+			else if ( d is SWHolo h )
+			{
+				var grid = scene.GetAllComponents<SWHoloGrid>().First();
+				tool.LinkRequest( h, on ? null : grid.GameObject, null, on );
+			}
+			else tool.PlaceRequest( d.GameObject, Transform.Zero, 0, true, false, tool.Settings(), false );
+		}
+		if ( step == 0 && Networking.IsHost ) Row( gun.GetMode<SWPlaceHologrid>(), "" );
+		Select( "SWPlaceClock" );
+		var clock = gun.GetMode<SWPlaceClock>();
+		clock.Wave = on ? SWWave.Saw : SWWave.Pulse;
+		Row( clock, "SlopeRaiseTime" );
+		Select( "SWPlaceLatch" );
+		var latch = gun.GetMode<SWPlaceLatch>();
+		latch.Mode = on ? SWLatchMode.ToggleWhile : SWLatchMode.Toggle;
+		Row( latch, "While" );
+		Select( "SWPlaceFunction" );
+		var function = gun.GetMode<SWPlaceFunction>();
+		function.Operation = on ? SWUnaryOp.Sqrt : SWUnaryOp.Pi;
+		Row( function, "A" );
+		Select( "SWPlaceMulti" );
+		var multi = gun.GetMode<SWPlaceMulti>();
+		multi.Operation = on ? SWFold.Select : SWFold.Average;
+		Row( multi, "Choice" );
+		Select( "SWPlaceMeasure" );
+		var measure = gun.GetMode<SWPlaceMeasure>();
+		measure.Operation = on ? SWMeasureOp.Dot : SWMeasureOp.Length;
+		Row( measure, "B" );
+		Select( "SWPlaceCalendar" );
+		var calendar = gun.GetMode<SWPlaceCalendar>();
+		calendar.Operation = on ? SWCalendarOp.ServerTime : SWCalendarOp.OsTime;
+		Row( calendar, "Clk" );
+		Select( "SWPlaceText" );
+		var text = gun.GetMode<SWPlaceText>();
+		text.Operation = on ? SWTextOp.Upper : SWTextOp.Length;
+		Row( text, "String", true );
+		Select( "SWPlaceVectorGate" );
+		var vectorGate = gun.GetMode<SWPlaceVectorGate>();
+		vectorGate.Operation = on ? SWVectorOp.Clamp : SWVectorOp.Identity;
+		Row( vectorGate, "Min" );
+		Select( "SWPlaceAngleGate" );
+		var angleGate = gun.GetMode<SWPlaceAngleGate>();
+		angleGate.Operation = on ? SWAngleOp.Compose : SWAngleOp.Decompose;
+		Row( angleGate, "Yaw" );
+		Select( "SWPlaceEntityGate" );
+		var entityGate = gun.GetMode<SWPlaceEntityGate>();
+		entityGate.Operation = on ? SWEntityOp.Position : SWEntityOp.Name;
+		Row( entityGate, "Vector", true );
+		Select( "SWPlaceButton" );
+		var button = gun.GetMode<SWPlaceButton>();
+		button.Toggle = on;
+		Row( button, "Set" );
+		Select( "SWPlaceDynamicButton" );
+		var dynamicButton = gun.GetMode<SWPlaceDynamicButton>();
+		dynamicButton.Toggle = on;
+		Row( dynamicButton, "Set" );
+		Select( "SWPlaceColorer" );
+		var colorer = gun.GetMode<SWPlaceColorer>();
+		colorer.OutputColour = on;
+		Row( colorer, "R", true );
+		Select( "SWPlaceSpeed" );
+		var speed = gun.GetMode<SWPlaceSpeed>();
+		speed.LocalAxes = on;
+		Row( speed, "X", true );
+		Select( "SWPlaceScreen" );
+		var screen = gun.GetMode<SWPlaceScreen>();
+		screen.TwoRows = on;
+		Row( screen, "B" );
+		Select( "SWPlaceGate" );
+		var gate = gun.GetMode<SWPlaceGate>();
+		gate.Operation = on ? SWBinaryOp.Add : SWBinaryOp.Divide;
+		Row( gate, "H" );
+		Select( "SWPlaceRelay" );
+		var relay = gun.GetMode<SWPlaceRelay>();
+		relay.Throws = on ? 2 : 1;
+		Row( relay, "2A" );
+		Select( "SWPlaceRadio" );
+		var radio = gun.GetMode<SWPlaceRadio>();
+		radio.Signals = on ? 4 : 1;
+		Row( radio, "4", true );
+		Select( "SWPlaceTargetFinder" );
+		var targetFinder = gun.GetMode<SWPlaceTargetFinder>();
+		targetFinder.MaxTargets = on ? 2 : 1;
+		Row( targetFinder, "2-HoldTarget" );
+		Select( "SWPlaceInteractiveprop" );
+		var interactiveprop = gun.GetMode<SWPlaceInteractiveprop>();
+		interactiveprop.ButtonCount = on ? 2 : 1;
+		Row( interactiveprop, "Button2", true );
+		Select( "SWPlaceRanger" );
+		var ranger = gun.GetMode<SWPlaceRanger>();
+		ranger.OutputMotion = on;
+		Row( ranger, "Vel X", true );
+		Select( "SWPlaceTextreceiver" );
+		var textreceiver = gun.GetMode<SWPlaceTextreceiver>();
+		textreceiver.Matches = on ? "a\nb" : "a";
+		Row( textreceiver, "Match 2", true );
+		Select( "SWPlaceValues" );
+		var values = gun.GetMode<SWPlaceValues>();
+		values.Value1 = on ? "5" : "";
+		Row( values, "Value1", true );
+		Select( "SWPlaceBeacon" );
+		var beacon = gun.GetMode<SWPlaceBeacon>();
+		beacon.OutputDirection = on;
+		Row( beacon, "Direction_X", true );
+		Select( "SWPlaceVthruster" );
+		var vthruster = gun.GetMode<SWPlaceVthruster>();
+		vthruster.AngleInputs = on;
+		Row( vthruster, "Yaw" );
+		Select( "SWPlacePlug" );
+		var plug = gun.GetMode<SWPlacePlug>();
+		plug.ArrayInput = on;
+		Row( plug, "In" );
+		Select( "SWPlaceSocket" );
+		var socket = gun.GetMode<SWPlaceSocket>();
+		socket.ArrayInput = on;
+		Row( socket, "Out", true );
+		Select( "SWPlaceLight" );
+		var light = gun.GetMode<SWPlaceLight>();
+		light.Glow = on;
+		Row( light, "GlowSize" );
+		Select( "SWPlaceHoloemitter" );
+		var holoemitter = gun.GetMode<SWPlaceHoloemitter>();
+		holoemitter.KeepPoints = on;
+		Row( holoemitter, "Local" );
+		Select( "SWPlaceRtScreen" );
+		var rtScreen = gun.GetMode<SWPlaceRtScreen>();
+		rtScreen.Effect = on ? SWMonitorEffect.Projector : SWMonitorEffect.Normal;
+		Row( rtScreen, "Param NoiseScale" );
+		if ( step == 2 && Networking.IsHost )
+		{
+			var sink = scene.GetAllComponents<SWScreen>().First();
+			var source = scene.GetAllComponents<SWConstants>().First();
+			inventory.SetToolMode( "SWWiringTool" );
+			var tool = gun.GetMode<SWWiringTool>();
+			void Connect( string input, string output )
+			{
+				tool.Cancel();
+				tool.Focus( null );
+				tool.Focus( sink.GameObject );
+				for ( int i = 0; i < 10 && tool.SelectedPort != input; i++ ) tool.Cycle( 1 );
+				tool.PickInput( sink.WorldPosition, false, false );
+				if ( input == "A" ) tool.Bend( sink.GameObject, sink.WorldPosition + Vector3.Up * 24 );
+				tool.Focus( source.GameObject );
+				tool.PickSource( source.WorldPosition );
+				for ( int i = 0; i < 40 && tool.SelectedPort != output; i++ ) tool.Cycle( 1 );
+				tool.Complete( false );
+			}
+			Connect( "A", "A" );
+			Connect( "B", "Value1" );
+			Connect( "Hold", "Value1" );
+		}
+		if ( step == 3 || step == 5 || step == 7 )
+		{
+			var cables = scene.GetAllComponents<SWCable>().ToList();
+			if ( cables.Count != (step == 3 ? 3 : 1) || !cables.Any( x => x.InputName == "A" && x.Output == "A" && x.Anchors.Count == 1 ) )
+			{
+				failures++;
+				Log.Warning( "PortNet cables=" + string.Join( ",", cables.Select( c => c.InputName + "/" + c.Output + "/" + c.Anchors.Count ) ) );
+			}
+		}
+		Log.Info( "PortNet host=" + Networking.IsHost + " step=" + step + " rows=" + index + " devices=" + scene.GetAllComponents<SWDevice>().Count() + " failures=" + failures );
+	}
+}

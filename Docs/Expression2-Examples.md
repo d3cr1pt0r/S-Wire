@@ -4,7 +4,7 @@ Open **Chips, Gates → Expression 2**, right-click and search the **Library** f
 
 - Expand **Start here** for the introductory circuits. Select any category to show or hide its examples. **Collapse** closes them all. Search opens matching categories temporarily and **Clear** restores your previous choices.
 - A Wirelink input can connect to a device's **Memory**, a second chip's permanent **Wirelink**, or a socket added with **Tools → Wirelink**. A Graphics input connects to **EGP**. Use devices you own. A live link alone does not guarantee a write will work.
-- Use fresh memory and spare Drive IDs for recording projects. Some examples overwrite cells. A mounted device's ports can change with its settings.
+- Use fresh memory and spare Drive IDs for recording projects. Some examples overwrite cells. A mounted device's ports can change with its settings. Enable **Two Rows** on Screen before wiring `B`. Use scalar speed for `KPH` and leave **Use array ports** off for `Socket.A`.
 - **Reference** shows matching projects alongside call and event help. [Language and limits](Expression2.md) covers the S&Wire C# subset. [Graphics Screen](GraphicsScreen.md) explains the drawing model.
 
 ![Reaction Lights open in the Library next to WriteInput help](expression2-examples.png)

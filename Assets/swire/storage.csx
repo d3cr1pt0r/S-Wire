@@ -10,6 +10,8 @@ public class SWArray : SWMemoryEndpoint
 
 	protected float[] Cells = new float[4096];
 	protected int Used;
+	// Preserve heterogeneous E2 array snapshots through connector pairs.
+	public SW2Value ArrayValue;
 	public int Limit => Math.Clamp( Capacity, 1, 4096 );
 	public int CountUsed => Math.Min( Used, Limit );
 	public virtual bool Writable => true;
@@ -82,7 +84,9 @@ public sealed class SWArrayChannel : SWArray
 	{
 		var list = Device.IsValid() && Device.Active ? Device.NumericArray : null;
 		int count = list == null ? 0 : Math.Min( list.Count, Limit );
-		bool changed = Used != count;
+		var items = Device is SWConnector connector ? connector.ReceivedItems : null;
+		bool changed = Used != count || items != ArrayValue;
+		ArrayValue = items;
 		for ( int i = 0; i < count; i++ )
 		{
 			if ( Cells[i] != list[i] ) changed = true;

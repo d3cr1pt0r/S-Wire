@@ -68,9 +68,33 @@ public enum SWVectorOp
 [Icon( "open_with" ), Title( "Wire Vector Gate" )]
 public sealed class SWVectorGate : SWVectorSource
 {
-	[Property, ClientEditable] public SWVectorOp Operation { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	SWVectorOp _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWVectorOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWVectorOp.ToStringValue ) return;
+			var previous = BeforePortEdit();
+			string oldScalar = ScalarName;
+			_operation = value;
+			if ( previous != null ) CommitPorts( previous );
+			_last = Vector3.Zero;
+			if ( value != SWVectorOp.Latch && value != SWVectorOp.Transparent ) _high = false;
+			if ( !_high ) _memory = Vector3.Zero;
+			if ( value != SWVectorOp.Clamp ) Min = Max = 0;
+			if ( oldScalar != ScalarName ) Scalar = 0;
+		}
+	}
+	protected override int Layout => (int)Operation;
 	public SWVectorSource A { get; set; }
 	public SWVectorSource B { get; set; }
+	SWVectorSource _lower, _upper;
+	public SWOutput Yaw = new SWOutput();
+	public SWOutput Pitch = new SWOutput();
 	public SWVectorSource[] Extra = new SWVectorSource[6];
 	public float Scalar { get; set; }
 	public float Min { get; set; }
@@ -89,7 +113,7 @@ public sealed class SWVectorGate : SWVectorSource
 
 	public override string DeviceName => Operation.ToString();
 
-	public override Vector3 PositionAt( int slot ) => slot == (int)Scalar ? Sample : Vector3.Zero;
+	public override Vector3 PositionAt( int slot ) => slot == MathF.Floor( Scalar ) ? Sample : Vector3.Zero;
 	public override Vector3 Calculate( float dt ) => Apply( Read( A ), Read( B ), dt );
 
 	public Vector3 Apply( Vector3 a, Vector3 b, float dt )
@@ -105,11 +129,17 @@ public sealed class SWVectorGate : SWVectorSource
 			case SWVectorOp.RandomUnit:
 				return new Vector3( (float)Game.Random.NextDouble(), (float)Game.Random.NextDouble(), (float)Game.Random.NextDouble() ).Normal;
 			case SWVectorOp.Multiplexer:
+				int sel = (int)MathF.Floor( Scalar );
+				if ( sel < 1 || sel > 8 ) return Vector3.Zero;
+				if ( A.IsValid() && --sel == 0 ) return a;
+				if ( B.IsValid() && --sel == 0 ) return b;
+				foreach ( var item in Extra ) if ( item.IsValid() && --sel == 0 ) return Read( item );
+				return Vector3.Zero;
 			case SWVectorOp.SelectEight:
-				int pick = (int)Scalar;
-				if ( Operation == SWVectorOp.Multiplexer && (pick < 1 || pick > 8) ) return Vector3.Zero;
-				return pick <= 1 ? a : pick == 2 ? b : Read( Extra[Math.Min(8,pick)-3] );
-			case SWVectorOp.ClampVectors: return SWAngleGate.ClampAxes( a, b, Read(Extra[0]) );
+				float pick = Math.Clamp( Scalar, 1f, 8f );
+				if ( pick != MathF.Floor( pick ) ) return Vector3.Zero;
+				return pick == 1 ? a : pick == 2 ? b : Read( Extra[(int)pick-3] );
+			case SWVectorOp.ClampVectors: return SWAngleGate.ClampAxes( a, Read( _lower ), Read( _upper ) );
 			case SWVectorOp.Subtract: return a - b;
 			case SWVectorOp.Negate: return -a;
 			case SWVectorOp.Multiply: return a * b;
@@ -119,15 +149,15 @@ public sealed class SWVectorGate : SWVectorSource
 			case SWVectorOp.Normalize: return a.Normal;
 			case SWVectorOp.Cross: return a.Cross( b );
 			case SWVectorOp.Absolute: return new Vector3( MathF.Abs( a.x ), MathF.Abs( a.y ), MathF.Abs( a.z ) );
-			case SWVectorOp.Round: return new Vector3( MathF.Round( a.x ), MathF.Round( a.y ), MathF.Round( a.z ) );
+			case SWVectorOp.Round: return new Vector3( MathF.Round( a.x, MidpointRounding.AwayFromZero ), MathF.Round( a.y, MidpointRounding.AwayFromZero ), MathF.Round( a.z, MidpointRounding.AwayFromZero ) );
 			case SWVectorOp.Longer: return a.Length > b.Length ? a : b;
 			case SWVectorOp.Shorter: return a.Length < b.Length ? a : b;
 			case SWVectorOp.LeftShift: return new Vector3( a.y, a.z, a.x );
 			case SWVectorOp.RightShift: return new Vector3( a.z, a.x, a.y );
-			case SWVectorOp.Clamp: return new Vector3( SWMath.Limit( a.x, Min, Max ), SWMath.Limit( a.y, Min, Max ), SWMath.Limit( a.z, Min, Max ) );
+			case SWVectorOp.Clamp: return SWAngleGate.ClampAxes( a, new Vector3( Min, Min, Min ), new Vector3( Max, Max, Max ) );
 			case SWVectorOp.Select: return Scalar > 0f ? a : b;
 			case SWVectorOp.Derivative: return (a - previous) * SWMath.Divide( 1f, dt );
-			case SWVectorOp.Integral: _memory += a * dt; return _memory;
+			case SWVectorOp.Integral: _memory += a * dt; if ( _memory.Length > 100000 ) _memory = _memory.Normal * 100000; return _memory;
 			case SWVectorOp.Latch: return _memory;
 			case SWVectorOp.Transparent: if ( _high ) _memory = a; return _memory;
 			case SWVectorOp.NormalizeAngles: return new Vector3( SWMath.Wrap( a.x, 360f ), SWMath.Wrap( a.y, 360f ), SWMath.Wrap( a.z, 360f ) );
@@ -147,23 +177,79 @@ public sealed class SWVectorGate : SWVectorSource
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		p.Reference( "Vector" );
-		if ( p.Link( "A", SWLink.Vector ) ) A = p.Source as SWVectorSource;
-		if ( p.Link( "B", SWLink.Vector ) ) B = p.Source as SWVectorSource;
-		p.Reference( "Angle", SWLink.Angle );
-		p.Reference( "String", SWLink.Text, 1 );
-		for ( int i = 0; i < 8; i++ )
+		var op = Operation;
+		if ( op == SWVectorOp.Demultiplexer )
 		{
-			string key = "ABCDEFGH".Substring(i,1);
-			if ( i >= 2 && p.Link( key, SWLink.Vector ) ) Extra[i-2] = p.Source as SWVectorSource;
-			p.Reference( key, SWLink.Vector, i+1 );
+			for ( int i = 0; i < 8; i++ ) p.Reference( "ABCDEFGH".Substring( i, 1 ), SWLink.Vector, i+1 );
 		}
-		if ( p.Number( "Scalar" ) ) Scalar = p.Value;
-		if ( p.Number( "Min" ) ) Min = p.Value;
-		if ( p.Number( "Max" ) ) Max = p.Value;
-		if ( p.Number( "Clk" ) ) Clk( p.Value );
-		if ( p.Pulse( "Clear" ) ) Clear();
+		else if ( op == SWVectorOp.ToStringValue ) p.Reference( "String", SWLink.Text, 1 );
+		else if ( op == SWVectorOp.ToAngles || op == SWVectorOp.AnglesRadians )
+		{
+			p.Output( "Yaw", Yaw );
+			p.Output( "Pitch", Pitch );
+			p.Reference( "Angle", SWLink.Angle );
+		}
+		else { base.DefinePorts( p ); p.Reference( "Vector", SWLink.Vector ); }
+
+		bool release = p.Releasing;
+		if ( op == SWVectorOp.RandomUnit && !release ) return;
+		bool route = op == SWVectorOp.Multiplexer || op == SWVectorOp.Demultiplexer;
+		bool latch = op == SWVectorOp.Latch || op == SWVectorOp.Transparent;
+		bool letters = op == SWVectorOp.Add || op == SWVectorOp.SelectEight || op == SWVectorOp.Multiplexer;
+		if ( (route || release) && p.Number( "Sel" ) ) Scalar = p.Value;
+		if ( (op == SWVectorOp.SelectEight || release) && p.Number( "Choice" ) ) Scalar = p.Value;
+		if ( (latch || op == SWVectorOp.Demultiplexer || release) && p.Link( "In", SWLink.Vector ) ) A = p.Source as SWVectorSource;
+		if ( (release || !latch && op != SWVectorOp.Demultiplexer) && p.Link( "A", SWLink.Vector ) ) A = p.Source as SWVectorSource;
+		if ( release || letters || op == SWVectorOp.Subtract || op == SWVectorOp.Multiply || op == SWVectorOp.Divide ||
+			op == SWVectorOp.Cross || op == SWVectorOp.Longer || op == SWVectorOp.Shorter || op == SWVectorOp.Select )
+			if ( p.Link( "B", SWLink.Vector ) ) B = p.Source as SWVectorSource;
+		if ( (op == SWVectorOp.Rotate || release) && p.Link( "B", SWLink.Angle ) ) B = p.Source as SWVectorSource;
+		if ( letters || release )
+			for ( int i = 0; i < 6; i++ )
+				if ( p.Link( "CDEFGH".Substring( i, 1 ), SWLink.Vector ) ) Extra[i] = p.Source as SWVectorSource;
+		if ( (ScalarName == "B" || release) && p.Number( "B" ) ) Scalar = p.Value;
+		if ( (op == SWVectorOp.Select || release) && p.Number( "Scalar" ) ) Scalar = p.Value;
+		if ( op == SWVectorOp.Clamp || release )
+		{
+			if ( p.Number( "Min" ) ) Min = p.Value;
+			if ( p.Number( "Max" ) ) Max = p.Value;
+		}
+		if ( op == SWVectorOp.ClampVectors || release )
+		{
+			if ( p.Link( "Min", SWLink.Vector ) ) _lower = p.Source as SWVectorSource;
+			if ( p.Link( "Max", SWLink.Vector ) ) _upper = p.Source as SWVectorSource;
+		}
+		if ( (latch || release) && p.Number( "Clk" ) ) Clk( p.Value );
+		if ( (latch || op == SWVectorOp.Integral) && p.Pulse( "Clear" ) ) Clear();
+	}
+
+	string ScalarName => Operation == SWVectorOp.Scale || Operation == SWVectorOp.DivideBy ? "B" :
+		Operation == SWVectorOp.Multiplexer || Operation == SWVectorOp.Demultiplexer ? "Sel" :
+		Operation == SWVectorOp.SelectEight ? "Choice" : Operation == SWVectorOp.Select ? "Scalar" : "";
+
+	public string LegacyInput( string name )
+	{
+		if ( name == "Scalar" && ScalarName != "" ) return ScalarName;
+		if ( name == "A" && (Operation == SWVectorOp.Demultiplexer || Operation == SWVectorOp.Latch || Operation == SWVectorOp.Transparent) ) return "In";
+		if ( Operation == SWVectorOp.ClampVectors ) return name == "B" ? "Min" : name == "C" ? "Max" : name;
+		return name;
+	}
+
+	protected override void Step( float dt )
+	{
+		base.Step( dt );
+		if ( Operation == SWVectorOp.ToAngles || Operation == SWVectorOp.AnglesRadians )
+		{
+			Send( Yaw, Sample.y );
+			Send( Pitch, Sample.x );
+		}
+	}
+
+	protected override void ReleaseOutputs()
+	{
+		base.ReleaseOutputs();
+		Send( Yaw, 0 );
+		Send( Pitch, 0 );
 	}
 }
 
@@ -172,7 +258,22 @@ public enum SWMeasureOp { Length, Dot, Distance, Degrees, Radians, Equal, NotEqu
 [Icon( "architecture" ), Title( "Wire Vector Measure" )]
 public sealed class SWMeasure : SWNumber
 {
-	[Property, ClientEditable] public SWMeasureOp Operation { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	SWMeasureOp _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWMeasureOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWMeasureOp.LessOrEqual ) return;
+			var previous = BeforePortEdit();
+			_operation = value;
+			if ( previous != null ) InputsChanged( previous );
+			if ( value == SWMeasureOp.Length ) B = null;
+		}
+	}
+	protected override int Layout => (int)Operation;
 	public SWVectorSource A { get; set; }
 	public SWVectorSource B { get; set; }
 	public override string DeviceName => Operation.ToString();
@@ -189,8 +290,8 @@ public sealed class SWMeasure : SWNumber
 				if ( a.Length == 0f || b.Length == 0f ) return 0f;
 				float angle = MathF.Acos( SWMath.Limit( a.Normal.Dot( b.Normal ), -1f, 1f ) );
 				return Operation == SWMeasureOp.Degrees ? angle * 180f / MathF.PI : angle;
-			case SWMeasureOp.Equal: return (a - b).Length < 0.001f ? 1f : 0f;
-			case SWMeasureOp.NotEqual: return (a - b).Length < 0.001f ? 0f : 1f;
+			case SWMeasureOp.Equal: return a.x == b.x && a.y == b.y && a.z == b.z ? 1f : 0f;
+			case SWMeasureOp.NotEqual: return a.x == b.x && a.y == b.y && a.z == b.z ? 0f : 1f;
 			case SWMeasureOp.Greater: return a.Length > b.Length ? 1f : 0f;
 			case SWMeasureOp.Less: return a.Length < b.Length ? 1f : 0f;
 			case SWMeasureOp.GreaterOrEqual: return a.Length >= b.Length ? 1f : 0f;
@@ -203,7 +304,7 @@ public sealed class SWMeasure : SWNumber
 	{
 		base.DefinePorts( p );
 		if ( p.Link( "A", SWLink.Vector ) ) A = p.Source as SWVectorSource;
-		if ( p.Link( "B", SWLink.Vector ) ) B = p.Source as SWVectorSource;
+		if ( (Operation != SWMeasureOp.Length || p.Releasing) && p.Link( "B", SWLink.Vector ) ) B = p.Source as SWVectorSource;
 	}
 }
 

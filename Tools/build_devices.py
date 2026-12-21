@@ -54,14 +54,14 @@ DEVICES = [
     ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority."),
     ("trigger", "SWTrigger", "Trigger", "Sensors", "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers."),
     ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Right-click the sensor, then a Locator. Choose measurements. Removing a group disconnects its wires. With none selected you get Distance."),
-    ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read Pos, Dist, HitNormal, Entity and Vel. Enable extra motion, colour or ID outputs as needed."),
+    ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read Dist and Hit. Choose additional measurements for position, motion, colour, values and identity."),
     ("probe", "SWEntityProbe", "Entity Probe", "Sensors", "Inspect the object under a Ranger. Read mass, frozen state and a vector property."),
     ("water", "SWWater", "Water Sensor", "Sensors", "Detect whether the device is inside water."),
     ("vthruster", "SWVectorThruster", "Vector Thruster", "Physics", "Choose direction space, exhaust and sound. Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length."),
     ("weight", "SWWeight", "Weight", "Physics", "Adjust mass in kilograms on this module or a linked Entity. Positive Weight sets the mass. Zero leaves it unchanged."),
     ("freezer", "SWFreezer", "Freezer", "Physics", "Freeze the module or linked Entity. Disable Collisions changes solid contacts independently. Release to restore both."),
     ("radio", "SWRadio", "Radio", "Data", "Match Channel and Secure for two-way sharing. Each numbered input sends to the same output on the other radios. Secure limits reception to the same owner."),
-    ("text", "SWText", "Text Gate", "Data", "Set literal text or process linked strings. Out carries length, comparison or conversion results."),
+    ("text", "SWText", "Text Gate", "Data", "Process linked text. Read text on String or numeric results on Out."),
     ("text_screen", "SWTextScreen", "Text Screen", "Outputs", "Display a string from a Text Gate or an editable message."),
     ("expression2", "SW2Chip", "Expression 2", "Computing", "Right-click to open the editor. Choose an example or type a program, then place the chip or upload changes."),
     ("digital", "SWDigital", "Digital Screen", "Outputs", "Set resolution, aspect ratio and screen scale. Pulse Clk at PixelX and PixelY to plot PixelG, or enable RGB for color."),
@@ -87,8 +87,8 @@ DEVICES = [
     ("cd_ray", "SWDiskHead", "Optical Head", "Memory", "Read or write the disk sector under the ray. Moving or rotating the disk changes the address."),
     # end storage
     # connectors
-    ("plug", "SWPlug", "Plug", "Connectors", "Bring this plug within range of a Socket on the same channel for eight bidirectional lines and an array on In and Out."),
-    ("socket", "SWSocketDevice", "Socket", "Connectors", "Match the Plug channel. A through H and the In and Out arrays travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug."),
+    ("plug", "SWPlug", "Plug", "Connectors", "Bring this plug within range of a Socket on the same channel for eight bidirectional lines or an array on In and Out."),
+    ("socket", "SWSocketDevice", "Socket", "Connectors", "Match the Plug channel. Use A through H or the In and Out arrays. Positive Break Force adds a breakable joint. Eject releases the plug."),
     ("twoway_radio", "SWDuplex", "Two-way Radio", "Connectors", "Use a nonzero channel. Each radio exchanges A through D with its nearest matching partner."),
     ("dataplug", "SWDataPlug", "Data Plug", "Connectors", "Move the loose plug to a matching Data Socket. Use Memory to access the remote bank. Pull away to release."),
     ("datasocket", "SWDataSocket", "Data Socket", "Connectors", "Connect a local bank to Memory. The opposite Data Plug can read or write it."),
@@ -166,7 +166,7 @@ DEVICES = [
     ("egp_emitter", "SWGraphicsEmitter", "EGP Emitter", "Media", "Draw the EGP canvas in world space. Position and Angle are relative to the emitter. Scale changes its size."),
     ("egp_hud", "SWGraphicsHud", "EGP HUD", "Media", "Use to toggle an EGP overlay. Seat and Seats also show it to their drivers."),
     ("rt_camera", "SWRenderCamera", "RT Camera", "Media", "Connect Video to an RT Screen or monitor. Wire Active and FOV to control the camera."),
-    ("rt_screen", "SWRenderScreen", "RT Screen", "Media", "Connect Camera to Video. Set the origin and visible fraction on each axis with Scroll and Scale."),
+    ("rt_screen", "SWRenderScreen", "RT Screen", "Media", "Connect Camera to Video, choose a screen effect and adjust the framing with Scroll and Scale."),
     ("detonator", "SWDetonator", "Detonator", "Effects", "Pulse Trigger to damage the linked Entity or mounted prop and consume the detonator."),
     ("explosive", "SWExplosive", "Explosive", "Effects", "Set Detonate to the trigger value or damage the charge to zero health. Pulse ResetHealth to repair it. Delay and reload time are in seconds."),
     ("simple_explosive", "SWSimpleExplosive", "Simple Explosive", "Effects", "Trigger an immediate blast with Detonate. Return to zero to rearm or enable Remove After."),
@@ -193,7 +193,7 @@ NATIVE = {
 HELP = {key: description for key, _, _, _, description, *_ in DEVICES}
 HELP.update({
     "wheel": "Pick a wheel and click a surface. Right click changes the suspension axis or copies a wheel. Reload reverses. Shift places another. A: Go selects forward, reverse or stop. B: Break and C: SpeedMod are percentages.",
-    "light": "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Use RGB or separate Red, Green and Blue channels from 0 to 255.",
+    "light": "Select Glow, Radiant or Directional. Set On and Sprite Size. Use RGB or separate Red, Green and Blue channels from 0 to 255.",
     "lamp": "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Use RGB or separate Red, Green and Blue channels from 0 to 255.",
     "thruster": "Choose exhaust and sound. Wire A to thrust into the mounting surface. Negative A reverses thrust when Bidirectional is on. Force Min ignores weak inputs. Force Max caps forward input.",
     "hoverball": "Use ZVelocity to change height or set ZTarget. HoverMode enables lift. Position and Distance report position and height error.",
@@ -412,7 +412,7 @@ def module(key, kind, name, category, settings=None):
         config["Lens"] = box(go, "Lens", "0.6,0,2.7", (18.5,10.4,0.3), "1,1,1,1", emissive)
         go["Children"][-1]["Rotation"] = "0,0,-0.70710678,0.70710678"
     elif kind == "SWRenderScreen":
-        box(go, "Glass", "0.6,0,2.7", (18.4,18.4,0.3), "0.009,0.014,0.022,1")
+        config["Lens"] = box(go, "Glass", "0.6,0,2.7", (18.4,18.4,0.3), "1,1,1,1", "swire/media/monitor.vmat")
     elif kind in ("SWIndicator", "SWPixel", "SWDigital", "SWScope", "SWGraphics"):
         if kind == "SWDigital":
             config.update(Case=case, Stripe=stripe)
@@ -553,13 +553,27 @@ def build_tools():
                                   '\t\tset => _shootSound = value;',
                                   '\t}'])
                     continue
+                if key == "relay":
+                    default = {"Poles": " = 1;", "Throws": " = 2;"}.get(field, default)
+                if key == "radio":
+                    default = {"Signals": " = 4;"}.get(field, default)
+                if key == "target_finder":
+                    default = {"MaxTargets": " = 1;"}.get(field, default)
+                if key == "interactiveprop":
+                    default = {"SwitchCount": " = 2;", "KnobCount": " = 1;", "ButtonCount": " = 1;"}.get(field, default)
+                if key == "ranger":
+                    default = {"OutputDistance": " = true;"}.get(field, default)
+                if key == "textreceiver" and field == "Matches":
+                    default = ' = "Hello World";'
+                if key == "values" and field in ("Value1", "Value2", "Value3", "Value4"):
+                    default = ' = "0";' if field == "Value1" else ' = "";'
                 if key == "beacon" and field in ("OutputDistance", "LocalAxes"):
                     # Older sensors default to world offsets. New placements use Wiremod axes.
                     default = " = true;"
                 if key == "light":
                     # Lamp shares the light driver but starts white and switched on.
                     default = {"Colour": " = Color.Black;", "Brightness": " = 2f;", "Distance": " = 256f;",
-                               "StartOn": ""}.get(field, default)
+                               "StartOn": "", "Radiant": ""}.get(field, default)
                 if key == "twoway_radio" and field == "Channel":
                     default = " = 1;"
                 if key in GATE_MODES and field == "Operation":

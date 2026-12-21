@@ -133,8 +133,7 @@ public sealed class SWClock : SWNumber
 	}
 
 	SWWave _wave;
-	[Sync( SyncFlags.FromHost )] public NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
-	public override int InputRevision( string name ) => RetiredInputs.ContainsKey( name ) ? RetiredInputs[name] : 0;
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
 
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public SWWave Wave
@@ -146,7 +145,7 @@ public sealed class SWClock : SWNumber
 			var previous = Networking.IsHost && GameObject.IsValid() && Active ? Pins() : null;
 			_wave = value;
 			_phase = _elapsed = 0f;
-			if ( previous != null ) SWCable.ReconcileInputs( this, previous, RetiredInputs );
+			if ( previous != null ) InputsChanged( previous );
 			// A direct E2 write has no cable to release.
 			if ( !Continuous ) Period = 0f;
 			if ( Wave != SWWave.Pulse ) _tick = null;

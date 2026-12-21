@@ -277,8 +277,36 @@ public sealed class SWTextReceiver : SWTextSource
 
 	[Property, ClientEditable] public bool ListenToChat { get; set; }
 	[Property, ClientEditable] public bool IgnoreCase { get; set; } = true;
-	[Property, ClientEditable] public bool LuaPatterns { get; set; }
-	[Property, ClientEditable, TextArea, Description( "Enter one match per line, up to 24 lines." )] public string Matches { get; set; } = "Hello World";
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	bool _luaPatterns;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public bool LuaPatterns
+	{
+		get => _luaPatterns;
+		set
+		{
+			if ( _luaPatterns == value ) return;
+			var old = BeforePortEdit();
+			_luaPatterns = value;
+			if ( old != null ) CommitPorts( old );
+			if ( Networking.IsHost && GameObject.IsValid() && Active ) Clear();
+		}
+	}
+	string _matches = "Hello World";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, TextArea, Description( "Enter one match per line, up to 24 lines." )] public string Matches
+	{
+		get => _matches;
+		set
+		{
+			value = value ?? "";
+			if ( value == _matches ) return;
+			var old = BeforePortEdit();
+			_matches = value;
+			if ( old != null ) CommitPorts( old );
+			if ( Networking.IsHost && GameObject.IsValid() && Active ) Clear();
+		}
+	}
 	bool _changed;
 	GameObject _sender;
 	public override GameObject Marked => _sender.IsValid() ? _sender : null;
@@ -287,7 +315,7 @@ public sealed class SWTextReceiver : SWTextSource
 	string[] _captures = new string[24];
 	SWOutput[] _results = new SWOutput[24];
 	public string TextAt( int slot ) => slot == 25 ? _errors : slot > 0 && slot <= 24 ? _captures[slot-1] ?? "" : Text;
-	protected override int Layout => Count;
+	protected override int Layout => Count + (LuaPatterns ? 32 : 0);
 	int Count
 	{
 		get
@@ -340,17 +368,17 @@ public sealed class SWTextReceiver : SWTextSource
 	protected override void ReleaseOutputs() { Clear(); base.ReleaseOutputs(); Send( Clk, 0f ); }
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
 		if ( p.Pulse( "Clear" ) ) Clear();
 		if ( !p.Registering ) return;
-		p.Output( "Clk", Clk );
-		p.Reference( "Message" );
+		p.Reference( "Message", SWLink.Text );
 		p.Reference( "Player", SWLink.Entity );
+		p.Output( "Clk", Clk );
+		if ( LuaPatterns ) p.Reference( "PatternError", SWLink.Text, 25 );
 		for ( int i = 0; i < Count; i++ )
 		{
 			p.Output( "Match " + (i+1), Result(i) );
-			p.Reference( "Matches " + (i+1), SWLink.Text, i+1 );
+			if ( LuaPatterns ) p.Reference( "Matches " + (i+1), SWLink.Text, i+1 );
 		}
-		p.Reference( "PatternError", SWLink.Text, 25 );
+		base.DefinePorts( p );
 	}
 }

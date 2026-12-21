@@ -194,7 +194,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		var device = obj.GetComponentInParent<SWDevice>();
 		_body.AddChild<SWHelp>().Bind( id, device );
 		var inspector = _body.AddChild<GameObjectInspector>();
-		_housingInspector = device is SWClock || device is SWGate || device is SWBeacon ? inspector : null;
+		_housingInspector = device != null && (device.TracksInputChanges || device.TracksOutputChanges) ? inspector : null;
 		return true;
 	}
 
@@ -289,8 +289,44 @@ public sealed class SWHelp : Sandbox.UI.Panel
 
 	string PortNames()
 	{
+		if ( _subject is SWPlaceColorer colorerTool ) return $"{colorerTool.OutputColour}";
+		if ( _subject is SWColorer colorerDevice ) return $"{colorerDevice.OutputColour}";
+		if ( _subject is SWPlaceSpeed speedometerTool ) return $"{speedometerTool.LocalAxes}|{speedometerTool.Angular}";
+		if ( _subject is SWSpeedometer speedometerDevice ) return $"{speedometerDevice.LocalAxes}|{speedometerDevice.Angular}";
+		if ( _subject is SWPlaceScreen screenTool ) return $"{screenTool.TwoRows}|{screenTool.Caption}|{screenTool.SecondLabel}|{screenTool.RoundDown}";
+		if ( _subject is SWScreen screenDevice ) return $"{screenDevice.TwoRows}|{screenDevice.Caption}|{screenDevice.SecondLabel}|{screenDevice.RoundDown}";
+		if ( _subject is SWPlaceRelay relayTool ) return $"{relayTool.Poles}|{relayTool.Throws}|{relayTool.NormalPosition}|{relayTool.Toggle}|{relayTool.NoKeySwitching}";
+		if ( _subject is SWRelay relayDevice ) return $"{relayDevice.Poles}|{relayDevice.Throws}|{relayDevice.NormalPosition}|{relayDevice.Toggle}|{relayDevice.NoKeySwitching}";
+		if ( _subject is SWPlaceRadio radioTool ) return $"{radioTool.Signals}|{radioTool.Channel}|{radioTool.Secure}";
+		if ( _subject is SWRadio radioDevice ) return $"{radioDevice.Signals}|{radioDevice.Channel}|{radioDevice.Secure}";
+		if ( _subject is SWPlaceTargetFinder finderTool ) return $"{finderTool.MaxTargets}|{finderTool.Shape}|{finderTool.ScanInterval}";
+		if ( _subject is SWFinder finderDevice ) return $"{finderDevice.MaxTargets}|{finderDevice.Shape}|{finderDevice.ScanInterval}";
+		if ( _subject is SWPlaceInteractiveprop interactivePropTool ) return $"{interactivePropTool.OpenPanel}|{interactivePropTool.SwitchCount}|{interactivePropTool.KnobCount}|{interactivePropTool.ButtonCount}";
+		if ( _subject is SWInteractiveProp interactivePropDevice ) return $"{interactivePropDevice.OpenPanel}|{interactivePropDevice.SwitchCount}|{interactivePropDevice.KnobCount}|{interactivePropDevice.ButtonCount}";
+		if ( _subject is SWPlaceRanger rangerTool ) return $"{rangerTool.ZeroOnMiss}|{rangerTool.HighResolution}|{rangerTool.Distance}|{rangerTool.OutputDistance}|{rangerTool.OutputPosition}|{rangerTool.OutputMotion}|{rangerTool.OutputAngle}|{rangerTool.OutputColour}|{rangerTool.OutputValue}|{rangerTool.OutputSteamId}|{rangerTool.OutputUniqueId}|{rangerTool.OutputIds}|{rangerTool.OutputNormal}";
+		if ( _subject is SWRanger rangerDevice ) return $"{rangerDevice.ZeroOnMiss}|{rangerDevice.HighResolution}|{rangerDevice.Distance}|{rangerDevice.OutputDistance}|{rangerDevice.OutputPosition}|{rangerDevice.OutputMotion}|{rangerDevice.OutputAngle}|{rangerDevice.OutputColour}|{rangerDevice.OutputValue}|{rangerDevice.OutputSteamId}|{rangerDevice.OutputUniqueId}|{rangerDevice.OutputIds}|{rangerDevice.OutputNormal}";
+		if ( _subject is SWPlaceTextreceiver textReceiverTool ) return $"{textReceiverTool.LuaPatterns}|{textReceiverTool.Matches}|{textReceiverTool.IgnoreCase}|{textReceiverTool.ListenToChat}|{textReceiverTool.Channel}|{textReceiverTool.Prefix}";
+		if ( _subject is SWTextReceiver textReceiverDevice ) return $"{textReceiverDevice.LuaPatterns}|{textReceiverDevice.Matches}|{textReceiverDevice.IgnoreCase}|{textReceiverDevice.ListenToChat}|{textReceiverDevice.Channel}|{textReceiverDevice.Prefix}";
+		if ( _subject is SWPlaceValues constantsTool ) return $"{constantsTool.OutputNames}|{constantsTool.Type1}|{constantsTool.Value1}|{constantsTool.Type2}|{constantsTool.Value2}|{constantsTool.Type3}|{constantsTool.Value3}|{constantsTool.Type4}|{constantsTool.Value4}";
+		if ( _subject is SWConstants constantsDevice ) return $"{constantsDevice.OutputNames}|{constantsDevice.Type1}|{constantsDevice.Value1}|{constantsDevice.Type2}|{constantsDevice.Value2}|{constantsDevice.Type3}|{constantsDevice.Value3}|{constantsDevice.Type4}|{constantsDevice.Value4}";
+		if ( _subject is SWPlaceVthruster vectorThrusterTool ) return $"{vectorThrusterTool.Axes}|{vectorThrusterTool.AngleInputs}|{vectorThrusterTool.UseMagnitude}";
+		if ( _subject is SWVectorThruster vectorThrusterDevice ) return $"{vectorThrusterDevice.Axes}|{vectorThrusterDevice.AngleInputs}|{vectorThrusterDevice.UseMagnitude}";
+		if ( _subject is SWPlacePlug plugTool ) return $"{plugTool.ArrayInput}";
+		if ( _subject is SWPlug plugDevice ) return $"{plugDevice.ArrayInput}";
+		if ( _subject is SWPlaceSocket socketDeviceTool ) return $"{socketDeviceTool.ArrayInput}";
+		if ( _subject is SWSocketDevice socketDeviceDevice ) return $"{socketDeviceDevice.ArrayInput}";
+		if ( _subject is SWPlaceLight lightTool ) return $"{lightTool.Glow}|{lightTool.Directional}|{lightTool.Radiant}";
+		if ( _subject is SWLight lightDevice ) return $"{lightDevice.Glow}|{lightDevice.Directional}|{lightDevice.Radiant}";
+		if ( _subject is SWPlaceHoloemitter holoTool ) return $"{holoTool.KeepPoints}|{holoTool.MaxFadeTime}";
+		if ( _subject is SWHolo holoDevice ) return $"{holoDevice.FrameMode}|{holoDevice.KeepPoints}|{holoDevice.MaxFadeTime}";
+		if ( _subject is SWPlaceRtScreen renderScreenTool ) return $"{renderScreenTool.Effect}";
+		if ( _subject is SWRenderScreen renderScreenDevice ) return $"{renderScreenDevice.Effect}";
+		if ( _subject is SWPlaceButton buttonTool ) return $"{buttonTool.Toggle}|{buttonTool.OutputEntity}|{buttonTool.OnValue}|{buttonTool.OffValue}";
+		if ( _subject is SWPlaceDynamicButton dynamicTool ) return $"{dynamicTool.Toggle}|{dynamicTool.OutputEntity}|{dynamicTool.OnValue}|{dynamicTool.OffValue}";
+		if ( _subject is SWButtonBase button ) return $"{button.Toggle}|{button.OutputEntity}|{button.OnValue}|{button.OffValue}";
+		if ( _subject is SWPlaceLatch tool && (int)tool.Mode >= 4 ) return $"{tool.OnValue}|{tool.OffValue}";
+		if ( _subject is SWLatch latch && (int)latch.Mode >= 4 ) return $"{latch.OnValue}|{latch.OffValue}";
 		if ( _subject is SW2Chip chip ) return chip.Schema;
-		if ( _subject is SWConstants bank ) return bank.OutputNames;
 		return "";
 	}
 

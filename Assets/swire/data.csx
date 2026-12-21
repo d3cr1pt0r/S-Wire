@@ -141,11 +141,35 @@ public sealed class SWRelay : SWDevice
 	}
 
 	public override string DeviceName => "Relay";
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	int _poles = 1;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public int Poles { get; set; } = 1;
+	[Property, ClientEditable, Range( 1, 8 )] public int Poles
+	{
+		get => _poles;
+		set
+		{
+			if ( _poles == value || value < 1 || value > 8 ) return;
+			var old = BeforePortEdit();
+			_poles = value;
+			if ( old != null ) CommitPorts( old );
+		}
+	}
+	int _throws = 2;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public int Throws { get; set; } = 2;
-	[Property, ClientEditable] public int NormalPosition { get; set; }
+	[Property, ClientEditable, Range( 1, 10 )] public int Throws
+	{
+		get => _throws;
+		set
+		{
+			if ( _throws == value || value < 1 || value > 10 ) return;
+			var old = BeforePortEdit();
+			_throws = value;
+			if ( old != null ) CommitPorts( old );
+		}
+	}
+	[Property, ClientEditable, Range( 0, 10 ), Title( "Normal position (0 opens)" )] public int NormalPosition { get; set; }
 	[Property, ClientEditable] public bool Toggle { get; set; } = true;
 	[Property, ClientEditable] public ClientInput Key1 { get; set; }
 	[Property, ClientEditable] public ClientInput Key2 { get; set; }
@@ -174,7 +198,7 @@ public sealed class SWRelay : SWDevice
 			_key == 3 ? Key3.GetAnalog() : _key == 4 ? Key4.GetAnalog() : Key5.GetAnalog();
 		if ( level <= 0f ) _key = -1;
 	}
-	int Selected => !NoKeySwitching && _key >= 0 ? _key : Wired( "Switch" ) ? (int)MathF.Abs( Switch ) : NormalPosition;
+	int Selected => !NoKeySwitching && _key >= 0 ? _key : Wired( "Switch" ) ? (Switch % 1 == 0 ? (int)MathF.Abs( Switch ) : 0) : NormalPosition;
 	public string TipValues()
 	{
 		int pos = Selected;
@@ -198,7 +222,7 @@ public sealed class SWRelay : SWDevice
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "Switch" ) ) { if ( MathF.Abs( p.Value ) <= Positions ) Switch = p.Value; return; }
+		if ( !p.Registering && p.Number( "Switch" ) ) { if ( MathF.Abs( p.Value ) <= Positions ) Switch = p.Value; return; }
 		if ( !p.Registering ) { _values[p.Index] = p.Value; return; }
 		// Keep the storage stride independent of the selected dimensions.
 		for ( int i = 0; i < Lines; i++ )
@@ -213,6 +237,7 @@ public sealed class SWRelay : SWDevice
 			if ( _outputs[i] == null ) _outputs[i] = new SWOutput();
 			p.Output( "ABCDEFGH".Substring( i, 1 ), _outputs[i] );
 		}
+		p.Number( "Switch" );
 	}
 }
 

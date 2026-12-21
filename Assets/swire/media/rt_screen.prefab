@@ -19,7 +19,13 @@
         "__type": "SWRenderScreen",
         "__guid": "4799fafa-6666-5efa-ab0d-e870fffa7174",
         "__enabled": true,
-        "Flags": 0
+        "Flags": 0,
+        "Lens": {
+          "_type": "component",
+          "component_id": "79e5315f-abda-5bd6-8afd-fa3a6ac991e4",
+          "go": "c56ca07b-96db-537c-80e9-0d0803092dcc",
+          "component_type": "ModelRenderer"
+        }
       },
       {
         "__type": "Sandbox.BoxCollider",
@@ -118,8 +124,8 @@
             "__enabled": true,
             "Flags": 0,
             "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.009,0.014,0.022,1"
+            "MaterialOverride": "swire/media/monitor.vmat",
+            "Tint": "1,1,1,1"
           }
         ],
         "Children": []

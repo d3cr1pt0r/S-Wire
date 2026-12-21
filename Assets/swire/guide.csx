@@ -275,7 +275,27 @@ public sealed class SWGuide
 		}
 	}
 
-	void Connections( string id )
+	void LineConnector( bool plug, bool array )
+	{
+		Start( (array ? "Array" : "A–H") + (plug ? " plug." : " socket.") + " Match the channel and bring the plug within Join Distance.",
+			(array ? "Set entry 1 of an Array Gate to 4. Wire Array to In." : "Set A to 4.") + " Read 4 on the other end’s A or Out entry 1. Send 7 back on its H or entry 8 to read 7 on " + (array ? "Out entry 8." : "H.") );
+		Tip( "Changing ports", "Each end can use either mode. Switching keeps the joint, Connected and Eject. Rewire the data pins. A positive socket Break Force creates a breakable joint." );
+		In( "Eject", "Hold positive to separate. Move the plug away and back after releasing it." );
+		Out( "Connected", "1 when paired. Ejection resets received values and Connected." );
+		if ( array )
+		{
+			In( "In", "Send an array. A lettered peer takes numeric entries 1–8 in order, leaving missing entries unchanged." );
+			Out( "Out", "The received array, or A through H at positions 1 through 8. Empty while disconnected." );
+		}
+		else
+		{
+			In( Lines, "Send eight numbers to matching letters or entries 1–8 of the other end’s array." );
+			Out( Lines, "Read the returning numbers here. Array entries 1–8 update A through H. Missing entries leave the last number until disconnect." );
+		}
+		Cell( "With the Wirelink tool", "Read the other end’s numbers at addresses 0 through 7. Missing cells read zero." );
+	}
+
+	void Connections( string id, Component subject )
 	{
 		switch ( id )
 		{
@@ -325,22 +345,39 @@ public sealed class SWGuide
 				Cell( "Count the traffic", "Connect Source to RAM. Reading four cells through the meter counts as four reads. Reading directly from the RAM bypasses the meter." );
 				break;
 			case "SWPlaceRadio":
-				Start( "Share several numbers between radios on the same channel.", "Place two radios. Wire a Button to input 1 on one and an Indicator to output 1 on the other. Both start on public channel 1 with four lines." );
-				Tip( "Who receives it", "Enable Secure on both ends to share only with your own radios. Values last until the last radio leaves. Retuning within the same group copies the old channel’s values to the new one." );
-				In( "Channel", "Tune to this channel while wired." );
-				In( "1 to 32", "A change sends the new value to the same numbered line on other radios. Signals sets how many lines appear.", Series( "", 32 ) );
-				Out( "1 to 32", "Values from other radios. Sending a number does not echo it to your own output.", Series( "", 32 ) );
-				Link( "Read the shared value or transmit by writing. Address 0 is line 1, address 1 is line 2 and so on." );
-				Cell( "Keep score", "Use one cell for each team. Read the current score before adding a point and writing it back. A second radio can display both scores." );
+				var radio = subject as SWRadio;
+				var radioTool = subject as SWPlaceRadio;
+				int signals = Math.Clamp( radio?.Signals ?? radioTool?.Signals ?? 4, 1, 32 );
+				int channel = radio?.Channel ?? radioTool?.Channel ?? 1;
+				bool secure = radio?.Secure ?? radioTool?.Secure ?? false;
+				string signalNames = Series( "", signals );
+				Start( $"{signals} signal" + (signals == 1 ? "" : "s") + (secure ? " on secure" : " on public") + $" channel {channel} before wiring.",
+					"Match the channel and Secure setting on two radios. Send 7 to input 1 on one to read 7 on output 1 of the other." );
+				Tip( "Tuning", "Secure limits sharing to your own radios. Retuning copies the old values within the same group. Reducing Signals removes the higher wires and keeps Channel and Memory." );
+				In( signalNames, "Each change transmits to the matching line on other radios." );
+				In( "Channel", "Override the configured integer frequency while wired." );
+				Out( signalNames, "Values from peers. Transmissions do not echo to the sender." );
+				Link( $"Read shared values or write to send. Address 0 is line 1. The last address is {signals - 1} for line {signals}." );
 				break;
 			case "SWPlaceRelay":
-				Start( "Switch several wires together, like selecting a source on a mixer.", "Wire two numbers into 1A and 2A. Set Switch to 1 or 2 and watch A. Add a second pole to switch B at the same time." );
-				Tip( "Keyboard control", "A selected key takes priority over Switch. Disconnect Switch to use Normal Position when no key is active." );
-				In( "Switch", "Position number. Use 0 to turn all outputs off." );
+				var relay = subject as SWRelay;
+				var relayTool = subject as SWPlaceRelay;
+				int lines = Math.Clamp( relay?.Poles ?? relayTool?.Poles ?? 1, 1, 8 );
+				int positions = Math.Clamp( relay?.Throws ?? relayTool?.Throws ?? 2, 1, 10 );
+				int normal = relay?.NormalPosition ?? relayTool?.NormalPosition ?? 0;
+				Start( $"{lines}P{positions}T relay with positions 1 through {positions}.", "Connect 7 to 1A and 1 to Switch. A reads 7. Use 0 to open all poles." );
+				if ( !(relay?.NoKeySwitching ?? relayTool?.NoKeySwitching ?? false) )
+					Tip( "Keyboard", (relay?.Toggle ?? relayTool?.Toggle ?? true) ? "Press a bound key to override Switch and press it again to release." : "Hold a bound key to override Switch." );
 				string poles = "";
-				for ( int i = 0; i < 8; i++ ) poles += (i == 0 ? "" : ", ") + Series( "", 10, "ABCDEFGH".Substring( i, 1 ) );
-				In( "1A, 2A … 10H", "The number is the position and the letter is the output. Throws adds positions and Poles adds letters.", poles );
-				Out( Lines, "Each letter carries the input at the selected position, or 0 when off." );
+				for ( int i = 0; i < lines; i++ )
+				{
+					string letter = "ABCDEFGH".Substring( i, 1 );
+					poles += (i == 0 ? "" : ", ") + letter;
+					In( Series( "", positions, letter ), "Select a position to pass its number to " + letter + "." );
+				}
+				In( "Switch", $"Select a whole position by absolute value. Zero opens. Unplug to use normal position {normal}." );
+				Out( poles, "Each letter carries the input at the selected position, or 0 when open." );
+				Tip( "Resizing", "Surviving names keep their wires. Reconnect any removed positions and poles after expanding." );
 				break;
 			case "SWPlaceTwowayRadio":
 				Start( "Exchange four numbers with your nearest radio on the same nonzero channel.", "Pick a different channel for each pair. A closer radio can take over the connection. Channel 0 disconnects it." );
@@ -351,32 +388,44 @@ public sealed class SWGuide
 				Cell( "With the Wirelink tool", "Add a Wirelink output and connect an E2 Wirelink input. Read addresses 0–3 for the other radio’s A through D. These cells are read only." );
 				break;
 			case "SWPlacePlug":
+				LineConnector( true, (subject as SWPlug)?.ArrayInput ?? (subject as SWPlacePlug)?.ArrayInput ?? false );
+				break;
 			case "SWPlaceSocket":
+				LineConnector( false, (subject as SWSocketDevice)?.ArrayInput ?? (subject as SWPlaceSocket)?.ArrayInput ?? false );
+				break;
 			case "SWPlaceDataplug":
 			case "SWPlaceDatasocket":
-				bool data = id == "SWPlaceDataplug" || id == "SWPlaceDatasocket";
-				bool plug = id == "SWPlacePlug" || id == "SWPlaceDataplug";
-				Start( plug ? "Carry signals on a loose plug you can move between sockets." : "Make a docking point for a removable connection.",
-					data ? "Mount a Data Socket and connect its Memory input to RAM. Bring your Data Plug close on the same channel. A Read Port on the plug can now read the RAM." :
-					"Mount a Socket and bring your Plug close on the same channel. Connect a Button to A on the plug and an Indicator to A on the socket." );
-				Tip( "Keeping it seated", data ? "Weld On Plug holds the plug in place. Adjust the strength on the socket." : "Positive Break Force on the socket creates a breakable joint. Set it to 0 to let the plug pull free." );
+				Start( id == "SWPlaceDataplug" ? "Carry signals on a loose plug you can move between sockets." : "Make a docking point for a removable connection.",
+					"Mount a Data Socket and connect its Memory input to RAM. Bring your Data Plug close on the same channel. A Read Port on the plug can now read the RAM." );
+				Tip( "Keeping it seated", "Weld On Plug holds the plug in place. Adjust the strength on the socket." );
 				In( "Eject", "Send 1 to release the plug. Keep it high to prevent reconnection." );
 				In( Lines, "Send eight independent numbers to the other end." );
 				Out( Lines, "Numbers from the matching inputs at the other end. They drop to 0 on disconnect." );
 				Out( "Connected", "1 while the plug and socket are paired." );
-				if ( data )
-				{
-					In( "Memory", "Connect a local memory device to share it with the other end." );
-					Link( "Access the device plugged into the far end. Its addresses and write rules stay the same." );
-				}
-				else
-				{
-					In( "In", "Send an array alongside the eight numbers." );
-					Out( "Out", "Array received from the far end." );
-					Cell( "With the Wirelink tool", "Add a Wirelink output for E2. Read addresses 0–7 for the far end’s A through H. These cells are read only." );
-				}
+				In( "Memory", "Connect a local memory device to share it with the other end." );
+				Link( "Access the device plugged into the far end. Its addresses and write rules stay the same." );
 				break;
 		}
+	}
+
+	void ButtonMode( bool toggle, bool identity, float on, float off, bool dynamicColor )
+	{
+		Start( (toggle ? "Toggle" : "Momentary") + (dynamicColor ? " color button" : " button") + (identity ? " with player identity." : "."),
+			$"Connect Out to a Screen. Press Use to read {on}. " + (toggle ? $"Press again to return to {off}." : $"Release to return to {off}.") );
+		if ( toggle )
+		{
+			In( "Set", "A nonzero change switches on and zero switches off." );
+			In( "Toggle", "Send a positive pulse to flip the state remotely." );
+		}
+		Out( "Out", $"On Value {on} while on and Off Value {off} otherwise. Defaults are 1 and 0." );
+		if ( identity )
+		{
+			Out( "EntID", "Numeric ID of the player who switched it on. Off or remote activation gives 0." );
+			Out( "Entity", "The activating player while on. Off or remote activation gives no player." );
+		}
+		if ( !dynamicColor ) Out( "Pressed", "Binary state, independent of the configured levels." );
+		Tip( "Change the model", "Pick a model, aim at the button and press Shift + R to apply it." );
+		Tip( "Changing options", "Out stays connected. Disabling an option removes its wires. Rewire them after enabling it again." );
 	}
 
 	void Controls( string id, Component subject )
@@ -388,15 +437,30 @@ public sealed class SWGuide
 				Out( "Out", "The number you set. You can connect several inputs to this output." );
 				break;
 			case "SWPlaceValues":
-				Start( "Keep numbers, text, positions and angles together on one chip.", "Set Type 1 to Vector and enter 0,0,100 in Value 1. Connect Value1 to a vector input. Leave a value blank to hide its port." );
-				Tip( "Name your wires", "Enter comma-separated Output Names to label A through H. Changing a label keeps the same connections." );
-				Out( "Value1, Value2, Value3, Value4", "One output per filled slot. Enter vectors as X,Y,Z and angles as pitch,yaw,roll." );
-				string labels = Lines;
-				if ( subject is SWConstants bank && !string.IsNullOrEmpty( bank.OutputNames ) )
+				var bank = subject as SWConstants;
+				var bankTool = subject as SWPlaceValues;
+				var values = bank != null ? new[] { bank.Value1, bank.Value2, bank.Value3, bank.Value4 } : new[] { bankTool.Value1, bankTool.Value2, bankTool.Value3, bankTool.Value4 };
+				var kinds = bank != null ? new[] { bank.Type1, bank.Type2, bank.Type3, bank.Type4 } : new[] { bankTool.Type1, bankTool.Type2, bankTool.Type3, bankTool.Type4 };
+				string types = "";
+				string first = "";
+				for ( int i = 0; i < 4; i++ )
 				{
-					labels = "";
-					for ( int i = 0; i < 8; i++ ) labels += (i == 0 ? "" : ", ") + bank.Label( "ABCDEFGH".Substring( i, 1 ) );
+					if ( string.IsNullOrWhiteSpace( values[i] ) ) continue;
+					var kind = SWConstants.EffectiveKind( kinds[i], values[i] );
+					string name = "Value" + (i + 1);
+					types += " " + name + " " + kind;
+					if ( first == "" ) first = kind == SWConstantKind.Number ? $"Connect {name} to a Screen. Enter 42 to read 42." :
+						kind == SWConstantKind.Vector ? $"Set {name} to 3,4,0 and connect it to A of Vector Measure in Length mode to read 5." :
+						kind == SWConstantKind.Angle ? $"Set {name} to 0,90,0 and use Angle Gate Decompose to read 90 on Yaw." :
+						$"Enter Hello in {name} and connect it to Source on a Text Screen to display Hello.";
+					Out( name, kind + " set to " + SWText.Clip( values[i], 64 ) + "." );
 				}
+				Start( types == "" ? "Value Bank with fixed outputs only." : "Value Bank." + types, first == "" ? "Set A to 7 to read 7 on Out." : first );
+				Tip( "Editing", "Blank slots are hidden. Clearing or retyping a slot removes its wires. Editing a value or label keeps compatible wires." );
+				string labels = "";
+				var names = SWText.Clip( bank?.OutputNames ?? bankTool?.OutputNames ?? "", 256 ).Split( ',' );
+				for ( int i = 0; i < 8; i++ )
+					labels += (i == 0 ? "" : ", ") + "ABCDEFGH".Substring( i, 1 ) + (i < names.Length && !string.IsNullOrWhiteSpace( names[i] ) ? " " + SWText.Clip( names[i].Trim(), 20 ) : "");
 				Out( labels, "Eight constant numbers, initially 1 through 8.", Lines );
 				Out( "Out", "The same number as A." );
 				Out( "String", "The text in Message." );
@@ -409,19 +473,13 @@ public sealed class SWGuide
 				Out( "Out", "On Value or Off Value, initially 1 and 0." );
 				break;
 			case "SWPlaceButton":
+				if ( subject is SWButton button ) ButtonMode( button.Toggle, button.OutputEntity, button.OnValue, button.OffValue, false );
+				else if ( subject is SWPlaceButton tool ) ButtonMode( tool.Toggle, tool.OutputEntity, tool.OnValue, tool.OffValue, false );
+				break;
 			case "SWPlaceDynamicButton":
-				Start( id == "SWPlaceButton" ? "Give players a physical control they can hold or toggle." : "Make a button that changes color to show whether it’s on.",
-					"Wire an Indicator’s A to this button’s Out. Hold Use on the button. Enable Toggle to leave it on until the next press." );
-				if ( id == "SWPlaceButton" )
-				{
-					Tip( "Change the model", "Pick a model, aim at the placed button and press Shift + R to apply it." );
-					Out( "Pressed", "1 when on and 0 when off, even if you changed the output levels." );
-				}
-				else Tip( "Show the state", "Pick different on and off colors. The button changes color even when a wire operates it." );
-				In( "Set", "Send a positive value to press the button or 0 to release it." );
-				In( "Toggle", "Pulse to flip the state remotely." );
-				Out( "Out", "The configured On Value or Off Value." );
-				Out( "Entity, EntID", "The player operating the button and their numeric entity ID." );
+				if ( subject is SWDynamicButton dynamicButton ) ButtonMode( dynamicButton.Toggle, dynamicButton.OutputEntity, dynamicButton.OnValue, dynamicButton.OffValue, true );
+				else if ( subject is SWPlaceDynamicButton dynamicTool ) ButtonMode( dynamicTool.Toggle, dynamicTool.OutputEntity, dynamicTool.OnValue, dynamicTool.OffValue, true );
+				Tip( "Show the state", "The cap uses On Color (green by default) while active and Off Color (red) otherwise, including wired changes." );
 				break;
 			case "SWPlaceInput":
 			case "SWPlaceDualInput":
@@ -449,11 +507,22 @@ public sealed class SWGuide
 				Out( "Use, Out", "Both read 1 while the tablet is pressed." );
 				break;
 			case "SWPlaceInteractiveprop":
-				Start( "Put several switches, sliders and push buttons on one panel.", "Choose up to 16 of each control and press Use to open the panel. With Open Panel off, use the two top corners as switches and drag across the lower half for the first knob." );
-				Out( "Switch1 to Switch16", "Each press switches that output between 0 and 1.", Series( "Switch", 16 ) );
-				Out( "Knob, Knob2 to Knob16", "Each knob gives a position from 0 to 1.", Series( "Knob", 16 ).Replace( "Knob1,", "Knob," ) );
-				Out( "Button1 to Button16", "1 only while pressed. Closing the panel releases the buttons.", Series( "Button", 16 ) );
-				Out( "Out", "The first knob’s position, or 0 if there are no knobs." );
+				var panel = subject as SWInteractiveProp;
+				var panelTool = subject as SWPlaceInteractiveprop;
+				int switches = Math.Clamp( panel?.SwitchCount ?? panelTool?.SwitchCount ?? 2, 0, 16 );
+				int knobs = Math.Clamp( panel?.KnobCount ?? panelTool?.KnobCount ?? 1, 0, 16 );
+				int buttons = Math.Clamp( panel?.ButtonCount ?? panelTool?.ButtonCount ?? 1, 0, 16 );
+				bool popup = panel?.OpenPanel ?? panelTool?.OpenPanel ?? true;
+				string action = switches > 0 ? "Toggle Switch1 to read 1, then 0." : knobs > 0 ? "Set Knob halfway to read 0.5 on Out." :
+					buttons > 0 && popup ? "Hold Button1 to read 1 and release for 0." : "Wire Out to a Screen to read 0. Add a knob for a variable reading.";
+				Start( $"Panel with {switches} switches, {knobs} knobs and {buttons} buttons." + (popup ? "" : " Direct face mode."),
+					(popup ? "Press Use to open the panel. " : "Press Use on the face. ") + action );
+				if ( !popup ) Tip( "Direct face", "The top corners operate up to two installed switches. The lower half adjusts the first slider if present. Enable Open Panel for all controls." );
+				if ( switches > 0 ) Out( Series( "Switch", switches ), "Each press switches that output between 0 and 1." );
+				if ( knobs > 0 ) Out( knobs == 1 ? "Knob" : Series( "Knob", knobs ).Replace( "Knob1,", "Knob," ), "Each knob gives a position from 0 to 1." );
+				if ( buttons > 0 ) Out( Series( "Button", buttons ), "1 while pressed in the open panel. Closing releases the button." );
+				Out( "Out", knobs > 0 ? "The first knob’s position." : "Zero until a knob is added." );
+				Tip( "Resizing", "Removed controls lose their values and wires. Reopen the panel after resizing." );
 				break;
 			case "SWPlaceKeypad":
 				Start( "Check a combination and send a short success or failure signal.", "Choose a combination. Press digits on the face with Use, then # to confirm or * to start over. Secure Mode hides the digits on the display." );
@@ -508,14 +577,28 @@ public sealed class SWGuide
 				Out( "Out", "Number of characters in the current text." );
 				break;
 			case "SWPlaceTextreceiver":
-				Start( "Listen for messages and turn matching phrases into signals.", "Match your Text Entry or Keyboard channel. Put hello on the first line of Matches and connect an Indicator to Match 1. Submit hello to light it." );
-				Tip( "Extract part of a message", "Enable Lua Patterns and try score (%d+) to capture the digits in score 42. Add one rule per line, up to 24. Public chat is a separate option." );
+				var receiver = subject as SWTextReceiver;
+				var receiverTool = subject as SWPlaceTextreceiver;
+				bool patterns = receiver?.LuaPatterns ?? receiverTool?.LuaPatterns ?? false;
+				string prefix = receiver?.Prefix ?? receiverTool?.Prefix ?? "";
+				var rules = (receiver?.Matches ?? receiverTool?.Matches ?? "Hello World").Replace( "\r", "" ).Split( '\n', StringSplitOptions.RemoveEmptyEntries );
+				int count = Math.Min( 24, rules.Length );
+				string example = count == 0 ? $"Submit {prefix}hello and read it on Message." :
+					patterns ? $"Send text matching {rules[0]} to raise Match 1. For example, set the first rule to (%d+) and submit {prefix}42 to read digits on Matches 1." :
+					$"Submit {prefix}{rules[0]} to read 1 on Match 1.";
+				Start( (patterns ? "Lua patterns" : "Literal search") + $" with {count} rules on channel {receiver?.Channel ?? receiverTool?.Channel ?? 0}.", example );
+				Tip( "Sources", "Submit from Text Entry or Keyboard." + ((receiver?.ListenToChat ?? receiverTool?.ListenToChat ?? false) ? " Public chat is enabled." : "") +
+					((receiver?.IgnoreCase ?? receiverTool?.IgnoreCase ?? true) ? " Matching ignores case." : " Matching respects case.") + (prefix.Length == 0 ? "" : " Start with " + prefix + ".") );
+				Tip( "Editing", "One rule per line, up to 24. Removing lines or disabling captures removes their wires. Remaining numbers keep theirs." );
 				In( "Clear", "Pulse to clear the message and match results." );
 				Out( "Message, Player", "Last received line and the player who sent it." );
-				Out( "Clk", "Pulses for each message, even if no rule matched." );
-				Out( "Match 1 to Match 24", "1 when the corresponding rule matched the last message.", Series( "Match ", 24 ) );
-				Out( "Matches 1 to Matches 24", "Text captured by the corresponding pattern.", Series( "Matches ", 24 ) );
-				Out( "PatternError", "Rule numbers and errors to show on a Text Screen." );
+				Out( "Clk", "Pulses on receipt, even if no rule matched." );
+				for ( int i = 1; i <= count; i++ )
+				{
+					Out( "Match " + i, "1 when the message matches " + rules[i-1] + "." );
+					if ( patterns ) Out( "Matches " + i, "Comma-separated captures or the full match for " + rules[i-1] + "." );
+				}
+				if ( patterns ) Out( "PatternError", "Rule numbers and errors to show on a Text Screen." );
 				Out( "Out", "Length of the last message." );
 				break;
 			case "SWPlaceSignalBridge":
@@ -668,11 +751,20 @@ public sealed class SWGuide
 				Out( "Magnitude", "Length of the three angle values treated as a vector." );
 				break;
 			case "SWPlaceSpeed":
-				Start( "Measure travel speed, direction and rotation.", "Mount it on a vehicle and show MPH on a Screen. Enable Local Axes to tell forward travel from sideways drift." );
-				Out( "Out, Magnitude", "Speed in world units per second, regardless of direction." );
-				Out( "MPH, KPH", "Speed converted to miles or kilometers per hour using Wiremod’s scale." );
-				Out( "Velocity, X, Y, Z", "Velocity as a vector or separate components. Local axes give right, forward and up." );
-				Out( "AngVel_P, AngVel_Y, AngVel_R", "Pitch, yaw and roll rates. Enable angular readings to measure turning." );
+				bool splitSpeed = subject is SWSpeedometer speed ? speed.LocalAxes : subject is SWPlaceSpeed toolSpeed && toolSpeed.LocalAxes;
+				bool angularSpeed = subject is SWSpeedometer meter ? meter.Angular : subject is SWPlaceSpeed toolMeter && toolMeter.Angular;
+				Start( (splitSpeed ? "Local axes" : "Speed in three units") + (angularSpeed ? " with angular velocity." : "."),
+					splitSpeed ? "Drive straight forward at 50 units per second. A Screen on Y reads 50 and X reads 0." : "Move at 50 units per second. A Screen on KPH reads about 3.43." );
+				if ( splitSpeed ) Out( "X, Y, Z", "Right, forward and up in local units per second. Reverse motion is negative." );
+				else
+				{
+					Out( "Out", "Speed in units per second." );
+					Out( "MPH, KPH", "Miles and kilometers per hour at 0.75 inches per unit." );
+				}
+				if ( angularSpeed ) Out( "AngVel_P, AngVel_Y, AngVel_R", "Pitch, yaw and roll in degrees per second. Turn around local up to read yaw." );
+				Out( "Velocity", splitSpeed ? "Vector of the three local readings." : "World velocity vector." );
+				Out( "Magnitude", "Speed in units per second in either mode." );
+				Tip( "Changing mode", "Only replaced readings lose their wires. Reconnect them after switching back." );
 				break;
 			case "SWPlaceLocator":
 			case "SWPlaceWaypoint":
@@ -690,39 +782,90 @@ public sealed class SWGuide
 				Beacon( subject );
 				break;
 			case "SWPlaceTargetFinder":
-				Start( "Pick targets in a search area and track their positions.", "The finder starts by looking for NPCs. Enable Props or Players for those targets. Connect a Gimbal’s Target to 1_Pos and watch Valid before using the position." );
-				Tip( "Track more than one", "Raise Max Targets to add numbered channels, up to 10. Count includes candidates beyond the selected group. Adjust the scan interval if targets move quickly." );
+				var finder = subject as SWFinder;
+				var finderTool = subject as SWPlaceTargetFinder;
+				int slots = Math.Clamp( finder?.MaxTargets ?? finderTool?.MaxTargets ?? 1, 1, 10 );
+				Start( $"Track {slots} slot" + (slots == 1 ? "" : "s") + $" with a {finder?.Shape ?? finderTool?.Shape} search every {finder?.ScanInterval ?? finderTool?.ScanInterval} seconds.",
+					$"Enable Locators and place {slots + 1} nearby. Connect {slots}_Pos to a Beacon Sensor. Pulse {slots}-NextTarget to follow the spare and raise {slots}-HoldTarget to keep it." );
+				Tip( "Resizing", "NPCs are enabled by default. Lowering Max Targets removes the higher slots, highlights and all their wires. Other slots remain connected." );
 				In( "Hold, Next", "Hold pauses new searches. Pulse Next to cycle the first target." );
 				In( "Ignore Entity, Ignore", "Exclude one entity or a whole list from the search." );
 				In( "Origin", "Vector giving the search center in world space." );
-				In( "1-NextTarget to 10-NextTarget", "Pulse to cycle only that channel.", Series( "", 10, "-NextTarget" ) );
-				In( "1-HoldTarget to 10-HoldTarget", "Keep high to hold one selection while other channels keep searching.", Series( "", 10, "-HoldTarget" ) );
-				Out( "Count, Valid", "Number of candidates found and whether the first channel has a target." );
+				In( Series( "", slots, "-NextTarget" ), "Pulse to cycle only that slot." );
+				In( Series( "", slots, "-HoldTarget" ), "Hold high to keep a selection while other slots search." );
+				Out( "Count, Valid", "Number of candidates found and whether the first slot has a target." );
 				Out( "Distance", "First target’s distance from the search center." );
 				Out( "Entity", "First selected target." );
 				Position( "Position" );
-				Out( "1 to 10", "1 when that channel has a target. A Beacon Sensor can follow this output directly.", Series( "", 10 ) );
-				Out( "1_Ent to 10_Ent", "The entity selected on each channel.", Series( "", 10, "_Ent" ) );
-				Out( "1_Pos to 10_Pos", "The world position of each selected target.", Series( "", 10, "_Pos" ) );
+				Out( Series( "", slots ), "1 for an acquired target. A Beacon Sensor can also track this slot directly." );
+				Out( Series( "", slots, "_Ent" ), "The entity selected in each slot." );
+				Out( Series( "", slots, "_Pos" ), "The world position vector of each selected target." );
 				break;
 			case "SWPlaceRanger":
-				Start( "Measure distance along a beam and inspect what it hits.", "Aim the face at a wall. Connect a Screen’s A to Dist and B to Hit. Enable the second row to distinguish a miss from a very close hit." );
-				Tip( "Read another circuit", "Aim at a Wire device and choose its first numeric output with SelectValue = 1. Enable motion, color or ID details in settings to expose extra ports." );
-				In( "Length", "Maximum reach in world units. Starts at 1,500." );
+				var ranger = subject as SWRanger;
+				var rangerTool = subject as SWPlaceRanger;
+				bool zeroMiss = ranger?.ZeroOnMiss ?? rangerTool?.ZeroOnMiss ?? true;
+				string readings = "";
+				if ( ranger?.OutputDistance ?? rangerTool?.OutputDistance ?? true )
+				{
+					readings += " Distance";
+					Out( "Dist", "Distance to contact in world units." + (zeroMiss ? " Zero on a miss." : " Full reach on a miss.") );
+				}
+				if ( ranger?.OutputPosition ?? rangerTool?.OutputPosition ?? false )
+				{
+					readings += " Position";
+					Out( "Pos, Pos X, Pos Y, Pos Z", "World contact point as a vector and components. Zero on a miss." );
+				}
+				if ( ranger?.OutputMotion ?? rangerTool?.OutputMotion ?? false )
+				{
+					readings += " Velocity";
+					Out( "Vel, Vel X, Vel Y, Vel Z", "World velocity vector and components in units per second. Zero without a body." );
+				}
+				if ( ranger?.OutputAngle ?? rangerTool?.OutputAngle ?? false )
+				{
+					readings += " Angle";
+					Out( "Ang, Ang Pitch, Ang Yaw, Ang Roll", "Orientation and pitch, yaw and roll in degrees. Zero on a miss." );
+				}
+				if ( ranger?.OutputColour ?? rangerTool?.OutputColour ?? false )
+				{
+					readings += " Colour";
+					Out( "Col RGB, Col R, Col G, Col B, Col A", "RGB vector, color and opacity from 0 to 255. White and opaque on a miss." );
+				}
+				if ( ranger?.OutputValue ?? rangerTool?.OutputValue ?? false )
+				{
+					readings += " Value";
+					Out( "Val, ValSize", "Selected numeric output and count. Zero if missing or past the end." );
+				}
+				if ( ranger?.OutputSteamId ?? rangerTool?.OutputSteamId ?? false )
+				{
+					readings += " Steam ID";
+					Out( "SteamID", "Player SteamID64 as text or empty." );
+				}
+				if ( ranger?.OutputUniqueId ?? rangerTool?.OutputUniqueId ?? false )
+				{
+					readings += " Unique ID";
+					Out( "UniqueID", "Numeric connection identifier or zero without a player." );
+				}
+				if ( ranger?.OutputIds ?? rangerTool?.OutputIds ?? false )
+				{
+					readings += " Entity and ID";
+					Out( "EntID, Entity", "Object ID and entity, zero and empty on a miss." );
+				}
+				if ( ranger?.OutputNormal ?? rangerTool?.OutputNormal ?? false )
+				{
+					readings += " Hit normal";
+					Out( "HitNormal, HitNormal X, HitNormal Y, HitNormal Z", "Outward surface normal and components. Zero on a miss." );
+				}
+				Start( "Ranger measures Hit and RangerData." + readings, "Aim at a nearby prop to read 1 on Hit and aim clear to read 0." + (readings.Contains( "Velocity" ) ? " Move it along world X to read its speed on Vel X." : "") );
+				Tip( "Sampling", (ranger?.HighResolution ?? rangerTool?.HighResolution ?? false) ? "Every physics step." : "About every 40 ms." );
+				Tip( "Outputs", "Disabling a measurement removes all its wires. Other measurements and trace inputs stay connected." );
+				In( "Length", $"Maximum reach in world units. Configured for {ranger?.Distance ?? rangerTool?.Distance ?? 1500}." );
 				In( "X, Y", "Tilt the beam toward the device’s right and forward axes." );
 				In( "Direction, Target", "A direction vector overrides tilt. A nonzero world target takes priority over both." );
 				In( "Ignore Entity, Ignore", "Skip one object or a list of objects." );
-				In( "SelectValue", "Which numeric output to sample on the hit device, counting from 1." );
-				Out( "Hit, Dist", "Hit is 1 on contact. Dist gives the distance, or 0 on a miss. Turn off Zero On Miss to get the full reach on a miss." );
-				Out( "Pos, Pos X, Pos Y, Pos Z", "Contact point in world space as a vector or three numbers." );
-				Out( "HitNormal, HitNormal X, HitNormal Y, HitNormal Z", "Direction pointing out of the surface, together or by axis." );
-				Out( "Entity, RangerData", "The hit object and the trace for a Marker, Probe or E2 input." );
-				Out( "Vel, Ang", "Velocity and orientation of the hit object." );
-				Out( "Val, ValSize", "Selected reading and number of numeric outputs. Selecting past the end gives 0 for both." );
-				Out( "Vel X, Vel Y, Vel Z", "Optional velocity components along the world axes." );
-				Out( "Ang Pitch, Ang Yaw, Ang Roll", "Optional rotation components in degrees." );
-				Out( "Col RGB, Col R, Col G, Col B, Col A", "Optional tint vector and individual color and opacity levels from 0 to 255." );
-				Out( "EntID, UniqueID, SteamID", "Optional numeric entity and connection IDs, plus the player’s SteamID64 as text." );
+				In( "SelectValue", "Select a numeric output counting from 1. Enable value sampling to read it." );
+				Out( "Hit", "1 on contact, 0 on a miss." );
+				Out( "RangerData", "Trace for a Marker, Probe or E2 input, including a miss." );
 				break;
 			case "SWPlaceEmarker":
 				Start( "Point several devices at the same object without moving their wires.", "Right-click the marker and then a prop. Connect Entity to the device you want to control. Use Reload to clear the link." );
@@ -805,7 +948,7 @@ public sealed class SWGuide
 		In( "NoCollide", "Keep positive to prevent the joined bodies colliding with each other." );
 	}
 
-	void Physics( string id )
+	void Physics( string id, Component subject )
 	{
 		switch ( id )
 		{
@@ -922,12 +1065,22 @@ public sealed class SWGuide
 				In( "Power", "Extra multiplier from 0 to 4, normally 1." );
 				break;
 			case "SWPlaceVthruster":
-				Start( "Steer the exhaust without turning the thruster.", "Choose World space, set Z to −1 and Mul to 1 for upward thrust. Local space turns with the mount. The mixed option keeps Z vertical." );
-				In( "X, Y, Z", "Direction of the exhaust. Thrust acts in the opposite direction." );
-				In( "Vector, Direction", "Either supplies all three direction components at once." );
-				In( "Pitch, Yaw", "Wiring either angle sets the direction in degrees instead of using a vector." );
-				In( "Mul", "Signed strength. With Use Magnitude on, vector length sets the strength instead." );
-				In( "Entity", "Choose the body to push." );
+				var jet = subject as SWVectorThruster;
+				var nozzle = subject as SWPlaceVthruster;
+				bool angled = jet?.AngleInputs ?? nozzle?.AngleInputs ?? false;
+				bool length = jet?.UseMagnitude ?? nozzle?.UseMagnitude ?? false;
+				var space = jet?.Axes ?? nozzle?.Axes ?? SWThrustSpace.Local;
+				string frame = space == SWThrustSpace.World ? "World axes stay fixed." : space == SWThrustSpace.Local ? "Local axes turn with the mount." : "Local XY turns with the mount and Z stays vertical.";
+				Start( (angled ? "Pitch and Yaw" : "XYZ or Vector") + " exhaust. " + frame + (length ? " Length sets strength." : " Mul sets strength."),
+					(angled ? "Wire Pitch and Yaw to 0" : "Set X to 2 and leave Y and Z at zero") + (length ? "" : " and Mul to 1") + ". Positive force pushes against " + (space == SWThrustSpace.World ? "world X." : "the mount’s forward axis in the selected space.") + " Switching inputs keeps Mul and Entity. Rewire the direction to restart." );
+				In( "Mul", length ? "Ignored while Use Magnitude takes the transformed exhaust length." : "Signed multiplier, initially zero. Reverse needs Bidirectional. Small values up to the minimum or 0.01 stop thrust." );
+				if ( angled ) In( "Pitch, Yaw", "Degrees. Zero points along X. Pitch 90 points along Y. With Pitch zero, Yaw 90 points up along Z." );
+				else
+				{
+					In( "X, Y, Z", "Exhaust components. A zero direction stops the thruster." );
+					In( "Vector, Direction", "Supply all three components. Vector takes priority over Direction, then the separate components." );
+				}
+				In( "Entity", "Choose another body to push at the mount." );
 				break;
 			case "SWPlaceHoverball":
 				Start( "Hold a height or climb and descend on command.", "Enable HoverMode. Connect ZVelocity to a Dual Input and release the keys to keep the new height. Increase Resistance to reduce bouncing." );
@@ -1029,14 +1182,24 @@ public sealed class SWGuide
 		}
 	}
 
-	void Visuals( string id )
+	void Visuals( string id, Component subject )
 	{
 		switch ( id )
 		{
 			case "SWPlaceScreen":
-				Start( "Show one or two live numbers.", "Choose A here, then Out on a Counter. Enable Two Rows for a second reading. Round Down drops each number to the whole number below it." );
-				In( "A, B", "First and second readings. Second Label names the B row." );
-				In( "Hold", "Keep positive to freeze the display. Release to catch up with both inputs." );
+				var screen = subject as SWScreen;
+				var screenTool = subject as SWPlaceScreen;
+				bool rows = screen?.TwoRows ?? screenTool?.TwoRows ?? false;
+				bool floor = screen?.RoundDown ?? screenTool?.RoundDown ?? false;
+				string label = screen?.Caption ?? screenTool?.Caption;
+				label = string.IsNullOrWhiteSpace( label ) ? "Screen" : SWText.Clip( label, 40 );
+				string second = SWText.Clip( screen?.SecondLabel ?? screenTool?.SecondLabel ?? "", 40 );
+				Start( (rows ? "Two readings" : "One reading") + (floor ? " rounded down." : " with decimals."),
+					$"Wire a Value of 3.5 to A. {label} shows " + (floor ? "3." : "3.5.") + (rows ? $" Connect 8 to B to show 8 on {second}." : "") );
+				In( "A", "First reading under " + label + "." );
+				if ( rows ) In( "B", "Second reading under " + second + "." );
+				In( "Hold", "Keep positive to freeze. Release to resume sampling every 0.05 seconds." );
+				Tip( "Two Rows", "A and Hold stay wired. Disabling the second row removes its cable and reading." );
 				break;
 			case "SWPlaceTextScreen":
 				Start( "Display a sign or a changing message.", "Enter a Message for a fixed sign. For live text, connect Source to Output on a Keyboard and type." );
@@ -1076,7 +1239,22 @@ public sealed class SWGuide
 					In( "Angle, FOV", "Either sets the full cone angle from 2° to 180°." );
 					In( "Texture", "A text source can override the projected texture. Disconnect to use the picker." );
 				}
-				else Start( "Light the area around a point in all directions.", "Wire On to a Switch. Set Distance to cover the room and adjust Brightness to taste." );
+				else
+				{
+					var light = subject as SWLight;
+					var tool = subject as SWPlaceLight;
+					bool glow = light?.Glow ?? tool?.Glow ?? false;
+					Start( (glow ? "Glow on." : "Glow off.") + " The sprite follows the light colour." +
+						((light?.Directional ?? tool?.Directional ?? false) ? " Directional adds a 90° cone." : "") +
+						((light?.Radiant ?? tool?.Radiant ?? false) ? " Radiant lights the area." : ""),
+						"Set Red to 255 and On to 1. Set SpriteSize to 32 for a red flare." + (glow ? " Wire GlowSize to 128 and GlowBrightness to 4 to light nearby surfaces. Disabling Glow removes only those two wires." : " Other wires survive changes to the light components.") );
+					In( "SpriteSize", "Flare diameter, 0–256. Set 0 to hide just the sprite." );
+					if ( glow )
+					{
+						In( "GlowBrightness", "Glow strength 0–10, otherwise the Brightness setting." );
+						In( "GlowSize", "Glow radius 0–1024, otherwise the Distance setting. Zero hides the glow." );
+					}
+				}
 				In( "On", "Nonzero turns on the light. Zero switches it off." );
 				In( "TurnOn, TurnOff", "Pulse to turn the light on or off until the next command." );
 				In( "Toggle, Trigger", "Pulse either to reverse the current state." );
@@ -1126,11 +1304,26 @@ public sealed class SWGuide
 				Out( "Video", "The camera picture for a screen or monitor." );
 				break;
 			case "SWPlaceRtScreen":
-				Start( "Display a camera feed and zoom in on part of the picture.", "Wire Camera to a Video output or link the camera directly. For a centered close-up, set both scales to 0.5 and both scroll values to 0.25." );
-				In( "Camera", "The video feed to show." );
-				In( "Active", "Keep positive to show the picture. Check Render Range if it disappears at a distance." );
+				var effect = (subject as SWRenderScreen)?.Effect ?? (subject as SWPlaceRtScreen)?.Effect ?? SWMonitorEffect.Normal;
+				int mode = Math.Clamp( (int)effect, 0, 10 );
+				string[] effects = { "Normal", "Projector", "Noisy projector", "Flicker 128", "Flicker 256", "Combine display", "Combine interface", "Combine hologram", "Security noise", "TV noise", "Scanlines" };
+				string[] looks = { "Original picture without filtering.", "Pale, jittering double exposure.", "A washed-out image with moving grain.", "Coarse bands flicker at 24 frames per second.", "Fine bands flicker at 24 frames per second.", "Fast scanlines with a pulsing tint.", "A grid rolls across the picture.", "Slow luminous bands with a pulsing tint.", "Cool monochrome surveillance picture with static.", "Interlaced television interference.", "Moving horizontal stripes with a flickering tint." };
+				bool tint = mode == 5 || mode == 7;
+				Start( effects[mode] + ". " + looks[mode], "Wire Camera to Video on an active RT Camera. " +
+					(tint ? "Set Param Color1 to (1,0,0), Param Color2 to (0,0,1) and Param ColorPeriod to 2 for a two-second red to blue cycle." :
+					mode == 1 ? "Set Param NoiseScale to zero to steady the image, then raise it to see the picture shake." :
+					"Set both scales to 0.5 and both scroll values to 0.25 for a centered close-up.") );
+				Tip( "Change effect", "The six camera and framing wires stay connected. Shared parameters survive. Rewire removed parameters when switching back." );
+				In( "Camera", "The video feed to show. A direct tool link takes priority." );
+				In( "Active", "Nonzero shows the picture. Check Render Range if it disappears at a distance." );
 				In( "Scale X, Scale Y", "Fraction of the image to show in each direction. 1 shows the full span." );
 				In( "Scroll X, Scroll Y", "Start of the visible area as fractions from the left and top." );
+				if ( tint )
+				{
+					In( "Param Color1, Param Color2", "RGB tint vectors in 0–1 units. Defaults are 0.99 on all channels and white." );
+					In( "Param ColorPeriod", "Seconds for a full sine cycle. Defaults to 0.1. Zero holds the first tint." );
+				}
+				if ( mode == 1 ) In( "Param NoiseScale", "Multiplier for horizontal jitter. Starts at 8." );
 				break;
 			case "SWPlaceGpulibSwitcher":
 				Start( "Switch a Camera Monitor between two cameras.", "Mark the monitor with an Entity Marker. Wire Target to the marker’s Entity, connect both feeds and use a Button on Select." );
@@ -1151,7 +1344,7 @@ public sealed class SWGuide
 		}
 	}
 
-	void Effects( string id )
+	void Effects( string id, Component subject )
 	{
 		switch ( id )
 		{
@@ -1163,16 +1356,25 @@ public sealed class SWGuide
 				Out( "Out", "1 in world mode and 0 in local mode." );
 				break;
 			case "SWPlaceHoloemitter":
-				Start( "Draw a floating point or leave a trail of colored points.", "Set Z to 50 and raise Active. Move X while Keep Points is on to draw a line. Pulse Clear to start over." );
-				In( "Active", "Enable the moving point and recording." );
+				var emitter = subject as SWHolo;
+				var holoTool = subject as SWPlaceHoloemitter;
+				int frame = emitter?.FrameMode ?? 0;
+				bool keep = emitter?.KeepPoints ?? holoTool?.KeepPoints ?? false;
+				string projection = frame == 3 ? "Grid GPS uses world coordinates." : frame == 2 ? "Grid uses its reference or its own axes." : frame == 1 ? "Local follows the directly linked object." : "Local follows the emitter.";
+				Start( projection + (keep ? " Retain up to 150 points." : " Show one moving point."),
+					"Set Z to 50 and Active to 1. " + (frame == 3 ? "The point stays at world height 50 when the grid moves." : "With XYZ alone the point sits 50 units along the frame’s up axis.") );
+				Tip( "Link", "Right-click the emitter then the new reference. Reload clears that link. A direct link takes priority over wired Grid." );
+				In( "Active", "Nonzero shows the drawing and enables sampling." );
 				In( "X, Y, Z, Pos", "Position as three numbers or one vector. Pos overrides the numbers." );
-				In( "Local, Grid", "Local uses the emitter’s coordinates. Connect a Holo Grid to control the coordinate system instead." );
+				if ( frame < 2 ) In( "Local", "Nonzero uses the local frame, zero uses world coordinates. Unwired XYZ is local. Pos starts in world space unless directly linked." );
+				In( "Grid", "Connect a Holo Grid to control the coordinate frame. A grid disconnects Local. Other wires survive. Press Use on the grid to toggle GPS." );
 				In( "Color, Size", "Red, green and blue as a vector from 0 to 255 per channel, and point size from 0.1 to 32." );
-				In( "Draw, Clear", "Pulse Draw to record another sample at the same spot. Pulse Clear to forget the saved points." );
-				In( "FadeTime", "Lifetime in seconds. Zero keeps recorded points until cleared or replaced at the limit." );
-				In( "LineBeam, GroundBeam", "Connect successive points or draw a beam from the emitter to the point." );
-				Out( "Out", "1 while active." );
-				Out( "Memory", "Number of retained points. This is a numeric count." );
+				In( "Draw, Clear", "Pulse Draw to repeat a sample. Clear hides the drawing and removes retained points until released." );
+				In( "FadeTime", keep ? $"Lifetime in seconds, limited to {emitter?.MaxFadeTime ?? holoTool?.MaxFadeTime ?? 600}. Zero keeps points until cleared or replaced." : "Trail lifetime in seconds when LineBeam is on." );
+				In( "LineBeam, GroundBeam", "Connect successive points or draw a beam from the origin to the point." );
+				Out( "Out", "1 while active and clear is low." );
+				Out( "Memory", "Number of retained points." );
+				Cell( "Wirelink", "Write 0 to sample. Cells 1–3 set XYZ, 4 selects relative coordinates without a grid, 5–7 set colour, 8–11 set fade, line, ground and size. Cells 12 and 13 control clearing and visibility." );
 				break;
 			case "SWPlaceFxEmitter":
 				Start( "Repeat a particle effect at a chosen interval.", "Pick a thumbnail, wire On to a Switch and set Delay to 1 for one burst per second." );
@@ -1201,12 +1403,22 @@ public sealed class SWGuide
 				Out( "Out", "1 for the entire time the effect is enabled." );
 				break;
 			case "SWPlaceColorer":
-				Start( "Sample a prop’s tint or give it a new one.", "Aim at a prop and leave Fire low to read its color. Connect R, G and B to an RGB Pixel to see the sampled tint." );
-				In( "Fire, Length", "Keep Fire high to apply color. Length sets the beam’s reach." );
-				In( "R, G, B, A", "Red, green, blue and opacity from 0 to 255." );
-				In( "RGB", "Supply the three color channels as one vector." );
-				Out( "R, G, B, A", "Sampled red, green, blue and opacity from 0 to 255." );
-				Out( "Out", "1 when a suitable surface is found." );
+				bool channels = subject is SWColorer colorer ? colorer.OutputColour : subject is SWPlaceColorer colorTool && colorTool.OutputColour;
+				if ( channels )
+				{
+					Start( "Read four color channels from the target.", "Aim at a red prop and read R on a Screen. Pure red gives 255 on R and 0 on G and B." );
+					Out( "R, G, B, A", "Red, green, blue and opacity every 0.1 seconds. All four read 255 on a miss." );
+				}
+				else
+				{
+					Start( "Hit detection with a paint beam.", "Aim at a visible prop to read 1 on Out. Aim clear to read 0." );
+					Out( "Out", "1 on a renderer hit and 0 on a miss." );
+				}
+				In( "Fire", "Change to a nonzero value to paint a permitted prop." );
+				In( "Length", "Reach along local up, initially 2000 units and capped at 8192." );
+				In( "R, G, B, A", "Red, green, blue and opacity from 0 to 255. Each starts at 255." );
+				In( "RGB", "A vector overrides the three individual color inputs." );
+				Tip( "Output Colour", "Switching replaces all output wires. Input wires stay connected." );
 				break;
 			case "SWPlaceMaterializer":
 				Start( "Replace a prop’s surface finish.", "Pick a finish, aim at a prop and pulse Paint. Choose Restore and pulse again to remove the override." );
@@ -1388,6 +1600,42 @@ public sealed class SWGuide
 		In( "Max", "Override the configured high level, initially 1." );
 	}
 
+	void Latch( SWLatchMode mode, Component subject )
+	{
+		if ( mode == SWLatchMode.Latch || mode == SWLatchMode.Transparent )
+		{
+			bool edge = mode == SWLatchMode.Latch;
+			Start( edge ? "Latch samples Data when Clk rises." : "Transparent follows Data while Clk is positive.",
+				"Set Data to 4, raise Clk and change Data to 7. Out " + (edge ? "stays 4 until the next rising edge." : "follows to 7. Lower Clk to hold 7.") );
+			In( "Data", "Number to store. Starts at zero." );
+			In( "Clk", edge ? "Raise above zero to capture once. Lower to rearm." : "Hold positive to track changes. Zero or less freezes the reading." );
+			Out( "Out", "Stored number, initially zero." );
+		}
+		else if ( mode == SWLatchMode.SR || mode == SWLatchMode.RS )
+		{
+			bool sr = mode == SWLatchMode.SR;
+			Start( sr ? "SR holds its bit when both controls are high." : "RS gives reset priority at 1 or above.",
+				"Raise S to 1, then raise R to 1. Out " + (sr ? "stays 1 until you lower S." : "becomes 0 even with S held.") );
+			In( "S", sr ? "Positive sets the bit if R is zero or lower." : "Positive sets the bit while R is below 1." );
+			In( "R", sr ? "Positive clears the bit when S is zero or lower." : "Positive clears the bit unless S is positive and R is below 1." );
+			Out( "Out", "Stored bit, initially 0. Lower both controls to hold it." );
+		}
+		else
+		{
+			bool enabled = mode == SWLatchMode.ToggleWhile;
+			float on = subject is SWLatch d ? d.OnValue : ((SWPlaceLatch)subject).OnValue;
+			float off = subject is SWLatch chip ? chip.OffValue : ((SWPlaceLatch)subject).OffValue;
+			Start( enabled ? "Toggle While switches levels only when enabled." : "Toggle switches levels on each rising edge.",
+				(enabled ? "Set While to 1. " : "") + $"With level pins free, pulse Clk once for {on} on Out. A second pulse returns it to {off}." );
+			In( "Clk", "Raise above zero to flip. Lower to rearm." );
+			In( "OnValue", $"Override the on level ({on}). A wired zero counts." );
+			In( "OffValue", $"Override the off level ({off})." );
+			if ( enabled ) In( "While", "Zero or less forces off. Enabling while Clk is high also flips the switch." );
+			Out( "Out", "Selected number. Starts off." );
+		}
+		Tip( "Changing mode", "Shared pins keep their wires. Rewire removed pins when you return. A held clock gives no extra edge." );
+	}
+
 	void Timing( string id, int index, Component subject )
 	{
 		switch ( id )
@@ -1401,12 +1649,7 @@ public sealed class SWGuide
 				Out( "Out", "Running total." );
 				break;
 			case "SWPlaceLatch":
-				Start( "Remember a reading or switch between two levels.", "Connect Data to a changing value and Clk to a Button. In Latch mode the number at the instant you press stays on Out. Transparent follows it until release." );
-				In( "Data, Clk", "Data supplies the number. Clk captures it or flips a toggle on a change from off to on." );
-				In( "S, R", "Set to 1 or reset to 0. With both high, SR keeps the previous state and RS resets." );
-				In( "While", "In Toggle While, keep positive to allow toggling. Zero forces the off state." );
-				In( "OnValue, OffValue", "Numbers to send in the two toggle states." );
-				Out( "Out", "Stored reading or the selected toggle level." );
+				Latch( (SWLatchMode)index, subject );
 				break;
 			case "SWPlaceTimer":
 				Timer( (SWTimeMode)index );
@@ -1492,8 +1735,9 @@ public sealed class SWGuide
 		Out( "Out", name + " sends " + result + " for " + inputs + ". " + rule );
 	}
 
-	void Multi( string op )
+	void Multi( SWFold operation )
 	{
+		string op = operation.ToString();
 		switch ( op )
 		{
 			case "Add": Summary = "Add the connected numbers together. Try 2 and 3 for a total of 5."; break;
@@ -1509,9 +1753,198 @@ public sealed class SWGuide
 			case "Xnor": Summary = "Turn on when an even number of inputs are positive, including zero."; break;
 			case "Select": Summary = "Choose one input by its letter position. Choice 3 always picks C."; break;
 		}
-		Tip( "Try it", "Connect A and B to two Values or Buttons. Show Out on a Screen. Logic gates send 1 for on and 0 for off." );
-		In( Lines, op == "Select" ? "The eight choices, in order. An empty choice gives 0." : "Use any combination of letters. Empty inputs are skipped, but a single wire is paired with 0." );
-		Out( "Out", "Result of the calculation. Comparisons give 1 for true and 0 for false." );
+		Summary = op + " · " + Summary;
+		if ( operation == SWFold.Select )
+		{
+			Tip( "Try it", "Wire 3 to H and set Choice to 8. Out gives 3 even with A through G empty." );
+			In( "Choice", "Round down to select 1 for A through 8 for H. Other positions return 0." );
+			In( Lines, "Fixed positions. Unwired inputs read as zero." );
+		}
+		else
+		{
+			string result = new string[] { "5","6","2.5","2","3","1","1","0","0","0","1" }[(int)operation];
+			Tip( "Try it", $"Connect 2 to B and 3 to H. With the other letters empty, Out gives {result}." );
+			In( Lines, "Skip empty letters but count wired zeros. One wire is paired with zero." );
+		}
+		Out( "Out", (int)operation >= 5 && (int)operation <= 10 ? "1 for true and 0 for false." : "Numeric result." );
+		Tip( "Changing operation", "Letter wires and Out stay connected. Leaving Select removes Choice until you rewire it." );
+	}
+
+	void VectorOperation( SWVectorOp op )
+	{
+		string[] examples = {
+			"A (1,2,3) gives X 1, Y 2 and Z 3.", "Connect A (1,0,0) and H (0,1,0) for (1,1,0).",
+			"A (3,0,0) minus B (1,0,0) gives (2,0,0).", "A (1,0,0) gives (-1,0,0).",
+			"A (1,2,3) and B (1,1,0) give (1,2,0).", "A (2,4,6) and B (1,2,3) give (2,2,2).",
+			"A (1,0,0) with B 2 gives (2,0,0).", "A (2,0,0) with B 2 gives (1,0,0).",
+			"A (0,4,0) gives (0,1,0).", "A (1,0,0) and B (0,1,0) give (0,0,1).",
+			"A (-2,1,0) gives (2,1,0).", "A (1.2,2.7,0) gives (1,3,0).",
+			"A (3,0,0) beats B (0,2,0).", "A (1,0,0) beats B (0,2,0).",
+			"A (1,2,3) gives (2,3,1).", "A (1,2,3) gives (3,1,2).",
+			"A (-2,4,1) with Min 0 and Max 2 gives (0,2,1).", "A (1,0,0) and Scalar 1 give (1,0,0).",
+			"Hold A still. After the first update the result is zero.", "Hold A at (1,0,0) for one second after Clear to get approximately (1,0,0).",
+			"Apply (1,2,3) to In and pulse Clk to hold (1,2,3).", "Apply (2,0,0) to In with Clk high. Lower Clk to hold (2,0,0).",
+			"A (350,0,0) gives (-10,0,0).", "A (0,0,0) gives (1,0,0).", "A (0,0,0) gives (0,-1,0).", "A (0,0,0) gives (0,0,1).",
+			"A (1,0,0) with B at yaw 90° gives (0,1,0).", "A (0,1,0) gives Yaw 90°.",
+			"Connect Magnitude to a Screen. It reads 1 with no input cables.",
+			"Leave A empty. Connect just H (1,2,3) and set Sel to 1 for (1,2,3).",
+			"Apply (1,2,3) to In and set Sel to 3. C gets (1,2,3) and A stays zero.",
+			"Leave A empty. Connect H (3,0,0) and set Choice to 8 for (3,0,0).",
+			"A (3,4,5) between Min (0,0,0) and Max (1,2,3) gives (1,2,3).",
+			"A (0,1,0) gives Yaw about 1.57.", "A (1,2,3) displays [1,2,3] on a Text Screen." };
+		Summary = op + " · " + Summary;
+		Tip( "Try it", examples[(int)op] );
+		bool latch = op == SWVectorOp.Latch || op == SWVectorOp.Transparent;
+		if ( op == SWVectorOp.Multiplexer || op == SWVectorOp.Demultiplexer ) In( "Sel", "Round down to select a channel from 1 to 8. Invalid or missing positions give zero." );
+		if ( op == SWVectorOp.SelectEight ) In( "Choice", "Fixed index from 1 to 8. The default 0 selects A." );
+		if ( op == SWVectorOp.Add || op == SWVectorOp.Multiplexer || op == SWVectorOp.SelectEight ) In( Lines, "Vector inputs in letter order." );
+		else if ( latch || op == SWVectorOp.Demultiplexer ) In( "In", "Vector to store or route." );
+		else if ( op != SWVectorOp.RandomUnit ) In( "A", "First vector, initially zero." );
+		switch ( op )
+		{
+			case SWVectorOp.Select: In( "Scalar", "Positive selects A. Otherwise select B." ); In( "B", "Second vector, initially zero." ); break;
+			case SWVectorOp.Subtract: case SWVectorOp.Multiply: case SWVectorOp.Divide: case SWVectorOp.Cross:
+			case SWVectorOp.Longer: case SWVectorOp.Shorter: In( "B", "Second vector, initially zero." ); break;
+			case SWVectorOp.Rotate: In( "B", "Angle in degrees." ); break;
+			case SWVectorOp.Scale: case SWVectorOp.DivideBy: In( "B", "Numeric factor. Division by zero returns zero." ); break;
+			case SWVectorOp.Clamp: case SWVectorOp.ClampVectors: In( "Min, Max", op == SWVectorOp.Clamp ? "Two numbers, in either order." : "Two vectors giving opposite corners." ); break;
+		}
+		if ( latch ) In( "Clk", "Raise above zero to capture." );
+		if ( latch || op == SWVectorOp.Integral ) In( "Clear", "Pulse to clear stored values." );
+		if ( op == SWVectorOp.Demultiplexer ) Out( Lines, "Selected output receives In. The rest are zero vectors." );
+		else if ( op == SWVectorOp.ToStringValue ) Out( "String", "Text in square brackets." );
+		else if ( op == SWVectorOp.ToAngles || op == SWVectorOp.AnglesRadians )
+		{
+			Out( "Yaw, Pitch", op == SWVectorOp.ToAngles ? "Direction in degrees." : "Direction in radians." );
+			Out( "Angle", "Combined pitch, yaw and roll in the chosen units." );
+		}
+		else
+		{
+			Out( "X, Y, Z", "Individual numeric components." );
+			Out( "Magnitude", "Length of the result." );
+			Out( "Vector", "Combined vector result." );
+		}
+		Tip( "Changing operation", "Keep matching wires. Rewire removed pins and any pin that changes type, including numeric and vector bounds." );
+	}
+
+	void TextOperation( SWTextOp op )
+	{
+		string[] descriptions = {
+			"Send the configured Literal.", "Pass A through unchanged.", "Join connected messages in letter order.",
+			"Capitalize A.", "Convert A to lowercase.", "Strip whitespace from both ends of A.", "Reverse the characters in A.",
+			"Pick one character.", "Keep an inclusive range of characters.", "Replace all matches of a Lua pattern.",
+			"Repeat whole copies of a message.", "Choose one of eight messages.", "Format a number as text.", "Convert a character code to text.",
+			"Check for identical text.", "Check for different text.", "Count characters, including spaces.", "Find the first literal match.",
+			"Read a number from text.", "Read the code of the first character." };
+		string[] examples = {
+			"Set Literal to Wire to display Wire.", "Feed Wire to A to display Wire.", "Feed Wire to A and 42 to B to display Wire42.",
+			"Feed Wire to A to display WIRE.", "Feed Wire to A to display wire.", "Put spaces around Wire on A to display Wire.",
+			"Feed Wire to A to display eriW.", "Set A to Wire and Index to 2 to display i.", "Set A to Wire, Start to 2 and End to 3 to display ir.",
+			"Supply Wire, i and o in input order to display Wore.", "Set A to Wire and Num to 2 to display WireWire.",
+			"Set Choice to 2 and send the text 42 to B to display 42.", "Set A to 42 to display the text 42.", "Set A to 65 to display A.",
+			"Compare Wire with 42 for 0.", "Compare Wire with 42 for 1.", "Feed Wire to A for 4.", "Set A to Wire, B to i and StartIndex to 2 for 2.",
+			"Send the text 42 to A for 42.", "Feed Wire to A for 87." };
+		bool numeric = (int)op >= 14;
+		Start( op + " · " + descriptions[(int)op], examples[(int)op] + (numeric ? " Read Out on a Screen." : " Connect String to Source on a Text Screen.") );
+		switch ( op )
+		{
+			case SWTextOp.Literal: Tip( "Literal", "The initial message is Wire." ); break;
+			case SWTextOp.Select:
+				In( "Choice", "Choose 1 for A through 8 for H. Zero selects A." );
+				In( Lines, "Fixed text positions. Empty choices give empty text." ); break;
+			case SWTextOp.Concat: In( Lines, "Text fragments, including any spaces. Empty positions contribute nothing." ); break;
+			case SWTextOp.Replace:
+				In( "String", "Text to search." );
+				In( "ToBeReplaced", "Lua pattern, up to 128 characters. Use %d for a digit." );
+				In( "Replacer", "Replacement text. Use %1 for the first capture. Unwired uses Literal." ); break;
+			case SWTextOp.FromNumber: In( "A", "Number, initially zero." ); break;
+			case SWTextOp.FromCode: In( "A", "Character code from 0 to 255. Invalid values give code zero." ); break;
+			default:
+				In( "A", "Text to process. Unwired uses Literal, initially Wire." );
+				if ( op == SWTextOp.Equal || op == SWTextOp.NotEqual || op == SWTextOp.Find ) In( "B", "Case-sensitive text to compare or find. Defaults to empty." );
+				if ( op == SWTextOp.Index ) In( "Index", "1 is first and −1 is last. Zero or out of range gives empty text." );
+				if ( op == SWTextOp.Substring ) In( "Start, End", "First and last positions. Use 1 and −1 for the whole message. End 0 gives empty text." );
+				if ( op == SWTextOp.Find ) In( "StartIndex", "Search from this position. Zero starts at the beginning and −1 at the last character." );
+				if ( op == SWTextOp.Repeat ) In( "Num", "Number of copies. Zero or less gives empty text." );
+				break;
+		}
+		if ( numeric ) Out( "Out", op == SWTextOp.Find ? "One-based position or 0 if absent." : op == SWTextOp.Equal || op == SWTextOp.NotEqual ? "1 for true and 0 for false." : "Number, or 0 for empty or invalid text." );
+		else Out( "String", "Text result, limited to 256 characters." );
+		Tip( "Changing operation", "Matching names and types keep their wires. Changing result type disconnects all receivers. Rewire removed pins when switching back." );
+	}
+
+	void AngleOperation( SWAngleOp op )
+	{
+		string[] examples = {
+			"Yaw 10 on A and 20 on H gives 30.", "Yaw 30 on A and 10 on B gives 20.",
+			"Yaw 30 on A gives −30.", "Yaw 3 on A and 2 on B gives 6.", "Yaw 30 on A with B 2 gives 60.",
+			"Yaw 30 on A and 2 on B gives 15.", "Set Yaw to 90. Connect Angle to a Decompose gate and read 90 on Yaw.",
+			"Feed (10,20,30) to A and read 10 on Pitch, 20 on Yaw and 30 on Roll.",
+			"Feed (0,90,0) to A. Forward points along +Y, Up along +Z and Right along +X.",
+			"Yaw 350 on A gives −10.", "Yaw 2.7 on A gives 3.", "Yaw 10 on A gives 10.",
+			"Keep A still for two updates to get zero.", "With Choice 1 and yaw 30 on A, read yaw 30.",
+			"Connect the same angle to A and B for 1 on Out.", "Connect the same angle to A and B for 0 on Out.",
+			"A (1,2,3) gives (2,3,1).", "A (1,2,3) gives (3,1,2).",
+			"With Min 0 and Max 10, yaw 20 on A gives 10.", "With Min (0,0,0) and Max (1,2,3), A (5,5,5) gives (1,2,3).",
+			"Send (1,2,3) to A to display [1,2,3]." };
+		Summary = op + " · " + Summary;
+		Tip( "Try it", examples[(int)op] );
+		if ( op == SWAngleOp.Select ) In( "Choice", "Fixed position, 1 to 8. Zero selects A." );
+		if ( op == SWAngleOp.Select || op == SWAngleOp.Add ) In( Lines, "Angles in degrees. Missing angles are zero." );
+		else if ( op == SWAngleOp.Compose ) In( "Pitch, Yaw, Roll", "Three numbers in degrees, initially zero." );
+		else In( "A", "Rotation in degrees from a Compose gate." );
+		if ( op == SWAngleOp.Subtract || op == SWAngleOp.Multiply || op == SWAngleOp.Divide || op == SWAngleOp.Equal || op == SWAngleOp.NotEqual ) In( "B", "Second angle." );
+		if ( op == SWAngleOp.Scale ) In( "B", "Numeric factor, initially zero." );
+		if ( op == SWAngleOp.ClampAngles || op == SWAngleOp.ClampNumbers ) In( "Min, Max", op == SWAngleOp.ClampAngles ? "Two angle limits." : "Two numeric limits." );
+		switch ( op )
+		{
+			case SWAngleOp.Directions: Out( "Forward, Up, Right", "Unit vectors along the rotated axes." ); break;
+			case SWAngleOp.Decompose: Out( "Pitch, Yaw, Roll", "Separate degree readings." ); break;
+			case SWAngleOp.Equal: case SWAngleOp.NotEqual: Out( "Out", "1 for true and 0 for false." ); break;
+			case SWAngleOp.ToStringValue: Out( "String", "Text in pitch, yaw, roll order." ); break;
+			default: Out( "Angle", op == SWAngleOp.Delta ? "Change in degrees per second." : "Combined rotation in degrees." ); break;
+		}
+		Tip( "Changing operation", "Keep matching ports. Rewire removed pins or changed types. Compose and Decompose swap directions and share no wires." );
+	}
+
+	void EntityOperation( SWEntityOp op )
+	{
+		string[] examples = {
+			"Move it up 10 units. Vector rises by 10.", "Turn it 90° in yaw. Read the change on Angle.",
+			"Hold it still to get a zero Vector.", "Move it forward to get a positive first component on Vector.",
+			"Stop rotating it to get a zero Vector.", "At zero rotation Forward is (1,0,0).",
+			"Select a body with mass 10 to read 10 on Out.", "Lift the body 10 units. Vector rises by 10.",
+			"Feed its world position to Point to get a zero Vector.", "Set Point to zero to get its world position.",
+			"Set Point directly ahead to read 0 on Out.", "Set Point directly above it to read 90 on Out.",
+			"Connect Name to a Text Screen to read the prop name.", "Remove the prop to see Out change from 1 to 0.",
+			"A prop gives 0 on Out. A player gives 1.", "Connect the same marker to B to read 1 on Out.",
+			"Connect the same marker to B to read 0 on Out.", "Set Choice to 1 to pass A to Entity." };
+		Summary = op + " · " + Summary;
+		Tip( "Try it", "Connect an Entity Marker on a prop to A. " + examples[(int)op] );
+		if ( op == SWEntityOp.Select )
+		{
+			In( "Choice", "Whole position 1 to 8. Invalid positions, including zero, give no entity." );
+			In( Lines, "Fixed entity positions." );
+		}
+		else
+		{
+			In( "A", "Entity to inspect." );
+			if ( op == SWEntityOp.Equal || op == SWEntityOp.NotEqual ) In( "B", "Second entity. Two empty inputs match." );
+			if ( (int)op >= 8 && (int)op <= 11 ) In( "Point", op == SWEntityOp.LocalToWorld ? "Local vector offset." : "World position vector." );
+		}
+		switch ( op )
+		{
+			case SWEntityOp.Select: Out( "Entity", "Selected object, empty if missing." ); break;
+			case SWEntityOp.Angles: Out( "Angle", "Pitch, yaw and roll in degrees. Zero without a target." ); break;
+			case SWEntityOp.Name: Out( "Name", "Player or object name as text. Empty without a target." ); break;
+			case SWEntityOp.Directions: Out( "Forward, Right, Up", "World direction vectors. Zero without a target." ); break;
+			case SWEntityOp.Mass: Out( "Out", "Mass or 0 without a physics body." ); break;
+			case SWEntityOp.Bearing: case SWEntityOp.Elevation: Out( "Out", "Degrees or 0 without a target." ); break;
+			case SWEntityOp.IsValidEntity: case SWEntityOp.IsPlayer: case SWEntityOp.Equal: case SWEntityOp.NotEqual:
+				Out( "Out", "1 for true and 0 for false." ); break;
+			default: Out( "Vector", op == SWEntityOp.AngularVelocity ? "Degrees per second around each axis. Zero without a body." : "Three components, all zero without a target." ); break;
+		}
+		Tip( "Changing operation", "A stays connected. Rewire removed inputs and receivers of removed results." );
 	}
 
 	void Gates( string id, int index )
@@ -1522,12 +1955,9 @@ public sealed class SWGuide
 				Gate( (SWBinaryOp)index );
 				break;
 			case "SWPlaceMulti":
-				Multi( ((SWFold)index).ToString() );
-				In( "Choice", "For Select, use 1 for A through 8 for H. Other operations ignore this input." );
+				Multi( (SWFold)index );
 				break;
 			case "SWPlaceFunction":
-				Tip( "Try it", (SWUnaryOp)index == SWUnaryOp.Pi ? "Connect Out to a Screen. Multiply it by a wheel’s diameter to find the distance covered in one turn." :
-					"Feed A from a Value and show Out on a Screen. Trigonometry uses radians unless the name specifies degrees." );
 				switch ( (SWUnaryOp)index )
 				{
 					case SWUnaryOp.Not: Summary = "Reverse a switch signal. Positive becomes 0, and zero or negative becomes 1."; break;
@@ -1553,8 +1983,20 @@ public sealed class SWGuide
 					case SWUnaryOp.Acos: case SWUnaryOp.AcosDegrees: Summary = "Find the angle whose cosine is A. Keep A between −1 and 1."; break;
 					case SWUnaryOp.Atan: case SWUnaryOp.AtanDegrees: Summary = "Turn a slope into an angle using inverse tangent."; break;
 				}
-				In( "A", (SWUnaryOp)index == SWUnaryOp.Pi ? "Unused for this constant." : "Number to transform." );
-				Out( "Out", "The result. Connect this to the next calculation or a numeric display." );
+				var unary = (SWUnaryOp)index;
+				string[] samples = { "4|4", "4|-4", "2|0.5", "-9|3", "1|0", "100|2", "-4|4", "-4|-1", "-1.2|-2", "1.2|2", "0|1", "", "3|0",
+					"0|0", "0|1", "0|0", "1|1.5708", "1|0", "1|0.7854", "90|1", "60|0.5", "45|1", "1|90", "0|90", "1|45", "π|180", "180|π", "0|-1" };
+				bool pi = unary == SWUnaryOp.Pi;
+				Summary = (pi ? "PI" : unary.ToString()) + " · " + Summary;
+				if ( pi ) Tip( "Try it", "Connect Out to a Screen to read π (about 3.14159). Leave the input side empty." );
+				else
+				{
+					var pair = samples[index].Split( '|' );
+					Tip( "Try it", $"Connect a Value of {pair[0]} to A. Read {pair[1]} on Out." );
+					In( "A", index >= 13 && index <= 15 || index == 25 ? "Angle in radians." : index >= 19 && index <= 21 || index == 26 ? "Angle in degrees." : "Number to transform, initially 0." );
+				}
+				Out( "Out", index >= 16 && index <= 18 || index == 26 ? "Angle in radians." : index >= 22 && index <= 24 || index == 25 ? "Angle in degrees." : "Numeric result." );
+				Tip( "Changing operation", "Out stays connected. Choosing PI removes A. Rewire it when returning to another operation." );
 				break;
 			case "SWPlaceRange":
 				Start( (SWRangeOp)index == SWRangeOp.Clamp ? "Keep a number inside a safe range." : (SWRangeOp)index == SWRangeOp.Inclusive ? "Check if a number is inside the range, including the endpoints." : "Check if a number is strictly between the endpoints.",
@@ -1596,8 +2038,8 @@ public sealed class SWGuide
 					case SWVectorOp.Negate: Summary = "Reverse A. For example, a force pointing up becomes an equally strong force pointing down."; break;
 					case SWVectorOp.Multiply: Summary = "Multiply matching parts of A and B. Use (1, 1, 0) on B to flatten a position to the ground plane."; break;
 					case SWVectorOp.Divide: Summary = "Divide each part of A by the matching part of B. A zero divisor gives 0 on that axis."; break;
-					case SWVectorOp.Scale: Summary = "Multiply A by Scalar. Set Scalar to 2 to double its length or −1 to reverse it."; break;
-					case SWVectorOp.DivideBy: Summary = "Divide all three parts of A by Scalar. Try 2 to halve a velocity."; break;
+					case SWVectorOp.Scale: Summary = "Multiply A by B. Set B to 2 to double its length or −1 to reverse it."; break;
+					case SWVectorOp.DivideBy: Summary = "Divide all three parts of A by B. Try 2 to halve a velocity."; break;
 					case SWVectorOp.Normalize: Summary = "Keep the direction of A and give it a length of 1. This lets you set the speed separately."; break;
 					case SWVectorOp.Cross: Summary = "Find a vector perpendicular to A and B. Swap the inputs to reverse it. Parallel inputs give zero."; break;
 					case SWVectorOp.Absolute: Summary = "Remove the minus signs from X, Y and Z."; break;
@@ -1610,8 +2052,8 @@ public sealed class SWGuide
 					case SWVectorOp.Select: Summary = "Switch between A and B. A positive Scalar picks A. Zero or less picks B."; break;
 					case SWVectorOp.Derivative: Summary = "Measure how quickly A changes per second. Feed in a moving GPS position to estimate velocity."; break;
 					case SWVectorOp.Integral: Summary = "Add up A over time. A velocity becomes a distance traveled along each axis. Pulse Clear to start over."; break;
-					case SWVectorOp.Latch: Summary = "Remember A when Clk rises above 0. Lower Clk before taking the next reading."; break;
-					case SWVectorOp.Transparent: Summary = "Follow A while Clk is positive. Drop Clk to 0 to freeze the last reading."; break;
+					case SWVectorOp.Latch: Summary = "Remember In when Clk rises above 0. Lower Clk before taking the next reading."; break;
+					case SWVectorOp.Transparent: Summary = "Follow In while Clk is positive. Drop Clk to 0 to freeze the last reading."; break;
 					case SWVectorOp.NormalizeAngles: Summary = "Wrap each angle in A to within half a turn of zero. For example, 350° becomes −10°."; break;
 					case SWVectorOp.Forward: Summary = "Read A as pitch, yaw and roll in degrees. Get a unit vector pointing forward."; break;
 					case SWVectorOp.Right: Summary = "Read A as pitch, yaw and roll in degrees. Get a unit vector pointing right."; break;
@@ -1619,22 +2061,14 @@ public sealed class SWGuide
 					case SWVectorOp.Rotate: Summary = "Turn vector A by the pitch, yaw and roll on B. Try (0, 90, 0) to turn it a quarter turn around the vertical axis."; break;
 					case SWVectorOp.ToAngles: Summary = "Find the pitch, yaw and roll in degrees for looking along A. A zero vector gives zero angles."; break;
 					case SWVectorOp.RandomUnit: Summary = "Generate a new direction of length 1 on each update. All three components are nonnegative."; break;
-					case SWVectorOp.Multiplexer: Summary = "Send one of eight vectors to Vector. Set Scalar to 1 through 8 for A through H. Any other whole number gives zero."; break;
-					case SWVectorOp.Demultiplexer: Summary = "Route A to one of eight outputs. Set Scalar to 3 to send it to C. All other letters give zero."; break;
-					case SWVectorOp.SelectEight: Summary = "Pick one vector from A through H using Scalar. Values below 1 choose A and above 8 choose H."; break;
-					case SWVectorOp.ClampVectors: Summary = "Keep each part of A between the matching parts of B and C. Use opposite corners to keep a position inside a box."; break;
+					case SWVectorOp.Multiplexer: Summary = "Use Sel to pick a connected vector in letter order. Skip empty positions."; break;
+					case SWVectorOp.Demultiplexer: Summary = "Route In to one of eight outputs. Set Sel to 3 to send it to C. All other letters give zero."; break;
+					case SWVectorOp.SelectEight: Summary = "Pick one vector from A through H using Choice. Values below 1 choose A and above 8 choose H."; break;
+					case SWVectorOp.ClampVectors: Summary = "Keep each part of A between the matching parts of Min and Max. Use opposite corners to keep a position inside a box."; break;
 					case SWVectorOp.AnglesRadians: Summary = "Find the rotation for looking along A. The three numbers are in radians. A quarter turn is about 1.57."; break;
 					case SWVectorOp.ToStringValue: Summary = "Send the three parts of A as a line of text. Connect String to a Text Screen."; break;
 				}
-				Tip( "Try it", "Connect Vector chips to A and B as needed. Put X, Y and Z on numeric screens to see how each part changes." );
-				In( Lines, "A is the first vector and B the second. Add and selection can use all eight. Clamp Vectors limits A between B and C." );
-				In( "Scalar", "Scale factor or channel number 1–8. For two-way Select, positive picks A and anything else picks B." );
-				In( "Min, Max", "Lower and upper bounds for each component in Clamp." );
-				In( "Clk, Clear", "Pulse Clk to capture A in Latch. Transparent follows A while high. Clear resets the held or integrated vector." );
-				Out( "Vector, X, Y, Z", "Result as a vector or separate components." );
-				Out( "Magnitude", "Length of the result." );
-				Out( "Angle, String", "Result expressed as angles or readable text." );
-				Out( Lines, "For Demultiplexer, Scalar sends the vector to one letter and the other letters give zero vectors." );
+				VectorOperation( (SWVectorOp)index );
 				break;
 			case "SWPlaceMeasure":
 				switch ( (SWMeasureOp)index )
@@ -1644,48 +2078,23 @@ public sealed class SWGuide
 					case SWMeasureOp.Distance: Summary = "Measure the straight-line distance between two positions, such as a pair of GPS sensors."; break;
 					case SWMeasureOp.Degrees: Summary = "Measure the angle between two directions in degrees. Perpendicular vectors give 90."; break;
 					case SWMeasureOp.Radians: Summary = "Measure the angle between two directions in radians. Opposite vectors give π."; break;
-					case SWMeasureOp.Equal: Summary = "Send 1 if the distance between A and B is less than 0.001. Equal length alone is insufficient."; break;
-					case SWMeasureOp.NotEqual: Summary = "Send 1 if A and B are at least 0.001 apart."; break;
+					case SWMeasureOp.Equal: Summary = "Send 1 if all three components match exactly. Equal length alone is insufficient."; break;
+					case SWMeasureOp.NotEqual: Summary = "Send 1 if at least one component differs."; break;
 					case SWMeasureOp.Greater: Summary = "Send 1 if A is longer than B."; break;
 					case SWMeasureOp.Less: Summary = "Send 1 if A is shorter than B."; break;
 					case SWMeasureOp.GreaterOrEqual: Summary = "Send 1 if A is at least as long as B."; break;
 					case SWMeasureOp.LessOrEqual: Summary = "Send 1 if A is no longer than B."; break;
 				}
-				Tip( "Try it", "Connect a Vector chip set to (3, 4, 0) to A and a second set to (0, 0, 5) to B. They have equal lengths and point at right angles. Watch Out on a Screen." );
-				In( "A, B", "Length uses A alone. Other measurements use both vectors." );
-				Out( "Out", "Length, distance, dot product, angle in the chosen units or 1 for a true comparison. Ordering compares lengths." );
+				Summary = ((SWMeasureOp)index).ToString() + " · " + Summary;
+				string measured = new string[] { "5","0","about 7.071","90°","about 1.571 radians","0","1","0","0","1","1" }[index];
+				Tip( "Try it", "Connect a Vector set to (3, 4, 0) to A" + (index == 0 ? "" : " and (0, 0, 5) to B") + ". Read " + measured + " on Out." );
+				In( "A", "First vector, initially zero." );
+				if ( index != 0 ) In( "B", "Second vector, initially zero." );
+				Out( "Out", index >= 5 ? "1 for true and 0 for false." : index == 3 || index == 4 ? "Angle in the selected units. A zero direction gives 0." : "Numeric measurement." );
+				Tip( "Changing operation", "A and Out stay connected. Length removes B. Rewire B when returning to a two-vector operation." );
 				break;
 			case "SWPlaceText":
-				switch ( (SWTextOp)index )
-				{
-					case SWTextOp.Literal: Summary = "Send the message from Literal to String. This is a simple way to make a sign."; break;
-					case SWTextOp.Identity: Summary = "Pass text from A straight through. Out counts its characters."; break;
-					case SWTextOp.Concat: Summary = "Join the text on A through H in order. Include spaces in the messages where you want gaps."; break;
-					case SWTextOp.Upper: Summary = "Change the letters in A to capitals. For example, Wire becomes WIRE."; break;
-					case SWTextOp.Lower: Summary = "Change the letters in A to lowercase. For example, Wire becomes wire."; break;
-					case SWTextOp.Trim: Summary = "Remove spaces and line breaks at both ends of A. Spaces between words stay in place."; break;
-					case SWTextOp.Reverse: Summary = "Read A backwards. For example, stop becomes pots."; break;
-					case SWTextOp.Index: Summary = "Pick one character from A. Index 1 means the first and −1 means the last."; break;
-					case SWTextOp.Substring: Summary = "Keep the part of A from Index through End. Use 2 and 3 on Wire to get ir."; break;
-					case SWTextOp.Replace: Summary = "Replace each match of B in A with Replacer. Leave Replacer empty to use Literal as the replacement."; break;
-					case SWTextOp.Repeat: Summary = "Repeat A as many times as Index specifies. Only whole copies that fit within 256 characters are kept."; break;
-					case SWTextOp.Select: Summary = "Choose one of eight messages. Set Index to 1 for A through 8 for H."; break;
-					case SWTextOp.FromNumber: Summary = "Turn the number on Index into text. Use Concat to add a unit like km/h."; break;
-					case SWTextOp.FromCode: Summary = "Turn a character code on Index into one character. Use 65 for A. Codes range from 0 to 255."; break;
-					case SWTextOp.Equal: Summary = "Send 1 on Out if A and B are identical, including spaces and capitalization."; break;
-					case SWTextOp.NotEqual: Summary = "Send 1 on Out when A and B differ, including spaces or capitalization."; break;
-					case SWTextOp.Length: Summary = "Count the characters in A, including spaces. Read the number from Out."; break;
-					case SWTextOp.Find: Summary = "Search A for B starting at Index. Out gives the first matching position, starting at 1, or 0 for no match."; break;
-					case SWTextOp.ToNumber: Summary = "Read a number from the text on A. Out gives 0 if the text cannot be read as a number."; break;
-					case SWTextOp.ToCode: Summary = "Read the code of the first character of A on Out. A capital A gives 65."; break;
-				}
-				Tip( "Try it", "Connect String to Source on a Text Screen and Out to a numeric Screen. Use Literal as sample text or feed A from the String output of a Value Bank." );
-				In( Lines, "A is the main text, falling back to Literal. B is the second text or search term. Concat and Select can use all eight." );
-				In( "Replacer", "Text to put in place of each occurrence of B. Defaults to Literal." );
-				In( "Index", "Position starting at 1 or −1 for the last character. Also sets repeat count, selection number or the number to convert." );
-				In( "End", "Last character to include in Substring. Use 0 to keep the rest." );
-				Out( "String", "Resulting text, up to 256 characters." );
-				Out( "Out", "Text length, comparison result, converted number or character code. Find gives a position starting at 1, or 0 for no match." );
+				TextOperation( (SWTextOp)index );
 				break;
 			case "SWPlaceAngleGate":
 				switch ( (SWAngleOp)index )
@@ -1694,9 +2103,9 @@ public sealed class SWGuide
 					case SWAngleOp.Subtract: Summary = "Subtract the pitch, yaw and roll of B from A. The differences can span more than one turn."; break;
 					case SWAngleOp.Negate: Summary = "Reverse the sign of each angle on A."; break;
 					case SWAngleOp.Multiply: Summary = "Multiply each angle on A by the matching angle on B."; break;
-					case SWAngleOp.Scale: Summary = "Multiply all three angles on A by Scalar. Set Scalar to 0.5 for half the turn."; break;
+					case SWAngleOp.Scale: Summary = "Multiply all three angles on A by B. Set B to 0.5 for half the turn."; break;
 					case SWAngleOp.Divide: Summary = "Divide each angle on A by the matching angle on B. A zero divisor gives 0 on that axis."; break;
-					case SWAngleOp.Compose: Summary = "Build one rotation from three numbers. Set Yaw to 90 and watch Forward turn a quarter turn."; break;
+					case SWAngleOp.Compose: Summary = "Build one rotation from three numbers. Read the combined result on Angle."; break;
 					case SWAngleOp.Decompose: Summary = "Split A into Pitch, Yaw and Roll in degrees."; break;
 					case SWAngleOp.Directions: Summary = "Find the forward, right and up directions for the rotation on A. Each has a length of 1."; break;
 					case SWAngleOp.Normalize: Summary = "Wrap each angle in A to within half a turn of zero. For example, 350° becomes −10°."; break;
@@ -1709,17 +2118,10 @@ public sealed class SWGuide
 					case SWAngleOp.ShiftLeft: Summary = "Move yaw into pitch, roll into yaw and pitch into roll."; break;
 					case SWAngleOp.ShiftRight: Summary = "Move roll into pitch, pitch into yaw and yaw into roll."; break;
 					case SWAngleOp.ClampNumbers: Summary = "Keep all three angles of A between Min and Max."; break;
-					case SWAngleOp.ClampAngles: Summary = "Give each axis its own limits. Set B and C to the lower and upper angles for A."; break;
+					case SWAngleOp.ClampAngles: Summary = "Give each axis its own limits. Set Min and Max to the lower and upper angles for A."; break;
 					case SWAngleOp.ToStringValue: Summary = "Show pitch, yaw and roll together on a Text Screen connected to String."; break;
 				}
-				Tip( "Try it", "Use a Compose gate or a Value Bank for angle inputs. Watch Pitch, Yaw and Roll on three Screens. Each full turn is 360 degrees." );
-				In( Lines, "Main angle A, second angle B and extra angles for adding or selecting. Clamp Angles bounds A with B and C." );
-				In( "Pitch, Yaw, Roll", "Separate degree values for Compose." );
-				In( "Scalar, Choice", "Scalar multiplies the rotation in Scale. Choice selects A through H with 1–8." );
-				In( "Min, Max", "Component limits for Clamp Numbers." );
-				Out( "Angle, Pitch, Yaw, Roll", "Rotation result together or axis by axis." );
-				Out( "Forward, Right, Up", "Direction vectors for the result." );
-				Out( "Out, String", "Numeric comparison result and text form of the rotation." );
+				AngleOperation( (SWAngleOp)index );
 				break;
 			case "SWPlaceEntityGate":
 				switch ( (SWEntityOp)index )
@@ -1727,7 +2129,7 @@ public sealed class SWGuide
 					case SWEntityOp.Position: Summary = "Send the world position of A to Vector. Move the object to track it."; break;
 					case SWEntityOp.Angles: Summary = "Read the rotation of A in degrees. Connect Angle to a Decompose gate to see pitch, yaw and roll."; break;
 					case SWEntityOp.Velocity: Summary = "Send the speed and direction of A through Vector in world coordinates. A stationary prop gives zero."; break;
-					case SWEntityOp.LocalVelocity: Summary = "Measure motion along the object’s own axes. Use X to see how fast a vehicle is driving forward."; break;
+					case SWEntityOp.LocalVelocity: Summary = "Measure motion along the object’s own axes. The first component of Vector measures forward speed."; break;
 					case SWEntityOp.AngularVelocity: Summary = "Read how quickly the body is spinning around the world axes. Use the Vector output."; break;
 					case SWEntityOp.Directions: Summary = "Read the object’s Forward, Right and Up directions in world coordinates."; break;
 					case SWEntityOp.Mass: Summary = "Send the mass of the physics body on A to Out. An object without a body gives 0."; break;
@@ -1738,33 +2140,39 @@ public sealed class SWGuide
 					case SWEntityOp.Elevation: Summary = "Find the vertical angle from A to the world position on Point. Positive degrees mean above the object’s horizon."; break;
 					case SWEntityOp.Name: Summary = "Send the object’s name to a Text Screen through Name."; break;
 					case SWEntityOp.IsValidEntity: Summary = "Out gives 1 while A points to an object that still exists. Remove the object to see it fall to 0."; break;
-					case SWEntityOp.IsPlayer: Summary = "Send 1 on Out when A belongs to a player. Try it with the Entity output of a Button."; break;
+					case SWEntityOp.IsPlayer: Summary = "Send 1 on Out when A belongs to a player. Use a Button with its entity output enabled."; break;
 					case SWEntityOp.Equal: Summary = "Check whether A and B refer to the same object. Two empty inputs also match."; break;
 					case SWEntityOp.NotEqual: Summary = "Send 1 if A and B refer to different objects, or if only one points to an object."; break;
 					case SWEntityOp.Select: Summary = "Send one of eight objects to Entity. Set Choice to 1 for A through 8 for H."; break;
 				}
-				Tip( "Try it", "Link an Entity Marker to a prop and connect it to A. Move or turn the prop and use the Debugging Tool to watch the outputs." );
-				In( Lines, "Inspect A, compare A to B or choose among all eight in Select." );
-				In( "Choice", "Use 1 for A through 8 for H." );
-				In( "Point", "Position to convert or use for bearing and elevation." );
-				Out( "Out", "Mass, angle in degrees or a 1 or 0 from a test, depending on the operation." );
-				Out( "Entity, Name", "Selected object and its name." );
-				Out( "Vector, Angle", "Vector result for position, motion or coordinate conversion, or the rotation from Angles." );
-				Out( "Forward, Right, Up", "The selected object’s three world directions." );
+				EntityOperation( (SWEntityOp)index );
 				break;
 			case "SWPlaceCalendar":
 				switch ( (SWCalendarOp)index )
 				{
-					case SWCalendarOp.ServerTime: Summary = "Read elapsed game time in seconds. Keep Clk at 1 to run, then set it to 0 to hold a reading."; break;
-					case SWCalendarOp.OsTime: Summary = "Get the host’s local time as seconds since midnight. At noon Out reads 43200."; break;
-					case SWCalendarOp.OsDate: Summary = "Get the host’s date as the year times 366 plus the day of the year. Feed Out to the decoder’s Date input."; break;
-					case SWCalendarOp.TimeDateDecoder: Summary = "Split clock and calendar signals into separate numbers. Day counts from the beginning of the year."; break;
+					case SWCalendarOp.ServerTime:
+						Start( "Server Time samples elapsed game seconds.", "Set Clk to 1 to see Out advance. Set it to 0 to freeze the reading." );
+						In( "Clk", "Any nonzero number samples each step. Zero holds the last reading, initially 0." );
+						Out( "Out", "Sampled game time in seconds." );
+						break;
+					case SWCalendarOp.OsTime:
+						Start( "OS Time reads the host’s local clock.", "Wire Out to a Screen. At noon it reads 43200." );
+						Out( "Out", "Whole seconds since midnight." );
+						break;
+					case SWCalendarOp.OsDate:
+						Start( "OS Date encodes the host’s local date.", "Connect Out to Date on a decoder. January 1 gives Day 1." );
+						Out( "Out", "Year × 366 plus day of year, starting at 1." );
+						break;
+					case SWCalendarOp.TimeDateDecoder:
+						Start( "Time/Date Decoder splits encoded numbers into clock and date readings.", "Set Time to 3723 and Date to 741738. Read 1 hour, 2 minutes and 3 seconds, year 2026 and day 222." );
+						In( "Time", "Seconds since midnight from OS Time, initially zero." );
+						In( "Date", "Encoded number from OS Date, initially zero." );
+						Out( "Hours", "Whole hours, without wrapping at 24." );
+						Out( "Minutes, Seconds", "Whole minutes and seconds within the hour and minute." );
+						Out( "Year, Day", "Whole groups of 366 and the remainder. Day 366 rolls into the next year as day 0." );
+						break;
 				}
-				Tip( "Try it", "Wire OS Time to Time on a Time/Date Decoder and OS Date to Date. Connect Hours and Minutes to a Screen. For elapsed game time, hold Server Time’s Clk at 1." );
-				In( "Clk", "Server Time samples while nonzero and keeps the last sample while off." );
-				In( "Time, Date", "Decoder inputs. Time is seconds since midnight. Date is year × 366 plus day of year." );
-				Out( "Out", "Game seconds, host time, encoded date or the decoder’s Time input." );
-				Out( "Hours, Minutes, Seconds, Year, Day", "Individual clock and calendar numbers in decoder mode." );
+				Tip( "Changing operation", "The three time sources share Out. Leaving Server Time drops Clk. Switching to or from the decoder requires rewiring both sides." );
 				break;
 			case "SWPlaceQuadratic":
 				Start( "Solve A × x² + B × x + C = 0 for real values of x.", "Try A = 1, B = −5 and C = 6. The answers are 3 and 2." );
@@ -1862,13 +2270,13 @@ public sealed class SWGuide
 		guide.Tools( id, subject );
 		guide.Displays( id );
 		guide.Storage( id );
-		guide.Connections( id );
+		guide.Connections( id, subject );
 		guide.Controls( id, subject );
 		guide.Detection( id, subject );
-		guide.Physics( id );
+		guide.Physics( id, subject );
 		guide.Vehicles( id );
-		guide.Visuals( id );
-		guide.Effects( id );
+		guide.Visuals( id, subject );
+		guide.Effects( id, subject );
 		int index = OperationIndex( subject );
 		guide.Timing( id, index, subject );
 		guide.Gates( id, index );
@@ -1881,6 +2289,8 @@ public sealed class SWGuide
 
 	public static int OperationIndex( Component subject )
 	{
+		if ( subject is SWPlaceLatch latchTool ) return (int)latchTool.Mode;
+		if ( subject is SWLatch latch ) return (int)latch.Mode;
 		if ( subject is SWPlaceClock preview ) return (int)preview.Wave;
 		if ( subject is SWClock clock ) return (int)clock.Wave;
 		if ( subject is SWPlaceTimer placement ) return (int)placement.Mode;

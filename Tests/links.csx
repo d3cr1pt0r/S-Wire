@@ -27,7 +27,11 @@ void CheckLinks( SWChecks t )
 			t.Check( target.A == 0f && SWPorts.Find( relay, "10H", false ) == null, "resize relay" );
 			relay.Poles = 8;
 			scene.GameTick( 0.05 );
-			t.Near( target.A, 19f, "restore wired relay" );
+			t.Check( target.A == 0 && !target.Wired( "A" ) && !relay.Wired( "10H" ), "relay stays disconnected" );
+			SWCable.Connect( input, "Out", relay, "10H" );
+			SWCable.Connect( relay, "H", target, "A" );
+			scene.GameTick( 0.05 );
+			t.Near( target.A, 19f, "rewired relay" );
 			var sender = new GameObject().AddComponent<SWRadio>();
 			var listener = new GameObject().AddComponent<SWRadio>();
 			sender.Signals = listener.Signals = 32;
@@ -89,6 +93,7 @@ void CheckLinks( SWChecks t )
 			var rx = obj.AddComponent<SWRadio>();
 			SWSendLevel( tx, "1", 42f );
 			var display = obj.AddComponent<SWScreen>();
+			display.TwoRows = true;
 			SWCable.Connect( rx, "1", display, "A" );
 			var temporary = new GameObject().AddComponent<SWValue>();
 			temporary.Value = 23f;

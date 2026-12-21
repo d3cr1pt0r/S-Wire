@@ -48,6 +48,7 @@ void CheckStorage( SWChecks t )
 			var plug = new GameObject().AddComponent<SWPlug>();
 			var socket = new GameObject().AddComponent<SWSocketDevice>();
 			var screen = new GameObject().AddComponent<SWScreen>();
+			screen.TwoRows = true;
 			SWCable.Connect( socket, "H", screen, "B" );
 			plug.Input[7] = 18f;
 			socket.Evaluate( 0.2f );

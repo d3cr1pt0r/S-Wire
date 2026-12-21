@@ -80,12 +80,37 @@ public class SWDevice : Component
 			if ( previous != null ) OutputsChanged( previous );
 		}
 	}
-	protected virtual void OutputsChanged( SWPorts previous ) {}
 	public int PortLayout => ExposeWirelink ? ~Layout : Layout;
-	public bool TracksInputChanges => this is SWClock || this is SWGate;
-	public bool TracksOutputChanges => this is SWBeacon;
-	public virtual int OutputRevision( string name ) => 0;
-	public virtual int InputRevision( string name ) => 0;
+
+	// Opt in per direction by providing a host-synced revision map. A static
+	// device needs neither a map nor its network traffic.
+	public virtual NetDictionary<string, int> RetiredInputs { get; set; }
+	public virtual NetDictionary<string, int> RetiredOutputs { get; set; }
+	public bool TracksInputChanges => RetiredInputs != null;
+	public bool TracksOutputChanges => RetiredOutputs != null;
+	public int InputRevision( string name ) => TracksInputChanges && RetiredInputs.ContainsKey( name ) ? RetiredInputs[name] : 0;
+	public int OutputRevision( string name ) => TracksOutputChanges && RetiredOutputs.ContainsKey( name ) ? RetiredOutputs[name] : 0;
+	protected void InputsChanged( SWPorts previous ) => SWCable.ReconcileInputs( this, previous, RetiredInputs );
+	protected virtual void OutputsChanged( SWPorts previous ) => SWCable.ReconcileOutputs( this, previous, RetiredOutputs );
+	protected virtual void CommitPorts( SWPorts previous )
+	{
+		if ( TracksInputChanges ) InputsChanged( previous );
+		if ( TracksOutputChanges ) OutputsChanged( previous );
+	}
+
+	// Snapshot only active host bindings. An inactive prefab has no committed wiring.
+	SWPorts _configurationStart;
+	public void BeginConfiguration()
+	{
+		if ( TracksInputChanges || TracksOutputChanges ) _configurationStart = BeforePortEdit();
+	}
+	public void EndConfiguration()
+	{
+		var previous = _configurationStart;
+		_configurationStart = null;
+		if ( previous != null && previous != Pins() ) CommitPorts( previous );
+	}
+	protected SWPorts BeforePortEdit() => _configurationStart == null && Networking.IsHost && GameObject.IsValid() && Active ? Pins() : null;
 
 	// Host cable bindings, independent of signal levels. Zero is a valid signal.
 	HashSet<string> _connections;
@@ -141,10 +166,15 @@ public class SWDevice : Component
 			return true;
 		}
 		if ( DirectLinks == null ) DirectLinks = new List<GameObject>();
-		if ( DirectLinks.Remove(obj) ) return true;
+		if ( DirectLinks.Remove(obj) )
+		{
+			if ( this is SWHolo removed ) removed.RefreshFrame();
+			return true;
+		}
 		if ( !(this is SWCameraControl || this is SWGraphicsHud || this is SWHudIndicator || this is SWFreezer || this is SWBuoyancy || this is SWDamage || this is SWExit) ) DirectLinks.Clear();
 		if ( DirectLinks.Count >= 128 ) return false;
 		DirectLinks.Add(obj);
+		if ( this is SWHolo emitter ) emitter.RefreshFrame();
 		return true;
 	}
 	public virtual GameObject Marked => Support;

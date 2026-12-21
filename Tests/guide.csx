@@ -408,3 +408,34 @@ void CheckBeaconHelp( SWChecks t, SWPlaceBeacon tool, SWBeacon sensor )
 	t.Check( preview.Page == "" && live.Page == "Outputs" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wirelink" ), "Beacon collapsed Q and live Wirelink" );
 	sensor.ExposeWirelink = false;
 }
+
+// Compare both directions, including obsolete rows that active-pin checks miss.
+string ModePins( List<SWPin> pins )
+{
+	return string.Join( ",", pins.Select( p => p.Name + (p.Kind == SWLink.Number ? "" : "/" + p.Kind) ) );
+}
+
+void CheckModeGuide( SWChecks t, SWPlacement place, SWDevice device, SWHelp preview, SWHelp live,
+	string inputs, string outputs, string title, string example )
+{
+	var pins = device.Pins();
+	string id = place.ToolId;
+	t.Check( ModePins( pins.Inputs ) == inputs && ModePins( pins.Outputs ) == outputs, id + " layout " + title + " " + ModePins( pins.Inputs ) + " -> " + ModePins( pins.Outputs ) );
+	var q = SWGuide.Build( id, place );
+	foreach ( var subject in new Component[] { place, device } )
+	{
+		var view = SWGuide.Build( id, subject );
+		SWCheckGuide( t, id, subject, pins );
+		var help = subject == place ? preview : live;
+		help.Tick();
+		t.Check( view.Summary == q.Summary && view.Summary.Contains( title ) &&
+			help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == view.Summary ), id + " live summary " + title );
+		t.Check( view.Rows.Any( r => r.Title == "Try it" && r.Text.Contains( example ) ), id + " example " + title );
+		foreach ( var row in view.Rows )
+		{
+			if ( row.Page != "Inputs" && row.Page != "Outputs" ) continue;
+			foreach ( string name in row.Names.Split( ',' ) )
+				t.Check( SWPorts.Find( device, name.Trim(), row.Page == "Outputs" ) != null, id + " obsolete " + row.Page + " " + name );
+		}
+	}
+}

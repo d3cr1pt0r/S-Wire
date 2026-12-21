@@ -40,7 +40,7 @@ public sealed class SWPlaceText : SWPlacement
 {
 	public override string AssetPath => "swire/data/text.prefab";
 	public override string ToolId => "SWPlaceText";
-	public override string Description => "Set literal text or process linked strings. Out carries length, comparison or conversion results.";
+	public override string Description => "Process linked text. Read text on String or numeric results on Out.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 5;
@@ -146,9 +146,9 @@ public sealed class SWPlaceRelay : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 71;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public int Poles { get; set; } = 1;
-	[Property] public int Throws { get; set; } = 2;
-	[Property] public int NormalPosition { get; set; }
+	[Property, Range( 1, 8 )] public int Poles { get; set; } = 1;
+	[Property, Range( 1, 10 )] public int Throws { get; set; } = 2;
+	[Property, Range( 0, 10 ), Title( "Normal position (0 opens)" )] public int NormalPosition { get; set; }
 	[Property] public bool Toggle { get; set; } = true;
 	[Property] public ClientInput Key1 { get; set; }
 	[Property] public ClientInput Key2 { get; set; }

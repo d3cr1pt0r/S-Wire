@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/media/rt_screen.prefab",
   "Title": "Wire RT Screen",
-  "Description": "Connect Camera to Video. Set the origin and visible fraction on each axis with Scroll and Scale.",
+  "Description": "Connect Camera to Video, choose a screen effect and adjust the framing with Scroll and Scale.",
   "Category": "Wire/Visuals",
   "__references": [],
   "__version": 0

@@ -1,18 +1,29 @@
 # Mode-dependent wiring in S&Wire
 
-**In progress · 21 December 2026.** Starting point `8eede9b0c633c46592f7d5ef20209893886c0eb9`. Keep the three reviewed groups intact. Implement one component at a time and stop at the end of the requested phase.
+**30 of 30 implemented · 21 December 2026.** Original baseline `8eede9b0c633c46592f7d5ef20209893886c0eb9`. The [final review](ModePortEvidence.md#final-review) compares the inventories, adaptations, tests and remaining gaps. Physical acceptance remains pending for all 30.
 
-| Phase | Scope | First component | Status |
-|---|---|---|---|
-| [1 · Separate combined ports](ComponentPorts-Phase1.md) | 15 components with a combined set of ports | Clock | [01 implemented, physical Play pending](ComponentPorts-Phase1.md#handoff) |
-| [2 · Remove stale connections](ComponentPorts-Phase2.md) | 8 components whose ports already change | Gate | [16 implemented, physical Play pending](ComponentPorts-Phase2.md#handoff) |
-| [3 · Add missing Wiremod options](ComponentPorts-Phase3.md) | 7 components with configuration or link-dependent ports | Beacon Sensor | [24 implemented, physical Play pending](ComponentPorts-Phase3.md#handoff) |
+| Phase | Implemented | Evidence |
+|---|---|---|
+| [1 · Separate combined ports](ComponentPorts-Phase1.md) | 15 of 15 | [01–15 handoff](ComponentPorts-Phase1.md#handoff) |
+| [2 · Remove stale connections](ComponentPorts-Phase2.md) | 8 of 8 | [16–23 handoff](ComponentPorts-Phase2.md#handoff) and [11 original failures](ComponentPorts-Phase2.md#eleven-initial-failures) |
+| [3 · Add missing Wiremod options](ComponentPorts-Phase3.md) | 7 of 7 | [24–30 handoff](ComponentPorts-Phase3.md#handoff) |
 
 Timer is the working input-only example and a regression control. Preserve the Expression 2 chip, optional Wirelink, screen settings and existing S&Wire adaptations. Groups 4 and 5, new gate families and changes to unrelated components are outside this plan. Adding an option includes the behavior that makes its ports work.
 
-## Starting or resuming a phase
+## Implementation and physical acceptance
 
-Read [AGENTS.md](../AGENTS.md), this page and the requested phase file. Check `git status --short --branch` and `git rev-parse HEAD`. Read the previous phase's handoff, then open only the current component's sources, tests and evidence. The first unchecked row is the next task unless a handoff records work in progress. No earlier chat, temporary checkout, editor process or external report is required.
+**An unavailable physical keyboard and mouse session never blocks the next component, the next phase or the final review.** Keep two separate records for every row.
+
+- **Implementation** uses the phase checklist. Mark `[x]` after completing the inventory, implementation, player guidance, automated checks and scripted in-game Play checks below, fixing functional failures and recording evidence. Continue immediately with the next unchecked row in scope. A checkpoint is a progress record. It requires no user confirmation.
+- **Physical acceptance** uses the phase handoff. Record pending, passed or failed with a link to the manual steps or observations. Keep unavailable checks pending even after checking the implementation box. Scripted actions, screenshots and simulated input count as scripted evidence only. Report other untested environments separately. Never claim a manual check passed without direct evidence.
+
+A functional failure found by **any** method must be fixed and retested before advancing. Reopen an affected row if a regression appears later. If an automated check or scripted Play cannot run, troubleshoot the environment and retry. A skipped run cannot pass. If a genuine blocker remains, keep the implementation unchecked, document the exact blocker and resume step, and complete any independent work on that component. Missing physical input alone is never such a blocker.
+
+## Starting or resuming work
+
+Read [AGENTS.md](../AGENTS.md), this page and the phase files in scope, including their handoffs. Check `git status --short --branch` and `git rev-parse HEAD`. Resume any unfinished implementation first, otherwise take the earliest unchecked row in scope. Use checked rows as regression controls. Open the current component's sources, tests and evidence before editing. No earlier chat, temporary checkout, editor process or external report is required.
+
+For a full run, follow Phases 1 → 2 → 3 in checklist order. No implementation rows remain. Follow the [manual procedure](ModePortEvidence.md#physical-procedure) when physical input is available. Update the table and resume point after each row. If the user explicitly requests a single phase, finish all remaining rows of that phase and report its handoff.
 
 Use the [original Wiremod revision d2535e0ae77755695079c32d7b75c7dba528f3ce](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua). Verify the revision and any local changes before using a checkout. Upstream paths start at `lua/` unless stated otherwise. The phase tables give starting points for investigation, with examples to test. Record a complete operation and port inventory for the current component before editing code.
 
@@ -52,8 +63,8 @@ Every component in all three phases needs a guide for its selected mode. Include
 1. **Read and inventory.** Read the full tool and entity, client and server paths, base classes, helpers and effects. Record exact paths and revision, every mode's ordered port names, types, defaults and state transitions. Trace placement, presets, copy, update, interactions, timing, physics, effects, sound and cleanup. Mark intentional differences and inapplicable cases.
 2. **Define tests first.** Map each inventory item to an expected result and an automated or Play check. Reproduce the current fault. Keep expected lists independent of production declarations. Assert exact membership, order, type and direction, including zero-port sides and absence of obsolete help rows.
 3. **Implement and test.** Exercise fresh placement, same-mode updates and both directions of every distinct layout change. Test shared high and wired-zero signals, several receivers, type changes, held controls, rapid edits, copy, undo, removal and save/reload. Assert both endpoints, actual values, cable identity, no duplicate pulses or helpers, and no resurrection. Cover applicable cases in [Tests](../Tests) and register new checks in [Tools/check.py](../Tools/check.py).
-4. **Verify in Play.** Use an isolated copy with the exact current sources. Place the real prefab, wire a visible source and receiver using the Wiring Tool, and edit via tool and inspector. Cycle both HUD columns, compare help, watch the line disappear, operate the original source again and rewire the restored port. Check output fan-out and a surviving bent wire. Inspect relevant visuals, movement and audio. Test host, remote edits, replication and late join where applicable. Log scripted and physical checks separately.
-5. **Record and checkpoint.** Append a short entry to the active phase file with evidence links or test names. Keep detailed matrices beside the tests or in a focused component report. Update [ComponentParity.md](ComponentParity.md) and player-facing docs where affected. Fix failures before proceeding. Keep blocked checks explicit and leave incomplete rows open. Update the handoff after each component and before any break.
+4. **Verify in scripted Play.** Use an isolated copy with the exact current sources. Place the real prefab, wire a visible source and receiver using the Wiring Tool, and edit via tool and inspector. Cycle both HUD columns, compare help, watch the line disappear, operate the original source again and rewire the restored port. Check output fan-out and a surviving bent wire. Inspect relevant visuals, movement and audio. Test host, remote edits, replication and late join where applicable. Log scripted and physical checks separately.
+5. **Record and checkpoint.** Append a short entry to the active phase file with evidence links or test names. Keep detailed matrices beside the tests or in a focused component report. Update [ComponentParity.md](ComponentParity.md) and player-facing docs where affected. Apply the [implementation and physical acceptance rules](#implementation-and-physical-acceptance). Update the checklist, status table and handoff after each component and before any break. Continue within the same session while work remains in scope.
 
 Run the following checks after each component. Use the editor command with the tested project open and Play stopped. Repeat the full suite at phase end and check earlier phases for regressions.
 
@@ -64,12 +75,26 @@ python3 Tools/check.py --editor "$HOME/drives/ssd1/SteamLibrary/steamapps/common
 git diff --check
 ```
 
-**Phase exit.** Reconcile checked rows with the evidence. Report verified matches, adaptations, remaining gaps, exact checks run and unverified environments separately. Update the status table above. Record the current revision, any uncommitted changes, shared API decisions and the next row in the phase handoff. Stop before starting another phase.
+**Phase exit.** Reconcile checked rows with their evidence. Record the current revision, pending files, shared API decisions, regression results and next implementation row. Continue into the next requested phase automatically.
+
+**Final review.** After row 30 rerun the full suite across all three phases, including Timer and E2. Account for all 11 original Phase 2 faults and compare all 30 components with their inventories. Fix and retest regressions. Report implementation counts, verified matches, adaptations, known gaps, exact checks run, scripted Play evidence and untested environments. List pending physical checks separately with links to their steps. Report implementation completion and physical acceptance independently.
 
 ### Checkpoint format
 
-Use one short entry per component. Keep the latest resume point at the top of the phase handoff. If Play is blocked, record the exact missing check and leave the row open. Resume there before starting another component.
+Keep the latest resume point at the top of each phase handoff. Preserve one short entry per component and link to detailed reports. When a physical check is performed later, update its evidence and status.
 
-| Row and revision | Inventory and automated checks | Play evidence | Differences or blockers | Next action |
-|---|---|---|---|---|
-| ID, name, HEAD and pending files | Paths and test results | Transition, cables at both ends, HUD, “How it works” in Q and inspector, example result, host and client | Adaptations, failures, unverified cases | First unfinished check or next row |
+| Row and revision | Inventory and automated checks | Scripted Play | Physical acceptance | Differences or blockers | Next implementation |
+|---|---|---|---|---|---|
+| ID, name, HEAD and pending files | Paths and test results | Transition, both endpoints, HUD, Q and inspector help, example result, host and client | Pending, passed or failed with evidence link | Adaptations, failures, unverified cases | Unfinished work or next row |
+
+## Fresh-session prompt for the full plan
+
+```text
+Implement all remaining rows of Docs/ComponentPorts-Plan.md across Phases 1, 2 and 3. Read AGENTS.md, the shared plan and all three phase checklists and handoffs. Check the worktree and resume at the earliest unfinished implementation. Work one component at a time through row 30 and the final review.
+
+Start with the earliest remaining unchecked row. Complete 02–15, 17–23 and 25–30 in order. Keep 01 Clock, 16 Gate and 24 Beacon Sensor as regression controls. If the checklists have advanced, use their latest status.
+
+For each row, follow the pinned Wiremod source, inventory behavior and define tests before coding. Implement all modes, wiring, HUD and live “How it works” in Q and the inspector. Run the required automated checks and scripted Play, fix and retest failures, record evidence, update the checklist and handoff, then continue immediately. Do not pause for approval between components or phases.
+
+Track physical keyboard and mouse acceptance separately. If unavailable, record the exact manual steps as pending and keep going. Never count skipped checks as passed. Finish with the full regression suite and a report covering all 30 rows, all 11 original Phase 2 faults and outstanding manual checks.
+```

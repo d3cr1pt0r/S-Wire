@@ -1,0 +1,118 @@
+// Run only in an empty, isolated swire_testing host. Replace the three markers with the row fixture.
+if ( Game.IsPlaying && Networking.IsHost )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection( Connection.Local );
+		var inventory = player.GetComponent<PlayerInventory>();
+		var aim = player.EyeTransform;
+		var gun = inventory.GetWeapon<Toolgun>();
+		var tool = gun.GetMode<SWWiringTool>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		var place = gun.GetMode<PLACE_TYPE>();
+		int failed = 0;
+		void Expect( bool ok, string check )
+		{
+			if ( !ok ) { failed++; Log.Warning( "PortPlay FAILED " + check ); }
+		}
+		void Spawn( string mode, float right, float up, float level = 0 )
+		{
+			inventory.SetToolMode( mode );
+			var selected = gun.GetCurrentMode() as SWPlacement;
+			if ( selected == place ) { // CONFIGURE
+				Log.Info( "PortPlay spawn " + place.Settings() ); }
+			if ( selected is SWPlaceValue v ) { v.Value = level; v.Caption = "Source " + up; }
+			if ( selected is SWPlaceScreen screen && right != 0 ) screen.TwoRows = false;
+			var pos = aim.Position + aim.Forward * 95 + aim.Rotation.Right * right + Vector3.Up * up;
+			var tx = new Transform( pos, Rotation.LookAt( -aim.Forward ) );
+			selected.PlaceRequest( map, map.WorldTransform.ToLocal( tx ), 0, true, true, selected.Settings(), false );
+		}
+		void Link( SWDevice target, string input, SWDevice source, string output = "Out", bool bent = false )
+		{
+			inventory.SetToolMode( "SWWiringTool" );
+			tool.Cancel();
+			tool.Focus( null );
+			tool.Focus( target.GameObject );
+			for ( int i = 0; i < 80 && tool.SelectedPort != input; i++ ) tool.Cycle( 1 );
+			Expect( tool.SelectedPort == input, "HUD " + input );
+			tool.PickInput( target.WorldPosition - aim.Forward * 3, false, false );
+			if ( bent ) tool.Bend( target.GameObject, target.WorldPosition + Vector3.Up * 16 - aim.Rotation.Right * 14 );
+			tool.Focus( source.GameObject );
+			tool.PickSource( source.WorldPosition - aim.Forward * 3 );
+			for ( int i = 0; i < 80 && tool.SelectedPort != output; i++ ) tool.Cycle( 1 );
+			Expect( tool.SelectedPort == output, "HUD " + output );
+			tool.Complete( false );
+			Expect( target.Wired( input ), "connect " + input );
+		}
+		Spawn( "SWPlaceValue", -36, 20, 1 );
+		Spawn( "SWPlaceValue", -36, 0, 4 );
+		Spawn( "SWPlaceValue", -36, -20, 0 );
+		Spawn( "SWPlaceScreen", 36, 12 );
+		Spawn( "SWPlaceIndicator", 36, -16 );
+		// SOURCES
+		Spawn( place.ToolId, 0, 0 );
+		var d = scene.GetAllComponents<DEVICE_TYPE>().Last();
+		var a = scene.GetAllComponents<SWValue>().First( x => x.Caption == "Source 20" );
+		var b = scene.GetAllComponents<SWValue>().First( x => x.Caption == "Source 0" );
+		var c = scene.GetAllComponents<SWValue>().First( x => x.Caption == "Source -20" );
+		var sink = scene.GetAllComponents<SWScreen>().First();
+		var lamp = scene.GetAllComponents<SWIndicator>().First();
+		void Apply()
+		{
+			var settings = place.Settings();
+			inventory.SetToolMode( place.ToolId );
+			place.PlaceRequest( d.GameObject, Transform.Zero, 0, true, false, settings, false );
+		}
+		SWTab Tab()
+		{
+			var menu = scene.GetAllComponents<SpawnMenuHost>().First().Panel.Descendants.OfType<ToolsMenu>().First();
+			menu.TabBar.SelectTab( menu.TabBar.Tabs.First( x => x.UserData is SWTab ) );
+			var tab = menu.Descendants.OfType<SWTab>().First();
+			tab.Tick();
+			return tab;
+		}
+		SWHelp Help( SWTab tab )
+		{
+			var help = tab.Descendants.OfType<SWHelp>().First();
+			if ( help.Page == "" ) help.Toggle();
+			return help;
+		}
+		void Verify( SWHelp help, Component subject )
+		{
+			help.Tick();
+			var guide = SWGuide.Build( place.ToolId, subject );
+			Expect( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == guide.Summary ), "guide " + guide.Summary );
+		}
+		void Choose( SWTab tab, string name )
+		{
+			var drop = tab.Descendants.OfType<EnumControl>().First().Descendants.OfType<DropDown>().First();
+			drop.Value = name;
+			drop.ValueChanged.Invoke( name );
+		}
+		int Lines() => scene.GetAllComponents<LineRenderer>().Count( x => x.GameObject.Name == "Wire cable" );
+		int n = 0;
+		scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			n++;
+			if ( n < 36 ) Input.SetAction( "spawnmenu", true );
+			if ( n >= 64 && n < 238 ) Input.SetAction( "inspectmenu", true );
+			if ( n == 76 ) (SpawnMenuHost.GetActiveMode() as ContextMenuHost).Inspector.SelectObject( d.GameObject );
+			if ( n == 90 ) Tab();
+			if ( n == 24 )
+			{
+				var tab = Tab();
+				tab.Present( place );
+				var help = Help( tab );
+				// PREVIEW
+			}
+			// ACTIONS
+			if ( n == 254 ) Input.SetAction( "undo", true );
+			if ( n == 282 )
+			{
+				Expect( !d.IsValid(), "undo" );
+				Log.Info( "PortPlay DEVICE_TYPE failures " + failed + " lines " + Lines() );
+			}
+		}, "PortPlay", "DEVICE_TYPE" );
+	}
+}

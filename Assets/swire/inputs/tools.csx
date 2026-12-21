@@ -98,6 +98,7 @@ public sealed class SWPlaceButton : SWPlacement
 	[Property] public bool Toggle { get; set; }
 	[Property] public float OnValue { get; set; } = 1f;
 	[Property] public float OffValue { get; set; }
+	[Property, Title( "Output Entity" )] public bool OutputEntity { get; set; }
 	public override string Settings() => WriteConfiguration<SWButton>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWButton>();
 }

@@ -123,6 +123,7 @@ void CheckExpression2Examples( SWChecks t )
 			var radio = new GameObject().AddComponent<SWRadio>();
 			var receiver = new GameObject().AddComponent<SWRadio>();
 			var screen = new GameObject().AddComponent<SWScreen>();
+			screen.TwoRows = true;
 			t.Check(chip.Upload(docs.Template("Radio scoreboard")),"radio upload");
 			SWCable.Connect(radio,"Memory",chip,"RadioLink");
 			SWCable.Connect(receiver,"1",screen,"A");

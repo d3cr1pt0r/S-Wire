@@ -185,7 +185,7 @@ public sealed class SWPlaceLight : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/light.prefab";
 	public override string ToolId => "SWPlaceLight";
-	public override string Description => "Wire On or pulse TurnOn and TurnOff. Set Brightness and Distance. Use RGB or separate Red, Green and Blue channels from 0 to 255.";
+	public override string Description => "Select Glow, Radiant or Directional. Set On and Sprite Size. Use RGB or separate Red, Green and Blue channels from 0 to 255.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 421;
@@ -194,8 +194,12 @@ public sealed class SWPlaceLight : SWPlacement
 	[Property] public float Brightness { get; set; } = 2f;
 	[Property] public float Distance { get; set; } = 256f;
 	[Property] public bool StartOn { get; set; }
+	[Property] public bool Glow { get; set; }
+	[Property] public bool Radiant { get; set; }
+	[Property] public bool Directional { get; set; }
+	[Property, Range(0,256)] public float SpriteSize { get; set; } = 128f;
 	public override string Settings() => WriteConfiguration<SWLight>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLamp>() != null ? null : obj.GetComponent<SWLight>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLight>();
 }
 
 [HiddenToolMode]

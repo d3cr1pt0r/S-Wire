@@ -6,13 +6,14 @@ public sealed class SWPlacePlug : SWPlacement
 {
 	public override string AssetPath => "swire/connectors/plug.prefab";
 	public override string ToolId => "SWPlacePlug";
-	public override string Description => "Bring this plug within range of a Socket on the same channel for eight bidirectional lines and an array on In and Out.";
+	public override string Description => "Bring this plug within range of a Socket on the same channel for eight bidirectional lines or an array on In and Out.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 332;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 5f;
+	[Property, Title( "Use array ports" )] public bool ArrayInput { get; set; }
 	public override string Settings() => WriteConfiguration<SWPlug>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPlug>();
 }
@@ -23,13 +24,14 @@ public sealed class SWPlaceSocket : SWPlacement
 {
 	public override string AssetPath => "swire/connectors/socket.prefab";
 	public override string ToolId => "SWPlaceSocket";
-	public override string Description => "Match the Plug channel. A through H and the In and Out arrays travel both ways. Positive Break Force adds a breakable joint. Eject releases the plug.";
+	public override string Description => "Match the Plug channel. Use A through H or the In and Out arrays. Positive Break Force adds a breakable joint. Eject releases the plug.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 333;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public int Channel { get; set; }
 	[Property] public float JoinDistance { get; set; } = 5f;
+	[Property, Title( "Use array ports" )] public bool ArrayInput { get; set; }
 	[Property] public float BreakForce { get; set; } = 5000f;
 	public override string Settings() => WriteConfiguration<SWSocketDevice>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSocketDevice>();

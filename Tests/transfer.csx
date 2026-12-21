@@ -24,7 +24,9 @@ void CheckTransfer( SWChecks t )
 			meter.Smooth = 0f;
 			rx.DefaultZero = true;
 			var display = new GameObject().AddComponent<SWScreen>();
+			display.TwoRows = true;
 			var rate = new GameObject().AddComponent<SWScreen>();
+			rate.TwoRows = true;
 			SWCable.Connect( sender, "H", display, "A" );
 			SWCable.Connect( rx, "H", display, "B" );
 			SWCable.Connect( meter, "HiSpeed_DataRate", rate, "A" );

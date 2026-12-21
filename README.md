@@ -58,6 +58,8 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 | Shift + left-click | Pick several inputs, up to 16. Release Shift to choose their source. |
 | Alt + left-click | Select all inputs up to the limit. On the source, connect matching names or a single compatible output automatically. |
 
+Open **How it works** in Q to preview the current settings or in the inspector to see the placed device. Changing a mode keeps wires whose direction, internal name and type still match, including their bends. Removing or retyping an output disconnects every receiver. Switching back brings back the socket empty. See the [mode inventory](Docs/ModePortEvidence.md) for individual layouts.
+
 Each input takes one source. Choosing a new compatible source replaces the previous connection. One output can feed many inputs. The Wiring Tool settings control cable color and width. Turn off **Scroll to cycle ports** to leave the wheel available to other tools. You can also disable **Shift + F switches tools** in the Wiring Tool and Debugging Tool settings. Cables and their loose ends are drawn in the world. S&Wire supplies its own ports and signal delivery. Older Pips connections need to be rewired. Sandbox’s own tools and built-in devices retain their native features.
 
 ![Counting Board showing a clock, lit indicator, counter and total in the s&box editor](Docs/counting-board.png)
@@ -123,21 +125,24 @@ Camera, Camera Monitor and Wheel reference Sandbox prefabs. For a mounted wheel 
 
 Open **Chips, Gates → Gate**. The picker has 192 operations in 15 categories. Click a category to expand or collapse it, then select an operation. The checkmark shows the equipped gate. Click its name at the top to find it in the tree.
 
-Type a gate or category name into **Search gates**. Matching branches open automatically. Clear the search to restore your open categories. To change a placed gate, choose another operation on the same device. Returning to an eight-input operation restores access to its connected C through H sockets.
+Type a gate or category name into **Search gates**. Matching branches open automatically. Clear the search to restore your open categories. To change a placed gate, choose another operation on the same device. Switching to a smaller input set disconnects any missing sockets. When you return to eight inputs, reconnect those wires.
 
 <img src="Docs/gate-tree.png" width="360" alt="Wire Gate tree with Logic expanded and XOR selected">
 
+- **Button options.** On Button and Dynamic Button, enable **Toggle** to wire `Set`. A nonzero value turns the button on. Enable **Output Entity** to get `EntID` and `Entity` for the activator.
 - **Buttons and pulses.** Click Counter’s `Increment` and then Button’s `Pressed`. Click Seven Segment’s `Digit` and then Counter’s `Out`. Holding the button counts once. Select `Reset` and click another button. Key Input and Advanced Input accept creator or driver bindings.
 - **Signals over time.** Set Clock to **Sine**, **Min** to `-1`, **Max** to `1` and **Seconds** to `1`. Select Oscilloscope’s `Y` and then Clock’s `Out`. Enable **Sweep**, or turn it off and wire both axes for an XY plot. A positive `Hold` pauses acquisition.
 - **Combining inputs.** Add, Multiply, Average, Min, Max and multi-input logic gates use the connected sockets from A through H. One connected value is paired with zero. With `10` on C and `20` on H, Average gives `15`. Connecting `0` to A changes the result to `10`. Disconnecting A restores `15`.
 - **Changing a Gate.** Updating Add to Divide keeps A, B and Out and disconnects C through H. Switching back requires rewiring the removed inputs. Percent uses `Value` and `Max`. Wire 3 and 4 respectively to get 75. Older Percent gates need their A and B wires replaced. [See the operation list.](Docs/GatePorts.md)
 - **Clock waves.** Choose **Wave** before wiring. **Square** takes `PulseTime` and `GapTime`. **Saw** adds `SlopeRaiseTime` and `SlopeDescendTime`. Once you wire any stage, unwired stages last zero seconds. **Pulse** takes `TickTime`. Only **Triangle** and **Sine** take `Period`. With no timing wires, use **Seconds per cycle** and, for Square, **Square duty**. Changing Wave restarts the cycle and disconnects inputs that disappear. [Switching back requires rewiring those inputs.](Docs/ClockPorts.md)
+- **Latch.** With `Data` at 4, raise `Clk` and then change `Data` to 7. Latch keeps 4, while Transparent follows to 7. Toggle While needs positive `While` to toggle.
+- **Screen.** Enable **Two Rows** to add `B`. Switching back clears the second reading, even while `Hold` is high.
 - **Clocked circuits.** With no wire on Counter’s `Clk`, each rising edge of `Increment` or `Decrement` counts once. Wire `Clk` to control when to count. Clock’s `Run` overrides Free Running. Delay accepts a zero-length delay and gives a single high tick for zero hold.
 - **Selection.** In Gate → Multi-input choose **Select**. Choice `1` selects A, `2` selects B and so on up to H. Router sends `Data` to the corresponding output according to `Path`. Use a separate input on a gate for each source you want to combine.
 - **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Vector`. Select Screen’s `A`, then the sensor’s `Magnitude`. Enable **Relative XYZ** for separate numeric offsets. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Connect its `RangerData` to Entity Probe or Entity Marker. Enable motion, colour or ID outputs in the Ranger settings when needed. A GPS stores points on `Store/Save Pos`. Pulse `Next` to cycle or `Remove Save Position` to delete the selected point.
 - **Wireless.** Match **Channel** and **Secure**. Radio starts on public channel 1 with four numbered signals. Connect an input on one radio to send to the matching output on the others. Increase **Signals** for up to 32 lines. Memory address 0 corresponds to signal 1. Each channel retains its last values until its final radio leaves. Switching channels copies those values into the destination within the same access group. Enable **Secure** on both ends to limit sharing to the same owner.
 - **Value Bank.** Choose a type for each of the four values. For a light’s `RGB`, select **Vector** and enter `255,128,0`. For a Text Screen, select **Text** and enter `ready`. **Angle** takes pitch, yaw and roll in degrees. Leave unused values blank. The A through H outputs remain available.
-- **Text.** In Gate → Text choose **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. The `Out` port carries a numeric result such as length. Text operations are capped at 256 characters and Text Screen shows up to 128.
+- **Text.** In Gate → Text choose **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. Numeric modes such as Length use `Out` instead. Changing result type disconnects the old receivers. Text operations are capped at 256 characters and Text Screen shows up to 128.
 - On Character LCD, pulse `Clk` with `CharAddress` starting at zero. The default 16 × 2 grid can grow to 56 × 16. Use `Memory` for cursor, color and scrolling controls.
 - In **Visuals / Screens → Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
 - Digital Screen coordinates start at the top left. Set `PixelX` from 0 to width minus one, `PixelY` from 0 to height minus one and `PixelG` from 0 to 255. Pulse `Clk` to plot, `Flood` to fill or `Clear` to erase. Turn on **RGB** to use `PixelR`, `PixelG` and `PixelB` with 256 levels per channel. The screen uses point filtering to keep neighboring pixels distinct.
@@ -188,7 +193,7 @@ To walk through the zone while testing, pin your Trigger with the **Debugging To
 2. Place **Constraint Latch** on a different body or a fixed surface. Select the latch’s `Target` and then the marker’s `Entity`. Select `Activate` and then a Dynamic Button’s `Out`. Holding the button joins the bodies. Releasing it removes the joint.
 3. To weld two remote props, wire a marker for each to `Ent1` and `Ent2`. The latch itself can sit elsewhere. Fastener offers separate `Weld`, `Axis`, `Ballsocket` and `Release` pulses.
 
-**Thruster** and **Vector Thruster** start with fire and no sound. Choose **Exhaust effect** and **Thrust sound** independently. Choose **Off** to disable either one. **Direction space** on Vector Thruster selects local axes, world axes or local XY with world Z.
+**Thruster** and **Vector Thruster** start with fire and no sound. Choose **Exhaust effect** and **Thrust sound** independently. Choose **Off** to disable either one. **Direction space** on Vector Thruster selects local axes, world axes or local XY with world Z. Wire `Mul` and either `X`, `Y`, `Z` or the `Vector` input. Enable **Use Pitch and Yaw** for angles in degrees. Changing modes keeps `Mul` and stops thrust until you wire the new direction.
 
 Weight, Freezer and Vector Thruster act on their own bodies unless their `Entity` input is linked. Wire a positive mass to `Weight`. Zero leaves it unchanged. Teleporter uses `TargetPos` and `TargetAngle` and moves the connected assembly by default. Choose single-body mode to move just the target. Prop Spawner accepts a marker on `Template` and copies the model and tint with `Spawn`. The `Props` list puts the newest first. Pulse `Undo` to remove the oldest copy. For a specific copy, link its marker to `UndoEnt`. The limit is 16 live copies per spawner.
 
@@ -205,7 +210,7 @@ Right-click a Pod Controller or Eye Pod and then a chair, mount the controller o
 
 ### Light and sound
 
-- **Lamp** projects a beam. Use the texture picker to choose the projected image. **Light** starts off with black colour. Choose a colour and switch it on.
+- **Lamp** projects a beam. Use the texture picker to choose the projected image. **Light** starts off with black colour. Choose a colour and switch it on. **Glow** adds `GlowBrightness` and `GlowSize`. Try 4 and 128 respectively. Wire `SpriteSize` to change the flare independently.
 - **Sound Emitter** starts with a square wave. Choose a sound in the picker and pulse `Play`, `Stop` or `Toggle`. Enable **Repeat** for a loop. The `Sample` input selects square (1), saw (2), triangle (3) or sine (4). Disconnect it to return to the picker. With **Relative Inputs** on, `Volume` and `PitchRelative` use 1 for full gain and normal pitch.
 
 ### Hydraulic
@@ -221,7 +226,8 @@ Left-click an existing controller to rebuild at the same attachment points with 
 
 ### Media and effects
 
-- Select Holo Emitter’s `Pos` input and then a Pointer Receiver’s `Pos` output. Choose **Q → S&Wire → Tools → Pointer**, match the channel and hold the primary button over the world. The receiver’s `Active` drops when updates stop. For a local coordinate system, link a Holo Grid to the emitter’s `Grid` and feed X, Y and Z instead.
+- Select Holo Emitter’s `Pos` input and then a Pointer Receiver’s `Pos` output. Choose **Q → S&Wire → Tools → Pointer**, match the channel and hold the primary button over the world. The receiver’s `Active` drops when updates stop. For a local coordinate system, link a Holo Grid to the emitter’s `Grid` and feed X, Y and Z instead. A valid grid removes `Local`. A direct link overrides a wired grid. Clear both to restore `Local` unwired.
+- Connect RT Screen’s `Camera` to RT Camera’s `Video`. Select **Screen effect** to change the picture. **Projector** adds `Param NoiseScale`. **Combine display** and **Combine hologram** share two vector tints and a period in seconds. Switching between those two keeps all three wires.
 - Place Display Switcher on Camera Monitor. Link `A` and `B` to two Camera `Video` outputs. Connect `Select` to a Switch. Camera Controller can move a camera’s view and change its field of view while `Activated` is high.
 - Console Screen uses zero-based `CharX` and `CharY` coordinates on a grid of 1–120 columns and 1–60 rows (default 30 × 18). Pulse `Clk` to write the code in `Char`. HUD Indicator shows `A` to its creator, opted-in guests and linked drivers. Use a different **Slot** from 0 to 9 for each readout.
 - Under **Visuals → FX Emitter**, choose a thumbnail in **Effect** and wire `On` to play it. Set `Delay` in seconds and aim with a `Direction` vector. The Sandbox picker includes eight more existing effects while S&Wire is mounted, including Balloon Pop, Buggy Backfire and three muzzle flashes.
@@ -268,7 +274,7 @@ Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for R
 
 ### Data transfer
 
-Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end sends its A through H inputs to the opposite outputs and its `In` array to the opposite `Out`. Hold `Eject` high to prevent pairing. Data Plug and Data Socket also carry A through H in both directions. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Enable **Weld On Plug** on a Data Socket to hold its plug with a configurable break force. Two-way Radio exchanges four numeric lines with the nearest matching radio on a nonzero channel. Channel zero disconnects it.
+Place a Plug and Socket from the same owner within **Join Distance** and set the same channel. Each end defaults to A through H. Enable **Use array ports** on either end to replace its letters with `In` and `Out`. On mixed pairs, entry 1 maps to A and entry 8 maps to H. Older simultaneous array and letter connections load in array mode. Hold `Eject` high to prevent pairing. Data Plug and Data Socket also carry A through H in both directions. For a memory link, attach RAM to a Data Socket’s `Memory` and a Read Port to a nearby Data Plug’s `Memory`. Enable **Weld On Plug** on a Data Socket to hold its plug with a configurable break force. Two-way Radio exchanges four numeric lines with the nearest matching radio on a nonzero channel. Channel zero disconnects it.
 
 **Relay** switches up to eight lines together across ten positions. With two poles, switch position 3 routes `3A` and `3B` to `A` and `B`. A zero on `Switch` turns it off. Disconnect the wire to return to **Normal Position**, or use key bindings to override the selection.
 
@@ -306,7 +312,7 @@ For script authors, look up press and control interfaces on the device’s game 
 
 ## Development and verification
 
-[Assets/swire](Assets/swire) contains the editor-loaded `.csx` scripts, `.prefab` files, `.sent` spawn entries and metadata. No extra Lua installation or standalone game project is needed. Edit device behavior in the scripts. Change generated tool modes, presets, geometry and spawn descriptions in [Tools/build_devices.py](Tools/build_devices.py) before regenerating. Preserve each asset's `.meta` alongside its source. Keep the imported compiled device resources and Digital Screen shader. The remaining compiled files and `.sbox` are editor outputs.
+[Assets/swire](Assets/swire) contains the editor-loaded `.csx` scripts, `.prefab` files, `.sent` spawn entries and metadata. No extra Lua installation or standalone game project is needed. Edit device behavior in the scripts. Change generated tool modes, presets, geometry and spawn descriptions in [Tools/build_devices.py](Tools/build_devices.py) before regenerating. Preserve each asset's `.meta` alongside its source. Keep the imported compiled device resources and both compiled screen shaders. The remaining compiled files and `.sbox` are editor outputs.
 
 Keep the [component guides](Assets/swire/guide.csx) in sync with port names, controls and memory maps. The [help checks](Docs/ComponentHelp.md) cover both menus and the editor tests compare the guides with the ports on mounted devices.
 
@@ -338,7 +344,7 @@ items="/path/to/steamapps/workshop/content/590830"
 python3 Tools/check.py --workshop "$items/3857630523" --against "$items/3856907985"
 ```
 
-The Digital Screen uses [its own shader](Assets/shaders/swire_digital.shader). Include `shaders/swire_digital.shader_c`, `swire/outputs/digital_screen.vmat_c` and the compiled assets under `models/swire` and `materials/wiremod` when packaging. Review the [asset credits and distribution notes](ThirdParty/Wiremod-models.md) before publishing. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge.
+The [Digital Screen](Assets/shaders/swire_digital.shader) and [RT Screen](Assets/shaders/swire_monitor.shader) use separate shaders. Include `shaders/swire_digital.shader_c`, `swire/outputs/digital_screen.vmat_c`, `shaders/swire_monitor.shader_c`, `swire/media/monitor.vmat_c` and the compiled assets under `models/swire` and `materials/wiremod` when packaging. Review the [asset credits and distribution notes](ThirdParty/Wiremod-models.md) before publishing. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge. Join with the same package on a second client and check a live RT Screen in Normal and Projector modes.
 
 The `--against` check compares file paths and scans script declarations without executing the other addon. It flags shared script paths, shared type names and different files at the same path. Without `--workshop` it compares the local Assets tree, which can include editor-generated textures absent from a package. The 91 shared Wiremod Port materials and textures matched in the tested packages. Repeat the check after updating either package.
 
@@ -351,7 +357,7 @@ The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. T
 
 The file check verifies generated assets, placement tools, metadata IDs, internal references, script class names and the guide's catalog. The optional editor check writes a temporary script under `Assets`, reads its result from `logs/sbox-dev.log` and removes the script. It uses isolated scenes. It selects every placement tool, clones every prefab, advances the simulation, tests connections and device behavior, compiles and binds every E2 example, and exercises wired projects and editor actions. A Sandbox player and toolgun exercise simulated input actions against real scene traces. Wait for content compilation to finish before running it. If the editor has stale prefab paths, reopen the project and run it again.
 
-The images above are editor renders. Tests exercise port visibility, placement, scene traces, simulated Use, the text submit handler and an empty buggy on a test floor. Manual menu selection, physical keyboard input, audio playback, multiple network clients, disk persistence across restarts and a published package still need separate testing.
+The images above are editor renders. Tests exercise port visibility, placement, scene traces, simulated Use, the text submit handler and an empty buggy on a test floor. Manual menu selection, physical keyboard input, subjective audio, disk persistence across restarts and a published package still need separate testing. The [mode test log](Docs/ModePortEvidence.md#network-play) covers local clients.
 
 ## Credits
 

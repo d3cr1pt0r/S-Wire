@@ -256,7 +256,22 @@ public sealed class SWColorer : SWNumber
 	protected override float AimRange => Length;
 
 	public override string DeviceName => "Colorer";
-	[Property, ClientEditable] public bool OutputColour { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	bool _outputColour;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Output Colour" )] public bool OutputColour
+	{
+		get => _outputColour;
+		set
+		{
+			if ( _outputColour == value ) return;
+			var old = BeforePortEdit();
+			_outputColour = value;
+			_next = 0;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	protected override int Layout => OutputColour ? 1 : 0;
 	public float Fire { get; set; }
 	public float Red { get; set; } = 255f;
 	public float Green { get; set; } = 255f;
@@ -271,14 +286,17 @@ public sealed class SWColorer : SWNumber
 
 	float _next;
 	float _found;
+	float _lastFire;
 	public override float Evaluate( float dt )
 	{
+		bool paint = Fire != 0 && Fire != _lastFire;
+		_lastFire = Fire;
 		_next -= dt;
-		if ( _next > 0f ) return _found;
-		_next = 0.08f;
+		if ( _next > 0f && !paint ) return _found;
+		_next = 0.1f;
 		var item = TraceUp( Length ).GameObject;
 		var model = item.IsValid() ? item.GetComponentInChildren<ModelRenderer>() : null;
-		if ( model.IsValid() && Fire > 0f && CanChange( model.GameObject ) )
+		if ( model.IsValid() && paint && CanChange( model.GameObject ) )
 		{
 			var v = RGB.IsValid() ? SWVectorSource.Read( RGB ) : new Vector3( Red, Green, Blue );
 			var color = SWColor.Make( v.x, v.y, v.z, Alpha );
@@ -290,7 +308,7 @@ public sealed class SWColorer : SWNumber
 				model.GameObject.Network.Refresh();
 			}
 		}
-		var c = OutputColour && model.IsValid() ? model.Tint : Color.Transparent;
+		var c = !OutputColour ? Color.Transparent : model.IsValid() ? model.Tint : Color.White;
 		Send( R, c.r * 255f ); Send( G, c.g * 255f ); Send( B, c.b * 255f ); Send( A, c.a * 255f );
 		_found = model.IsValid() ? 1f : 0f;
 		return _found;
@@ -307,7 +325,7 @@ public sealed class SWColorer : SWNumber
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
+		if ( !OutputColour ) base.DefinePorts( p );
 		if ( p.Number( "Fire" ) ) Fire = p.Value;
 		if ( p.Number( "R" ) ) Red = p.Value;
 		if ( p.Number( "G" ) ) Green = p.Value;
@@ -315,6 +333,7 @@ public sealed class SWColorer : SWNumber
 		if ( p.Number( "A" ) ) Alpha = p.Value;
 		if ( p.Number( "Length" ) ) Length = p.Value;
 		if ( p.Link( "RGB", SWLink.Vector ) ) RGB = p.Source as SWVectorSource;
+		if ( !OutputColour ) return;
 		p.Output( "R", R );
 		p.Output( "G", G );
 		p.Output( "B", B );

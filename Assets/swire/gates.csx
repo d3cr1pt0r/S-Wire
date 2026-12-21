@@ -9,7 +9,23 @@ public enum SWUnaryOp
 [Icon( "functions" ), Title( "Wire Function" )]
 public sealed class SWFunction : SWNumber
 {
-	[Property, ClientEditable] public SWUnaryOp Operation { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	SWUnaryOp _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWUnaryOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWUnaryOp.BitNot ) return;
+			var previous = BeforePortEdit();
+			if ( previous != null && GameObject.Network.Active && !SWLimits.On( SWLimits.UnaryGroup( value ) ) ) return;
+			_operation = value;
+			if ( previous != null ) InputsChanged( previous );
+			if ( value == SWUnaryOp.Pi ) A = 0;
+		}
+	}
+	protected override int Layout => (int)Operation;
 	public float A { get; set; }
 	public override string DeviceName => Operation.ToString();
 
@@ -52,7 +68,7 @@ public sealed class SWFunction : SWNumber
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "A" ) ) A = p.Value;
+		if ( (Operation != SWUnaryOp.Pi || p.Releasing) && p.Number( "A" ) ) A = p.Value;
 	}
 }
 
@@ -220,8 +236,7 @@ public sealed class SWGate : SWFoldGate
 	static bool ValidOperation( SWBinaryOp op ) => (int)op >= 0 && (int)op <= (int)SWBinaryOp.Random;
 	const int PercentLayout = 2;
 	SWBinaryOp _operation;
-	[Sync( SyncFlags.FromHost )] public NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
-	public override int InputRevision( string name ) => RetiredInputs.ContainsKey( name ) ? RetiredInputs[name] : 0;
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public SWBinaryOp Operation
 	{
@@ -235,7 +250,7 @@ public sealed class SWGate : SWFoldGate
 			var previous = live ? Pins() : null;
 			_operation = value;
 			if ( oldLayout == Layout ) return;
-			if ( previous != null ) SWCable.ReconcileInputs( this, previous, RetiredInputs );
+			if ( previous != null ) InputsChanged( previous );
 			// Direct Wirelink writes have no cable. Percent shares the two
 			// operand fields, but never shares the A and B port identities.
 			if ( oldLayout == PercentLayout || Layout == PercentLayout ) A = B = 0;
@@ -369,7 +384,22 @@ public enum SWFold { Add, Multiply, Average, Min, Max, And, Or, Xor, Nand, Nor, 
 [Icon( "merge" ), Title( "Wire Multi Gate" )]
 public sealed class SWMulti : SWFoldGate
 {
-	[Property, ClientEditable] public SWFold Operation { get; set; }
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	SWFold _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWFold Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWFold.Select ) return;
+			var previous = BeforePortEdit();
+			_operation = value;
+			if ( previous != null ) InputsChanged( previous );
+			if ( value != SWFold.Select ) Choice = 0;
+		}
+	}
+	protected override int Layout => (int)Operation;
 	[Property, Hide] public int Inputs { get; set; } = 2;
 	public float Choice { get; set; }
 	public override string DeviceName => Operation.ToString();
@@ -379,9 +409,9 @@ public sealed class SWMulti : SWFoldGate
 		return Reduce( Operation, Inputs );
 	}
 
-	protected override void DefinePorts( SWPorts p )
+	protected override void Operands( SWPorts p )
 	{
-		base.DefinePorts( p );
-		if ( p.Number( "Choice" ) ) Choice = p.Value;
+		if ( (Operation == SWFold.Select || p.Releasing) && p.Number( "Choice" ) ) Choice = p.Value;
+		base.Operands( p );
 	}
 }

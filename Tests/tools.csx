@@ -82,12 +82,13 @@ void CheckTools( SWChecks t )
 			matrixRelay.WorldPosition = aim.Position + aim.Forward * 100f - Vector3.Up * 1.5f;
 			tool.OnControl();
 			tool.Cycle( -1 );
+			tool.Cycle( -1 );
 			tool.OnControl();
 			var panel = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire port list" );
 			t.Check( SWPortVisible( panel, "10H", "current" ), "last of 81 relay inputs visible" );
 			matrixRelay.Throws = 3;
 			tool.OnControl();
-			t.Check( tool.SelectedPort == "Switch" && !SWPortVisible( panel, "10H", "current" ), "relay layout refresh without aiming away" );
+			t.Check( tool.SelectedPort == "1A" && !SWPortVisible( panel, "10H", "current" ), "relay layout refresh without aiming away" );
 			matrixRelay.WorldPosition = Vector3.Left * 5000f;
 			var clock = GameObject.Clone( "swire/time/clock.prefab" ).GetComponent<SWClock>();
 			clock.WorldPosition = aim.Position + aim.Forward * 100f - clock.GetComponent<BoxCollider>().Center;
@@ -173,6 +174,7 @@ void CheckTools( SWChecks t )
 			beacon.OutputWorld = false;
 			beacon.GameObject.Destroy();
 			var screen = GameObject.Clone( "swire/outputs/screen.prefab" ).GetComponent<SWScreen>();
+			screen.TwoRows = true;
 			screen.WorldPosition = aim.Position + aim.Forward * 100f - Vector3.Up * 1.5f;
 			tool.OnControl();
 			var hud = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire port list" );

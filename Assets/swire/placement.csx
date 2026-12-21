@@ -181,6 +181,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			if ( device is SWClutch clutch && target.IsValid() && AllowedLink(target) ) clutch.UnlinkProp(target);
 			else if ( device is SWMarkerList list ) list.Clear();
 			else device.DirectLinks = null;
+			if ( device is SWHolo emitter ) emitter.RefreshFrame();
 		}
 		else if ( device is SWClutch pair )
 		{
@@ -217,6 +218,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		}
 		else if ( !hit.IsValid() || hit.IsPlayer || _linking == existing )
 		{
+			if ( _linking is SWHolo && _linking == existing ) LinkRequest( _linking, null, null, true );
 			_linking = null;
 			_pairStart = null;
 		}
@@ -296,10 +298,144 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		return tx;
 	}
 
+	bool ValidButtonSettings( string settings )
+	{
+		try
+		{
+			foreach ( var pair in Json.ParseToJsonObject( settings ) )
+			{
+				if ( pair.Value == null ) return false;
+				switch ( pair.Key )
+				{
+					case "Caption": pair.Value.GetValue<string>(); break;
+					case "Housing": pair.Value.GetValue<int>(); break;
+					case "OnColor": case "OffColor":
+						if ( !(this is SWPlaceDynamicButton) || !Color.Parse( pair.Value.GetValue<string>() ).HasValue ) return false;
+						break;
+					case "Toggle": case "OutputEntity": pair.Value.GetValue<bool>(); break;
+					case "OnValue": case "OffValue": if ( !float.IsFinite( pair.Value.GetValue<float>() ) ) return false; break;
+					default: return false;
+				}
+			}
+			return true;
+		}
+		catch ( Exception ) { return false; }
+	}
+
+	bool ValidOperationSettings( string settings )
+	{
+		try
+		{
+			string name = null;
+			foreach ( var pair in Json.ParseToJsonObject( settings ) )
+			{
+				if ( pair.Value == null ) return false;
+				switch ( pair.Key )
+				{
+					case "Caption": pair.Value.GetValue<string>(); break;
+					case "Housing": pair.Value.GetValue<int>(); break;
+					case "Literal":
+						if ( !(this is SWPlaceText) ) return false;
+						pair.Value.GetValue<string>();
+						break;
+					case "Operation": name = pair.Value.GetValue<string>(); break;
+					default: return false;
+				}
+			}
+			if ( name == null ) return true;
+			if ( this is SWPlaceFunction ) return Enum.TryParse<SWUnaryOp>( name, out var opFunction ) &&
+				opFunction.ToString() == name && (int)opFunction >= 0 && (int)opFunction <= (int)SWUnaryOp.BitNot && SWLimits.On( SWLimits.UnaryGroup( opFunction ) );
+			if ( this is SWPlaceMulti ) return Enum.TryParse<SWFold>( name, out var opMulti ) &&
+				opMulti.ToString() == name && (int)opMulti >= 0 && (int)opMulti <= (int)SWFold.Select;
+			if ( this is SWPlaceMeasure ) return Enum.TryParse<SWMeasureOp>( name, out var opMeasure ) &&
+				opMeasure.ToString() == name && (int)opMeasure >= 0 && (int)opMeasure <= (int)SWMeasureOp.LessOrEqual;
+			if ( this is SWPlaceCalendar ) return Enum.TryParse<SWCalendarOp>( name, out var opCalendar ) &&
+				opCalendar.ToString() == name && (int)opCalendar >= 0 && (int)opCalendar <= (int)SWCalendarOp.TimeDateDecoder;
+			if ( this is SWPlaceText ) return Enum.TryParse<SWTextOp>( name, out var opText ) &&
+				opText.ToString() == name && (int)opText >= 0 && (int)opText <= (int)SWTextOp.ToCode;
+			if ( this is SWPlaceVectorGate ) return Enum.TryParse<SWVectorOp>( name, out var opVectorGate ) &&
+				opVectorGate.ToString() == name && (int)opVectorGate >= 0 && (int)opVectorGate <= (int)SWVectorOp.ToStringValue;
+			if ( this is SWPlaceAngleGate ) return Enum.TryParse<SWAngleOp>( name, out var opAngleGate ) &&
+				opAngleGate.ToString() == name && (int)opAngleGate >= 0 && (int)opAngleGate <= (int)SWAngleOp.ToStringValue;
+			if ( this is SWPlaceEntityGate ) return Enum.TryParse<SWEntityOp>( name, out var opEntityGate ) &&
+				opEntityGate.ToString() == name && (int)opEntityGate >= 0 && (int)opEntityGate <= (int)SWEntityOp.Select;
+			return false;
+		}
+		catch ( Exception ) { return false; }
+	}
+
+	// Script tools can read the serialized settings but cannot inspect CLR
+	// property types. Use the same keys and JSON shapes as WriteConfiguration.
+	bool ValidModeSettings( string settings )
+	{
+		try
+		{
+			var schema = Json.ParseToJsonObject( Settings() );
+			foreach ( var pair in Json.ParseToJsonObject( settings ) )
+			{
+				var expected = schema[pair.Key];
+				var value = pair.Value;
+				if ( expected == null || value == null ) return false;
+				switch ( expected.GetValueKind().ToString() )
+				{
+					case "True": case "False": value.GetValue<bool>(); break;
+					case "Number":
+						switch ( pair.Key )
+						{
+							case "Housing": case "Channel": case "MaxCandidates": case "NormalPosition":
+							case "Poles": case "Throws": case "Signals": case "MaxTargets":
+							case "ButtonCount": case "SwitchCount": case "KnobCount":
+								value.GetValue<int>();
+								break;
+							default: if ( !float.IsFinite( value.GetValue<float>() ) ) return false; break;
+						}
+						break;
+					case "String":
+						if ( !ValidModeChoice( pair.Key, value.GetValue<string>() ) ) return false;
+						break;
+					case "Object":
+						if ( !(this is SWPlaceRelay) || !Enum.IsDefined( Json.Deserialize<ClientInput>( value.ToJsonString() ).Source ) ) return false;
+						break;
+					default: return false;
+				}
+			}
+			return true;
+		}
+		catch ( Exception ) { return false; }
+	}
+
+	bool ValidModeChoice( string key, string name )
+	{
+		switch ( key )
+		{
+			case "Effect": return Enum.TryParse<SWMonitorEffect>( name, out var effect ) && Enum.IsDefined( effect ) && effect.ToString() == name;
+			case "Shape": return Enum.TryParse<SWFindShape>( name, out var shape ) && Enum.IsDefined( shape ) && shape.ToString() == name;
+			case "Exhaust": return Enum.TryParse<SWThrustEffect>( name, out var exhaust ) && Enum.IsDefined( exhaust ) && exhaust.ToString() == name;
+			case "ThrustSound": return Enum.TryParse<SWThrustSound>( name, out var sound ) && Enum.IsDefined( sound ) && sound.ToString() == name;
+			case "Axes": return Enum.TryParse<SWThrustSpace>( name, out var axes ) && Enum.IsDefined( axes ) && axes.ToString() == name;
+			case "Type1": case "Type2": case "Type3": case "Type4":
+				return Enum.TryParse<SWConstantKind>( name, out var kind ) && Enum.IsDefined( kind ) && kind.ToString() == name;
+			case "Dimensions": case "VectorValue": case "AngleValue":
+				return Vector3.TryParse( name, out var v ) && float.IsFinite( v.Length );
+			case "Colour": case "PlayerColor": return Color.Parse( name ).HasValue;
+			default: return true;
+		}
+	}
+
 	public GameObject Build( GameObject support, Transform tx, bool attach, bool force, string settings )
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
 		// Validate the whole edit before a mode setter can disconnect anything.
+		if ( (this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
+			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
+			this is SWPlaceTextreceiver || this is SWPlaceValues || this is SWPlaceVthruster || this is SWPlacePlug ||
+			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceRtScreen) &&
+			!ValidModeSettings( settings ) ) return null;
+		if ( (this is SWPlaceFunction || this is SWPlaceMulti || this is SWPlaceMeasure || this is SWPlaceCalendar ||
+			this is SWPlaceText || this is SWPlaceVectorGate || this is SWPlaceAngleGate || this is SWPlaceEntityGate) &&
+			!ValidOperationSettings( settings ) ) return null;
+		if ( (this is SWPlaceButton || this is SWPlaceDynamicButton) && !ValidButtonSettings( settings ) ) return null;
+		if ( this is SWPlaceLatch && !SWLatch.ValidSettings( settings ) ) return null;
 		if ( this is SWPlaceClock && !SWClock.ValidSettings( settings ) ) return null;
 		if ( this is SWPlaceGate && !SWGate.ValidSettings( settings ) ) return null;
 		if ( this is SWPlaceBeacon && !SWBeacon.ValidSettings( settings ) ) return null;
@@ -309,10 +445,12 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			int previous = existing.BodyId;
 			var function = existing as SWFunction;
 			var unary = function == null ? SWUnaryOp.Identity : function.Operation;
-			var beacon = existing as SWBeacon;
-			if ( beacon != null ) beacon.BeginEdit();
+			// Compare only the final set for devices with interacting settings.
+			bool batch = existing is SWBeacon || existing is SWRelay || existing is SWInteractiveProp ||
+				existing is SWRanger || existing is SWTextReceiver || existing is SWConstants;
+			if ( batch ) existing.BeginConfiguration();
 			try { ApplyConfiguration( existing, settings ); }
-			finally { if ( beacon != null ) beacon.EndEdit(); }
+			finally { if ( batch ) existing.EndConfiguration(); }
 			if ( function != null && !SWLimits.On(SWLimits.UnaryGroup(function.Operation)) ) function.Operation = unary;
 			if ( previous != existing.BodyId ) existing.CustomModel = "";
 			existing.RefreshBody();
