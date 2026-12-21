@@ -194,22 +194,21 @@ void CheckExpression2Help( SWChecks t )
 		!new SW2Compiler().Compile("void OnTick(float a) {}") &&
 		!new SW2Compiler().Compile("void OnTick(){OnTick();}"),"E2 callbacks are typed declarations only");
 
-	var program = new SW2Compiler();
-	program.Compile("void OnTick() {}");
+	CheckIntelliSense(t,reference);
 	foreach ( var sample in new string[] {
 		"void OnTick(){ // pri", "void OnTick(){ /* pri", "void OnTick(){print(\"pri",
 		"void OnTick(){ float x=1.5", "void OnTick(){ float x=1.", "void OnTick(){ Vector3 v; v.writeCe", "void OnTick(){ OnSta"
 	} )
 	{
 		var completion = new SW2Completion();
-		completion.Collect(reference,program,sample,sample.Length,false);
+		completion.Collect(reference,sample,sample.Length,false);
 		t.Check(completion.Choices.Count==0,"E2 suppress invalid suggestions "+sample);
 	}
 	var first = new SW2Completion();
 	string start = "void OnTick(){ Vector3 v; v.l";
-	first.Collect(reference,program,start,start.Length,false);
+	first.Collect(reference,start,start.Length,false);
 	var next = new SW2Completion();
-	next.Collect(reference,program,start+"en",start.Length+2,false,first);
+	next.Collect(reference,start+"en",start.Length+2,false,first);
 	t.Check(next.Choices.Count==2 && next.Choices[0].Detail=="length() → float",
 		"E2 continued typing retains receiver context and hides implicit argument");
 	t.Check(reference.Groups["Math"].Any(x=>x.Search.Contains("mathf.sin") && x.Name=="Math.Sin") &&
@@ -227,7 +226,7 @@ void CheckExpression2Help( SWChecks t )
 	{
 		var parts = pair.Split('|');
 		var completion = new SW2Completion();
-		completion.Collect(reference,program,parts[0],parts[0].Length,false);
+		completion.Collect(reference,parts[0],parts[0].Length,false);
 		t.Check(completion.Choices.Count(x=>x.Insert==parts[1])==1,"E2 automatic completion "+pair);
 	}
 }

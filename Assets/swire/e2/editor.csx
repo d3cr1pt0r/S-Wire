@@ -6,6 +6,17 @@ public sealed class SW2Action : Sandbox.UI.Label
 	protected override void OnClick( Sandbox.UI.MousePanelEvent e ) { Activate(); }
 }
 
+public sealed class SW2Status : Sandbox.UI.Label
+{
+	public string Key;
+	public void Refresh( SW2Availability availability )
+	{
+		Text = availability.Status(Key);
+		Classes = "explain availability";
+		SetClass("disabled",availability.Disabled(Key));
+	}
+}
+
 public sealed class SW2UndoSelection
 {
 	public string Source;
@@ -100,7 +111,11 @@ public sealed class SW2Editor : SW2Documents
 	Sandbox.UI.Panel _area, _popup, _match, _goto;
 	SW2Entry _line;
 	SW2Completion _completion;
-	int _selected;
+	int _selected, _choiceCaret, _overload, _argument, _hintCaret;
+	SW2Suggestion _hint;
+	string _hintText;
+	List<SW2Token> _hintTokens;
+	bool _compatible;
 	Sandbox.UI.Panel Row( Sandbox.UI.Panel parent, string css )
 	{
 		var p = parent.AddChild<Sandbox.UI.Panel>();
@@ -236,7 +251,7 @@ public sealed class SW2Editor : SW2Documents
 		_inspector = Label(Row(_sidebar,"scroll watch column"),"","readout");
 		var footer = Row(_root,"bar footer");
 		_notice = Label(footer,"","expand");
-		Label(footer,"Ctrl+S   Save       Ctrl+Space   Complete       Ctrl+Enter   Upload","dim");
+		Label(footer,"F1   Help      Ctrl+S   Save      Ctrl+Space   Complete      Ctrl+Enter   Upload","dim");
 		Library();
 		Switch(Active);
 		Resize(0);
@@ -245,6 +260,8 @@ public sealed class SW2Editor : SW2Documents
 			_reference = new SW2Reference();
 			_reference.Build(SW2Api.Library());
 		}
+		_refresh = 0;
+		PollExtensions(0);
 		Browse(false);
 		Message(Notice == "" ? "Local draft   ·   Close and left-click to place a chip" : Notice);
 	}
@@ -272,6 +289,11 @@ public sealed class SW2Editor : SW2Documents
 		_measure = null;
 		_editTicket = 0;
 		_completion = null;
+		_hint = null;
+		_hintText = null;
+		_hintTokens = null;
+		_host = null;
+		_availability.Clear();
 		if ( _window.IsValid() ) _window.Destroy();
 		_window = null;
 		if ( _tool.IsValid() ) _tool.Closed();
@@ -515,6 +537,8 @@ public sealed class SW2Editor : SW2Documents
 		Dismiss();
 		Message("");
 		_editTicket = 0;
+		_hintText = null;
+		_hintTokens = null;
 		Active = doc;
 		_confirm = "";
 		_poll = 0;
@@ -580,7 +604,7 @@ public sealed class SW2Editor : SW2Documents
 		if ( _menu.IsValid() && (edited || SpawnMenuHost.IsOpen) ) HideMenu();
 		Sync();
 		if ( edited && Code.HasFocus && !SpawnMenuHost.IsOpen ) Complete(false);
-		else if ( _completion!=null && (edited || _completion.Caret!=Active.Caret || SpawnMenuHost.IsOpen ||
+		else if ( _completion!=null && (edited || _choiceCaret!=Active.Caret || TextLabel()?.HasSelection()==true || SpawnMenuHost.IsOpen ||
 			(!Transient && !Code.HasFocus && !_popup.HasHovered)) ) Dismiss();
 		if ( _expiry > 0 && (_expiry -= dt) <= 0 ) _confirm = "";
 		if ( _validate > 0 && (_validate -= dt) <= 0 ) Validate();
@@ -599,7 +623,9 @@ public sealed class SW2Editor : SW2Documents
 			if ( label!=null && label.TextLength!=Code.Text.Length ) column = _caret-NativeOffset(label,offset-column+1)+1;
 			_position.Text = "Ln "+line+"    Col "+column;
 		}
-		if ( _completion!=null ) PositionPopup();
+		PollExtensions(dt);
+		UpdateHint();
+		if ( CurrentChoice!=null ) PositionPopup();
 		if ( !_search.HasClass("hidden") && (_find.HasFocus || _replace.HasFocus) ) ShowMatch();
 		else _match.AddClass("hidden");
 		ShowMarks();
@@ -775,12 +801,121 @@ public sealed class SW2Editor : SW2Documents
 		}
 		label.SetStyleSpan(start,end,colors[color]);
 	}
-	void Browse( bool collapse )
+	readonly SW2Availability _availability = new SW2Availability();
+	Connection _host;
+	float _refresh;
+	string _shownExtensions;
+
+	void PollExtensions( float dt )
+	{
+		if ( _host!=Connection.Host )
+		{
+			_host = Connection.Host;
+			_refresh = 0;
+			_availability.Clear();
+		}
+		_refresh -= dt;
+		if ( !Networking.IsHost || _refresh<=0 ) _availability.Tick(dt,Networking.IsHost);
+		if ( _refresh<=0 )
+		{
+			_refresh = Networking.IsHost ? 0.5f : 2;
+			if ( !Networking.IsHost && _tool.IsValid() && _host!=null )
+			{
+				_availability.Request(++_ticket);
+				_tool.ReadExtensions(_ticket);
+			}
+		}
+		if ( _shownExtensions==_availability.Enabled ) return;
+		_shownExtensions = _availability.Enabled;
+		foreach ( var label in _root.Descendants.OfType<SW2Status>() ) label.Refresh(_availability);
+	}
+
+	public void ReceiveExtensions( int ticket, string enabled )
+	{
+		if ( Visible && !Networking.IsHost && _host!=null && _host==Connection.Host )
+			_availability.Receive(ticket,enabled);
+	}
+
+	void Availability( Sandbox.UI.Panel parent, string key )
+	{
+		if ( _availability.Status(key)=="" ) return;
+		var label = parent.AddChild<SW2Status>();
+		label.Key = key;
+		label.Refresh(_availability);
+	}
+
+	void ContextHelp()
+	{
+		var selection = Selection();
+		if ( selection==null ) return;
+		string text = Code.Text;
+		int first = selection.Start, last = selection.End;
+		if ( first==last )
+		{
+			while ( first>0 && SW2Completion.Identifier(text[first-1]) ) first--;
+			while ( last<text.Length && SW2Completion.Identifier(text[last]) ) last++;
+		}
+		string word = text.Substring(first,last-first).Trim();
+		var choice = CurrentChoice;
+		if ( selection.Start==selection.End && _completion!=null && choice!=null ) word = choice.Name;
+		else
+		{
+			choice = null;
+			if ( (word=="MathF" || word=="Math" || word=="Vector2" || word=="Vector3") && last<text.Length && text[last]=='.' )
+			{
+				first = ++last;
+				while ( last<text.Length && SW2Completion.Identifier(text[last]) ) last++;
+				word = text.Substring(first,last-first);
+			}
+			if ( word!="" && !SW2Compiler.Digit(word[0]) )
+			{
+				var probe = new SW2Completion();
+				probe.Collect(_reference,text,last,true,null,true);
+				choice = probe.Choices.FirstOrDefault(x=>x.Overloads.Count>0);
+			}
+			string key = word.ToLower();
+			if ( selection.Start==selection.End && choice==null && _hint!=null && !_reference.Topics.Any(x=>x.Key==key) )
+			{
+				choice = _hint;
+				word = choice.Name;
+			}
+		}
+		if ( word=="" ) { Message("Select a call or event, or place the caret on its name."); return; }
+		Dismiss();
+		_sidebar.RemoveClass("hidden");
+		_query.Text = word;
+		Browse(false,choice,true);
+	}
+
+	void Browse( bool collapse, SW2Suggestion choice = null, bool context = false )
 	{
 		_lastQuery = _query.Text;
 		string query = _lastQuery.Trim().ToLower();
-		_results.DeleteChildren();
+		_results.DeleteChildren(true);
 		int calls = 0, events = 0;
+		if ( choice!=null && choice.Overloads.Count>0 )
+		{
+			// F1 shows only signatures available on this receiver or qualifier.
+			Label(_results,choice.Name,"heading");
+			Related(_results,choice.Name.ToLower());
+			string previous = "";
+			foreach ( var call in choice.Overloads )
+			{
+				if ( previous!=call.Note ) Label(_results,call.Note,"explain");
+				previous = call.Note;
+				var sig = call.Signature;
+				if ( sig==null ) Label(_results,call.Detail,"prototype explain");
+				else
+				{
+					Availability(_results,sig.Extension);
+					Button(_results,call.Detail+"   ·   "+sig.BaseCost+" base ops",()=>AddCall(sig),"signature");
+				}
+			}
+			_count.Text = "Context help";
+			_results.ScrollOffset = Vector2.Zero;
+			return;
+		}
+		bool exact = context && _reference.Topics.Any(x=>x.Key==query);
 		var names = new List<string>(_reference.Groups.Keys);
 		names.Remove("Events");
 		names.Sort();
@@ -789,7 +924,7 @@ public sealed class SW2Editor : SW2Documents
 		{
 			var matches = new List<SW2Topic>();
 			foreach ( var topic in _reference.Groups[group] )
-				if ( query=="" || topic.Search.Contains(query) ) matches.Add(topic);
+				if ( exact ? topic.Key==query : query=="" || topic.Search.Contains(query) ) matches.Add(topic);
 			if ( matches.Count==0 ) continue;
 			foreach ( var topic in matches )
 			{
@@ -848,6 +983,7 @@ public sealed class SW2Editor : SW2Documents
 			var handler = topic.Handler;
 			if ( handler!=null )
 			{
+				Availability(details,SW2Availability.EventKey(handler.Name));
 				Label(details,handler.Description+(handler.Args=="" ? "" : " You can omit all parameters."),"explain");
 				Button(details,handler.Declaration,()=>AddHandler(handler),"signature");
 				Related(details,topic.Key);
@@ -862,6 +998,7 @@ public sealed class SW2Editor : SW2Documents
 				var sig = topic.Calls[i];
 				if ( previous!=topic.Notes[i] ) Label(details,topic.Notes[i],"explain");
 				previous = topic.Notes[i];
+				Availability(details,sig.Extension);
 				Button(details,sig.Label()+"   ·   "+sig.BaseCost+" base ops",()=>AddCall(sig),"signature");
 			}
 		};
@@ -877,7 +1014,9 @@ public sealed class SW2Editor : SW2Documents
 			Message(handler.Name+" is already declared in this tab.");
 			return;
 		}
-		string before = Active.Code.Substring(0,Active.Caret);
+		var label = TextLabel();
+		if ( label==null ) return;
+		string before = Active.Code.Substring(0,SourceOffset(label,Active.Caret));
 		// Inserting from the middle of a method must not nest a callback.
 		var context = new SW2Compiler();
 		bool outside = context.InspectPrefix(before) && !context.InBody;
@@ -885,7 +1024,7 @@ public sealed class SW2Editor : SW2Documents
 		if ( outside && before.EndsWith("void ") ) header = header.Substring(5);
 		else if ( !outside || before.TrimEnd().Length>0 && !before.EndsWith("\n") )
 		{
-			Code.CaretPosition = Active.Code.Length;
+			Code.CaretPosition = label.TextLength;
 			header = "\n\n"+header;
 		}
 		Insert(header+"\n{\n    \n}\n",3);
@@ -894,13 +1033,16 @@ public sealed class SW2Editor : SW2Documents
 	void AddCall( SW2Signature sig )
 	{
 		Sync();
-		string before = Active.Code.Substring(0,Active.Caret).TrimEnd();
+		var label = TextLabel();
+		if ( label==null ) return;
+		int at = SourceOffset(label,Active.Caret);
+		string before = Active.Code.Substring(0,at).TrimEnd();
 		bool member = before.EndsWith(".");
 		string name = sig.DisplayName;
 		if ( member && name.StartsWith("Math.") ) name = name.Substring(5);
 		bool receiver = member && !before.EndsWith("Math.") && !before.EndsWith("MathF.") &&
 			!before.EndsWith("Vector2.") && !before.EndsWith("Vector3.");
-		if ( !Active.Code.Substring(Active.Caret).TrimStart().StartsWith("(") )
+		if ( !Active.Code.Substring(at).TrimStart().StartsWith("(") )
 			name += sig.Args.Length==(receiver ? 1 : 0) ? "()" : "(";
 		Insert(name);
 	}
@@ -908,8 +1050,9 @@ public sealed class SW2Editor : SW2Documents
 	void Dismiss()
 	{
 		_completion = null;
+		_hint = null;
 		_popup.AddClass("hidden");
-		_popup.DeleteChildren();
+		_popup.DeleteChildren(true);
 	}
 
 	public void Complete( bool manual = true )
@@ -918,34 +1061,101 @@ public sealed class SW2Editor : SW2Documents
 		var previous = _completion;
 		Dismiss();
 		var label = TextLabel();
-		if ( label!=null && label.HasSelection() ) return;
+		if ( label==null || label.HasSelection() ) return;
 		var completion = new SW2Completion();
-		completion.Collect(_reference,Program,Active.Code,Active.Caret,manual,previous);
+		completion.Collect(_reference,Active.Code,SourceOffset(label,Active.Caret),manual,previous);
 		if ( completion.Choices.Count==0 )
 		{
 			if ( manual ) Message("No completions at the caret");
 			return;
 		}
 		_completion = completion;
-		_selected = 0;
+		_choiceCaret = Active.Caret;
+		_selected = _overload = 0;
+		ShowChoices();
+	}
+
+	void UpdateHint()
+	{
+		if ( _completion!=null || _menu.IsValid() || SpawnMenuHost.IsOpen ||
+			(!Transient && !Code.HasFocus && !_popup.HasHovered) || TextLabel()?.HasSelection()==true )
+		{
+			if ( _hint!=null ) Dismiss();
+			return;
+		}
+		if ( _hintText==Active.Code && _hintCaret==Active.Caret ) return;
+		if ( _hintText!=Active.Code ) _hintTokens = null;
+		_hintText = Active.Code;
+		_hintCaret = Active.Caret;
+		if ( _hint!=null ) Dismiss();
+		var label = TextLabel();
+		if ( label==null || Active.Caret==0 ) return;
+		var probe = new SW2Completion();
+		if ( _hintTokens==null ) _hintTokens = SW2Compiler.DraftTokens(Active.Code);
+		_hint = probe.Hint(_reference,Active.Code,SourceOffset(label,Active.Caret),_hintTokens);
+		if ( _hint==null ) return;
+		_argument = probe.Argument;
+		_overload = probe.Best;
+		_compatible = probe.Compatible;
+		ShowChoices();
+	}
+
+	SW2Suggestion CurrentChoice => _hint ?? _completion?.Choices[_selected];
+
+	void Cycle( SW2Suggestion choice, int step )
+	{
+		if ( choice!=CurrentChoice || choice.Overloads.Count<2 ) return;
+		int count = choice.Overloads.Count;
+		_overload = (_overload+count+step)%count;
+		Focus(Code);
 		ShowChoices();
 	}
 
 	void ShowChoices()
 	{
-		var choices = _completion.Choices;
-		_popup.DeleteChildren();
+		var state = _completion;
+		var choice = CurrentChoice;
+		_popup.DeleteChildren(true);
 		_popup.RemoveClass("hidden");
-		int start = Math.Max(0,Math.Min(_selected-2,choices.Count-6));
-		for ( int i=start; i<Math.Min(start+6,choices.Count); i++ )
+		_popup.ScrollOffset = Vector2.Zero;
+		if ( state!=null )
 		{
-			int index = i;
-			Button(_popup,choices[i].Name,()=>Accept(index),i==_selected ? "candidate current" : "candidate");
+			var choices = state.Choices;
+			int start = Math.Max(0,Math.Min(_selected-2,choices.Count-6));
+			for ( int i=start; i<Math.Min(start+6,choices.Count); i++ )
+			{
+				int index = i;
+				Button(_popup,choices[i].Name,()=>Accept(state,index),i==_selected ? "candidate current" : "candidate");
+			}
 		}
-		var choice = choices[_selected];
-		Label(_popup,choice.Detail,"prototype");
-		if ( choice.Note!="" ) Label(_popup,choice.Note,"explain");
-		Label(_popup,(_selected+1)+" / "+choices.Count+"     ↑ ↓   Choose     Tab   Insert     Esc   Dismiss","hint");
+		var calls = choice.Overloads;
+		var call = calls.Count==0 ? null : calls[_overload];
+		var title = Label(_popup,call?.Detail ?? choice.Detail,"prototype");
+		if ( _hint!=null )
+		{
+			if ( _argument<call.Parameters.Count )
+			{
+				int start = title.Text.IndexOf('(')+1;
+				for ( int i=0; i<_argument; i++ ) start += call.Parameters[i].Length+2;
+				Span(title,new Dictionary<string,Sandbox.UI.Styles>(),start,start+call.Parameters[_argument].Length,"#ffcf6a");
+				Label(_popup,"Argument "+(_argument+1)+" of "+call.Parameters.Count+"   ·   "+call.Parameters[_argument],"argument");
+			}
+			else if ( call.Parameters.Count==0 ) Label(_popup,"No arguments","argument");
+			else Label(_popup,"Extra argument "+(_argument+1),"argument");
+			if ( !_compatible ) Label(_popup,"No matching overload yet","explain");
+		}
+		if ( calls.Count>1 )
+		{
+			var row = Row(_popup,"group");
+			Button(row,"‹",()=>Cycle(choice,-1),"cycle");
+			Label(row,"Overload "+(_overload+1)+" / "+calls.Count,"explain");
+			Button(row,"›",()=>Cycle(choice,1),"cycle");
+			Label(row,"Ctrl+Shift+↑ ↓","dim");
+		}
+		Availability(_popup,call?.Extension ?? choice.Extension);
+		string note = call?.Note ?? choice.Note;
+		if ( note!="" ) Label(_popup,note,"explain");
+		Label(_popup,(state==null ? "" : (_selected+1)+" / "+state.Choices.Count+"    ↑ ↓  Choose    Tab  Insert    ")+"F1  Help    Esc  Dismiss","hint");
 		PositionPopup();
 	}
 
@@ -956,6 +1166,9 @@ public sealed class SW2Editor : SW2Documents
 		if ( label==null ) return;
 		var caret = label.GetCaretRect(Code.CaretPosition);
 		var area = _area.Box.Rect;
+		bool outside = caret.Bottom<=area.Top || caret.Top>=area.Bottom || caret.Left>area.Right || caret.Right<Code.Box.Rect.Left;
+		_popup.SetClass("hidden",outside);
+		if ( outside ) return;
 		float scale = _area.ScaleFromScreen;
 		float x = (caret.Left-area.Left)*scale;
 		float y = (caret.Top-area.Top)*scale;
@@ -968,40 +1181,23 @@ public sealed class SW2Editor : SW2Documents
 		_popup.Style.Top = Sandbox.UI.Length.Pixels(Math.Clamp(top,0f,Math.Max(0f,area.Height*scale-height-4f)));
 	}
 
-	void Accept( int index )
+	void Accept( SW2Completion state, int index )
 	{
-		var state = _completion;
+		if ( state==null || state!=_completion ) return;
 		Dismiss();
-		if ( state==null || state.Source!=Code.Text || state.Caret!=Code.CaretPosition ) return;
-		var choice = state.Choices[index];
-		if ( Code.Text.Length+choice.Insert.Length-(state.End-state.Start)>Code.MaxLength )
-		{
-			Message("Completion exceeds the source limit");
-			return;
-		}
-		Focus(Code);
 		var label = TextLabel();
-		if ( label==null ) return;
-		string word = state.Source.Substring(state.Start,state.End-state.Start);
-		if ( state.End==state.Caret && choice.Insert.StartsWith(word) )
-		{
-			Insert(choice.Insert.Substring(word.Length),choice.Back);
-			return;
-		}
-		label.SetSelection(state.Start,state.End);
-		if ( label.GetSelectedText()==word ) Insert(choice.Insert,choice.Back);
-		else
-		{
-			// A detached or not-yet-laid-out label cannot select a text range.
-			Code.Text = state.Source.Substring(0,state.Start)+choice.Insert+state.Source.Substring(state.End);
-			Code.CaretPosition = state.Start+choice.Insert.Length-choice.Back;
-			Sync();
-		}
+		if ( state.Source!=Code.Text || _choiceCaret!=Code.CaretPosition || label==null || label.HasSelection() ) return;
+		var choice = state.Choices[index];
+		var edit = new SW2Edit(state.Source,state.Start,state.End);
+		edit.Replacement = choice.Insert;
+		edit.Anchor = edit.Edge = edit.Start+choice.Insert.Length-choice.Back;
+		Focus(Code);
+		Apply(edit);
 	}
 
 	public void Insert( string text, int back = 0 )
 	{
-		if ( _completion!=null ) Dismiss();
+		if ( CurrentChoice!=null ) Dismiss();
 		Focus(Code);
 		Code.InsertText(text);
 		if ( back>0 ) Code.CaretPosition = Math.Max(0,Code.CaretPosition-back);
@@ -1093,7 +1289,14 @@ public sealed class SW2Editor : SW2Documents
 		if ( !Visible || SpawnMenuHost.IsOpen ) return;
 		Input.EscapePressed = false;
 		if ( _menu.IsValid() ) { HideMenu(); Focus(Code); }
-		else if ( _completion!=null ) Dismiss();
+		else if ( CurrentChoice!=null )
+		{
+			Dismiss();
+			// Suppress the enclosing call tip until the next edit or move.
+			if ( _hintText!=Code.Text ) _hintTokens = null;
+			_hintText = Code.Text;
+			_hintCaret = Code.CaretPosition;
+		}
 		else if ( !_goto.HasClass("hidden") ) { _goto.AddClass("hidden"); Focus(Code); }
 		else if ( !_search.HasClass("hidden") ) { _search.AddClass("hidden"); Focus(Code); }
 		else Close();
@@ -1261,6 +1464,14 @@ public sealed class SW2Editor : SW2Documents
 		if ( label.GetSelectedText()!=original )
 		{
 			label.SetSelection(anchor,edge);
+			// A detached field has no rendered lines for native range edits.
+			if ( Transient && label.Box.Rect.Width<=0 )
+			{
+				Code.Text = Code.Text.Substring(0,edit.Start)+edit.Replacement+Code.Text.Substring(edit.End);
+				Code.CaretPosition = NativeOffset(label,edit.Edge);
+				Sync();
+				return;
+			}
 			Message("Cannot select this range");
 			return;
 		}
@@ -1442,9 +1653,9 @@ public sealed class SW2Editor : SW2Documents
 		// Text input and a completion key can arrive before the next editor tick.
 		if ( field==Code && _completion!=null && !ctrl && button!="escape" )
 		{
-			if ( shift && button=="tab" || TextLabel()?.HasSelection()==true ) Dismiss();
+			if ( _popup.HasClass("hidden") || shift && button=="tab" || TextLabel()?.HasSelection()==true ) Dismiss();
 			else if ( Code.Text!=_completion.Source ) Complete(false);
-			else if ( Code.CaretPosition!=_completion.Caret ) Dismiss();
+			else if ( Code.CaretPosition!=_choiceCaret ) Dismiss();
 		}
 		if ( button == "escape" ) Escape();
 		else if ( ctrl && button == "s" ) FileAction("Save");
@@ -1454,6 +1665,9 @@ public sealed class SW2Editor : SW2Documents
 		else if ( (field==_find || field==_replace) && button=="enter" ) Find(false);
 		else if ( field == _name && button == "enter" ) FileAction("Save");
 		else if ( field != Code ) return false;
+		else if ( !ctrl && button=="f1" ) ContextHelp();
+		else if ( ctrl && shift && (button=="up" || button=="down") && CurrentChoice?.Overloads.Count>1 )
+			Cycle(CurrentChoice,button=="up" ? -1 : 1);
 		else if ( ctrl && button=="space" ) Complete(true);
 		else if ( ctrl && button=="h" ) { Search(); if ( _find.Text!="" ) Focus(_replace); }
 		else if ( ctrl && button=="g" )
@@ -1490,11 +1704,12 @@ public sealed class SW2Editor : SW2Documents
 		else if ( ctrl ) return false;
 		else if ( _completion!=null && (button=="up" || button=="down") )
 		{
+			_overload = 0;
 			int count = _completion.Choices.Count;
 			_selected = (_selected+count+(button=="up" ? -1 : 1))%count;
 			ShowChoices();
 		}
-		else if ( _completion!=null && (button=="tab" || button=="enter") ) Accept(_selected);
+		else if ( _completion!=null && (button=="tab" || button=="enter") ) Accept(_completion,_selected);
 		else if ( button=="tab" ) Indent(shift);
 		else if ( button=="enter" )
 		{
@@ -1602,6 +1817,8 @@ public sealed class SW2Editor : SW2Documents
 		.explain { font-size: 14px; color: #c1d3e2; white-space: normal; flex-shrink: 0; }
 		.action.signature { white-space: normal; color: #9ad8ff; background-color: #192c3f; padding: 6px; }
 		.action.signature:hover { background-color: #2b5069; }
+		.availability { color: #80dfce; font-size: 13px; }
+		.availability.disabled { color: #ffab86; }
 		.suggestions
 		{
 			position: absolute; z-index: 20; pointer-events: all;
@@ -1609,6 +1826,8 @@ public sealed class SW2Editor : SW2Documents
 			background-color: #152537; color: #e2edf7;
 			border: 1px solid #486987; border-radius: 7px;
 			box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+			.argument { color: #ffcf6a; font-size: 14px; padding: 0 6px 5px 6px; flex-shrink: 0; }
+			.cycle { padding: 2px 10px; }
 			.candidate { background-color: transparent; padding: 3px 8px; }
 			.candidate:hover { background-color: #355372; }
 			.current { color: #081b23; background-color: #68e4c4; }

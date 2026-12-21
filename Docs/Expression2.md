@@ -48,13 +48,23 @@ Right-click a changed chip to fetch its latest revision. The editor refreshes a 
 - Up to 12 tabs and 128 named files are supported. Each open tab keeps its own selection, scroll position and undo history until you close the editor. Idle recovery and closing save the text of all tabs. Recovery reconnects a file only if the saved version still matches. Reconnect to a chip explicitly after recovery.
 - **Reference** opens a searchable tree. Expand **Events** for `OnStart`, `OnTick` and the other host callbacks. Expand a function to read its description, overloads, return type and base operation cost. Click a signature to insert a call or an event declaration. **View examples** filters the Library to projects using that name. The tree shows the receiver as the first argument, so `writeCell(Wirelink, float, float)` can be written as `Screen.writeCell(address, value)`.
 - Search by name, category, type or words in the description. **Collapse** closes the branches. Clearing a search restores the branches you had open.
-- Suggestions appear by the caret as you type. Try `void OnSta` at file scope, or type `Screen.` inside a method after declaring `[Input] Wirelink Screen;`. **Ctrl+Space** opens the list manually. Use **↑** and **↓** to choose, **Tab** or **Enter** to accept, or click a suggestion. The popup shows the arguments you still need to supply. It works with the Reference pane hidden.
+- Suggestions appear by the caret as you type. Try `void OnSta` at file scope, or type `Screen.` inside a method after declaring `[Input] Wirelink Screen;`. **Ctrl+Space** opens the list manually. Use **↑** and **↓** to choose, **Tab** or **Enter** to accept, or click a suggestion. The [IntelliSense popup](#intellisense) works with the Reference pane hidden.
 - Right-click in the code to open the editing menu. Double-click a word or select it to highlight other whole-word matches in green. Matching braces, brackets and parentheses turn orange next to the caret. Strings and comments are skipped for bracket matching.
 - **Tab** indents the selected lines by four spaces. **Shift+Tab** removes one indent from the selection or current line. **Enter** continues indentation. Type `}` on a whitespace-only line to move it back one level. Undo restores the whole edit in one step.
 - **Ctrl+F** opens literal search with the current single-line selection. **Ctrl+H** opens Find and Replace. Press **Enter** repeatedly to advance and wrap. **Replace all** is undoable. **Esc** returns to the code.
 - **Ctrl+Enter** uploads to the linked chip. A dot marks a changed document. Linked tabs show the chip revision and an **↑** for changes waiting to upload. Saving locally leaves those changes pending. Uploading leaves any unsaved file edits intact.
 - **A−**, **A+** and **Theme** control the code area. Hide Library or Reference to gain editing space. **Esc** dismisses completion, closes search, or closes the editor. The close button and tool switching also close the panel.
 - The game stores local files in `swire-programs-v1.json` and drafts in `swire-recovery-v2.json`. Older v1 drafts reopen without file links. Save explicitly to link them again. Player programs have no API to access these files.
+
+### IntelliSense
+
+[See parameter hints and F1 help in Play](expression2-intellisense.png)
+
+- **Complete a name** with **Ctrl+Space** or keep typing to narrow the suggestions. Completion uses the current tab’s fields, parameters, in-scope locals and methods. It replaces the whole word, keeps existing parentheses and takes one Undo. Clear any selection first. An unknown receiver after a dot gives no member suggestions.
+- **Check the active argument** inside a call. In `vec(1, round(2, 1), 3)`, move the caret from the second argument of `round` to the final `3`. The hint switches back to the third argument of `vec`. A member such as `Screen.writeCell(address, value)` shows only the two arguments you supply. Hints use the declared parameter names for your own methods.
+- **Browse overloads** with **Ctrl+Shift+↑ / ↓** or the popup’s **‹ / ›** buttons. The editor picks a likely signature from the arguments it can resolve. Browsing alternatives leaves your code alone. **Esc** dismisses the popup. **Ctrl+B** still validates the draft.
+- **Press F1 in the code** to open Reference for the selected name, highlighted suggestion or word at the caret. Try `OnInput`, `MathF.Sin` or `Screen.writePixels`. F1 leaves the selection and text in place. Clear the Reference search to return to the tree.
+- **Check the host label** on extension calls and events. Disabled entries remain available for local editing. A disabled call can still compile and then fault the chip when it runs. A disabled event will not be delivered. **Host status unknown** means the editor is waiting for current settings. Enabled extensions still enforce their normal permissions and limits.
 
 ### Problems
 

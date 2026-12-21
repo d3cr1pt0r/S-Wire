@@ -13,6 +13,7 @@ public sealed class SW2Topic
 public sealed class SW2Reference
 {
 	public Dictionary<string,List<SW2Topic>> Groups = new Dictionary<string,List<SW2Topic>>();
+	public HashSet<string> VectorNames = new HashSet<string>();
 	public List<SW2Topic> Topics = new List<SW2Topic>();
 
 	SW2Topic Topic( string group, string name )
@@ -41,6 +42,7 @@ public sealed class SW2Reference
 		foreach ( var sig in api.Entries.Values )
 		{
 			string group = sig.Group;
+			if ( group=="Vector" ) VectorNames.Add(sig.Name.ToLower());
 			if ( sig.GraphicsOp!=null ) group = "Graphics objects";
 			if ( group=="DataSignal" ) group = "Data signals";
 			string key = group+"."+sig.Name.ToLower();
@@ -64,13 +66,25 @@ public sealed class SW2Reference
 	}
 }
 
+public sealed class SW2Prototype
+{
+	public SW2Signature Signature;
+	public string Args, Detail, Note, Extension;
+	public List<string> Parameters = new List<string>();
+	public void Describe( string name, string result, List<string> names, int skip )
+	{
+		for ( int i=0; i<Args.Length; i++ )
+			Parameters.Add(SW2Api.TypeName(Args.Substring(i,1))+(names==null ? "" : " "+names[i+skip]));
+		Detail = name+"("+string.Join(", ",Parameters)+") → "+SW2Api.TypeName(result);
+	}
+}
+
 public sealed class SW2Suggestion
 {
-	public string Name;
-	public string Detail;
-	public string Note;
-	public string Insert;
+	public string Name, Detail, Note, Insert, Extension;
 	public int Back;
+	public bool Language;
+	public List<SW2Prototype> Overloads = new List<SW2Prototype>();
 }
 
 public sealed class SW2Completion
@@ -78,25 +92,29 @@ public sealed class SW2Completion
 	public int Start, End, Caret;
 	public string Source;
 	public List<SW2Suggestion> Choices = new List<SW2Suggestion>();
-	HashSet<string> _seen = new HashSet<string>();
+	readonly Dictionary<string,SW2Suggestion> _seen = new Dictionary<string,SW2Suggestion>();
+	// Native call names ignore case. Locals and user methods do not.
+	readonly Dictionary<string,SW2Suggestion> _calls = new Dictionary<string,SW2Suggestion>();
 	string _word;
 	bool _parentheses;
 	SW2Compiler _context;
-	string _prefix;
+	string _prefix, _suffix;
 
-	static bool Identifier( char c ) => SW2Compiler.Letter(c) || SW2Compiler.Digit(c);
+	public static bool Identifier( char c ) => SW2Compiler.Letter(c) || SW2Compiler.Digit(c);
 
-	void Offer( string name, string detail, string note, string insert, int back = 0 )
+	SW2Suggestion Offer( string name, string detail, string note, string insert, int back = 0 )
 	{
-		if ( !_seen.Add(name) ) return;
+		if ( _seen.ContainsKey(name) ) return _seen[name];
 		var item = new SW2Suggestion();
 		item.Name = name;
 		item.Detail = detail;
 		item.Note = note;
 		item.Insert = insert;
 		item.Back = back;
+		_seen.Add(name,item);
 		if ( name.ToLower()==_word ) Choices.Insert(0,item);
 		else Choices.Add(item);
+		return item;
 	}
 
 	void Symbol( SW2Symbol field )
@@ -105,55 +123,84 @@ public sealed class SW2Completion
 			Offer(field.Name,SW2Api.TypeName(field.Kind),field.Mode ?? "Local variable or parameter",field.Name);
 	}
 
-	public void Collect( SW2Reference reference, SW2Compiler program, string text, int caret, bool manual, SW2Completion previousWord = null )
+	void Overload( string name, SW2Prototype prototype )
+	{
+		string key = name.ToLower();
+		SW2Suggestion item;
+		if ( prototype.Signature==null || !_calls.TryGetValue(key,out item) )
+		{
+			if ( _seen.ContainsKey(name) && !_seen[name].Language ) return;
+			item = Offer(name,prototype.Detail,prototype.Note,name+(_parentheses ? "" : "()"));
+			if ( prototype.Signature!=null ) _calls.Add(key,item);
+		}
+		item.Overloads.Add(prototype);
+		if ( !item.Language && !_parentheses && prototype.Args!="" ) item.Insert = name+"(";
+	}
+
+	public void Collect( SW2Reference reference, string text, int caret, bool manual, SW2Completion previousWord = null, bool exact = false )
 	{
 		Source = text;
 		Caret = Math.Clamp(caret,0,text.Length);
-		Start = Caret;
-		End = Caret;
+		Start = End = Caret;
 		while ( Start>0 && Identifier(text[Start-1]) ) Start--;
 		while ( End<text.Length && Identifier(text[End]) ) End++;
+		string spelling = text.Substring(Start,End-Start);
 		_word = text.Substring(Start,Caret-Start).ToLower();
 		if ( _word!="" && SW2Compiler.Digit(_word[0]) ) return;
 		if ( !manual && _word=="" && (Start==0 || text[Start-1]!='.') ) return;
-		// Typing another letter in the same word only changes the filter.
 		_prefix = text.Substring(0,Start);
-		if ( previousWord!=null && previousWord._prefix==_prefix ) _context = previousWord._context;
+		_suffix = text.Substring(End);
+		if ( previousWord!=null && previousWord._prefix==_prefix && previousWord._suffix==_suffix )
+			_context = previousWord._context;
 		else
 		{
 			_context = new SW2Compiler();
-			if ( !_context.InspectPrefix(_prefix) ) return;
+			if ( !_context.InspectPrefix(_prefix,_suffix) ) return;
 		}
 		var context = _context;
-		_parentheses = text.Substring(End).TrimStart().StartsWith("(");
+		_parentheses = context.FollowedByCall || _suffix.TrimStart().StartsWith("(");
 		var tokens = context.Tokens;
 		string previous = tokens.Count>0 ? tokens[tokens.Count-1].Text : "";
 		bool member = previous==".";
-		if ( !manual && _word=="" && !member ) return; // A decimal point belongs to its number.
+		if ( _word=="" && !member && (!manual || _prefix.EndsWith(".")) ) return;
 		string owner = member && tokens.Count>=2 ? tokens[tokens.Count-2].Text : "";
 		bool math = owner=="Math" || owner=="MathF";
 		bool vector = owner=="Vector2" || owner=="Vector3";
 		bool declaration = !context.InBody && previous=="void";
 		bool attribute = !context.InBody && previous=="[";
 		bool instance = member && !math && !vector;
-		if ( !member && !declaration )
+		if ( instance && (context.Receiver=="" || context.Receiver=="-") ) return;
+		if ( !member && !declaration && !exact )
 		{
-			foreach ( var local in context.Scope ) Symbol(local);
-			foreach ( var field in context.Fields ) Symbol(field);
-			// A completed declaration can also occur after the caret.
-			foreach ( var field in program.Fields ) Symbol(field);
-			Methods(context);
-			Methods(program);
+			if ( !attribute )
+			{
+				foreach ( var local in context.Scope ) Symbol(local);
+				foreach ( var field in context.Fields ) Symbol(field);
+			}
 			string words = attribute ? "Input Output Local Persist" :
 				"void float int bool number double string Vector2 Vector3 Vector4 Vector Angles Rotation Quaternion Complex Matrix Entity Ranger Wirelink Memory Graphics EgpObject Array Table Math MathF var if else while for break continue return new true false null _PI";
 			foreach ( var word in words.Split(' ') )
-				if ( word.ToLower().StartsWith(_word) ) Offer(word,"Language","",word);
+				if ( word.ToLower().StartsWith(_word) && !_seen.ContainsKey(word) ) Offer(word,"Language","",word).Language = true;
 			if ( attribute ) return;
 		}
 		if ( math || vector )
 		{
 			foreach ( var constant in (math ? "PI" : "Zero One Up Forward Right").Split(' ') )
 				if ( constant.ToLower().StartsWith(_word) ) Offer(constant,"Constant","",constant);
+		}
+		int skip = instance ? 1 : 0;
+		if ( !math && !declaration )
+		{
+			foreach ( var method in context.Methods.Values )
+			{
+				if ( method.Name.StartsWith("On") || !method.Name.ToLower().StartsWith(_word) ) continue;
+				if ( exact && method.Name!=spelling || instance && !method.Args.StartsWith(context.Receiver) ) continue;
+				var prototype = new SW2Prototype();
+				prototype.Args = method.Args.Substring(skip);
+				prototype.Note = "Your method";
+				prototype.Describe(method.Name,method.Kind,method.Names,skip);
+				Overload(method.Name,prototype);
+			}
 		}
 		foreach ( var topic in reference.Topics )
 		{
@@ -163,42 +210,163 @@ public sealed class SW2Completion
 				var handler = topic.Handler;
 				string header = declaration ? handler.Declaration.Substring(5) : handler.Declaration;
 				if ( _parentheses ) header = (declaration ? "" : "void ")+handler.Name;
-				Offer(handler.Name,handler.Declaration,handler.Description,_parentheses ? header : header+"\n{\n    \n}",_parentheses ? 0 : 2);
+				var item = Offer(handler.Name,handler.Declaration,handler.Description,_parentheses ? header : header+"\n{\n    \n}",_parentheses ? 0 : 2);
+				item.Extension = SW2Availability.EventKey(handler.Name);
 				continue;
 			}
 			if ( declaration ) continue;
 			bool qualified = topic.Key.StartsWith("math.");
 			if ( qualified && member && !math ) continue;
 			string name = qualified && math ? topic.Name.Substring(5) : topic.Name;
-			if ( !(qualified && math ? topic.Key.Substring(5) : topic.Key).StartsWith(_word) ) continue;
-			int first = -1;
-			int count = 0;
-			bool needsArgs = false;
+			string key = qualified && math ? topic.Key.Substring(5) : topic.Key;
+			if ( exact ? key!=_word : !key.StartsWith(_word) ) continue;
+			if ( !math && context.Methods.ContainsKey(exact ? spelling : name) ) continue;
 			for ( int i=0; i<topic.Calls.Count; i++ )
 			{
 				var sig = topic.Calls[i];
-				if ( math && (sig.Group!="Math" || context.Api.Resolve("math."+name,sig.Args)!=sig) ) continue;
-				if ( vector && sig.Group!="Vector" ) continue;
-				if ( instance && (sig.Args=="" || !sig.Args.StartsWith(context.Receiver)) ) continue;
-				if ( first<0 ) first = i;
-				if ( sig.Args.Length>(instance ? 1 : 0) ) needsArgs = true;
-				count++;
+				if ( math && context.Api.Resolve("math."+name,sig.Args)!=sig ) continue;
+				if ( vector && !reference.VectorNames.Contains(key) ) continue;
+				if ( instance && !sig.Args.StartsWith(context.Receiver) ) continue;
+				var prototype = new SW2Prototype();
+				prototype.Signature = sig;
+				prototype.Args = sig.Args.Substring(skip);
+				prototype.Extension = sig.Extension;
+				prototype.Note = topic.Notes[i];
+				prototype.Describe(math || vector ? owner+"."+name : name,sig.Result,null,skip);
+				Overload(name,prototype);
 			}
-			if ( count==0 ) continue;
-			var call = topic.Calls[first];
-			string detail = call.Label(instance)+(count==1 ? "" : "   +"+(count-1));
-			if ( math ) detail = owner+"."+name+detail.Substring(detail.IndexOf('('));
-			Offer(name,detail,topic.Notes[first],name+(_parentheses ? "" : (needsArgs ? "(" : "()")));
 		}
 	}
 
-	void Methods( SW2Compiler program )
+	// Find the innermost open call at the caret. Scanner tokens keep delimiters
+	// in comments and strings out of the argument count.
+	public SW2Suggestion Hint( SW2Reference reference, string text, int caret, List<SW2Token> tokens = null )
 	{
-		foreach ( var method in program.Methods.Values )
+		if ( tokens==null ) tokens = SW2Compiler.DraftTokens(text);
+		int depth = 0;
+		for ( int i=tokens.Count-1; i>0; i-- )
 		{
-			if ( method.Name.StartsWith("On") || !method.Name.ToLower().StartsWith(_word) ) continue;
-			Offer(method.Name,SW2Api.TypeName(method.Kind)+" "+method.Name+"("+string.Join(", ",method.Names)+")","Your method",
-				method.Name+(_parentheses ? "" : method.Args=="" ? "()" : "("));
+			var token = tokens[i];
+			if ( token.Start>=caret ) continue;
+			if ( token.Text==";" || token.Text=="{" || token.Text=="}" ) break;
+			if ( token.Text==")" ) depth++;
+			if ( token.Text!="(" ) continue;
+			if ( depth>0 ) { depth--; continue; }
+			var name = tokens[i-1];
+			if ( name.Text=="" || !SW2Compiler.Letter(name.Text[0]) || name.Text=="return" ) continue;
+			Collect(reference,text,name.Start+name.Text.Length,true,null,true);
+			if ( _context==null || !_context.InBody ) return null;
+			foreach ( var item in Choices )
+			{
+				if ( item.Overloads.Count==0 ) continue;
+				Match(item,tokens,i+1,caret);
+				return item;
+			}
+			return null;
 		}
+		return null;
+	}
+
+	public int Argument, Best;
+	public bool Compatible;
+	void Match( SW2Suggestion item, List<SW2Token> tokens, int first, int caret )
+	{
+		string types = "";
+		int depth = 0;
+		bool closed = false;
+		for ( int i=first; i<=tokens.Count; i++ )
+		{
+			string word = i==tokens.Count ? "" : tokens[i].Text;
+			if ( word=="" || word==";" || word=="}" || depth==0 && (word=="," || word==")") )
+			{
+				if ( i>first || types!="" ) types += _context.InspectArgument(tokens,first,i);
+				else if ( word=="," ) types += "?";
+				if ( word!="," ) { closed = word==")"; break; }
+				if ( tokens[i].Start<caret ) Argument++;
+				first = i+1;
+				if ( types.Length>12 ) return;
+			}
+			if ( word=="(" || word=="[" ) depth++;
+			if ( word==")" || word=="]" ) depth--;
+		}
+		// Prefer matching known argument types, then the closest arity.
+		// Incomplete arguments are wildcards. Keep mismatches browsable.
+		int best = 1000;
+		for ( int i=0; i<item.Overloads.Count; i++ )
+		{
+			string args = item.Overloads[i].Args;
+			int score = Math.Abs(args.Length-types.Length);
+			if ( args.Length<types.Length || closed && args.Length!=types.Length ) score += 100;
+			if ( !closed && types=="" && args=="" ) score++;
+			for ( int j=0; j<Math.Min(types.Length,args.Length); j++ )
+				if ( types[j]!='?' && args[j]!=types[j] ) score += 100;
+			if ( score>=best ) continue;
+			best = score;
+			Best = i;
+		}
+		Compatible = best<100;
+	}
+}
+
+// A read-only view of host extension switches. No chip source, player
+// permissions or other server settings travel with this snapshot.
+public sealed class SW2Availability
+{
+	public string Enabled { get; private set; }
+	int _ticket;
+	float _expires;
+
+	public void Request( int ticket ) { _ticket = ticket; }
+	public void Clear()
+	{
+		_ticket = 0;
+		Enabled = null;
+	}
+	public void Receive( int ticket, string enabled )
+	{
+		if ( ticket==0 || ticket!=_ticket ) return;
+		_ticket = 0;
+		Enabled = enabled;
+		_expires = 6;
+	}
+	public void Tick( float dt, bool host )
+	{
+		if ( host )
+		{
+			_ticket = 0;
+			Enabled = Snapshot();
+		}
+		else if ( (_expires-=dt)<=0 ) Enabled = null;
+	}
+	public bool Disabled( string key ) => Enabled!=null && !Enabled.Contains("|"+key+"|");
+
+	public static string Snapshot()
+	{
+		string keys = "|";
+		foreach ( var rule in SWLimits.Current().Rules.Values )
+			if ( rule.Key.StartsWith("ext_") && rule.Enabled() ) keys += rule.Key+"|";
+		return keys;
+	}
+
+	public static string EventKey( string name )
+	{
+		switch ( name )
+		{
+			case "OnPlayerConnect": case "OnPlayerDisconnect": case "OnSpawn": case "OnDeath":
+			case "OnPlayerDamage": case "OnJump": case "OnLand": return "ext_Player";
+			case "OnSignal": return "ext_Signal";
+			case "OnRemote": case "OnDataSignal": return "ext_DataSignal";
+			case "OnFile": case "OnFileList": return "ext_Storage";
+			case "OnEgpQueue": return "ext_Graphics";
+		}
+		return null;
+	}
+
+	public string Status( string key )
+	{
+		if ( key==null || !SWLimits.Current().Rules.ContainsKey(key) ) return "";
+		string title = SWLimits.Current().Rules[key].Title;
+		if ( Enabled==null ) return title+" · Host status unknown";
+		return title+(Disabled(key) ? " · Disabled by host" : " · Enabled by host");
 	}
 }

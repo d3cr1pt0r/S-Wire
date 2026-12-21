@@ -20,14 +20,14 @@ public sealed class SW2Compiler
 	public string Schema = "";
 	public SW2Api Api;
 
-	// An editor probe only parses the text before the word being completed.
+	// An editor probe uses the prefix for scope and the suffix for declarations.
 	// An invalid token marks the caret. If the scanner consumes it as part of
 	// a comment or literal there should be no suggestions. Close unfinished
 	// blocks for the declaration pass, then inspect the current method only.
 	public List<SW2Symbol> Scope;
 	public string Receiver = "";
-	public bool InBody;
-	public bool InspectPrefix( string prefix )
+	public bool InBody, FollowedByCall;
+	public bool InspectPrefix( string prefix, string suffix = "" )
 	{
 		Api = SW2Api.Library();
 		Scan(prefix+"@");
@@ -38,6 +38,7 @@ public sealed class SW2Compiler
 		{
 			if ( token.Text=="{" ) depth++;
 			if ( token.Text=="}" ) depth--;
+			if ( depth<0 ) return false;
 		}
 		InBody = depth>0;
 		if ( depth>24 ) return false;
@@ -48,21 +49,65 @@ public sealed class SW2Compiler
 			close.Start = prefix.Length;
 			Tokens.Add(close);
 		}
+		int end = Tokens.Count-depth;
 		while ( Word!="" && Error=="" ) Declaration();
 		Scope = new List<SW2Symbol>();
+		SW2Function current = null;
 		if ( InBody && Error=="" )
-		{
-			SW2Function current = null;
 			foreach ( var method in Methods.Values ) current = method;
-			if ( current!=null )
+
+		// Declarations are visible in both directions. Skip to the end of
+		// this body, then read later declarations from this same draft.
+		if ( suffix!="" && (current!=null || !InBody) )
+		{
+			var tail = DraftTokens(suffix);
+			FollowedByCall = tail.Count>0 && tail[0].Text=="(";
+			int level = depth;
+			_pos = Tokens.Count;
+			foreach ( var token in tail )
 			{
-				// Stop at the caret before Block pops the current scope.
-				Tokens[Tokens.Count-depth].Text = "@";
-				Body(current);
+				if ( level==0 ) Tokens.Add(token);
+				else if ( token.Text=="{" ) level++;
+				else if ( token.Text=="}" ) level--;
 			}
+			Error = "";
+			while ( Word!="" && Error=="" ) Declaration();
 		}
-		if ( depth>0 ) Tokens.RemoveRange(Tokens.Count-depth,depth);
+		if ( current!=null )
+		{
+			// Stop at the caret before Block pops the current scope.
+			Error = "";
+			Tokens[end].Text = "@";
+			Body(current);
+			// A parse failure before the caret may have captured locals
+			// from a block that has already ended.
+			if ( Error!="" && _pos<end ) Scope.Clear();
+		}
+		Tokens.RemoveRange(end,Tokens.Count-end);
 		return true;
+	}
+
+	// Editor-only probes. Reuse the scanner and expression rules without
+	// binding a draft or mutating the diagnostic or execution program.
+	public static List<SW2Token> DraftTokens( string source )
+	{
+		var probe = new SW2Compiler();
+		probe.Scan(source);
+		return probe.Tokens;
+	}
+
+	public string InspectArgument( List<SW2Token> tokens, int first, int end )
+	{
+		if ( first>=end ) return "?";
+		var probe = new SW2Compiler();
+		probe.Api = Api;
+		probe.Fields = Fields;
+		probe.Methods = Methods;
+		probe._locals = Scope;
+		probe.Tokens = tokens;
+		probe._pos = first;
+		string kind = probe.Expr(0);
+		return probe.Error=="" && probe._pos==end ? kind : "?";
 	}
 	public Sandbox.Script Executable;
 	public float[] Numbers;

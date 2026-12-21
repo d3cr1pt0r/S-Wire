@@ -1,8 +1,8 @@
 # Expression 2 editor · Phase 4 handoff
 
-**Status** — Phase 3 is complete at `4af42e6`. Phase 4 is pending. These notes prepare the next session. Wait for an explicit request to implement IntelliSense.
+**Status** — Phase 4 is complete. See the [implementation and verification report](Expression2-IntelliSense.md) and [player guide](Expression2.md#intellisense). The original handoff below records the starting point. Phase 5 remains pending.
 
-## Prompt for the next session
+## Original Phase 4 request
 
 > Implement Phase 4 only for S&Wire’s Expression 2 editor. Read AGENTS.md, Docs/Expression2-Plan.md, the three completed phase reports and Docs/Expression2-IntelliSense-Handoff.md first. Inspect original Garry’s Mod Wiremod, inventory the affected workflows and define acceptance checks before coding. Cover completion accuracy, parameter hints, overloads, F1 context help and host-aware availability. Preserve S&Wire’s C#-style language, compiler and runtime behavior, host authority and Phases 1–3. Run the full suite and verify in Play. Document results in Docs/Expression2-IntelliSense.md and update the plan and player guide. Stop before Phase 5.
 

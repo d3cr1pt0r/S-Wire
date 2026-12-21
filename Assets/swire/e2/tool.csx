@@ -46,7 +46,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 	float _feedback;
 	float _nextUpload;
 	float _nextRead;
-	float _nextInspect;
+	float _nextInspect, _nextExtensions;
 	float _closed;
 	string _message = "";
 	public void Notify( string text )
@@ -95,6 +95,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		_nextUpload -= Time.Delta;
 		_nextRead -= Time.Delta;
 		_nextInspect -= Time.Delta;
+		_nextExtensions -= Time.Delta;
 		_closed -= Time.Delta;
 		if ( Editor != null && Editor.Visible ) Editor.Tick( Time.Delta );
 	}
@@ -117,6 +118,18 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		if ( program.Compile(source) && program.Bind() ) return program;
 		Reply(null,"Error",program.Error,0,0);
 		return null;
+	}
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void ReadExtensions( int ticket )
+	{
+		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner!=Rpc.Caller || _nextExtensions>0 ) return;
+		_nextExtensions = 1;
+		ExtensionReply(ticket,SW2Availability.Snapshot());
+	}
+	[Rpc.Owner( NetFlags.HostOnly )]
+	public void ExtensionReply( int ticket, string enabled )
+	{
+		if ( Editor!=null && Editor.Visible ) Editor.ReceiveExtensions(ticket,enabled);
 	}
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	public void PlaceProgram( GameObject support, Transform local, int angle, bool attach, string settings, string source )
