@@ -49,11 +49,31 @@ Right-click a changed chip to fetch its latest revision. The editor refreshes a 
 - **Reference** opens a searchable tree. Expand **Events** for `OnStart`, `OnTick` and the other host callbacks. Expand a function to read its description, overloads, return type and base operation cost. Click a signature to insert a call or an event declaration. **View examples** filters the Library to projects using that name. The tree shows the receiver as the first argument, so `writeCell(Wirelink, float, float)` can be written as `Screen.writeCell(address, value)`.
 - Search by name, category, type or words in the description. **Collapse** closes the branches. Clearing a search restores the branches you had open.
 - Suggestions appear by the caret as you type. Try `void OnSta` at file scope, or type `Screen.` inside a method after declaring `[Input] Wirelink Screen;`. **Ctrl+Space** opens the list manually. Use **↑** and **↓** to choose, **Tab** or **Enter** to accept, or click a suggestion. The popup shows the arguments you still need to supply. It works with the Reference pane hidden.
-- **Tab** indents the selected lines by four spaces. **Shift+Tab** removes one indent from the selection or current line. Undo restores the whole block in one step.
-- **Ctrl+F** opens literal search with the current single-line selection. Press **Enter** repeatedly to advance and wrap. **Replace all** is undoable. **Esc** returns to the code.
+- Right-click in the code to open the editing menu. Double-click a word or select it to highlight other whole-word matches in green. Matching braces, brackets and parentheses turn orange next to the caret. Strings and comments are skipped for bracket matching.
+- **Tab** indents the selected lines by four spaces. **Shift+Tab** removes one indent from the selection or current line. **Enter** continues indentation. Type `}` on a whitespace-only line to move it back one level. Undo restores the whole edit in one step.
+- **Ctrl+F** opens literal search with the current single-line selection. **Ctrl+H** opens Find and Replace. Press **Enter** repeatedly to advance and wrap. **Replace all** is undoable. **Esc** returns to the code.
 - **Ctrl+Enter** uploads to the linked chip. A dot marks a changed document. Linked tabs show the chip revision and an **↑** for changes waiting to upload. Saving locally leaves those changes pending. Uploading leaves any unsaved file edits intact.
 - **A−**, **A+** and **Theme** control the code area. Hide Library or Reference to gain editing space. **Esc** dismisses completion, closes search, or closes the editor. The close button and tool switching also close the panel.
 - The game stores local files in `swire-programs-v1.json` and drafts in `swire-recovery-v2.json`. Older v1 drafts reopen without file links. Save explicitly to link them again. Player programs have no API to access these files.
+
+### Editing shortcuts
+
+| Keys in the code field | Action |
+| --- | --- |
+| Ctrl+K / Ctrl+Shift+K | Comment or uncomment whole lines with `/* … */`. A selection ending at column one excludes that last row. With no selection, use the current line. |
+| Ctrl+D | Duplicate the current line or repeat the exact selection. |
+| Ctrl+L / Ctrl+Shift+L | Cut or delete a nonempty line. With a selection, use the line where the selection began. |
+| Ctrl+I / Ctrl+O | Indent or outdent. Backspace and Delete also remove four leading spaces at an indent boundary. |
+| Ctrl+G | Go to a line by number, starting at 1. |
+| Home / Ctrl+↑ or ↓ | Toggle between the first code character and column one, or scroll by one line. |
+| Ctrl+B | Validate the active draft. |
+| Ctrl+T / Ctrl+W | Open a new draft or close the active tab. Repeat Ctrl+W to confirm discarding changes. |
+| Ctrl+Page Up / Ctrl+Page Down | Switch to the previous or next tab, wrapping at either end. |
+| Ctrl+Q | Close the editor with draft recovery. |
+
+Use **Comment selection** in the right-click menu to wrap just the selected characters. **Uncomment selection** expects the delimiters to be selected too. For code already containing `*/`, choose **Comment lines** to prefix each line with `//`. **Uncomment lines** removes one prefix.
+
+**Ctrl+C**, **Ctrl+X** and **Ctrl+V** use the system clipboard. The code menu, **Ctrl+Insert** (copy), **Shift+Delete** (cut), **Ctrl+L** and **Shift+Insert** (paste) share a clipboard across E2 tabs. To transfer an E2 copy or cut to the system clipboard, press **Ctrl+C** in the code with nothing selected. This also works after **Copy with BBCode colors**.
 
 ## Language
 
@@ -166,6 +186,6 @@ The tool follows the [Wiremod tool](https://github.com/wiremod/wire/blob/master/
 
 Missing features include upstream language support, includes and the Lua extension system, collaborative editing, debugger breakpoints, general HTTP and OS file access, server console commands, full chat interception, unrestricted weapon and NPC control, most damage and ragdoll operations, arbitrary models, full sound and particle control, and many legacy overloads. Server policies, engine identifiers and units can differ. The editor supports local files and host-owned uploads. It has no remote code execution API for other players' chips.
 
-See [editor checks](Expression2-Editor.md) for the help and autocomplete workflows. Run `python3 Tools/check.py` for asset checks. With this project open and Play stopped, run `python3 Tools/check.py --editor "/path/to/sbox"` for detached runtime tests. The suite dispatches every registered signature with neutral arguments and checks specific behaviors separately. When a new prefab is mounted but missing from the open editor's resource list, the placement tool clones its source in a temporary scene and logs this path. Packaged games use the registered prefab.
+See the [editor plan](Expression2-Plan.md), [code editing checks](Expression2-Editing.md) and [editor checks](Expression2-Editor.md) for the help and autocomplete workflows. Run `python3 Tools/check.py` for asset checks. With this project open and Play stopped, run `python3 Tools/check.py --editor "/path/to/sbox"` for detached runtime tests. The suite dispatches every registered signature with neutral arguments and checks specific behaviors separately. When a new prefab is mounted but missing from the open editor's resource list, the placement tool clones its source in a temporary scene and logs this path. Packaged games use the registered prefab.
 
 In live Play, check that the pointer reaches the panel, typing W and Q edits code, text selects and scrolls, and Escape or switching tools restores movement and the menu. Reopen after restarting the game to check draft recovery. In a two-player session verify ownership rejection, revision conflicts, input isolation, cable updates and cleanup. Check spawning from the Tools and Entities tabs in a freshly loaded package.

@@ -6,9 +6,58 @@ public sealed class SW2Action : Sandbox.UI.Label
 	protected override void OnClick( Sandbox.UI.MousePanelEvent e ) { Activate(); }
 }
 
+public sealed class SW2UndoSelection
+{
+	public string Source;
+	public int First, Last, Anchor, Edge, Caret;
+	public Vector2 Scroll;
+}
+
 public sealed class SW2Entry : Sandbox.UI.TextEntry
 {
 	public SW2Editor Owner;
+
+	// TextEntry records the selection it replaces. For whole-line commands
+	// that is a temporary range. Associate the original view with the exact
+	// native undo string, without duplicating text or replaying edits.
+	public readonly List<SW2UndoSelection> Views = new List<SW2UndoSelection>();
+	public override void OnValueChanged()
+	{
+		base.OnValueChanged();
+		if ( Owner?.Code!=this || !CanRedo || Views.Count==0 ) return;
+		for ( int i=Views.Count-1; i>=0; i-- )
+		{
+			var view = Views[i];
+			if ( !object.ReferenceEquals(view.Source,Text) ) continue;
+			var label = Owner.TextLabel();
+			if ( label==null || label.SelectionStart!=view.First || label.SelectionEnd!=view.Last ) continue;
+			CaretPosition = view.Caret;
+			label.SetSelection(view.Anchor,view.Edge);
+			ScrollOffset = view.Scroll;
+			return;
+		}
+	}
+
+	public override void OnKeyTyped( char c )
+	{
+		if ( Owner?.Code==this && c=='}' && Owner.TypeBrace() ) return;
+		base.OnKeyTyped(c);
+	}
+	protected override void OnRightClick( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( Owner?.Code!=this ) { base.OnRightClick(e); return; }
+		e.StopPropagation();
+		Owner.ContextMenu();
+	}
+	public override string GetClipboardValue( bool cut )
+	{
+		// Breen exposes native copy events, but no direct system clipboard API.
+		if ( Owner?.Code==this && !cut && Owner.TextLabel()?.HasSelection()!=true && Owner.ClipboardText!="" )
+			return Owner.ClipboardText;
+		string value = base.GetClipboardValue(cut);
+		if ( Owner?.Code==this && !string.IsNullOrEmpty(value) ) Owner.ClipboardText = value;
+		return value;
+	}
 	protected override void OnEscape( Sandbox.UI.PanelEvent e )
 	{
 		if ( Owner == null || SpawnMenuHost.IsOpen ) { base.OnEscape(e); return; }
@@ -18,7 +67,7 @@ public sealed class SW2Entry : Sandbox.UI.TextEntry
 	}
 	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
 	{
-		if ( Owner != null && Owner.Shortcut( this,e.Button,e.HasCtrl,e.HasShift ) )
+		if ( !e.HasAlt && Owner != null && Owner.Shortcut( this,e.Button,e.HasCtrl,e.HasShift ) )
 		{
 			e.StopPropagation = true;
 			return;
@@ -47,7 +96,8 @@ public sealed class SW2Editor : SW2Documents
 	SW2Reference _reference;
 	HashSet<string> _expanded = new HashSet<string>();
 	HashSet<string> _exampleGroups = new HashSet<string> { "Start here" };
-	Sandbox.UI.Panel _area, _popup, _match;
+	Sandbox.UI.Panel _area, _popup, _match, _goto;
+	SW2Entry _line;
 	SW2Completion _completion;
 	int _selected;
 	Sandbox.UI.Panel Row( Sandbox.UI.Panel parent, string css )
@@ -133,7 +183,7 @@ public sealed class SW2Editor : SW2Documents
 		var body = Row(_root,"expand");
 		_left = Row(body,"left column");
 		var files = Row(_left,"group");
-		Button(files,"+ New",()=>NewTab("Untitled","void OnTick()\n{\n    \n}\n"),"primary");
+		Button(files,"+ New",()=>BlankTab(),"primary");
 		Button(files,"Duplicate",()=>{ Sync(); NewTab("Copy",Active.Code); });
 		_name = Entry(_left,"Folder/Name");
 		_name.MaxLength = 60;
@@ -161,6 +211,10 @@ public sealed class SW2Editor : SW2Documents
 		Button(_search,"Next",()=>Find(false));
 		Button(_search,"Replace all",()=>Find(true));
 		Button(_search,"×",()=>{ _search.AddClass("hidden"); Focus(Code); });
+		_goto = Row(main,"group search hidden");
+		_line = Entry(_goto,"Line number");
+		Button(_goto,"Go to line",()=>GoToLine());
+		Button(_goto,"×",()=>{ _goto.AddClass("hidden"); Focus(Code); });
 		_area = Row(main,"area expand");
 		_gutter = Row(_area,"gutter");
 		_numbers = Label(_gutter,"","digits");
@@ -206,6 +260,10 @@ public sealed class SW2Editor : SW2Documents
 		// its ScreenPanel goes away, so a focused entry can't keep the keys.
 		if ( _root.IsValid() ) _root.Delete(true);
 		_fields.Clear();
+		_marks.Clear();
+		_markCount = 0;
+		_backdrop = null;
+		_menu = null;
 		Code = null;
 		_measure = null;
 		_editTicket = 0;
@@ -437,6 +495,7 @@ public sealed class SW2Editor : SW2Documents
 		if ( Tabs.Count == 0 ) Add("Adder",SW2Chip.Example);
 		Switch(Tabs[Tabs.Count-1]);
 	}
+	void BlankTab() { NewTab("Untitled","void OnTick()\n{\n    \n}\n"); }
 	public void NewTab( string name, string text )
 	{
 		Sync();
@@ -447,6 +506,8 @@ public sealed class SW2Editor : SW2Documents
 	// A delayed reply from the host must not pull focus back from another UI.
 	void Switch( SW2Document doc, bool focus = true )
 	{
+		HideMenu();
+		_markCaret = -1;
 		Dismiss();
 		Message("");
 		_editTicket = 0;
@@ -478,6 +539,7 @@ public sealed class SW2Editor : SW2Documents
 		{
 			Code.Text = doc.Code;
 			Code.ClearUndoHistory();
+			Code.Views.Clear();
 			Code.CaretPosition = doc.Caret;
 			Code.ScrollOffset = Vector2.Zero;
 		}
@@ -504,8 +566,9 @@ public sealed class SW2Editor : SW2Documents
 	{
 		if ( !Visible ) return;
 		if ( Input.EscapePressed && !SpawnMenuHost.IsOpen && (_root.HasFocus || Code.HasFocus ||
-			_filter.HasFocus || _name.HasFocus || _find.HasFocus || _replace.HasFocus || _query.HasFocus) ) { Escape(); return; }
+			_line.HasFocus || _filter.HasFocus || _name.HasFocus || _find.HasFocus || _replace.HasFocus || _query.HasFocus) ) { Escape(); return; }
 		bool edited = Code.Text!=Active.Code;
+		if ( _menu.IsValid() && (edited || SpawnMenuHost.IsOpen) ) HideMenu();
 		Sync();
 		if ( edited && Code.HasFocus && !SpawnMenuHost.IsOpen ) Complete(false);
 		else if ( _completion!=null && (edited || _completion.Caret!=Active.Caret || SpawnMenuHost.IsOpen ||
@@ -527,6 +590,7 @@ public sealed class SW2Editor : SW2Documents
 		if ( _completion!=null ) PositionPopup();
 		if ( !_search.HasClass("hidden") && (_find.HasFocus || _replace.HasFocus) ) ShowMatch();
 		else _match.AddClass("hidden");
+		ShowMarks();
 		_gutter.ScrollOffset = new Vector2(0,Code.ScrollOffset.y);
 		bool live = Active.Target.IsValid();
 		_target.Text = live ? "Expression 2   /   "+Active.Name+"    r"+Active.Revision+(Active.PendingUpload ? "   ·   Not uploaded" : "") : "Expression 2   /   Local";
@@ -548,7 +612,7 @@ public sealed class SW2Editor : SW2Documents
 		Highlight();
 		return ok;
 	}
-	Sandbox.UI.Label TextLabel()
+	public Sandbox.UI.Label TextLabel()
 	{
 		foreach ( var child in Code.Children ) if ( child is Sandbox.UI.Label label && label.Text == Code.Text ) return label;
 		return null;
@@ -559,13 +623,22 @@ public sealed class SW2Editor : SW2Documents
 		Focus(Code);
 		Code.CaretPosition = Program.Offset;
 	}
-	void Highlight()
+	string ColoredSource()
+	{
+		var parts = new List<string>();
+		parts.Add("[code][font=Inconsolata]");
+		Highlight(parts);
+		parts.Add("[/font][/code]");
+		return string.Join("",parts);
+	}
+	void Highlight( List<string> parts = null )
 	{
 		var label = TextLabel();
 		if ( label == null || Program == null ) return;
 		label.ClearStyleSpans();
 		var colors = new Dictionary<string,Sandbox.UI.Styles>();
 		int last = 0;
+		int copied = 0;
 		foreach ( var token in Program.Tokens )
 		{
 			string text = token.Text;
@@ -583,9 +656,19 @@ public sealed class SW2Editor : SW2Documents
 			else if ( " for if else while break continue return var new true false ".Contains(" "+text+" ") ) color = Light ? "#7a2eb0" : "#d8a4ff";
 			else if ( SW2Compiler.Digit(text[0]) ) color = Light ? "#195fb8" : "#8bc6ff";
 			else if ( SW2Compiler.Letter(text[0]) && last<Code.Text.Length && Code.Text[last]=='(' ) color = Light ? "#815917" : "#ffe097";
-			if ( color != "" ) Span(label,colors,token.Start,last,color);
+			if ( color != "" )
+			{
+				Span(label,colors,token.Start,last,color);
+				if ( parts!=null )
+				{
+					parts.Add(Code.Text.Substring(copied,token.Start-copied));
+					parts.Add("[color="+color+"]"+text+"[/color]");
+					copied = last;
+				}
+			}
 		}
 		if ( last<Code.Text.Length && Code.Text.Substring(last).Trim().StartsWith("/") ) Span(label,colors,last,Code.Text.Length,Light ? "#526876" : "#849fae");
+		if ( parts!=null ) parts.Add(Code.Text.Substring(copied));
 		var lines = new List<string>();
 		int count = Code.Text.Split('\n').Length;
 		for ( int i=1; i<=count; i++ ) lines.Add(i.ToString());
@@ -835,6 +918,7 @@ public sealed class SW2Editor : SW2Documents
 	}
 	void Search()
 	{
+		_goto.AddClass("hidden");
 		Dismiss();
 		var label = TextLabel();
 		if ( label!=null && label.SelectionStart!=label.SelectionEnd )
@@ -878,8 +962,12 @@ public sealed class SW2Editor : SW2Documents
 	int NativeOffset( Sandbox.UI.Label label, int offset )
 	{
 		if ( offset==0 || label.TextLength==Code.Text.Length ) return offset;
+		return NativeLength(Code.Text.Substring(0,offset));
+	}
+	int NativeLength( string text )
+	{
 		if ( _measure==null ) _measure = Label(_root,"","hidden");
-		_measure.Text = Code.Text.Substring(0,offset);
+		_measure.Text = text;
 		return _measure.TextLength;
 	}
 	public void Find( bool replace )
@@ -913,64 +1001,324 @@ public sealed class SW2Editor : SW2Documents
 	{
 		if ( !Visible || SpawnMenuHost.IsOpen ) return;
 		Input.EscapePressed = false;
-		if ( _completion!=null ) Dismiss();
+		if ( _menu.IsValid() ) { HideMenu(); Focus(Code); }
+		else if ( _completion!=null ) Dismiss();
+		else if ( !_goto.HasClass("hidden") ) { _goto.AddClass("hidden"); Focus(Code); }
 		else if ( !_search.HasClass("hidden") ) { _search.AddClass("hidden"); Focus(Code); }
 		else Close();
 	}
-	void Indent( bool outdent )
+	readonly SW2Brackets _brackets = new SW2Brackets();
+	readonly List<Sandbox.UI.Panel> _marks = new List<Sandbox.UI.Panel>();
+	List<int> _occurrences;
+	int _markCount, _markCaret = -1, _markStart = -1, _markEnd = -1;
+	Rect _markRect, _markView;
+	int _markFont;
+
+	void ScanBrackets()
+	{
+		if ( _brackets.Source==Code.Text ) return;
+		_brackets.Scan(Code.Text);
+		_markCaret = -1;
+	}
+
+	void Mark( Sandbox.UI.Label label, int start, int length, bool bracket )
+	{
+		var a = label.GetCaretRect(start);
+		var view = Code.Box.Rect;
+		if ( a.Bottom<=view.Top || a.Top>=view.Bottom || a.Left>=view.Right ) return;
+		var b = label.GetCaretRect(start+length);
+		float left = Math.Max(a.Left,view.Left);
+		float right = Math.Min(b.Left,view.Right);
+		if ( right<=left || a.Top!=b.Top ) return;
+		if ( _marks.Count==_markCount ) _marks.Add(Row(_area,"match"));
+		var mark = _marks[_markCount++];
+		mark.Classes = bracket ? "match pair" : "match occurrence";
+		var area = _area.Box.Rect;
+		float scale = _area.ScaleFromScreen;
+		mark.Style.Left = Sandbox.UI.Length.Pixels((left-area.Left)*scale);
+		mark.Style.Top = Sandbox.UI.Length.Pixels((a.Top-area.Top)*scale);
+		mark.Style.Width = Sandbox.UI.Length.Pixels((right-left)*scale);
+		mark.Style.Height = Sandbox.UI.Length.Pixels(a.Height*scale);
+	}
+
+	void ShowMarks()
 	{
 		var label = TextLabel();
-		if ( label==null ) return;
-		bool selected = label.SelectionStart!=label.SelectionEnd;
-		if ( !selected && !outdent )
+		if ( label==null || Code.Box.Rect.Width<=0 ) return;
+		ScanBrackets();
+		int caret = Code.CaretPosition;
+		int start = label.SelectionStart, end = label.SelectionEnd;
+		var rect = label.GetCaretRect(caret);
+		bool changed = caret!=_markCaret || start!=_markStart || end!=_markEnd;
+		if ( !changed && rect==_markRect && Code.Box.Rect==_markView && Font==_markFont ) return;
+		_markCaret = caret;
+		_markStart = start;
+		_markEnd = end;
+		_markRect = rect;
+		_markView = Code.Box.Rect;
+		_markFont = Font;
+		int previous = _markCount;
+		_markCount = 0;
+		if ( start!=end )
 		{
-			if ( Code.Text.Length+4>Code.MaxLength ) Message("Indentation exceeds the source limit");
-			else Insert("    ");
-			return;
-		}
-		label.ShouldDrawSelection = true;
-		int anchor = selected ? label.SelectionStart : Code.CaretPosition;
-		int edge = selected ? label.SelectionEnd : anchor;
-		string text = Code.Text;
-		int start = SourceOffset(label,Math.Min(anchor,edge));
-		int end = start+(selected ? label.GetSelectedText().Length : 0);
-		// A selection ending at column one excludes the following line.
-		if ( end>start && text[end-1]=='\n' ) end--;
-		while ( start>0 && text[start-1]!='\n' ) start--;
-		while ( end<text.Length && text[end]!='\n' ) end++;
-		string block = text.Substring(start,end-start);
-		var lines = block.Split('\n');
-		for ( int i=0; i<lines.Length; i++ )
-		{
-			string line = lines[i];
-			if ( !outdent ) lines[i] = "    "+line;
-			else
+			if ( changed )
 			{
-				int n = 0;
-				while ( n<4 && n<line.Length && line[n]==' ' ) n++;
-				if ( n==0 && line.StartsWith("\t") ) n = 1;
-				lines[i] = line.Substring(n);
+				int first = SourceOffset(label,Math.Min(start,end));
+				int last = first+label.GetSelectedText().Length;
+				_occurrences = SW2Brackets.Others(Code.Text,first,last);
+				// Matches are ASCII words. Measure only the gaps between them
+				// once, even when the file contains multi-unit graphemes.
+				if ( label.TextLength!=Code.Text.Length )
+				{
+					int source = 0, native = 0;
+					for ( int i=0; i<_occurrences.Count; i++ )
+					{
+						int next = _occurrences[i];
+						native += NativeLength(Code.Text.Substring(source,next-source));
+						_occurrences[i] = native;
+						source = next;
+					}
+				}
+			}
+			// The match list is ordered. Skip rows above the viewport.
+			int low = 0, high = _occurrences.Count;
+			while ( low<high )
+			{
+				int mid = (low+high)/2;
+				if ( label.GetCaretRect(_occurrences[mid]).Bottom<=_markView.Top ) low = mid+1;
+				else high = mid;
+			}
+			for ( int i=low; i<_occurrences.Count; i++ )
+			{
+				int pos = _occurrences[i];
+				if ( label.GetCaretRect(pos).Top>=_markView.Bottom ) break;
+				Mark(label,pos,Math.Abs(end-start),false);
 			}
 		}
-		string result = string.Join("\n",lines);
-		if ( result==block ) return;
-		if ( text.Length-block.Length+result.Length>Code.MaxLength ) { Message("Indentation exceeds the source limit"); return; }
-		var scroll = Code.ScrollOffset;
-		int first = NativeOffset(label,start);
-		int last = NativeOffset(label,end);
-		label.SetSelection(first,last);
-		if ( label.GetSelectedText()!=block ) { label.SetSelection(anchor,edge); return; }
-		Insert(result);
-		last += result.Length-block.Length;
-		if ( !selected ) Code.CaretPosition = Math.Max(first,anchor+result.Length-block.Length);
-		else if ( anchor>edge ) { Code.CaretPosition = first; label.SetSelection(last,first); }
-		else label.SetSelection(first,last);
-		Code.ScrollOffset = scroll;
+		else
+		{
+			int at = SourceOffset(label,caret)-1;
+			if ( _brackets.Match(at)<0 ) at++;
+			int other = _brackets.Match(at);
+			if ( other>=0 )
+			{
+				Mark(label,NativeOffset(label,at),1,true);
+				Mark(label,NativeOffset(label,other),1,true);
+			}
+		}
+		for ( int i=_markCount; i<previous; i++ ) _marks[i].AddClass("hidden");
 	}
+
+	SW2Edit Selection()
+	{
+		var label = TextLabel();
+		if ( label==null ) return null;
+		label.ShouldDrawSelection = true;
+		bool selected = label.SelectionStart!=label.SelectionEnd;
+		int anchor = selected ? label.SelectionStart : Code.CaretPosition;
+		int edge = selected ? label.SelectionEnd : anchor;
+		int start = SourceOffset(label,Math.Min(anchor,edge));
+		int end = start+(selected ? label.GetSelectedText().Length : 0);
+		return anchor>edge ? new SW2Edit(Code.Text,end,start) : new SW2Edit(Code.Text,start,end);
+	}
+
+	void Apply( SW2Edit edit )
+	{
+		if ( edit.Warning!=null ) Message(edit.Warning);
+		if ( edit.Replacement==null ) return;
+		string original = edit.Slice();
+		if ( edit.Replacement==original ) return;
+		if ( Code.Text.Length+edit.Replacement.Length-(edit.End-edit.Start)>Code.MaxLength )
+		{
+			Message("Edit exceeds the source limit");
+			return;
+		}
+		var label = TextLabel();
+		int anchor = label.SelectionStart, edge = label.SelectionEnd;
+		var scroll = Code.ScrollOffset;
+		int previousCaret = Code.CaretPosition;
+		int first = NativeOffset(label,edit.Start);
+		int last = NativeOffset(label,edit.End);
+		label.SetSelection(first,last);
+		if ( label.GetSelectedText()!=original )
+		{
+			label.SetSelection(anchor,edge);
+			Message("Cannot select this range");
+			return;
+		}
+		if ( edit.Copy!=null ) CopyText(edit.Copy);
+		if ( anchor!=first || edge!=last )
+		{
+			var view = new SW2UndoSelection();
+			view.Source = Code.Text;
+			view.First = first;
+			view.Last = last;
+			view.Caret = previousCaret;
+			view.Anchor = anchor;
+			view.Edge = edge;
+			view.Scroll = scroll;
+			// Native TextEntry retains up to 200 edits per field.
+			if ( Code.Views.Count>=200 ) Code.Views.RemoveAt(0);
+			Code.Views.Add(view);
+		}
+		if ( first==last ) Code.CaretPosition = first;
+		Insert(edit.Replacement);
+		int caret = NativeOffset(label,edit.Edge);
+		Code.CaretPosition = caret;
+		label.SetSelection(NativeOffset(label,edit.Anchor),caret);
+		Code.ScrollOffset = scroll;
+		Sync();
+	}
+
+	public bool TypeBrace()
+	{
+		if ( !Visible || SpawnMenuHost.IsOpen ) return false;
+		var edit = Selection();
+		if ( edit==null ) return false;
+		edit.TypeBrace();
+		if ( edit.Replacement==null ) return false;
+		Apply(edit);
+		return true;
+	}
+
+	void Command( string command )
+	{
+		Dismiss();
+		Focus(Code);
+		if ( command=="Undo" ) { Code.Undo(); Sync(); return; }
+		if ( command=="Redo" ) { Code.Redo(); Sync(); return; }
+		var edit = Selection();
+		if ( edit==null ) return;
+		if ( command=="Select all" )
+		{
+			var label = TextLabel();
+			Code.CaretPosition = label.TextLength;
+			label.SetSelection(0,label.TextLength);
+			return;
+		}
+		if ( command=="Copy" ) { CopyText(edit.Slice()); return; }
+		if ( command=="Copy with BBCode colors" )
+		{
+			if ( Code.Text!=Active.Code || _validate>0 ) Validate();
+			CopyText(ColoredSource());
+			return;
+		}
+		if ( command=="Paste" )
+		{
+			if ( string.IsNullOrEmpty(ClipboardText) ) { Message("Use Ctrl+V to paste from the system clipboard"); return; }
+			edit.Replacement = ClipboardText;
+			edit.Anchor = edit.Edge = edit.Start+ClipboardText.Length;
+		}
+		else if ( command=="Delete" || command=="Cut" )
+		{
+			if ( command=="Cut" ) edit.Copy = edit.Slice();
+			edit.Replacement = "";
+			edit.Anchor = edit.Edge = edit.Start;
+		}
+		else if ( command=="Duplicate" ) edit.Duplicate();
+		else if ( command=="Cut line" || command=="Delete line" ) edit.RemoveLine(command=="Cut line");
+		else edit.Block(command);
+		Apply(edit);
+	}
+
+	public string ClipboardText = "";
+	void CopyText( string text )
+	{
+		if ( string.IsNullOrEmpty(text) ) return;
+		ClipboardText = text;
+		Message("Copied in E2   ·   Shift+Insert to paste   ·   Ctrl+C with no selection to copy to system");
+	}
+
+	Sandbox.UI.Panel _menu, _backdrop;
+	void HideMenu()
+	{
+		if ( _menu.IsValid() ) _menu.Delete(true);
+		if ( _backdrop.IsValid() ) _backdrop.Delete(true);
+		_backdrop = null;
+		_menu = null;
+	}
+
+	void MenuItem( string command, string keys = "" )
+	{
+		var menu = _menu;
+		var row = Row(menu,"menu-row");
+		Button(row,command,()=>
+		{
+			if ( _menu!=menu || !Visible || SpawnMenuHost.IsOpen ) return;
+			HideMenu();
+			Command(command);
+		},"menu-command");
+		if ( keys!="" ) Label(row,keys,"keys");
+	}
+
+	public void ContextMenu()
+	{
+		if ( !Visible || SpawnMenuHost.IsOpen ) return;
+		HideMenu();
+		Dismiss();
+		Focus(Code);
+		var edit = Selection();
+		if ( edit==null ) return;
+		bool selected = edit.Start!=edit.End;
+		_backdrop = Button(_root,"",()=>{ HideMenu(); Focus(Code); },"backdrop");
+		_menu = Row(_root,"column scroll code-menu");
+		if ( Code.CanUndo ) MenuItem("Undo","Ctrl+Z");
+		if ( Code.CanRedo ) MenuItem("Redo","Ctrl+Y");
+		if ( selected ) { MenuItem("Cut","Shift+Del"); MenuItem("Copy","Ctrl+Ins"); }
+		MenuItem("Paste","Shift+Ins");
+		if ( selected ) MenuItem("Delete","Del");
+		MenuItem("Select all","Ctrl+A");
+		MenuItem("Duplicate","Ctrl+D");
+		MenuItem("Cut line","Ctrl+L");
+		MenuItem("Delete line","Ctrl+Shift+L");
+		MenuItem("Indent","Ctrl+I");
+		MenuItem("Outdent","Ctrl+O");
+		MenuItem("Comment block","Ctrl+K");
+		MenuItem("Uncomment block","Ctrl+Shift+K");
+		if ( selected ) { MenuItem("Comment selection"); MenuItem("Uncomment selection"); }
+		MenuItem("Comment lines");
+		MenuItem("Uncomment lines");
+		MenuItem("Copy with BBCode colors");
+		var pos = _root.MousePosition*_root.ScaleFromScreen;
+		float w = _root.Box.Rect.Width*_root.ScaleFromScreen;
+		float h = _root.Box.Rect.Height*_root.ScaleFromScreen;
+		float height = Math.Min(h-8f,16f+_menu.ChildrenCount*32f);
+		_menu.Style.Height = Sandbox.UI.Length.Pixels(Math.Max(0f,height));
+		_menu.Style.Left = Sandbox.UI.Length.Pixels(Math.Clamp(pos.x,0f,Math.Max(0f,w-300f)));
+		_menu.Style.Top = Sandbox.UI.Length.Pixels(Math.Clamp(pos.y,0f,Math.Max(0f,h-height-4f)));
+	}
+
+	void GoToLine()
+	{
+		int line;
+		if ( !int.TryParse(_line.Text,out line) || line<1 ) { Message("Enter a line number starting at 1"); return; }
+		int pos = 0;
+		while ( --line>0 )
+		{
+			pos = Code.Text.IndexOf('\n',pos)+1;
+			if ( pos==0 ) { Message("Line is beyond the end of the program"); return; }
+		}
+		var label = TextLabel();
+		if ( label==null ) return;
+		_goto.AddClass("hidden");
+		Focus(Code);
+		Code.CaretPosition = NativeOffset(label,pos);
+		label.SetSelection(Code.CaretPosition,Code.CaretPosition);
+		label.ScrollToCaret();
+	}
+
+	void Indent( bool outdent )
+	{
+		if ( outdent || TextLabel()?.HasSelection()==true ) Command(outdent ? "Outdent" : "Indent");
+		else if ( Code.Text.Length+4>Code.MaxLength ) Message("Indentation exceeds the source limit");
+		else Insert("    ");
+	}
+
 	public bool Shortcut( SW2Entry field, string button, bool ctrl, bool shift = false )
 	{
-		if ( !Visible || SpawnMenuHost.IsOpen || field.Owner != this ) return false;
+		if ( !Visible || SpawnMenuHost.IsOpen || field.Owner != this || field.Multiline && field!=Code ) return false;
 		button = button.ToLower();
+		if ( button!="escape" ) HideMenu();
 		// Text input and a completion key can arrive before the next editor tick.
 		if ( field==Code && _completion!=null && !ctrl && button!="escape" )
 		{
@@ -982,10 +1330,44 @@ public sealed class SW2Editor : SW2Documents
 		else if ( ctrl && button == "s" ) FileAction("Save");
 		else if ( ctrl && button == "f" ) Search();
 		else if ( ctrl && button == "enter" ) Send("Upload");
-		else if ( field == _find && button == "enter" ) Find(false);
+		else if ( field==_line && button=="enter" ) GoToLine();
+		else if ( (field==_find || field==_replace) && button=="enter" ) Find(false);
 		else if ( field == _name && button == "enter" ) FileAction("Save");
 		else if ( field != Code ) return false;
-		else if ( ctrl && button == "space" ) Complete(true);
+		else if ( ctrl && button=="space" ) Complete(true);
+		else if ( ctrl && button=="h" ) { Search(); if ( _find.Text!="" ) Focus(_replace); }
+		else if ( ctrl && button=="g" )
+		{
+			Dismiss();
+			_search.AddClass("hidden");
+			_goto.RemoveClass("hidden");
+			_line.Text = "";
+			Focus(_line);
+		}
+		else if ( ctrl && button=="b" ) { Dismiss(); Validate(); }
+		else if ( ctrl && button=="q" ) Close();
+		else if ( ctrl && button=="t" ) BlankTab();
+		else if ( ctrl && button=="w" ) Drop(Active);
+		else if ( ctrl && (button=="pageup" || button=="pagedown" || button=="pgup" || button=="pgdn") )
+		{
+			Sync();
+			int delta = button.EndsWith("up") ? -1 : 1;
+			Switch(Tabs[(Tabs.IndexOf(Active)+Tabs.Count+delta)%Tabs.Count]);
+		}
+		else if ( ctrl && button=="insert" ) Command("Copy");
+		else if ( !ctrl && shift && button=="insert" ) Command("Paste");
+		else if ( !ctrl && shift && button=="delete" ) Command("Cut");
+		else if ( ctrl && button=="d" ) Command("Duplicate");
+		else if ( ctrl && button=="k" ) Command(shift ? "Uncomment block" : "Comment block");
+		else if ( ctrl && button=="l" ) Command(shift ? "Delete line" : "Cut line");
+		else if ( ctrl && (button=="i" || button=="o" || button=="tab") )
+			Indent((button!="i")!=shift);
+		else if ( ctrl && (button=="up" || button=="down") )
+		{
+			var label = TextLabel();
+			if ( label!=null ) Code.ScrollOffset += new Vector2(0,(button=="up" ? -1 : 1)*label.GetCaretRect(Code.CaretPosition).Height);
+		}
+		else if ( ctrl ) return false;
 		else if ( _completion!=null && (button=="up" || button=="down") )
 		{
 			int count = _completion.Choices.Count;
@@ -993,14 +1375,34 @@ public sealed class SW2Editor : SW2Documents
 			ShowChoices();
 		}
 		else if ( _completion!=null && (button=="tab" || button=="enter") ) Accept(_selected);
-		else if ( button == "tab" ) Indent(shift);
-		else if ( button == "enter" )
+		else if ( button=="tab" ) Indent(shift);
+		else if ( button=="enter" )
 		{
-			string before = Code.Text.Substring(0,Math.Min(Code.CaretPosition,Code.Text.Length));
-			int start = before.LastIndexOf('\n')+1;
-			int n = start;
-			while ( n<before.Length && (before[n]==' ' || before[n]=='\t') ) n++;
-			Insert("\n"+before.Substring(start,n-start)+(before.TrimEnd().EndsWith("{") ? "    " : ""));
+			var edit = Selection();
+			if ( edit==null ) return false;
+			ScanBrackets();
+			string insert = _brackets.Newline(edit.Start);
+			if ( Code.Text.Length+insert.Length-edit.Slice().Length>Code.MaxLength ) Message("Edit exceeds the source limit");
+			else Insert(insert);
+		}
+		else if ( button=="home" )
+		{
+			var label = TextLabel();
+			if ( label==null ) return false;
+			int at = SourceOffset(label,Code.CaretPosition);
+			int first = SW2Edit.LineStart(Code.Text,at);
+			int content = first;
+			while ( content<Code.Text.Length && (Code.Text[content]==' ' || Code.Text[content]=='\t') ) content++;
+			label.SetCaretPosition(NativeOffset(label,at==content ? first : content),shift);
+			label.ScrollToCaret();
+		}
+		else if ( button=="backspace" || button=="delete" && !shift )
+		{
+			var edit = Selection();
+			if ( edit==null ) return false;
+			edit.SpaceDelete(button=="backspace");
+			if ( edit.Replacement==null ) return false;
+			Apply(edit);
 		}
 		else return false;
 		return true;
@@ -1110,6 +1512,23 @@ public sealed class SW2Editor : SW2Documents
 		.controls .dim { padding-left: 8px; }
 		.area { position: relative; background-color: #0b121c; overflow: hidden; }
 		.match { position: absolute; z-index: 1; pointer-events: none; background-color: rgba(57, 173, 255, 0.35); }
+		.match.pair { background-color: rgba(255, 143, 59, 0.46); }
+		.match.occurrence { background-color: rgba(41, 183, 124, 0.34); }
+		.action.backdrop, .action.backdrop:hover
+		{
+			position: absolute; z-index: 40; left: 0; top: 0; right: 0; bottom: 0;
+			background-color: transparent; padding: 0; cursor: default;
+		}
+		.code-menu
+		{
+			position: absolute; z-index: 41; width: 296px; padding: 6px; background-color: #152537;
+			border: 1px solid #486987; border-radius: 7px; pointer-events: all;
+			box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+			.menu-row { width: 100%; height: 32px; flex-shrink: 0; align-items: center; }
+			.menu-command { width: 100%; color: #e2edf7; background-color: transparent; padding: 2px 8px; overflow: visible; }
+			.action:hover { background-color: #355372; }
+			.keys { position: absolute; right: 8px; color: #a4bbd1; font-size: 13px; pointer-events: none; }
+		}
 		.gutter { background-color: #0e1823; width: 70px; padding: 14px 12px 14px 4px; overflow: hidden; }
 		.digits, .code { font-family: Inconsolata; font-weight: 400; white-space: pre; }
 		.digits { width: 100%; color: #63839e; text-align: right; flex-shrink: 0; }
