@@ -174,6 +174,8 @@ void CheckActuators( SWChecks t )
 void CheckMotorPlacement( SWChecks t )
 {
 	var scene = new Scene();
+	SWPlaceMotor tool = null;
+	float savedOffset = 0f, savedLimit = 0f, savedTorque = 0f;
 	try
 	{
 		using ( scene.Push() )
@@ -190,7 +192,11 @@ void CheckMotorPlacement( SWChecks t )
 			avatar.NetworkSpawn( true, Connection.Local );
 			gun.SetToolMode( "SWPlaceMotor" );
 			avatar.GetComponent<Rigidbody>().MotionEnabled = false;
-			var tool = gun.GetMode<SWPlaceMotor>();
+			tool = gun.GetMode<SWPlaceMotor>();
+			// Sandbox saves the local owner's tool settings on every mode switch.
+			savedOffset = tool.PositionOffset;
+			savedLimit = tool.ForceLimit;
+			savedTorque = tool.Torque;
 			var aim = player.EyeTransform;
 			var listener = new GameObject().AddComponent<SWTestSpawnListener>();
 			tool.PositionOffset = 6f;
@@ -230,6 +236,8 @@ void CheckMotorPlacement( SWChecks t )
 			t.Check( axle.IsValid() && picked.WorldTransform().Forward.Dot( baseHit.WorldTransform().Forward ) < -0.999f,
 				"selected wheel face opposes base normal" );
 			t.Near( (picked.WorldPosition() - baseHit.WorldPosition()).Dot( baseHit.WorldTransform().Forward ), 6f, "motor axial gap" );
+			tool.PositionOffset = savedOffset;
+			tool.ForceLimit = savedLimit;
 			gun.SetToolMode( "SWPlaceEmarker" );
 			var mounted = rotor.WorldPosition;
 			t.Check( mounted.x < picked.WorldPosition().x, "hub stays outside the base" );
@@ -239,6 +247,7 @@ void CheckMotorPlacement( SWChecks t )
 			for ( int i = 0; i < 20; i++ ) scene.GameTick( 0.02 );
 			t.Check( (rotor.WorldPosition - mounted).Length < 0.1f, "unpowered axle holds before controller" );
 			gun.SetToolMode( "SWPlaceMotor" );
+			tool.ForceLimit = 0f;
 			t.Check( tool.Stage == 2 && axle.IsValid(), "returning to Motor resumes controller placement" );
 			wheel.MotionEnabled = false;
 			wheel.Network.Refresh( wheel );
@@ -278,6 +287,10 @@ void CheckMotorPlacement( SWChecks t )
 			scene.GameTick( 0.02 );
 			t.Check( !motor.IsValid() && rotor.IsValid() && support.IsValid() && !scene.GetAllComponents<SWMotorEnd>().Any(), "motor reload cleans pivots only" );
 
+			// Copying the controller also restores its test offset onto the tool.
+			tool.PositionOffset = savedOffset;
+			tool.Torque = savedTorque;
+			tool.ForceLimit = savedLimit;
 			gun.SetToolMode( "SWPlaceEmarker" );
 			var link = gun.GetMode<SWPlaceEmarker>();
 			link.Attach = false;
@@ -298,7 +311,16 @@ void CheckMotorPlacement( SWChecks t )
 			t.Check( marker.Marked == plate, "reload restores attached support " + marker.Support + " / " + marker.Marked );
 		}
 	}
-	finally { scene.Destroy(); }
+	finally
+	{
+		if ( tool.IsValid() && tool.Active )
+		{
+			tool.PositionOffset = savedOffset;
+			tool.ForceLimit = savedLimit;
+			tool.Torque = savedTorque;
+		}
+		scene.Destroy();
+	}
 }
 
 void CheckWallPlacement( SWChecks t )
