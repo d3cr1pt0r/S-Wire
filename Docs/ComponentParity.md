@@ -144,6 +144,10 @@ These local devices have no separate original placement tool to claim parity aga
 
 The Counting Board is a composite example. The additional Sandbox Camera and Camera Monitor are native prefab references. They are outside the 109 addon-device count.
 
+### Gate operations and acceptance checks
+
+The [Gate inventory and evidence](GatePorts.md) cover the 33 numeric operations on the Gate prefab. Eleven compact connected inputs A–H, 21 accept A and B, and Percent uses Value and Max. Changing operations keeps matching wires and Out. Removed inputs are released at both ends. Old Percent A/B connections require rewiring. The separate Multi Gate keeps Choice and A–H. S&Wire retains fixed-step float calculations, local rounding limits and optional Wirelink. Scripted editor and two-process Play checks passed. Physical input remains open.
+
 ### Timer modes and acceptance checks
 
 Wiremod revision `d2535e0ae77755695079c32d7b75c7dba528f3ce` defines five of these gates in [time.lua](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/gates/time.lua) and both deltas in [arithmetic.lua](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/gates/arithmetic.lua#L320-L354). The [Gates tool](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/stools/gates.lua) selects and copies the action. The [entity](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/entities/gmod_wire_gate.lua) adjusts ports on setup, resets gate state and supplies one numeric `Out`. Timed gates sample on Think, requesting 20 ms between updates. Unconnected numeric inputs default to zero.

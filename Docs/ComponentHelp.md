@@ -2,7 +2,13 @@
 
 ## Scope and reference
 
-The placement and inspection guides describe what players can do in S&Wire. The baseline is the [original Wiremod at d2535e0ae77755695079c32d7b75c7dba528f3ce](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua). The [per-tool source index](WiremodParityReview.md) links the tools in `lua/wire/stools` and their server, shared and client implementations in `lua/entities`. See [component comparisons](ComponentParity.md) for placement, settings, effects, timing, ownership, cleanup and known differences. Gate operations are in `lua/wire/gates`. This is a help change. Existing behavior and short toolgun hints stay in place.
+The placement and inspection guides describe what players can do in S&Wire. The baseline is the [original Wiremod at d2535e0ae77755695079c32d7b75c7dba528f3ce](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua). The [per-tool source index](WiremodParityReview.md) links the tools in `lua/wire/stools` and their server, shared and client implementations in `lua/entities`. See [component comparisons](ComponentParity.md) for placement, settings, effects, timing, ownership, cleanup and known differences. Gate operations are in `lua/wire/gates`. The mode updates below also change wiring and toolgun hints.
+
+## Gate · 21 December 2026
+
+[Gate](GatePorts.md) follows the selected operation in Q and the placed device in the inspector. With 2 and 3 wired, Add shows 5 and [Multiply shows 6](gate-q.png). Both keep the same eight available inputs. Divide removes C through H. [Percent shows Value and Max](gate-inspector.png) and needs fresh wires when switching from a lettered operation. Wire 3 and 4 to get 75. Out stays connected throughout.
+
+`CheckGateHelp` compares the guides and active pins for all 33 operations, including examples, output descriptions, tabs and optional Wirelink. Scripted Play exercised both views. Physical input remains open.
 
 ## Clock · 21 December 2026
 

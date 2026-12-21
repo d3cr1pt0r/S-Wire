@@ -6,7 +6,7 @@ public sealed class SWPlaceGate : SWPlacement
 {
 	public override string AssetPath => "swire/gates/gate.prefab";
 	public override string ToolId => "SWPlaceGate";
-	public override string Description => "Add, Multiply, Min, Max, Average and logic gates use connected inputs A through H. A lone input is paired with zero.";
+	public override string Description => "Choose an operation. Updating keeps matching inputs and Out. Rewire removed inputs if you switch back.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 43;

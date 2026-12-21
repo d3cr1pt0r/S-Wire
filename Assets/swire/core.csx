@@ -70,6 +70,7 @@ public class SWDevice : Component
 	protected virtual int Layout => 0;
 	[Property, Hide, Sync( SyncFlags.FromHost )] public bool ExposeWirelink { get; set; }
 	public int PortLayout => ExposeWirelink ? ~Layout : Layout;
+	public bool TracksInputChanges => this is SWClock || this is SWGate;
 	public virtual int InputRevision( string name ) => 0;
 
 	// Host cable bindings, independent of signal levels. Zero is a valid signal.

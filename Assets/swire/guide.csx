@@ -1324,7 +1324,71 @@ public sealed class SWGuide
 		}
 	}
 
-	void Numbers( string op )
+	void Gate( SWBinaryOp op )
+	{
+		string name = op.ToString();
+		string rule = "";
+		string result = "";
+		string a = "2", b = "3";
+		string first = "First number", second = "Second number";
+		bool fold = false;
+		switch ( op )
+		{
+			case SWBinaryOp.Add: fold = true; rule = "Add the connected numbers."; result = "5"; break;
+			case SWBinaryOp.Multiply: fold = true; rule = "Multiply the connected numbers."; result = "6"; break;
+			case SWBinaryOp.Min: fold = true; rule = "Pick the smallest connected number."; result = "2"; break;
+			case SWBinaryOp.Max: fold = true; rule = "Pick the largest connected number."; result = "3"; break;
+			case SWBinaryOp.Average: fold = true; rule = "Divide the sum by the number of operands."; result = "2.5"; break;
+			case SWBinaryOp.And: fold = true; name = "AND"; rule = "Send 1 if all inputs are positive, otherwise 0."; result = "1"; break;
+			case SWBinaryOp.Or: fold = true; name = "OR"; rule = "Send 1 if any input is positive, otherwise 0."; result = "1"; break;
+			case SWBinaryOp.Xor: fold = true; name = "XOR"; rule = "Send 1 for an odd count of positive inputs, otherwise 0."; result = "0"; break;
+			case SWBinaryOp.Nand: fold = true; name = "NAND"; rule = "Send 0 if all inputs are positive, otherwise 1."; result = "0"; break;
+			case SWBinaryOp.Nor: fold = true; name = "NOR"; rule = "Send 1 if no inputs are positive, otherwise 0."; result = "0"; break;
+			case SWBinaryOp.Xnor: fold = true; name = "XNOR"; rule = "Send 1 for an even count of positive inputs, including zero, otherwise 0."; result = "1"; break;
+			case SWBinaryOp.Subtract: rule = "Subtract B from A."; second = "Amount to subtract"; result = "-1"; break;
+			case SWBinaryOp.Divide: rule = "Divide A by B. If the magnitude of B is below 0.0001, send 0."; first = "Dividend"; second = "Divisor"; a = "6"; result = "2"; break;
+			case SWBinaryOp.Modulo: rule = "Take the remainder of A divided by B. A zero divisor gives 0."; first = "Dividend"; second = "Divisor"; a = "7"; result = "1"; break;
+			case SWBinaryOp.Power: rule = "Raise A to the power B."; first = "Base"; second = "Exponent"; result = "8"; break;
+			case SWBinaryOp.Round: rule = "Round A to B decimal places. Use 0 for whole numbers or −1 for tens."; first = "Number to round"; second = "Decimal places from −7 to 7"; a = "2.56"; b = "1"; result = "2.6"; break;
+			case SWBinaryOp.Percent: rule = "Divide Value by Max and multiply by 100. If the magnitude of Max is below 0.0001, send 0."; first = "Part"; second = "Whole representing 100%"; a = "3"; b = "4"; result = "75"; break;
+			case SWBinaryOp.AndAdd: name = "And Add"; rule = "Add A and B only if both are positive. Otherwise send 0."; result = "5"; break;
+			case SWBinaryOp.Equal: rule = "Send 1 if A and B differ by less than 0.001, otherwise 0."; result = "0"; break;
+			case SWBinaryOp.NotEqual: name = "Not Equal"; rule = "Send 1 if A and B differ by at least 0.001, otherwise 0."; result = "1"; break;
+			case SWBinaryOp.Less: rule = "Send 1 if A is below B, otherwise 0."; result = "1"; break;
+			case SWBinaryOp.Greater: rule = "Send 1 if A is above B, otherwise 0."; result = "0"; break;
+			case SWBinaryOp.LessOrEqual: name = "Less Or Equal"; rule = "Send 1 if A is at or below B, otherwise 0."; result = "1"; break;
+			case SWBinaryOp.GreaterOrEqual: name = "Greater Or Equal"; rule = "Send 1 if A is at or above B, otherwise 0."; result = "0"; break;
+			case SWBinaryOp.BitAnd: name = "Bit And"; rule = "Keep the bits set in both whole numbers."; result = "2"; break;
+			case SWBinaryOp.BitOr: name = "Bit Or"; rule = "Keep the bits set in either whole number."; result = "3"; break;
+			case SWBinaryOp.BitXor: name = "Bit Xor"; rule = "Keep the bits set in exactly one whole number."; result = "1"; break;
+			case SWBinaryOp.ShiftLeft: name = "Shift Left"; rule = "Move the bits of A left by B places."; first = "Whole number"; second = "Bit count"; a = "6"; b = "1"; result = "12"; break;
+			case SWBinaryOp.ShiftRight: name = "Shift Right"; rule = "Move the bits of A right by B places, filling with zeros."; first = "Whole number"; second = "Bit count"; a = "6"; b = "1"; result = "3"; break;
+			case SWBinaryOp.Atan2: rule = "Find the direction of the point (B, A) in radians."; first = "Vertical coordinate"; second = "Horizontal coordinate"; a = "1"; b = "0"; result = "about 1.5708 radians"; break;
+			case SWBinaryOp.AngleDifference: name = "Angle Difference"; rule = "Wrap A minus B to the shortest signed turn in radians."; first = "Target in radians"; second = "Start in radians"; result = "-1 radian"; break;
+			case SWBinaryOp.AngleDifferenceDegrees: name = "Angle Difference Degrees"; rule = "Wrap A minus B to the shortest signed turn in degrees."; first = "Target in degrees"; second = "Start in degrees"; a = "10"; b = "350"; result = "20 degrees"; break;
+			case SWBinaryOp.Random: rule = "Sample a new number between A and B each physics step."; first = "First endpoint"; second = "Second endpoint"; result = "a number between 2 and 3"; break;
+		}
+
+		bool percent = op == SWBinaryOp.Percent;
+		string left = percent ? "Value" : "A";
+		string right = percent ? "Max" : "B";
+		string inputs = left + " = " + a + " and " + right + " = " + b;
+		Start( name + " · " + rule, "Use two Value chips. Wire only " + inputs + ". Connect Out to a Screen to see " + result + "." );
+		Tip( "Changing operation", "Add is the default. Out and matching inputs stay wired. " +
+			(percent ? "Switching to or from Percent disconnects all inputs." :
+			fold ? "Switching to two letters removes C through H. Percent removes all letter wires." :
+			"Switching here keeps A and B and removes other inputs. Percent uses different names.") +
+			" Reconnect removed wires if you switch back." );
+		if ( fold ) In( Lines, "Connect any letters to numbers. Empty inputs are skipped. A wired zero counts. Fewer than two numbers are padded with zeros." );
+		else
+		{
+			In( left, first + ". Defaults to 0." );
+			In( right, second + ". Defaults to 0." );
+		}
+		Out( "Out", name + " sends " + result + " for " + inputs + ". " + rule );
+	}
+
+	void Multi( string op )
 	{
 		switch ( op )
 		{
@@ -1341,42 +1405,8 @@ public sealed class SWGuide
 			case "Xnor": Summary = "Turn on when an even number of inputs are positive, including zero."; break;
 			case "Select": Summary = "Choose one input by its letter position. Choice 3 always picks C."; break;
 		}
-		if ( Summary != null )
-		{
-			Tip( "Try it", "Connect A and B to two Values or Buttons. Show Out on a Screen. Logic gates send 1 for on and 0 for off." );
-			In( Lines, op == "Select" ? "The eight choices, in order. An empty choice gives 0." : "Use any combination of letters. Empty inputs are skipped, but a single wire is paired with 0." );
-		}
-		else
-		{
-			switch ( op )
-			{
-				case "Subtract": Summary = "Subtract B from A. For example, subtract a measured height from a target height to get the error."; break;
-				case "Divide": Summary = "Divide A by B. A zero divisor gives 0."; break;
-				case "Modulo": Summary = "Take the remainder after dividing A by B. Try B = 10 to keep the last digit of a positive counter."; break;
-				case "Power": Summary = "Raise A to the power B. Try 2 and 3 for 8."; break;
-				case "Round": Summary = "Round A to B decimal places. Use 0 for whole numbers or −1 for tens."; break;
-				case "Percent": Summary = "Show A as a percentage of B. With 3 out of 4 you get 75."; break;
-				case "AndAdd": Summary = "Add A and B only if both are positive. Otherwise send 0."; break;
-				case "Equal": Summary = "Send 1 if A and B differ by less than 0.001."; break;
-				case "NotEqual": Summary = "Send 1 if A and B differ by at least 0.001."; break;
-				case "Less": Summary = "Send 1 when A is below B."; break;
-				case "Greater": Summary = "Send 1 when A exceeds B."; break;
-				case "LessOrEqual": Summary = "Send 1 when A is at or below B."; break;
-				case "GreaterOrEqual": Summary = "Send 1 when A reaches or exceeds B."; break;
-				case "BitAnd": Summary = "Keep the bits set in both whole numbers. Use B as a mask to test a flag in A."; break;
-				case "BitOr": Summary = "Combine the bits set in either whole number."; break;
-				case "BitXor": Summary = "Keep only the bits set in exactly one of the two whole numbers."; break;
-				case "ShiftLeft": Summary = "Move the bits of A left by B places. Shifting 3 by one place gives 6."; break;
-				case "ShiftRight": Summary = "Move the bits of A right by B places, filling from the left with zeros."; break;
-				case "Atan2": Summary = "Find the direction in radians of a point with vertical coordinate A and horizontal coordinate B."; break;
-				case "AngleDifference": Summary = "Subtract B from A and wrap to the shortest signed turn in radians."; break;
-				case "AngleDifferenceDegrees": Summary = "Subtract B from A and wrap to the shortest signed turn in degrees."; break;
-				case "Random": Summary = "Generate a new random number between A and B on each update."; break;
-			}
-			Tip( "Try it", "Wire A and B to two Value chips. Change one value and watch Out on a Screen." );
-			In( "A, B", "First and second numbers in the calculation. Order matters." );
-			In( "C, D, E, F, G, H", "These extra inputs are unused for this operation." );
-		}
+		Tip( "Try it", "Connect A and B to two Values or Buttons. Show Out on a Screen. Logic gates send 1 for on and 0 for off." );
+		In( Lines, op == "Select" ? "The eight choices, in order. An empty choice gives 0." : "Use any combination of letters. Empty inputs are skipped, but a single wire is paired with 0." );
 		Out( "Out", "Result of the calculation. Comparisons give 1 for true and 0 for false." );
 	}
 
@@ -1385,9 +1415,11 @@ public sealed class SWGuide
 		switch ( id )
 		{
 			case "SWPlaceGate":
+				Gate( (SWBinaryOp)index );
+				break;
 			case "SWPlaceMulti":
-				Numbers( id == "SWPlaceGate" ? ((SWBinaryOp)index).ToString() : ((SWFold)index).ToString() );
-				if ( id == "SWPlaceMulti" ) In( "Choice", "For Select, use 1 for A through 8 for H. Other operations ignore this input." );
+				Multi( ((SWFold)index).ToString() );
+				In( "Choice", "For Select, use 1 for A through 8 for H. Other operations ignore this input." );
 				break;
 			case "SWPlaceFunction":
 				Tip( "Try it", (SWUnaryOp)index == SWUnaryOp.Pi ? "Connect Out to a Screen. Multiply it by a wheel’s diameter to find the distance covered in one turn." :

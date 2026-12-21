@@ -239,3 +239,87 @@ void CheckClockHelp( SWChecks t, SWPlaceClock place, SWClock clock, SWWave[] wav
 	live.Tick();
 	t.Check( live.Page == "Outputs" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wirelink" ), "Clock optional Wirelink" );
 }
+
+void CheckGateHelp( SWChecks t, SWPlaceGate place, SWGate gate )
+{
+	var panel = new GameObject().AddComponent<ScreenPanel>().GetPanel();
+	var q = panel.AddChild<SWTab>();
+	var inspector = panel.AddChild<SWTab>();
+	q.Present( place );
+	inspector.Inspect( gate.GameObject );
+	var preview = q.Descendants.OfType<SWHelp>().First();
+	var live = inspector.Descendants.OfType<SWHelp>().First();
+	preview.Toggle();
+	live.Toggle();
+	live.ShowPage( "Inputs" );
+	var left = new GameObject().AddComponent<SWValue>();
+	var right = new GameObject().AddComponent<SWValue>();
+	var actions = new SWBinaryOp[] {
+		SWBinaryOp.Add, SWBinaryOp.Multiply, SWBinaryOp.Min, SWBinaryOp.Max, SWBinaryOp.Average,
+		SWBinaryOp.And, SWBinaryOp.Or, SWBinaryOp.Xor, SWBinaryOp.Nand, SWBinaryOp.Nor, SWBinaryOp.Xnor,
+		SWBinaryOp.Subtract, SWBinaryOp.Divide, SWBinaryOp.Modulo, SWBinaryOp.Power, SWBinaryOp.Round, SWBinaryOp.Percent, SWBinaryOp.AndAdd,
+		SWBinaryOp.Equal, SWBinaryOp.NotEqual, SWBinaryOp.Less, SWBinaryOp.Greater, SWBinaryOp.LessOrEqual, SWBinaryOp.GreaterOrEqual,
+		SWBinaryOp.BitAnd, SWBinaryOp.BitOr, SWBinaryOp.BitXor, SWBinaryOp.ShiftLeft, SWBinaryOp.ShiftRight,
+		SWBinaryOp.Atan2, SWBinaryOp.AngleDifference, SWBinaryOp.AngleDifferenceDegrees, SWBinaryOp.Random };
+	var results = new float[] { 5,6,2,3,2.5f, 1,1,0,0,0,1, -1,2,1,8,2.6f,75,5, 0,1,1,0,1,0, 2,3,1,12,3, 1.5708f,-1,20,0 };
+	for ( int i = 0; i < actions.Length; i++ )
+	{
+		var op = actions[i];
+		var old = gate.Operation;
+		q.PickGate( "SWPlaceGate", (int)op );
+		preview.Tick();
+		t.Check( gate.Operation == old && place.Operation == op, "Gate Q preview " + op );
+		gate.Operation = op;
+		live.Tick();
+		string names = GateInputs( op );
+		var pins = gate.Pins();
+		t.Check( string.Join( ",", pins.Inputs.Select( x => x.Name ) ) == names &&
+			pins.Inputs.All( x => x.Kind == SWLink.Number && !x.Reference ) && pins.Outputs.Count == 1 &&
+			pins.Outputs[0].Name == "Out" && pins.Outputs[0].Port == gate.Out && pins.Outputs[0].Kind == SWLink.Number, "Gate exact ports " + op );
+		string expected = op == SWBinaryOp.Random ? "a number between 2 and 3" :
+			op == SWBinaryOp.Atan2 ? "about 1.5708 radians" : SWMath.Format( results[i] );
+		var guide = SWGuide.Build( "SWPlaceGate", place );
+		string example = guide.Rows.First( r => r.Title == "Try it" ).Text;
+		t.Check( preview.Page == "Setup" && example.Contains( "Out" ) && example.Contains( "see " + expected ) &&
+			preview.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == example ), "Gate open example " + op );
+		t.Check( live.Page == "Inputs" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.HasClass( "guide-summary" ) && l.Text == guide.Summary ) &&
+			string.Join( ",", live.Descendants.OfType<Sandbox.UI.Label>().Where( l => l.HasClass( "guide-key" ) ).Select( l => l.Text ) ).Replace( " ", "" ) == names,
+			"Gate open inspector " + op );
+		foreach ( var subject in new Component[] { place, gate } )
+		{
+			var view = SWGuide.Build( "SWPlaceGate", subject );
+			SWCheckGuide( t, "SWPlaceGate", subject, pins );
+			t.Check( string.Join( ",", view.Rows.Where( r => r.Page == "Inputs" ).Select( r => r.Names ) ).Replace( " ", "" ) == names &&
+				view.Rows.Count( r => r.Page == "Outputs" ) == 1 && !view.Rows.Any( r => r.Page == "Memory" ) &&
+				view.Rows.Any( r => r.Title == "Try it" && r.Text == example ) &&
+				view.Rows.Any( r => r.Title == "Out" && r.Text.Contains( "sends " + expected ) ) &&
+				view.Summary.Replace( " ", "" ).ToLowerInvariant().Contains( op.ToString().ToLowerInvariant() ), "Gate help " + op );
+		}
+		float a = 2, b = 3;
+		switch ( op )
+		{
+			case SWBinaryOp.Divide: a = 6; break;
+			case SWBinaryOp.Modulo: a = 7; break;
+			case SWBinaryOp.Round: a = 2.56f; b = 1; break;
+			case SWBinaryOp.Percent: a = 3; b = 4; break;
+			case SWBinaryOp.ShiftLeft: case SWBinaryOp.ShiftRight: a = 6; b = 1; break;
+			case SWBinaryOp.Atan2: a = 1; b = 0; break;
+			case SWBinaryOp.AngleDifferenceDegrees: a = 10; b = 350; break;
+		}
+		left.Out.Emit( left, a );
+		right.Out.Emit( right, b );
+		SWCable.Connect( left, "Out", gate, names.Split( ',' )[0] );
+		SWCable.Connect( right, "Out", gate, names.Split( ',' )[1] );
+		float result = gate.Evaluate( 0.02f );
+		if ( op == SWBinaryOp.Random ) t.Check( result >= 2 && result <= 3, "Gate random bounds" );
+		else t.Near( result, results[i], "Gate example result " + op );
+	}
+	preview.Toggle();
+	place.Operation = SWBinaryOp.Add;
+	preview.Tick();
+	t.Check( preview.Page == "", "Gate collapsed preview" );
+	live.ShowPage( "Outputs" );
+	gate.ExposeWirelink = true;
+	live.Tick();
+	t.Check( live.Page == "Outputs" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wirelink" ), "Gate optional Wirelink" );
+}

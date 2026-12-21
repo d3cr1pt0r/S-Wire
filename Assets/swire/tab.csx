@@ -162,14 +162,14 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 				{
 					// The stock inspector includes hidden client-editable fields.
 					// Housing is selected by thumbnail in Q, never by its numeric ID.
-					if ( _clockInspector.IsValid() )
+					if ( _housingInspector.IsValid() )
 					{
-						var sheet = _clockInspector.Descendants.OfType<UISheet>().FirstOrDefault();
+						var sheet = _housingInspector.Descendants.OfType<UISheet>().FirstOrDefault();
 						if ( sheet.IsValid() )
 						{
 							sheet.PropertyFilter = property => UISheet.PropertiesAndButtons( property );
 							sheet.Rebuild();
-							_clockInspector = null;
+							_housingInspector = null;
 						}
 					}
 					return;
@@ -181,7 +181,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		Present( mode );
 	}
 	GameObject _ignored;
-	GameObjectInspector _clockInspector;
+	GameObjectInspector _housingInspector;
 
 	public bool Inspect( GameObject obj )
 	{
@@ -191,9 +191,10 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		_body.DeleteChildren( true );
 		_body.ScrollOffset = Vector2.Zero;
 		TitleRow( obj.Name );
-		_body.AddChild<SWHelp>().Bind( id, obj.GetComponentInParent<SWDevice>() );
+		var device = obj.GetComponentInParent<SWDevice>();
+		_body.AddChild<SWHelp>().Bind( id, device );
 		var inspector = _body.AddChild<GameObjectInspector>();
-		_clockInspector = obj.GetComponentInParent<SWDevice>() is SWClock ? inspector : null;
+		_housingInspector = device is SWClock || device is SWGate ? inspector : null;
 		return true;
 	}
 

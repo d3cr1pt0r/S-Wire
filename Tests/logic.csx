@@ -243,7 +243,7 @@ void CheckBasicGates( SWChecks t )
 			t.Near( multi.Evaluate( 0f ), 10f, "minimum starts with first connected pin" );
 			var gate = new GameObject().AddComponent<SWGate>();
 			SWCable.Connect( a, "Out", gate, "B" );
-			SWCable.Connect( b, "Out", gate, "H" );
+			var extra = SWCable.Connect( b, "Out", gate, "H" );
 			t.Near( gate.Evaluate( 0f ), 30f, "ordinary add uses spare sockets" );
 			gate.Operation = SWBinaryOp.And;
 			t.Near( gate.Evaluate( 0f ), 1f, "automatic AND" );
@@ -256,9 +256,14 @@ void CheckBasicGates( SWChecks t )
 			SWCable.Unlink( gate, "D" );
 			gate.Operation = SWBinaryOp.Divide;
 			t.Check( gate.Pins().Inputs.Count == 2, "binary operation layout" );
+			t.Check( !gate.Wired( "H" ) && gate.H == 0 && SWCable.At( gate, "H" ) == null &&
+				!b.Out.Connections.Contains( extra ), "Divide releases H at both ends" );
 			b.Out.Emit( b, 12f );
 			gate.Operation = SWBinaryOp.Average;
-			t.Near( gate.Evaluate( 0f ), 11f, "restore live extra inputs after edit" );
+			t.Near( gate.Evaluate( 0f ), 5f, "Average pads B with zero after edit" );
+			t.Check( SWCable.At( multi, "H" ) == cable && multi.H == 12, "Multi keeps its own live H" );
+			SWCable.Connect( b, "Out", gate, "H" );
+			t.Near( gate.Evaluate( 0f ), 11f, "Average uses H only after rewiring" );
 			var counter = new GameObject().AddComponent<SWCounter>();
 			SWCable.Connect( zero, "Out", counter, "Clk" );
 			counter.Increment( 1f );

@@ -25,7 +25,7 @@ DEVICES = [
     ("switch", "SWSwitch", "Switch", "Inputs", "Choose On and the two levels in the tool settings, or wire Set and Toggle."),
     ("input", "SWInput", "Key Input", "Inputs", "Bind creator or driver input. Scale sets the full positive value and Off Value sets the idle level."),
     ("advanced", "SWAdvancedInput", "Advanced Input", "Inputs", "Adjust a bounded value over time with two keys or Direction. Pulse Reset to restore Start Value."),
-    ("gate", "SWGate", "Gate", "Gates", "Add, Multiply, Min, Max, Average and logic gates use connected inputs A through H. A lone input is paired with zero."),
+    ("gate", "SWGate", "Gate", "Gates", "Choose an operation. Updating keeps matching inputs and Out. Rewire removed inputs if you switch back."),
     ("function", "SWFunction", "Function", "Gates", "Wire a number into A. Out carries the result of the selected function, including NOT.", {"Operation":"Abs"}),
     ("multi", "SWMulti", "Multi Gate", "Gates", "Use any sockets A through H. Unwired inputs are skipped. Select keeps fixed positions 1 through 8."),
     ("range", "SWRange", "Range", "Gates", "Connect Value, Min and Max. Clamp returns a limited value. Inclusive and Exclusive return 1 for a match."),

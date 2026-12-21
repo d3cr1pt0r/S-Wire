@@ -82,9 +82,9 @@ public sealed class SWWiringTool : ToolMode
 		foreach ( var item in _selected )
 		{
 			if ( !item.Device.IsValid() || !item.Device.Active ) return false;
-			if ( !(item.Device is SWClock clock) ) continue;
+			if ( !(item.Device is SWDevice device) || !device.TracksInputChanges ) continue;
 			var pin = SWPorts.Find( item.Device, item.Pin.Name, false );
-			if ( pin == null || pin.Kind != item.Pin.Kind || clock.InputRevision( pin.Name ) != item.Revision ) return false;
+			if ( pin == null || pin.Kind != item.Pin.Kind || device.InputRevision( pin.Name ) != item.Revision ) return false;
 			item.Pin = pin;
 		}
 		return Stage != SWStage.Output || (_focus.IsValid() && Output != null && Output.Device.IsValid() && Output.Device.Active);
@@ -94,11 +94,11 @@ public sealed class SWWiringTool : ToolMode
 	{
 		if ( !ValidSelection() ) Cancel();
 		// During output selection the source stays locked even if aim moves.
-		// Keep the chosen socket by identity through a Clock layout change.
+		// Keep the chosen socket by identity through a layout change.
 		var choice = Stage == SWStage.Output ? Output : null;
 		if ( choice != null )
 		{
-			if ( !(_dynamic is SWClock) || _layout == _dynamic.PortLayout ) return;
+			if ( !_dynamic.IsValid() || !_dynamic.TracksInputChanges || _layout == _dynamic.PortLayout ) return;
 			obj = _focus;
 		}
 		if ( obj == _focus && obj.IsValid() && (!_dynamic.IsValid() || (_dynamic.PortLayout == _layout && CurrentSchema() == _schema)) ) return;
@@ -344,7 +344,7 @@ public sealed class SWWiringTool : ToolMode
 	{
 		// Sandbox suspends tool controls while editing. Keep the existing aim
 		// and refresh the HUD without treating menu clicks as wiring actions.
-		if ( !SpawnMenuHost.IsOpen || !(_dynamic is SWClock || _selected.Any( x => x.Device is SWClock )) ) return;
+		if ( !SpawnMenuHost.IsOpen || !(_dynamic.IsValid() && _dynamic.TracksInputChanges || _selected.Any( x => x.Device is SWDevice d && d.TracksInputChanges )) ) return;
 		Focus( _focus );
 		Readout();
 		ShowPorts( SpawnMenuHost.GetActiveMode() is ContextMenuHost );

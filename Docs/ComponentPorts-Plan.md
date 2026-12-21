@@ -5,7 +5,7 @@
 | Phase | Scope | First component | Status |
 |---|---|---|---|
 | [1 · Separate combined ports](ComponentPorts-Phase1.md) | 15 components with a combined set of ports | Clock | [01 implemented, physical Play pending](ComponentPorts-Phase1.md#handoff) |
-| [2 · Remove stale connections](ComponentPorts-Phase2.md) | 8 components whose ports already change | Gate | Pending |
+| [2 · Remove stale connections](ComponentPorts-Phase2.md) | 8 components whose ports already change | Gate | [16 implemented, physical Play pending](ComponentPorts-Phase2.md#handoff) |
 | [3 · Add missing Wiremod options](ComponentPorts-Phase3.md) | 7 components with configuration or link-dependent ports | Beacon Sensor | Pending |
 
 Timer is the working input-only example and a regression control. Preserve the Expression 2 chip, optional Wirelink, screen settings and existing S&Wire adaptations. Groups 4 and 5, new gate families and changes to unrelated components are outside this plan. Adding an option includes the behavior that makes its ports work.

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/gates/gate.prefab",
   "Title": "Wire Gate",
-  "Description": "Add, Multiply, Min, Max, Average and logic gates use connected inputs A through H. A lone input is paired with zero.",
+  "Description": "Choose an operation. Updating keeps matching inputs and Out. Rewire removed inputs if you switch back.",
   "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0

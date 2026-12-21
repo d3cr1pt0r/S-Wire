@@ -171,9 +171,14 @@ public class SWFoldGate : SWNumber
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
+		Operands( p );
+	}
+
+	protected virtual void Operands( SWPorts p )
+	{
 		if ( p.Number( "A" ) ) A = p.Value;
 		if ( p.Number( "B" ) ) B = p.Value;
-		if ( p.Registering && !Extended ) return;
+		if ( !Extended && !p.Releasing ) return;
 		if ( p.Number( "C" ) ) C = p.Value;
 		if ( p.Number( "D" ) ) D = p.Value;
 		if ( p.Number( "E" ) ) E = p.Value;
@@ -186,8 +191,71 @@ public class SWFoldGate : SWNumber
 [Icon( "calculate" ), Title( "Wire Gate" )]
 public sealed class SWGate : SWFoldGate
 {
+	// Sandbox applies properties individually. Reject the entire request before
+	// changing Operation, since rolling it back cannot restore discarded wires.
+	public static bool ValidSettings( string settings )
+	{
+		try
+		{
+			foreach ( var pair in Json.ParseToJsonObject( settings ) )
+			{
+				if ( pair.Value == null ) return false;
+				switch ( pair.Key )
+				{
+					case "Operation":
+						string name = pair.Value.GetValue<string>();
+						if ( !Enum.TryParse<SWBinaryOp>( name, out var op ) || op.ToString() != name ||
+							!ValidOperation( op ) || !SWLimits.On( SWLimits.BinaryGroup( op ) ) ) return false;
+						break;
+					case "Caption": pair.Value.GetValue<string>(); break;
+					case "Housing": pair.Value.GetValue<int>(); break;
+					default: return false;
+				}
+			}
+			return true;
+		}
+		catch ( Exception ) { return false; }
+	}
+
+	static bool ValidOperation( SWBinaryOp op ) => (int)op >= 0 && (int)op <= (int)SWBinaryOp.Random;
+	const int PercentLayout = 2;
+	SWBinaryOp _operation;
+	[Sync( SyncFlags.FromHost )] public NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	public override int InputRevision( string name ) => RetiredInputs.ContainsKey( name ) ? RetiredInputs[name] : 0;
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public SWBinaryOp Operation { get; set; }
+	[Property, ClientEditable] public SWBinaryOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || !ValidOperation( value ) ) return;
+			bool live = Networking.IsHost && GameObject.IsValid() && Active;
+			if ( live && GameObject.Network.Active && !SWLimits.On( SWLimits.BinaryGroup( value ) ) ) return;
+			int oldLayout = Layout;
+			var previous = live ? Pins() : null;
+			_operation = value;
+			if ( oldLayout == Layout ) return;
+			if ( previous != null ) SWCable.ReconcileInputs( this, previous, RetiredInputs );
+			// Direct Wirelink writes have no cable. Percent shares the two
+			// operand fields, but never shares the A and B port identities.
+			if ( oldLayout == PercentLayout || Layout == PercentLayout ) A = B = 0;
+			C = D = E = F = G = H = 0;
+		}
+	}
+
+	protected override int Layout => Operation == SWBinaryOp.Percent ? PercentLayout : base.Layout;
+
+	protected override void Operands( SWPorts p )
+	{
+		if ( Operation == SWBinaryOp.Percent || p.Releasing )
+		{
+			if ( p.Number( "Value" ) ) A = p.Value;
+			if ( p.Number( "Max" ) ) B = p.Value;
+			if ( !p.Releasing ) return;
+		}
+		base.Operands( p );
+	}
+
 	public override string DeviceName => Operation.ToString();
 
 	public override float Evaluate( float dt )

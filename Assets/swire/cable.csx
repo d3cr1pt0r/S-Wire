@@ -196,16 +196,20 @@ public sealed class SWCable : Component
 		if ( !Networking.IsHost ) return;
 		if ( !Source.IsValid() || !Target.IsValid() )
 		{
-			Enabled = false;
-			Destroy();
+			// Undo destroys the source object. Its outgoing cables live on
+			// surviving receivers, which need their own network refresh.
+			var owner = GameObject;
+			bool refresh = Source is SWGate || Target is SWGate;
+			RemoveCable();
+			if ( refresh && owner.IsValid() && owner.Network.Active ) owner.Network.Refresh();
 			return;
 		}
 		if ( _input == null )
 		{
 			Bind();
-			// A save from the combined Clock layout can contain obsolete inputs.
+			// Older saves can contain inputs absent from the committed layout.
 			// Wait until both endpoints are loaded before discarding them.
-			if ( _input == null && Target is SWClock && Source.Active && Target.Active && SWPorts.Find( Target, InputName, false ) == null )
+			if ( _input == null && Target is SWDevice device && device.TracksInputChanges && Source.Active && Target.Active && SWPorts.Find( Target, InputName, false ) == null )
 			{
 				var owner = GameObject;
 				RemoveCable();

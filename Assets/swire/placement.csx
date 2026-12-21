@@ -299,19 +299,16 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public GameObject Build( GameObject support, Transform tx, bool attach, bool force, string settings )
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
-		// Validate the whole edit before a Wave setter can disconnect anything.
+		// Validate the whole edit before a mode setter can disconnect anything.
 		if ( this is SWPlaceClock && !SWClock.ValidSettings( settings ) ) return null;
+		if ( this is SWPlaceGate && !SWGate.ValidSettings( settings ) ) return null;
 		var existing = force ? null : Match( support );
 		if ( existing != null )
 		{
 			int previous = existing.BodyId;
-			// Only the binary and unary tools can switch categories on edit.
-			var gate = existing as SWGate;
 			var function = existing as SWFunction;
-			var binary = gate == null ? SWBinaryOp.Add : gate.Operation;
 			var unary = function == null ? SWUnaryOp.Identity : function.Operation;
 			ApplyConfiguration( existing, settings );
-			if ( gate != null && !SWLimits.On(SWLimits.BinaryGroup(gate.Operation)) ) gate.Operation = binary;
 			if ( function != null && !SWLimits.On(SWLimits.UnaryGroup(function.Operation)) ) function.Operation = unary;
 			if ( previous != existing.BodyId ) existing.CustomModel = "";
 			existing.RefreshBody();
