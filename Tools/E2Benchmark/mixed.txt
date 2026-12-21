@@ -51,7 +51,7 @@ public sealed class SWMixedQuota : Component
     }
     int Quota(int slot)
     {
-        if(slot<2)return cap;
+        if(slot<2 || profile==9)return cap;
         if(profile==4 || profile==7 || profile==8)return 1280;
         return profile>=5?2048:cap;
     }
@@ -65,7 +65,7 @@ public sealed class SWMixedQuota : Component
         int target=Quota(slot)*pct/100;
         if(profile==0)target=768;
         if(profile==3 || profile==4 || profile>=7)target=Quota(slot);
-        int n=(target-overhead[slot])/cost[slot];
+        int n=profile==9 ? original[slot] : (target-overhead[slot])/cost[slot];
         iterations[slot]=n;
         float result=0;
         for(int j=0;j<n;j++)
@@ -96,7 +96,7 @@ public sealed class SWMixedQuota : Component
         var vm=chip.Machine;
         vm.Budget=Quota(s);
         Check(chip.World.Creator()==owner,"owner "+s);
-        Check(vm.Program.OptimizedEvents==(s==3||s==7?0:(s==5?2:1)),"backend "+s);
+        Check(vm.Program.Executable!=null,"Breen binding "+s);
         if(s==2 || s==5)
         {
             var device=ObjectAt("outputs/digital",s+8,owner);
@@ -128,7 +128,16 @@ public sealed class SWMixedQuota : Component
         }
         round=group/16;
         int phase=group%16;
-        if(Series==3)
+        if(Series==4)
+        {
+            // Compare equal work (100 iterations inline and in a function)
+            // and then fill the same common quotas across all five loops.
+            round=group/8;
+            phase=group%8;
+            profile=phase==0?9:3;
+            cap=phase==0?4096:caps[(phase-1+round*3)%7];
+        }
+        else if(Series==3)
         {
             round=group/2;
             profile=7+(group+round)%2;
@@ -242,7 +251,8 @@ public sealed class SWMixedQuota : Component
                 for(int s=0;s<8;s++)ops+=" "+charges[s];
                 Log.Info("E2MIX end "+group+" "+frames+" "+clock.Elapsed.TotalMilliseconds+ops);
                 Clean();tick=0;group++;wait=10;
-                if(group==(Series==3?8:(Series==2?24:(Series==1?40:48))))Stop("DONE "+group);
+                int groups=Series==4?32:(Series==3?8:(Series==2?24:(Series==1?40:48)));
+                if(group==groups)Stop("DONE "+group);
                 return;
             }
             tick++;

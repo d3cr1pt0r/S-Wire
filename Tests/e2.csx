@@ -438,10 +438,8 @@ void CheckExpression2API( SWChecks t )
 			chip.Upload("void OnTick(){}");
 			var vm = chip.Machine;
 			var code = vm.Program.Code;
-			// This probe replaces instructions in place. Rebind the generated
-			// stack blocks when arity changes. Specialization also depends on
-			// argument types and the identity of the native call.
-			int boundArgs = -1;
+			// Bind each signature separately. Direct compilation uses argument
+			// and result types as well as the arity and the native operation.
 			var lib = SW2Api.Library();
 			var run = new SW2Op();
 			run.Op = "api";
@@ -464,13 +462,19 @@ void CheckExpression2API( SWChecks t )
 				run.Native = sig;
 				run.Index = sig.Args.Length;
 				code.Add(run);
-				code.Add(end);
-				if ( boundArgs != sig.Args.Length )
+				if ( sig.Result!="-" )
 				{
-					vm.Program.Executable = null;
-					vm.Program.Methods["OnTick"].End = code.Count;
-					t.Check(vm.Program.Bind(false),"E2 bind test call "+sig.Name);
-					boundArgs = sig.Args.Length;
+					var pop=new SW2Op();
+					pop.Op="pop";
+					code.Add(pop);
+				}
+				code.Add(end);
+				vm.Program.Executable = null;
+				vm.Program.Methods["OnTick"].End = code.Count;
+				if ( !vm.Program.Bind() )
+				{
+					t.Check(false,"E2 bind test call "+sig.Name+" "+vm.Program.Error);
+					return;
 				}
 				vm.Error = "";
 				vm.Restart = false;

@@ -43,14 +43,17 @@ def install(out, series):
     Path(handle.name).replace(out / "Assets/e2probe.csx")
 
 
+PHASES = ["run", "followup", "boost", "sustain", "direct"]
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("phase", choices=["prepare", "run", "followup", "boost", "sustain"])
+    cli.add_argument("phase", choices=["prepare", *PHASES])
     cli.add_argument("project", nargs="?", type=Path)
     args = cli.parse_args()
     if args.phase == "prepare":
         prepare()
     elif args.project:
-        install(args.project.resolve(), ["run", "followup", "boost", "sustain"].index(args.phase))
+        install(args.project.resolve(), PHASES.index(args.phase))
     else:
         cli.error("Supply the temporary directory printed by prepare")

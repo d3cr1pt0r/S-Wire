@@ -1,19 +1,126 @@
+// Test-only reference for the pre-direct execution contract. Walk the IR
+// independently of the generator, including the original 32-op block cuts.
+// Host calls share their real implementation so we can compare side effects.
+public sealed class SW2TestInterpreter : SW2Host
+{
+	HashSet<int> _starts = new HashSet<int>();
+
+	public bool Bind( SW2Compiler p )
+	{
+		foreach ( var method in p.Methods.Values ) _starts.Add(method.Entry);
+		for ( int i=0; i<p.Code.Count; i++ )
+		{
+			var ins = p.Code[i];
+			bool branch = ins.Op=="if" || ins.Op=="jmp" || ins.Op=="||" || ins.Op=="&&";
+			if ( branch ) _starts.Add(ins.Index);
+			if ( branch || ins.Op=="api" || ins.Op=="call" || ins.Op=="ret" ||
+				ins.Op=="read" || ins.Op=="write" || ins.Op=="buffer" ) _starts.Add(i+1);
+		}
+		p.Executable = Game.Scripting.CreateScript("return ((SW2TestInterpreter)e.Host).Run(e);");
+		p.Executable.SetArgument("e",new SW2Runtime());
+		return p.Executable.Compile();
+	}
+
+	public bool Run( SW2Runtime vm )
+	{
+		var p = vm.Program;
+		var method = p.Methods[vm.Event];
+		var stack = new SW2Value[256];
+		var locals = new SW2Value[384];
+		var bases = new int[24];
+		var returns = new int[24];
+		for ( int i=0; i<method.Args.Length; i++ ) locals[i]=vm.EventArgs[i];
+		int top=0, frame=0, depth=0, used=method.Size;
+		while ( vm.Running() )
+		{
+			int start=vm.Pc;
+			int end=start+1;
+			while ( end-start<32 && !_starts.Contains(end) ) end++;
+			vm.Line=p.Code[start].Line;
+			if ( !vm.Charge(end-start) ) break;
+			if ( top+end-start>256 ) { vm.Fail("Stack limit"); break; }
+			vm.Pc=end;
+			for ( int at=start; at<end; at++ )
+			{
+				var ins=p.Code[at];
+				int i=ins.Index;
+				switch ( ins.Op )
+				{
+					case "push": stack[top++]=ins.Literal; break;
+					case "zero": stack[top++]=SW2Value.Zero(ins.Literal.Kind); break;
+					case "buffer": stack[top++]=vm.Allocate(start,at,vm.Spent); break;
+					case "load": stack[top++]=i>=0 ? vm.Fields[i] : locals[frame-1-i]; break;
+					case "store":
+						if ( i>=0 ) vm.Fields[i]=stack[--top];
+						else locals[frame-1-i]=stack[--top];
+						break;
+					case "pop": top--; break;
+					case "neg": stack[top-1]=SW2Math.Binary("*",SW2Math.N(-1),stack[top-1]); break;
+					case "!": stack[top-1]=SW2Math.B(stack[top-1].N==0); break;
+					case "~": stack[top-1]=SW2Math.N(~(int)stack[top-1].N); break;
+					case "int": stack[top-1]=SW2Math.N((int)stack[top-1].N); break;
+					case "bool": stack[top-1]=SW2Math.B(stack[top-1].N!=0); break;
+					case "if": if ( stack[--top].N==0 ) vm.Pc=i; break;
+					case "jmp": vm.Pc=i; break;
+					case "||": case "&&":
+						bool yes=stack[--top].N!=0;
+						if ( yes==(ins.Op=="||") ) { stack[top++]=SW2Math.B(yes); vm.Pc=i; }
+						break;
+					case "read": case "write":
+						bool write=ins.Op=="write";
+						top-=write ? 3 : 2;
+						var value=vm.Index(at,vm.Spent,stack[top],stack[top+1],write ? stack[top+2] : null);
+						if ( !write ) stack[top++]=value;
+						break;
+					case "api":
+						top-=i;
+						for ( int j=0; j<i; j++ ) vm.Args[j]=stack[top+j];
+						var result=vm.Native(at,vm.Spent);
+						if ( ins.Native.Result!="-" ) stack[top++]=result;
+						break;
+					case "call":
+						if ( depth>=24 || used+ins.Function.Size>384 ) { vm.Fail("Call depth limit"); return true; }
+						bases[depth]=frame;
+						returns[depth++]=end;
+						frame=used;
+						used+=ins.Function.Size;
+						top-=i;
+						for ( int j=0; j<i; j++ ) locals[frame+j]=stack[top+j];
+						vm.Pc=ins.Function.Entry;
+						break;
+					case "ret":
+						if ( depth==0 ) { vm.Pc=-1; return true; }
+						used=frame;
+						frame=bases[--depth];
+						vm.Pc=returns[depth];
+						break;
+					default:
+						top--;
+						stack[top-1]=SW2Math.Binary(ins.Op,stack[top-1],stack[top]);
+						break;
+				}
+			}
+		}
+		return true;
+	}
+}
+
 // Sweep budgets across block and native charge boundaries. A failure must
-// preserve the same partial state and diagnostic as the stack generator.
-void CompareBreen( SWChecks t, string label, string src, int events, int sweep = 0 )
+// preserve the same partial state and diagnostic as the reference.
+void CompareBreen( SWChecks t, string label, string src, int sweep = 0 )
 {
 	var stack = new SW2Compiler();
+	var oracle = new SW2TestInterpreter();
 	var fast = new SW2Compiler();
-	bool ok = stack.Compile(src) && stack.Bind(false) && fast.Compile(src) && fast.Bind();
-	t.Check(ok && stack.OptimizedEvents==0 && fast.OptimizedEvents==events,
-		"Breen selection "+label+" "+fast.OptimizedEvents+" "+stack.Error+fast.Error);
+	bool ok = stack.Compile(src) && oracle.Bind(stack) && fast.Compile(src) && fast.Bind();
+	t.Check(ok,"Breen binding "+label+" "+stack.Error+fast.Error);
 	if ( !ok ) return;
 	for ( int i=0; i<=sweep; i++ )
 	{
 		int budget = i==sweep ? 2048 : i;
 		var a = new SW2Runtime();
 		var b = new SW2Runtime();
-		a.Init(stack,new SW2Host());
+		a.Init(stack,oracle);
 		b.Init(fast,new SW2Host());
 		a.Budget = budget;
 		b.Budget = budget;
@@ -40,36 +147,68 @@ void CompareBreen( SWChecks t, string label, string src, int events, int sweep =
 	}
 }
 
-void CheckNumericBreen( SWChecks t )
+void CheckDirectBreen( SWChecks t )
 {
-	CompareBreen(t,"loops","float n; void OnTick(){ for(int i=0;i<3;i++){ int j; while(j<2){ if(i==j) n+=i+1; else n-=2; j++; } } }",1,200);
-	CompareBreen(t,"nested for","float n; void OnTick(){for(int i=0;i<3;i++)for(int j=0;j<=i;j++)n+=i*j;}",1);
-	CompareBreen(t,"interval","float n; void OnStart(){Interval(20);} void OnInterval(){n+=ops();} void OnTick(){n+=ops();}",3,20);
-	CompareBreen(t,"empty loop","void OnTick(){for(;;){}}",1,8);
-	CompareBreen(t,"early return","float n; void OnTick(){ n++; if(n>1)return; n+=3; }",1);
-	CompareBreen(t,"api","float n; void OnStart(){n=ops();}\nvoid OnTick(){n+=min(sin(30),cos(30))+sinr(1)+Math.Cos(0.5);\nn+=perf(50)+ops(); print(n);}",2,52);
-	CompareBreen(t,"line","float n; void OnTick(){\n n=1;\n n=sin(n);\n n=2;\n}",1,11);
-	CompareBreen(t,"buffers","int[] a=new int[4]; float[] b=new float[4]; float n; void OnTick(){ a[1]=-2.5; b[1]=a[1]/4; n+=b[1]+a.Length;\n a[4]=9; n=10; }",1,36);
-	CompareBreen(t,"wire charge","[Input] Wirelink w; float n; void OnTick(){w[0]=n+1;\n n=1+w[0];}",1,32);
-	CompareBreen(t,"short circuit","float n; int[] a=new int[1]; void OnTick(){ n+=2+(1 || a[2]); n+=0 && a[3]; if(n && (0 || ops())) n+=3; while(n<9 && perf()) n++; }",1,93);
-	CompareBreen(t,"floats","float x; float y; float z; void OnTick(){x=3e38*2+1; y=(1/0)+2; z=(1%0)+3;}",1);
-	CompareBreen(t,"bits","float x; float y; float z; void OnTick(){x=(int)3.5+(~1&255); y=(2<<5)^(8>>1)|1; z=(!x)+(0.2<0.7)+(0.7>0.2)+(x!=y);}",1);
-	CompareBreen(t,"split","float n; void OnTick(){ n=1+2+3+4+5+6+7+8+9+10+11+12+13+14+15+16+17+18+19+20; }",1,46);
-	CompareBreen(t,"exit","float n; void OnStart(){ n=4; exit(); n=7; } void OnTick(){n++;}",2);
-	CompareBreen(t,"reset","float n; void OnTick(){ n=4; reset(); n=7; }",1);
-	CompareBreen(t,"mixed","float n; float f(float a){return a+1;} void OnStart(){n=f(2);} void OnTick(){n++;}",1);
-	CompareBreen(t,"branches","float n; void OnTick(){for(;;){if(n==0 || n>3)break; n++;} n=n>1?2:3;}",0);
-	CompareBreen(t,"ternary","float n; void OnTick(){ n=first()?1:2; }",0);
-	CompareBreen(t,"types","string a; void OnTick(){a=a+\"x\";}",0);
+	// Same arithmetic and result, with the original call/return accounting.
+	// Wall-clock timings belong to the separate four-player Play benchmark.
+	for ( int i=0; i<2; i++ )
+	{
+		var p = new SW2Compiler();
+		string helper = i==0 ? "" : "float Calculate(float x){return x*0.234+1.5;}";
+		string term = i==0 ? "i*0.234+1.5" : "Calculate(i)";
+		bool ok = p.Compile("[Output] float Out; "+helper+"void OnTick(){float a=0;for(int i=0;i<100;i++)a+="+term+";Out=a;}") && p.Bind();
+		t.Check(ok,"Breen arithmetic binding "+p.Error);
+		if ( !ok ) continue;
+		var vm = new SW2Runtime();
+		vm.Init(p,new SW2Host());
+		vm.Budget = 4096;
+		vm.Begin(0.02f); vm.End();
+		t.Check(vm.Error=="" && vm.Spent==(i==0 ? 1911 : 2211) && MathF.Abs(vm.Fields[0].N-1308.3f)<0.001f,
+			"Breen arithmetic result and charge "+term+" "+vm.Spent+" "+vm.Error);
+	}
+
+	CompareBreen(t,"forward","float x; void OnTick(){x+=A(6);} float A(float a){return a?B(a-1):4;} float B(float b){return b?A(b-1):3;}",64);
+	CompareBreen(t,"void","float x; void inc(){x++;} void dec(){x--;} void OnTick(){first()?inc():dec();}");
+	CompareBreen(t,"vectors","Vector v; float ok; Vector f(Vector a,float b){return -a*b;} void OnTick(){v=f(vec(2,3,4),2);ok=v==vec(-4,-6,-8);}",30);
+	CompareBreen(t,"mutable locals","float x; void put(Table t){t[3]=x+1;} void OnTick(){Table a;put(a);x+=a[3];}",30);
+	CompareBreen(t,"locals limit","float f(){float a;float b;float c;float d;float e;float h;float i;float j;float k;float l;float m;float n;float o;float p;float q;float r;float s;return f();} void OnTick(){f();}");
+	CompareBreen(t,"live values","float sum(float a,float b,float c,float d,float e,float g,float h,float i,float j,float k,float l,float m){return a;} float f(){return sum(1,2,3,4,5,6,7,8,9,10,11,f());} void OnTick(){f();}");
+	CompareBreen(t,"function","float x; float step(float a){return a*2+1;} void OnTick(){ for(int i=0;i<5;i++){x+=step(i);} }",127);
+	CompareBreen(t,"recur","int x; float rec(float n){if(n==0)return 1;return n*rec(n-1);} void OnTick(){x=rec(5);}",78);
+	CompareBreen(t,"depth","float x; float rec(float n){return n+rec(n+1);} void OnTick(){x=rec(0);}",125);
+	CompareBreen(t,"continue","int x; void OnTick(){for(int i=0;i<6;i++){if(i==1)continue;int j=0;while(j<4){j++;if(j==2)continue;if(i>2)break;x+=j;} if(i==4)break;}}",360);
+	CompareBreen(t,"choose","string a; float x; string key(int i){return i>0?\"abc\":\"def\";} void OnTick(){a+=key(first()?2:0)[1]; x+=4+(first()? (x?3:2) : 1);}",46);
+	CompareBreen(t,"halt","float x; float f(){x++;exit();return 5;} void OnTick(){x=2+f();x=1;}",20);
+	CompareBreen(t,"local buffer","float x; float f(int i){float[] b=new float[512];b[0]=i;return b[0];} void OnTick(){x+=f(3);}",29);
+	CompareBreen(t,"table","Table a; float x; void OnTick(){a[\"ab\"]=x+2;x+=a[\"ab\"];}",16);
+	CompareBreen(t,"loops","float n; void OnTick(){ for(int i=0;i<3;i++){ int j; while(j<2){ if(i==j) n+=i+1; else n-=2; j++; } } }",200);
+	CompareBreen(t,"nested for","float n; void OnTick(){for(int i=0;i<3;i++)for(int j=0;j<=i;j++)n+=i*j;}");
+	CompareBreen(t,"interval","float n; void OnStart(){Interval(20);} void OnInterval(){n+=ops();} void OnTick(){n+=ops();}",20);
+	CompareBreen(t,"empty loop","void OnTick(){for(;;){}}",8);
+	CompareBreen(t,"early return","float n; void OnTick(){ n++; if(n>1)return; n+=3; }");
+	CompareBreen(t,"api","float n; void OnStart(){n=ops();}\nvoid OnTick(){n+=min(sin(30),cos(30))+sinr(1)+Math.Cos(0.5);\nn+=perf(50)+ops(); print(n);}",52);
+	CompareBreen(t,"line","float n; void OnTick(){\n n=1;\n n=sin(n);\n n=2;\n}",11);
+	CompareBreen(t,"buffers","int[] a=new int[4]; float[] b=new float[4]; float n; void OnTick(){ a[1]=-2.5; b[1]=a[1]/4; n+=b[1]+a.Length;\n a[4]=9; n=10; }",36);
+	CompareBreen(t,"wire charge","[Input] Wirelink w; float n; void OnTick(){w[0]=n+1;\n n=1+w[0];}",32);
+	CompareBreen(t,"short circuit","float n; int[] a=new int[1]; void OnTick(){ n+=2+(1 || a[2]); n+=0 && a[3]; if(n && (0 || ops())) n+=3; while(n<9 && perf()) n++; }",93);
+	CompareBreen(t,"floats","float x; float y; float z; void OnTick(){x=3e38*2+1; y=(1/0)+2; z=(1%0)+3;}");
+	CompareBreen(t,"bits","float x; float y; float z; void OnTick(){x=(int)3.5+(~1&255); y=(2<<5)^(8>>1)|1; z=(!x)+(0.2<0.7)+(0.7>0.2)+(x!=y);}");
+	CompareBreen(t,"split","float n; void OnTick(){ n=1+2+3+4+5+6+7+8+9+10+11+12+13+14+15+16+17+18+19+20; }",46);
+	CompareBreen(t,"exit","float n; void OnStart(){ n=4; exit(); n=7; } void OnTick(){n++;}");
+	CompareBreen(t,"reset","float n; void OnTick(){ n=4; reset(); n=7; }");
+	CompareBreen(t,"mixed","float n; float f(float a){return a+1;} void OnStart(){n=f(2);} void OnTick(){n++;}");
+	CompareBreen(t,"branches","float n; void OnTick(){for(;;){if(n==0 || n>3)break; n++;} n=n>1?2:3;}");
+	CompareBreen(t,"ternary","float n; void OnTick(){ n=first()?1:2; }");
+	CompareBreen(t,"types","string a; void OnTick(){a=a+\"x\";}");
 	string many = new string('a',130).Replace("a","+1");
-	CompareBreen(t,"large event","float x; void OnStart(){x=0"+many+";} void OnTick(){x++;}",1);
+	CompareBreen(t,"large event","float x; void OnStart(){x=0"+many+";} void OnTick(){x++;}");
 	string few = new string('a',70).Replace("a","+1");
-	CompareBreen(t,"combined size","float x; void OnStart(){x=0"+few+";} void OnTick(){x+=1"+few+";}",1);
+	CompareBreen(t,"combined size","float x; void OnStart(){x=0"+few+";} void OnTick(){x+=1"+few+";}");
 }
 
 void CheckBreen( SWChecks t )
 {
-	CheckNumericBreen(t);
+	CheckDirectBreen(t);
 	var scene=new Scene();
 	try
 	{
@@ -77,13 +216,14 @@ void CheckBreen( SWChecks t )
 		{
 			var chip=new GameObject().AddComponent<SW2Chip>();
 			var p=new SW2Compiler();
-			t.Check(p.Compile("float private_name; void OnTick(){ private_name=876543; print(\"untrusted_marker\"); }") && p.Bind(),"Breen host binding");
-			var generated = new SW2Breen().Generate(p,true);
-			t.Check(p.OptimizedEvents==1 && !generated.Contains("untrusted_marker") && !generated.Contains("private_name") &&
-				!generated.Contains("876543"),"no player identifiers or literals in generated source");
+			t.Check(p.Compile("float private_name; float secret(float hidden){return hidden;} void OnTick(){ private_name=secret(876543); print(\"untrusted_marker\"); }") && p.Bind(),"Breen host binding");
+			var generated = new SW2Breen().Generate(p);
+			t.Check(!generated.Contains("untrusted_marker") && !generated.Contains("private_name") &&
+				!generated.Contains("secret") && !generated.Contains("hidden") && !generated.Contains("876543"),"no player identifiers or literals in generated source");
+			t.Check(generated.Contains("float f0(") && !generated.Contains("switch"),"direct user function without opcode dispatch");
 			t.Check(chip.Upload("[Output] float Out; float prior; void OnTick(){Out=3; prior=Out+ioSetOutput(\"Out\",9); Out+=prior;}"),"Breen host side effect");
 			scene.GameTick(0.02);
-			t.Check(chip.Machine.Program.OptimizedEvents==1 && chip.Machine.Fields[0].N==13,"ordered field loads across host writes");
+			t.Check(chip.Machine.Fields[0].N==13,"ordered field loads across host writes");
 			t.Check(chip.Upload("[Output] float Out; int[] a=new int[2]; void OnTick(){ float[] b=new float[4]; a[1]=7; b[2]=0.5; Out=a[1]+b[2]+a.Length; }"),"Breen typed buffers");
 			scene.GameTick(0.02);
 			t.Near(chip.Machine.Fields[0].N,9.5f,"fixed buffer access");
@@ -116,7 +256,6 @@ void CheckBreen( SWChecks t )
 			var d=GameObject.Clone("swire/outputs/digital.prefab").GetComponent<SWDigital>();
 			d.PixelWidth=256; d.PixelHeight=256; d.RGB=true;
 			t.Check(chip.Upload(docs.Template("RGB noise")),"noise upload");
-			t.Check(chip.Machine.Program.OptimizedEvents==2,"RGB noise uses both optimized events");
 			SWCable.Connect(d,"Memory",chip,"Screen");
 			for ( int i=0; i<60; i++ ) scene.GameTick(0.02);
 			chip.Control("Pause");
@@ -157,7 +296,6 @@ void CheckBreen( SWChecks t )
 			for ( int i=0; i<6; i++ ) scene.GameTick(0.02);
 			t.Check(d.Tiles.Count==0 && d.FramePixel(1)==0 && d.Picture.GetPixel(255,1).r<0.1f,"full frame cleared");
 			t.Check(chip.Upload(docs.Template("Pixel sweep")),"pixel sweep upload");
-			t.Check(chip.Machine.Program.OptimizedEvents==2,"pixel sweep uses both optimized events");
 			if ( SWCable.At(chip,"Screen")==null ) SWCable.Connect(d,"Memory",chip,"Screen");
 			for ( int i=0; i<12; i++ ) scene.GameTick(0.02);
 			t.Check(chip.Problem=="" && d.Read(128*256+chip.Machine.Fields[1].N)==16753920,"moving pixel in center row");

@@ -8,7 +8,7 @@ from statistics import median
 
 FIRST = [1024, 1536, 2048, 2304, 2560, 3072, 4096]
 SECOND = [1024, 1280, 1408, 1536, 1664, 1792, 2048, 2048, 3072, 4096]
-PROFILES = ["fixed", "mixed", "heavy", "peak", "split", "mix+", "heavy+", "long", "splitL"]
+PROFILES = ["fixed", "mixed", "heavy", "peak", "split", "mix+", "heavy+", "long", "splitL", "paired"]
 
 
 def require(ok, label):
@@ -17,7 +17,12 @@ def require(ok, label):
 
 
 def schedule(series):
-    if series == 3:
+    if series == 4:
+        for r in range(4):
+            yield r, 9, 4096
+            for i in range(7):
+                yield r, 3, FIRST[(i+r*3) % 7]
+    elif series == 3:
         for r in range(4):
             for i in range(2):
                 p = (i+r) % 2
@@ -48,18 +53,19 @@ def expected(profile, cap):
             target = 768
         if profile in (3, 4, 7, 8):
             target = quota
-        yield base + step*((target-base)//step)
+        iterations = (100, 80, 64, 100, 96)[i] if profile == 9 else (target-base)//step
+        yield base + step*iterations
     yield from (475, 19, 48)
 
 
-def parse(text, runs=4):
+def parse(text, series_ids=(0, 1, 2, 3)):
     lines = [s.split("E2MIX ", 1)[1].strip() for s in text.splitlines() if "E2MIX " in s]
     first = [i for i, s in enumerate(lines) if s.startswith("RUN ")]
-    require(len(first) >= runs, "need all benchmark runs")
-    records = lines[first[-runs]:]
+    require(len(first) >= len(series_ids), "need all benchmark runs")
+    records = lines[first[-len(series_ids)]:]
     lines = iter(records)
     groups = defaultdict(list)
-    for series in range(runs):
+    for series in series_ids:
         require(next(lines) == "RUN owners 4 dt 0.02", "connections or timestep")
         for group, (r, profile, cap) in enumerate(schedule(series)):
             require(next(lines) == f"start {group} {r} {profile} {cap}", f"order at {group}")
@@ -105,19 +111,27 @@ def report(groups):
         print(f"{PROFILES[profile]:6} {cap:5} {len(rows):5} {median(scene):6.2f} {p95(scene):7.2f} "
               f"{p95(owner):7.2f} {sum(v >= 5 for v in scene):5} {sum(v >= 2 for v in owner):5} "
               f"{total:6} {max(misses):6} {misses.count(len(batches[0][0])):5} {frames:6} {100-total*100/(8*len(rows)):7.2f}%")
+    if (9, 4096) in groups:
+        for slot, name in [(0, "Inline"), (3, "Function")]:
+            times = [row[slot] for rows, _, _ in groups[9, 4096] for row in rows if row[slot]]
+            print(f"{name} 100 iterations: {len(times)} updates, median {median(times)*1000:.1f} us, "
+                  f"p95 {p95(times)*1000:.1f} us")
     elapsed = [ms*100/len(rows) for batches in groups.values() for rows, _, ms in batches]
     print(f"Wall ms per 100 steps: {min(elapsed):.1f} to {max(elapsed):.1f}")
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("log", nargs="?", type=Path, default=Path(__file__).with_name("mixed-samples.txt.gz"))
+    cli.add_argument("log", nargs="?", type=Path, default=None)
+    cli.add_argument("--direct", action="store_true", help="Validate the run and direct series")
     cli.add_argument("--export", type=Path, help="Save only the validated timing records (.txt or .txt.gz)")
     args = cli.parse_args()
+    if args.log is None:
+        args.log = Path(__file__).with_name("direct-samples.txt.gz" if args.direct else "mixed-samples.txt.gz")
     data = args.log.read_bytes()
     if args.log.suffix == ".gz":
         data = gzip.decompress(data)
-    records, groups = parse(data.decode(errors="replace"))
+    records, groups = parse(data.decode(errors="replace"), (0, 4) if args.direct else (0, 1, 2, 3))
     report(groups)
     if args.export:
         clean = "".join(f"E2MIX {record}\n" for record in records).encode()

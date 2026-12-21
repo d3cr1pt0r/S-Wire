@@ -1,15 +1,15 @@
-"""Exercise either the pinned prototype or the working tree in an isolated project."""
+"""Exercise the earlier prototype or production optimizer in an isolated project."""
 import argparse
 import io
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 REV = "0b5edca7b53607e1d5ff44dbe1f3cd2811e0d8e6"
+PRODUCTION = "f989890c91544cf5091107b45699cc3a40530dba"
 OLD = "fdc0af2906e1459642c81ebb971766512e031823"
 IDENT = "swire_e2_comparison"
 
@@ -65,13 +65,9 @@ def instrument(folder, production=False):
 def prepare(production):
     out = Path(tempfile.mkdtemp(prefix="swire-e2-compare."))
     project = out / "s_wire.sbproj"
-    if production:
-        shutil.copytree(HERE.parents[1] / "Assets", out / "Assets")
-        shutil.copyfile(HERE.parents[1] / project.name, project)
-    else:
-        archive = git("archive", REV, "Assets", "s_wire.sbproj")
-        with tarfile.open(fileobj=io.BytesIO(archive)) as files:
-            files.extractall(out, filter="data")
+    archive = git("archive", PRODUCTION if production else REV, "Assets", "s_wire.sbproj")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+        files.extractall(out, filter="data")
     info = json.loads(project.read_text())
     info.update(Ident=IDENT, Title="S&Wire E2 comparison")
     info["Metadata"].pop("WorkshopId", None)
@@ -97,7 +93,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("phase", choices=["prepare", "check", "live", "load"])
     cli.add_argument("project", nargs="?", type=Path)
-    cli.add_argument("--production", action="store_true", help="Prepare the working tree with its own optimizer")
+    cli.add_argument("--production", action="store_true", help="Prepare the historical production optimizer at f989890")
     args = cli.parse_args()
     if args.phase == "prepare":
         prepare(args.production)

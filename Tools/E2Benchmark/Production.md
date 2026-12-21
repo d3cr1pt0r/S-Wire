@@ -1,5 +1,7 @@
 # Optimized Breen in host Play
 
+This is the historical event optimizer. See [direct compilation](Direct.md) for the current implementation.
+
 On 21 December 2026 the Linux s&box editor 26.12.18 ran all seven [programs](cases.txt) in three rotating rounds on the same local host. The optimizer is in S&Wire commit `bd5da16`. The timing covers one active chip step, including input sampling and host calls. Compilation, output publication, texture refresh, rendering and network delivery are outside the timer. Results describe this machine and scene.
 
 ## Active chip time
@@ -39,6 +41,6 @@ In an editor stress check, `float x; void OnTick(){x=1+1+…;}` with 1,500 addit
 
 ## Verification and reproduction
 
-[SW2Numeric](../../Assets/swire/e2/numeric.csx) generates typed Breen for eligible events. [Regression tests](../../Tests/breen.csx) compare the stack and optimized paths across quota boundaries, including partial field and buffer writes, error lines and operation totals. The [Wiremod references and measurement protocol](README.md#what-ran) also apply to this run. The S&Wire quota and scheduling thresholds remain local adaptations.
+`SW2Numeric` at `bd5da16` generated typed Breen for eligible events. The regression tests at that revision compared the stack and optimized paths across quota boundaries, including partial field and buffer writes, error lines and operation totals. The [Wiremod references and measurement protocol](README.md#what-ran) also apply to this run. The S&Wire quota and scheduling thresholds remain local adaptations.
 
-Use `python3 Tools/E2Benchmark/summarize.py Tools/E2Benchmark/production.txt` to validate the saved [samples](production.txt). To repeat the run, use `python3 Tools/E2Benchmark/project.py prepare --production` and follow the [editor steps](README.md#reproduce). The harness copies the working tree into a disposable project. Mode 0 forces stack Breen, mode 1 runs the old dispatch loop with current APIs, and mode 2 requires all measured events to bind through the production optimizer. Only the disposable project contains the selector and tick counter.
+Use `python3 Tools/E2Benchmark/summarize.py Tools/E2Benchmark/production.txt` to validate the saved [samples](production.txt). To repeat the run, use `python3 Tools/E2Benchmark/project.py prepare --production` and follow the [editor steps](README.md#reproduce). The harness exports `f989890`, the last revision with that optimizer, into a disposable project. Mode 0 forces stack Breen, mode 1 runs the old dispatch loop with current APIs, and mode 2 requires all measured events to bind through the production optimizer. Only the disposable project contains the selector and tick counter.

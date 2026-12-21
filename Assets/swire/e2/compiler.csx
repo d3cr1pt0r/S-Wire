@@ -1,5 +1,5 @@
 // Two passes: collect the port schema and callable signatures, then emit typed
-// stack instructions. No player string is passed to the engine script compiler.
+// operations for code generation. No player string is passed to the engine script compiler.
 public sealed class SW2Compiler
 {
 	public List<SW2Symbol> Fields = new List<SW2Symbol>();
@@ -60,26 +60,22 @@ public sealed class SW2Compiler
 		return true;
 	}
 	public Sandbox.Script Executable;
-	public int OptimizedEvents;
+	public float[] Numbers;
 
 	// Host only. Check binding before retiring the previous working chip.
-	public bool Bind( bool optimize = true )
+	public bool Bind()
 	{
 		if ( Error != "" || Code.Count == 0 ) return false;
 		if ( Executable != null ) return true;
-		if ( optimize && BindScript(true) ) return true;
-		// A rejected specialization can be retried only before execution.
-		// Replaying a running event could duplicate device writes.
-		return BindScript(false);
-	}
-	bool BindScript( bool optimize )
-	{
-		OptimizedEvents = 0;
-		Error = "";
 		try
 		{
+			// Keep numeric literals as data. A loop can load them directly
+			// without walking through the compiler's operation objects.
+			Numbers = new float[Code.Count];
+			for ( int i=0; i<Code.Count; i++ )
+				if ( Code[i].Literal!=null ) Numbers[i] = Code[i].Literal.N;
 			var generator = new SW2Breen();
-			var candidate = Game.Scripting.CreateScript( generator.Generate(this,optimize) );
+			var candidate = Game.Scripting.CreateScript( generator.Generate(this) );
 			candidate.SetArgument("e",new SW2Runtime());
 			if ( !candidate.Compile() )
 			{
@@ -87,7 +83,6 @@ public sealed class SW2Compiler
 				return false;
 			}
 			Executable = candidate;
-			OptimizedEvents = generator.OptimizedEvents;
 			return true;
 		}
 		catch ( Exception ex )
@@ -395,7 +390,12 @@ public sealed class SW2Compiler
 	string Binary( string op, string left, string right )
 	{
 		if ( left == "-" || right == "-" ) Fail( "Void operand" );
-		Emit( op );
+		var operation = Emit( op );
+		operation.Kind = BinaryKind( op, left, right );
+		return operation.Kind;
+	}
+	string BinaryKind( string op, string left, string right )
+	{
 		if ( op == "+" && (left == "s" || right == "s") ) return "s";
 		if ( (op == "==" || op == "!=") && left == right ) return "n";
 		if ( left == "n" && right == "n" ) return "n";
@@ -457,7 +457,7 @@ public sealed class SW2Compiler
 		{
 			string k = Expr( 11 );
 			if ( k != "n" && !(w == "-" && "v2a4qc".Contains( k )) ) Fail( "Invalid unary operator" );
-			if ( w != "+" ) Emit( w == "-" ? "neg" : w );
+			if ( w != "+" ) Emit( w == "-" ? "neg" : w ).Kind = k;
 			return k;
 		}
 		if ( w == "" ) { Fail( "Expected expression" ); return "n"; }
@@ -479,7 +479,7 @@ public sealed class SW2Compiler
 		if ( create || Word == "(" ) return Call( w, "", false );
 		var sym = Lookup( w );
 		if ( sym == null ) { Fail( "Unknown variable " + w ); return "n"; }
-		Emit( "load", sym.Slot );
+		Emit( "load", sym.Slot ).Kind = sym.Kind;
 		return sym.Kind;
 	}
 	string Expr( int min )
@@ -503,8 +503,8 @@ public sealed class SW2Compiler
 				Need( "]" );
 				if ( !"rtswif".Contains(k) ) Fail( "Not indexable" );
 				if ( index != "n" && !(k == "t" && index == "s") ) Fail( "Invalid index" );
-				Emit( "read" );
 				k = k == "s" ? "s" : "n";
+				Emit( "read" ).Kind = k;
 				continue;
 			}
 			int p = Priority( Word );
@@ -525,6 +525,8 @@ public sealed class SW2Compiler
 			var test = Emit( "if" );
 			k = Expr( 0 );
 			Need( ":" );
+			test.Kind = k;
+			test.ElseJump = Code.Count;
 			var skip = Emit( "jmp" );
 			test.Index = Code.Count;
 			if ( Expr( 0 ) != k ) Fail( "Different result types" );
@@ -541,6 +543,7 @@ public sealed class SW2Compiler
 		s.Kind = kind;
 		if ( Lookup( name ) != null || _method.Size >= 96 || kind == "-" ) Fail( "Invalid or duplicate local " + name );
 		s.Slot = -1 - _method.Size++;
+		_method.Locals += kind;
 		_locals.Add( s );
 		return s;
 	}
@@ -585,7 +588,7 @@ public sealed class SW2Compiler
 		if ( sym.Mode == "Input" && !(sym.Kind == "w" && Word == "[") ) { Fail( "Read-only input " + sym.Name ); return; }
 		if ( Take( "[" ) )
 		{
-			Emit( "load", sym.Slot );
+			Emit( "load", sym.Slot ).Kind = sym.Kind;
 			string index = Expr( 0 );
 			if ( (index != "n" && !(index == "s" && sym.Kind == "t")) || !"rtwif".Contains( sym.Kind ) ) Fail( "Invalid index" );
 			Need( "]" );
@@ -600,7 +603,7 @@ public sealed class SW2Compiler
 		if ( op == "=" ) result = Expr( 0 );
 		else if ( op == "++" || op == "--" || op == "+=" || op == "-=" || op == "*=" || op == "/=" || op == "%=" )
 		{
-			Emit( "load", sym.Slot );
+			Emit( "load", sym.Slot ).Kind = sym.Kind;
 			string rhs = op == "++" || op == "--" ? Push( SW2Value.Number( 1 ) ) : Expr( 0 );
 			result = Binary( op.Substring( 0, 1 ), sym.Kind, rhs );
 		}

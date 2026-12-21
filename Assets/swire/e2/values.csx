@@ -159,11 +159,13 @@ public sealed class SW2Function
 	public int Entry;
 	public int End;
 	public int Size;
+	public string Locals = "";
 	public List<string> Names = new List<string>();
 }
 public sealed class SW2Op
 {
 	public string Op;
+	public string Kind;
 	public int Index;
 	public int Line;
 	public int ElseJump = -1;

@@ -1,4 +1,6 @@
-# Mixed multiplayer E2 quota test
+# Mixed multiplayer E2 quota test at `f989890`
+
+This report predates [direct compilation](Direct.md). Its split-quota recommendation was based on the cost of the old fallback path.
 
 **For a new multiplayer server, I recommend 1,280 ops per chip per fixed step, with 4,096 for chips limited to optimized numeric arithmetic and direct sine and cosine.** Keep the existing 2 ms owner and 5 ms scene thresholds. With only one setting, use 1,280 for this workload. The installed default remains 2,048. Lowering it can fault existing programs, so offer the stricter profile as an opt-in on existing servers.
 
@@ -44,7 +46,7 @@ The benchmark checked actual op totals, chosen backend, outputs, memory reads an
 
 ## How to read the measurements
 
-The [chip stopwatch](../../Assets/swire/e2/chip.csx#L475) covers input sampling, events and execution including native calls. The benchmark sums only admitted work for the same fixed step. Scene time is the sum for all eight chips. Owner time is the largest of the four pair sums in that step. Both use nearest-rank p95. Deferrals count against update delivery, including idle interval checks. A deferred chip can make measured CPU time look lower even as throughput falls. The [scheduler](../../Assets/swire/e2/breen.csx#L120) checks 2 ms per owner and 5 ms per scene before starting the next chip. It can overshoot either value. Compilation, output publication, display refresh, rendering and networking fall outside the timer.
+The [chip stopwatch](../../Assets/swire/e2/chip.csx#L475) covers input sampling, events and execution including native calls. The benchmark sums only admitted work for the same fixed step. Scene time is the sum for all eight chips. Owner time is the largest of the four pair sums in that step. Both use nearest-rank p95. Deferrals count against update delivery, including idle interval checks. A deferred chip can make measured CPU time look lower even as throughput falls. The [scheduler](../../Assets/swire/e2/budget.csx) checks 2 ms per owner and 5 ms per scene before starting the next chip. It can overshoot either value. Compilation, output publication, display refresh, rendering and networking fall outside the timer.
 
 I used three targets for a candidate quota. At least 99% of scheduled updates should run, both p95 times should stay below the scheduler thresholds and every chip should get time in every round. These are evaluation criteria for this workload. A later chip can still miss a run of steps. Scores can vary with CPU contention, the order in which the engine ticks components, player builds and native calls.
 
@@ -61,7 +63,7 @@ The test used 120 groups with 30 warm-up steps each, then 15,200 measured fixed 
 
 Run `python3 Tools/E2Benchmark/summarize_mixed.py` to validate the [saved timings](mixed-samples.txt.gz). The archive contains only benchmark records. A dash means deferred, and the eight columns are the first chips A–D followed by the second chips A–D. Measured chip times are in microseconds.
 
-1. Run `python3 Tools/E2Benchmark/mixed.py prepare` from the repository. Open the printed directory's `s_wire.sbproj` and set `D` to that directory.
+1. Use a checkout of `f989890` for the previous compiler and harness. Run `python3 Tools/E2Benchmark/mixed.py prepare` there. Open the printed directory's `s_wire.sbproj` and set `D` to that directory.
 2. Start a private hosted Play session in `swire_testing`. Use the editor's **Join via new instance** three times. Wait for four active players.
 3. Run `python3 Tools/E2Benchmark/mixed.py run "$D"`. Wait for `E2MIX DONE 48`. Repeat with `followup`, `boost` and `sustain`, waiting for DONE 40, 24 and 8 respectively. Keep the same host log and check the three client logs for `E2MIX peer saw 5 seeds`.
 4. Run `python3 Tools/E2Benchmark/summarize_mixed.py /path/to/sbox/logs/sbox-dev.log --export /tmp/mixed-samples.txt.gz`. Close the test clients and stop Play.
