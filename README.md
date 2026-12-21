@@ -6,7 +6,7 @@ S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) 
 
 See the [component comparison](Docs/ComponentParity.md) for verified behavior, known gaps and the current socket names. The latest changes use the new names directly. Reconnect any existing wires that used earlier names.
 
-The 127 spawn entries include 124 addon prefabs and three references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+The 128 spawn entries include 125 addon prefabs and three references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
 The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light, Timed Pop and Signal Pop are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
@@ -38,7 +38,7 @@ After you choose an input, the left panel keeps that selection visible. Aim at a
 
 If neither panel appears, release Q, check that **Wiring Tool** is active and enable **Tool Info** in Sandbox’s interface settings. After an editor hotload that added tool modes, stop Play and start again. Reopen the project if Sandbox still has an older list of tools.
 
-[Wheel](#wheel-motor-and-turret) uses Sandbox’s wheel placement controls. **Motor** and [Hydraulic](#hydraulic) use three clicks. **R** cancels a placement in progress or removes an existing constraint. **Spawn angle** rotates the controller.
+[Wheel](#wheel-motor-servo-and-turret) uses Sandbox’s wheel placement controls. **Motor** and [Hydraulic](#hydraulic) use three clicks. **R** cancels a placement in progress or removes an existing constraint. **Spawn angle** rotates the controller.
 
 | With a placement tool | Action |
 | --- | --- |
@@ -107,7 +107,7 @@ Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categor
 | Detection/Beacon | Beacon Sensor, Locator, Target Finder, Waypoint |
 | Physics | Balloon Deployer, Clutch, Detonator, Explosive, Gimbal, Igniter, Prop Spawner, Signal Pop, Simple Explosive, Spark Light, Teleporter, Timed Pop, Weight |
 | Physics/Constraints | Constraint Latch, Fastener, Freezer, Grabber, Hydraulic |
-| Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Thruster, Vector Thruster, Wheel |
+| Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Servo, Thruster, Vector Thruster, Wheel |
 | Vehicle Control | Camera Controller, Exit Point, Eye Pod, Keyboard, Pod Controller, Vehicle Controller |
 | Visuals | Camera, Camera Controller, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
 | Visuals/Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Oscilloscope, Screen, Text Screen |
@@ -203,13 +203,17 @@ Weight, Freezer and Vector Thruster act on their own bodies unless their `Entity
 
 Right-click a Pod Controller or Eye Pod and then a chair, mount the controller on a chair or wire a seat marker to Pod Controller’s `Seat` or Eye Pod’s `Vehicle`. Pod Controller reports the driver on `Entity` and `Driver`, the seat on `Vehicle` and the aimed object on `AimEntity`. `Disable` suppresses driver inputs while preserving occupancy. Pulse `Eject` to release the driver. `Lock` prevents entry into a vacant seat. Eye Pod’s `Reset` centers the view. Set `SetPitch`, `SetYaw` or `SetViewAngle` to control the driver’s aim. `UnfreezePitch` and `UnfreezeYaw` release each axis independently. Exit Point’s **Local** option makes wired positions and angles relative to the chair. For an empty Sandbox buggy, link Vehicle Controller’s `Vehicle` to a marker, set `Engine` to 1 and drive `Throttle` and `Steering` between -1 and 1. This uses chassis forces on the ground. A seated player keeps control.
 
-### Wheel, Motor and Turret
+<a id="wheel-motor-and-turret"></a>
+
+### Wheel, Motor, Servo and Turret
 
 - **Physics / Force → Wheel.** Choose a wheel in the Sandbox picker. Right-click a surface to change the suspension axis and press **R** to reverse the drive. Left-click a surface to mount the wheel. Aim at an existing wheel to copy its settings with right-click or update it with left-click. **Shift + left-click** places another wheel. The owner can press **Use** to reverse a mounted wheel.
   - Bind the Sandbox creator or driver controls, or wire `A: Go`. Its default commands are `1` forward, `-1` reverse and `0` coast. Choose three different values. Unrecognized values keep the previous command.
   - `B: Break` applies 0–100% of Sandbox’s brake torque. `C: SpeedMod` adjusts drive torque by a percentage. At `-100` the wheel coasts. `TurnLeft` and `TurnRight` accept values from 0 to 1.
   - **Speed** and **Power** both start at 0.5. The `Speed` and `Torque` wires override these settings. The **Torque** slider scales wired drive relative to 3000. **Friction** limits coasting torque. **Force limit** sets the break force and zero means unlimited. **No collision with support** starts on. [Wheel verification](Docs/Wheel.md)
 - **Physics / Force → Motor.** Click the wheel hub on the face that should sit against the base. Click the base or map to attach the axle immediately. **Position Offset** sets the gap between the faces. Click a surface to place the controller, or press **R** to remove the unfinished axle. `Mul` sets direction and scales torque. `0.5` halves the torque, `-1` reverses the drive and `0` releases the drive while preserving the hinge. Left-click the controller to rebuild with its wiring intact. Right-click to copy its settings.
+- **Physics / Force → Servo.** Click the pivot end of a lever, then its base. The orange mark shows zero and the green arrow shows increasing angles. Unfreeze the lever. Wire a switch set to 0 and 90 into `A: Angle` on the lever and send `Angle` to a display. Turn on **Lock at target** to hold a load after the turn. **R** cancels the first selection.
+  - Set `B: Direction` before changing A. Zero takes the short route, negative turns toward increasing angles and positive turns toward decreasing angles. `C: SpeedMod` adjusts torque on the next command. −50 halves it, −100 cuts drive and +100 doubles it. [Servo controls and checks](Docs/Servo.md)
 - **Other → Turret.** Choose MP5, M4A1, USP, 1911, Magnum, Shotgun or M700 on **Gun**. Aim the barrel with **Spawn angle**. Pulse `Shoot` once or hold `Fire`. A pulse during cooldown is discarded. `HitEntity` keeps the last hit through a miss. Each gun uses its Sandbox firing sound. The USP and 1911 share a sound. Open **Firing sound** to search and preview sounds, then choose **Apply**. **Clear** restores the selected gun’s sound. A wired `Sound` input overrides the picker and accepts a `.sound` event path. **Mute shots** silences both. The **Tracer** dropdown offers Default, AR2, Helicopter, Airboat, Laser, Tool and None. **Tracer every X bullets** sets the interval within a shot. Zero hides tracers.
 
 ### Light and sound

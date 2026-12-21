@@ -45,7 +45,7 @@ public sealed class SWWirelinkTool : ToolMode
 	public override void OnControl()
 	{
 		var hit = TraceSelect();
-		_target = hit.IsValid() && !hit.IsPlayer ? hit.GameObject.GetComponentInParent<SWDevice>() : null;
+		_target = hit.IsValid() && !hit.IsPlayer ? SWDevice.AtHit( hit.GameObject ) : null;
 		IsValidState = _target.IsValid() && !(_target is SW2Chip);
 		if ( IsValidState && !SpawnMenuHost.IsOpen && Input.Pressed( "attack1" ) ) Change( _target );
 	}

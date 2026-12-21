@@ -310,6 +310,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckActuators( t );
     CheckWheel( t );
     CheckMotorPlacement( t );
+    CheckServo( t );
     CheckWallPlacement( t );
     CheckWorkshopControls( t );
     CheckPickerControls( t );

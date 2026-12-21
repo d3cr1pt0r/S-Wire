@@ -106,9 +106,10 @@ public sealed class SWWiringTool : ToolMode
 			else if ( !_dynamic.IsValid() || !(_dynamic.TracksInputChanges || _dynamic.TracksOutputChanges) || _layout == _dynamic.PortLayout ) return;
 			else obj = _focus;
 		}
-		if ( obj == _focus && obj.IsValid() && (!_dynamic.IsValid() || (_dynamic.PortLayout == _layout && CurrentSchema() == _schema)) ) return;
+		var focused = obj.IsValid() ? SWDevice.AtHit( obj ) : null;
+		if ( obj == _focus && obj.IsValid() && focused == _dynamic && (!_dynamic.IsValid() || (_dynamic.PortLayout == _layout && CurrentSchema() == _schema)) ) return;
 		var input = obj == _focus && _dynamic.IsValid() && _dynamic.TracksOutputChanges ? Receiver : null;
-		_dynamic = obj.IsValid() ? obj.GetComponentInParent<SWDevice>() : null;
+		_dynamic = focused;
 		_layout = _dynamic.IsValid() ? _dynamic.PortLayout : 0;
 		_schema = CurrentSchema();
 		_focus = obj;
@@ -117,8 +118,19 @@ public sealed class SWWiringTool : ToolMode
 		_inputs.Clear();
 		_outputs.Clear();
 		if ( !obj.IsValid() ) return;
-		var chip = obj.GetComponentInParent<SWDevice>();
-		if ( chip != null )
+		var chip = _dynamic;
+		if ( chip is SWServo servo && servo.Mounted )
+		{
+			var rotor = servo.GameObject.Parent;
+			foreach ( var child in rotor.Children )
+			{
+				var attachment = child.GetComponent<SWServo>();
+				if ( attachment.IsValid() ) AddPins( attachment );
+			}
+			foreach ( var component in obj.GetComponents<Component>() )
+				if ( !(component is SWServo) ) AddPins( component );
+		}
+		else if ( chip != null )
 		{
 			foreach ( var device in chip.GameObject.GetComponentsInChildren<SWDevice>() ) AddPins( device );
 		}

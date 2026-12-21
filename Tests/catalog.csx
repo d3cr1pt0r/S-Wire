@@ -37,6 +37,20 @@ void SWTestCatalog( SWChecks t )
 			foreach ( var path in paths.Keys )
 			{
 				gun.SetToolMode( paths[path] );
+				if ( gun.GetCurrentMode() is SWPlaceServo servoTool )
+				{
+					var prefab = GameObject.Clone( path );
+					var servo = prefab.GetComponent<SWServo>();
+					t.Check( servoTool.AssetPath == path && servo.IsValid() && SWCatalog.ToolFor( prefab ) == paths[path], "Servo catalog and inspection" );
+					t.Check( SWLimits.Current().Family( servo ) == "max_servo" && servo.Pins().Inputs.Count == 3 && servo.Pins().Outputs.Count == 1, "Servo ports and family" );
+					SWCheckGuide( t, paths[path], servoTool, servo.Pins() );
+					SWCheckPorts( t, servo.Pins().Inputs, path, false );
+					SWCheckPorts( t, servo.Pins().Outputs, path, true );
+					CheckInspectorPorts( t, inspector, servo );
+					prefab.Destroy();
+					count++;
+					continue;
+				}
 				if ( gun.GetCurrentMode() is SWPlaceWheel wheel )
 				{
 					t.Check( wheel.AssetPath == path && !string.IsNullOrWhiteSpace( wheel.Description ), path + " native placement mode" );

@@ -210,7 +210,7 @@ public sealed class SWDebugger : ToolMode
 		Component target = null;
 		if ( hit.IsValid() && !hit.IsPlayer )
 		{
-			target = hit.GameObject.GetComponentInParent<SWDevice>();
+			target = SWDevice.AtHit( hit.GameObject );
 			if ( !target.IsValid() )
 				foreach ( var c in hit.GameObject.GetComponents<Component>() )
 					if ( SWPorts.For(c) != null ) { target = c; break; }

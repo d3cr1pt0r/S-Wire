@@ -27,7 +27,7 @@ public sealed class SWLimits
 	public Dictionary<string,SWLimitRule> Rules = new Dictionary<string,SWLimitRule>();
 	bool _host;
 	// Breen preserves static objects on hot reload. Bump when changing the schema.
-	const int Version = 4;
+	const int Version = 5;
 	int _version;
 
 	public static SWLimits Current()
@@ -228,6 +228,7 @@ public sealed class SWLimits
 		Device( "locator", "Locator", 30 );
 		Device( "materializer", "Materializer", 20 );
 		Device( "motor", "Motor", 10 );
+		Device( "servo", "Servo", 30 );
 		Device( "numpad", "Numpad", 20 );
 		Device( "output", "Numpad Output", 10 );
 		Device( "cd_disk", "Optical Disk", 20 );
@@ -347,6 +348,7 @@ public sealed class SWLimits
 		if ( d is SWLight ) return "max_light";
 		if ( d is SWLocator && !(d is SWWaypoint) ) return "max_locator";
 		if ( d is SWMaterial ) return "max_materializer";
+		if ( d is SWServo ) return "max_servo";
 		if ( d is SWMotor ) return "max_motor";
 		if ( d is SWNumpad ) return "max_numpad";
 		if ( d is SWKeyOutput ) return "max_output";

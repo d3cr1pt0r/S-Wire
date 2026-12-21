@@ -474,7 +474,7 @@ public sealed class SWRanger : SWVectorSource
 	public SWOutput ValueCount { get; set; } = new SWOutput();
 	void SampleOutputs( GameObject obj )
 	{
-		var device = obj.IsValid() ? obj.GetComponentInParent<SWDevice>() : null;
+		var device = obj.IsValid() ? SWDevice.AtHit( obj ) : null;
 		float selected = 0f;
 		int count = 0;
 		if ( device.IsValid() && device.Active && device != this )

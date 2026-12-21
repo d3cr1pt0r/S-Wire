@@ -91,6 +91,7 @@ public static class SWCatalog
 		tab.Entry( "Physics/Force", "Forcer", "SWPlaceForcer" );
 		tab.Entry( "Physics/Force", "Hoverball", "SWPlaceHoverball" );
 		tab.Entry( "Physics/Force", "Motor", "SWPlaceMotor" );
+		tab.Entry( "Physics/Force", "Servo", "SWPlaceServo" );
 		tab.Entry( "Physics/Force", "Thruster", "SWPlaceThruster" );
 		tab.Entry( "Physics/Force", "Vector Thruster", "SWPlaceVthruster" );
 		tab.Entry( "Physics/Force", "Wheel", "SWPlaceWheel" );
@@ -210,6 +211,7 @@ public static class SWCatalog
 		if ( device is SWLatchJoint ) return "Wire Constraint Latch";
 		if ( device is SWGrabber ) return "Wire Grabber";
 		if ( device is SWMotor ) return "Wire Motor";
+		if ( device is SWServo ) return "Wire Servo";
 		if ( device is SWClutch ) return "Wire Clutch";
 		if ( device is SWHydraulic ) return "Wire Hydraulic";
 		if ( device is SWFastener ) return "Wire Fastener";
@@ -282,7 +284,7 @@ public static class SWCatalog
 	public static string ToolFor( GameObject obj )
 	{
 		if ( !obj.IsValid() ) return "";
-		var device = obj.GetComponentInParent<SWDevice>();
+		var device = SWDevice.AtHit( obj );
 		if ( !device.IsValid() )
 		{
 			if ( obj.GetComponentInParent<CameraFeed>().IsValid() ) return "SWPlaceCamera";
@@ -364,6 +366,7 @@ public static class SWCatalog
 		if ( device is SWLatchJoint ) return "SWPlaceLatchJoint";
 		if ( device is SWGrabber ) return "SWPlaceGrabber";
 		if ( device is SWMotor ) return "SWPlaceMotor";
+		if ( device is SWServo ) return "SWPlaceServo";
 		if ( device is SWClutch ) return "SWPlaceClutch";
 		if ( device is SWHydraulic ) return "SWPlaceHydraulic";
 		if ( device is SWFastener ) return "SWPlaceNailer";

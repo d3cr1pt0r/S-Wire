@@ -5,7 +5,7 @@ public static class SWTipText
 	public static Component Target( GameObject hit )
 	{
 		if ( !hit.IsValid() ) return null;
-		var device = hit.GetComponentInParent<SWDevice>();
+		var device = SWDevice.AtHit( hit );
 		if ( device.IsValid() && device.Active ) return device;
 		// These two entries in the S&Wire catalog place native Sandbox prefabs.
 		var camera = hit.GetComponentInParent<CameraFeed>();
@@ -106,6 +106,13 @@ public static class SWTipText
 			"\nStrength = " + N(hover.Strength) + "\nDistance to target Z = " + N(hover.TargetZ - hover.WorldPosition.z);
 		if ( target is SWHydraulic ram ) return ram.DeviceName + " length = " + N(ram.Reading) +
 			"\nConstant = " + N(ram.SpringConstant) + "   Damping = " + N(ram.SpringDamping);
+		if ( target is SWServo servo )
+		{
+			if ( !servo.Mounted ) return "Use the Servo tool to select a rotating prop and its base.";
+			return "Angle = " + N(servo.Measured) + "°   Target = " + N(servo.Target) + "°\n" +
+				(servo.Locked ? "Locked" : servo.Moving ? "Seeking" : "Free") + "   Torque = " + N(servo.Torque) +
+				"\nDrive = " + N(servo.Drive) + "   SpeedMod = " + N(servo.SpeedMod) + "%";
+		}
 		if ( target is SWMotor motor ) return "Torque = " + N(motor.Torque) + "\nForce limit = " + N(motor.ForceLimit) +
 			"\nHinge friction = " + N(motor.Friction);
 		if ( target is SWClutch clutch ) return "Pairs = " + clutch.PairCount + "   Friction = " + N(clutch.Friction);

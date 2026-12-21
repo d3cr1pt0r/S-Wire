@@ -1,0 +1,168 @@
+// Inject once into an empty local swire_testing host. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection( Connection.Local );
+		var inventory = player.GetComponent<PlayerInventory>();
+		inventory.SetToolMode( "SWPlaceServo" );
+		var gun = inventory.GetWeapon<Toolgun>();
+		var tool = gun.GetMode<SWPlaceServo>();
+		var aim = player.EyeTransform;
+		GameObject Block( float distance, Vector3 size, Color tint )
+		{
+			var obj = new GameObject( true, "Servo test prop" );
+			obj.WorldPosition = aim.Position + aim.Forward * distance;
+			obj.WorldRotation = aim.Rotation;
+			var visual = new GameObject();
+			visual.Parent = obj;
+			visual.LocalScale = size / 50;
+			var mesh = visual.AddComponent<ModelRenderer>();
+			mesh.Model = Model.Load( "models/dev/box.vmdl" );
+			mesh.MaterialOverride = Material.Load( "materials/dev/primary_white.vmat" );
+			mesh.Tint = tint;
+			obj.AddComponent<BoxCollider>().Scale = size;
+			var body = obj.AddComponent<Rigidbody>();
+			body.MotionEnabled = false;
+			body.Gravity = false;
+			body.MassOverride = 10;
+			obj.NetworkSpawn( true, null );
+			return obj;
+		}
+		var wall = Block( 112, new Vector3( 8, 92, 82 ), new Color( 0.18f, 0.28f, 0.45f ) );
+		var arm = Block( 70, new Vector3( 6, 32, 7 ), new Color( 1, 0.6f, 0.05f ) );
+		arm.WorldPosition += aim.Rotation.Left * 12;
+		var body = arm.GetComponent<Rigidbody>();
+		var control = new GameObject().AddComponent<SWSwitch>();
+		control.OnValue = 90;
+		var screen = new GameObject().AddComponent<SWScreen>();
+		SWServo servo = null;
+		var copies = new List<GameObject>();
+		var tag = "Servo fixture " + arm.Id;
+		arm.Name = wall.Name = control.GameObject.Name = screen.GameObject.Name = tag;
+		var physicsGun = inventory.GetWeapon<Physgun>();
+		float start = Time.Now;
+		int stage = 0;
+		void Click()
+		{
+			var saved = new SWServo();
+			tool.Store( saved );
+			try
+			{
+				tool.Copy( new SWServo() );
+				tool.LockAtTarget = true;
+				Input.SetAction( "attack1", true );
+				tool.OnControl();
+			}
+			finally
+			{
+				Input.SetAction( "attack1", false );
+				tool.Copy( saved );
+			}
+		}
+		scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			float time = Time.Now - start;
+			if ( stage == 0 && time > 0.5f )
+			{
+				if ( tool.TraceSelect().GameObject != arm ) { Log.Warning( "ServoPlay missed arm" ); stage = 8; return; }
+				Click();
+				arm.WorldPosition += aim.Rotation.Left * 64;
+				Log.Info( "ServoPlay selected " + tool.Stage );
+				stage++;
+			}
+			if ( stage == 1 && time > 6 )
+			{
+				if ( tool.TraceSelect().GameObject != wall ) { Log.Warning( "ServoPlay missed base" ); stage = 8; return; }
+				Click();
+				servo = arm.GetComponentInChildren<SWServo>();
+				if ( !servo.IsValid() ) { Log.Warning( "ServoPlay no mount" ); stage = 8; return; }
+				body.MotionEnabled = true;
+				inventory.SetToolMode( "SWWiringTool" );
+				var wire = gun.GetMode<SWWiringTool>();
+				wire.Focus( arm );
+				wire.PickInput( servo.WorldPosition, false, false );
+				wire.Focus( control.GameObject );
+				wire.PickSource( control.WorldPosition );
+				wire.Complete( false );
+				wire.Focus( screen.GameObject );
+				wire.PickInput( screen.WorldPosition, false, false );
+				wire.Focus( arm );
+				wire.PickSource( servo.WorldPosition );
+				wire.Complete( false );
+				Log.Info( "ServoPlay wiring " + servo.Wired( "A: Angle" ) + " screen " + screen.Wired( "A" ) );
+				stage++;
+			}
+			if ( stage == 2 && time > 7 ) { control.On = true; stage++; }
+			if ( stage == 3 && time > 10 )
+			{
+				stage++;
+				var builder = new LinkedGameObjectBuilder();
+				builder.AddConnected( arm );
+				Log.Info( "ServoPlay builder finds support " + builder.Objects.Contains( wall ) );
+				builder.Add( control.GameObject );
+				builder.Add( screen.GameObject );
+				var basis = new Transform( servo.WorldPosition );
+				var full = DuplicationData.CreateFromObjects( builder.Objects, basis );
+				var partial = DuplicationData.CreateFromObjects( new GameObject[] { arm, control.GameObject }, basis );
+				var spawner = new DuplicatorSpawner( full, null );
+				var one = new DuplicatorSpawner( partial, null );
+				spawner.Spawn( new Transform( basis.Position + Vector3.Up * 160, Rotation.FromYaw( 65 ) ), player );
+				one.Spawn( new Transform( basis.Position + Vector3.Up * 290 ), player );
+				Log.Info( "ServoPlay quarter " + SWTipText.Body( servo ) + " screen " + screen.First + " spin " + body.AngularVelocity.Length );
+			}
+			if ( stage == 4 && time > 14 )
+			{
+				stage++;
+				foreach ( var go in scene.Children )
+					if ( go.Name == tag && go != wall && go != arm && go != control.GameObject && go != screen.GameObject ) copies.Add( go );
+				var servos = scene.GetAllComponents<SWServo>().ToList();
+				var copy = servos.FirstOrDefault( s => s != servo );
+				Log.Info( "ServoPlay copies " + copies.Count + " servos " + servos.Count );
+				if ( copy.IsValid() )
+					Log.Info( "ServoPlay pasted angle " + copy.Measured + " lock " + copy.Locked + " support remapped " +
+						copies.Contains( copy.Support ) + " wire remapped " + (copy.Wired( "A: Angle" ) && copies.Contains( SWCable.At( copy, "A: Angle" ).Source.GameObject )) );
+				control.On = false;
+			}
+			if ( stage == 5 && time > 17 )
+			{
+				Log.Info( "ServoPlay return " + SWTipText.Body( servo ) + " screen " + screen.First + " spin " + body.AngularVelocity.Length );
+				stage++;
+			}
+			if ( stage == 6 && time > 18 )
+			{
+				body.Gravity = true;
+				inventory.SwitchWeapon( physicsGun );
+				stage = 9;
+			}
+			if ( stage == 9 && time > 19 )
+			{
+				Input.SetAction( "attack1", time < 20 );
+				if ( time >= 20 )
+				{
+					stage = 10;
+					Log.Info( "ServoPlay held " + physicsGun.IsGrabbing( arm ) + " mass " + body.Mass );
+				}
+			}
+			if ( stage == 10 && time > 21 )
+			{
+				stage = 11;
+				var pivot = wall.WorldTransform.ToWorld( servo.BaseFrame ).Position;
+				Log.Info( "ServoPlay released " + !physicsGun.IsGrabbing( arm ) + " mass " + body.Mass +
+					" gap " + (servo.WorldPosition - pivot).Length + " angle " + servo.Measured );
+				inventory.SwitchWeapon( gun );
+			}
+			if ( stage == 11 && time > 22 || stage == 8 )
+			{
+				foreach ( var go in copies ) if ( go.IsValid() ) go.Destroy();
+				arm.Destroy();
+				wall.Destroy();
+				control.GameObject.Destroy();
+				screen.GameObject.Destroy();
+				stage = 7;
+				Log.Info( "ServoPlay cleanup" );
+			}
+		}, "ServoPlay", "Servo" );
+	}
+}

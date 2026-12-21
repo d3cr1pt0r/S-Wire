@@ -304,6 +304,212 @@ public sealed class SWPlaceMotor : SWPlacement
 }
 
 [HiddenToolMode]
+[Title( "Wire Servo" ), Group( "Wire / Physics/Force" ), Icon( "rotate_right" )]
+public sealed class SWPlaceServo : ToolMode
+{
+	public string AssetPath => "swire/mechanics/servo.prefab";
+	public override bool UseSnapGrid => true;
+	[Property, Range( 10, 10000 )] public float Torque { get; set; } = 3000f;
+	[Property, Range( 0, 100 )] public float Friction { get; set; } = 1f;
+	[Property, Title( "Force limit" ), Range( 0, 50000 ), Description( "Zero disables breakage." )] public float ForceLimit { get; set; }
+	[Property, Title( "No collision with base" )] public bool DisableCollision { get; set; } = true;
+	[Property, Title( "Start locked" ), Description( "Hold the initial pose until the first turn." )] public bool StartLocked { get; set; } = true;
+	[Property, Title( "Lock at target" ), Description( "Hold the arm after each move. Otherwise it can be pushed." )] public bool LockAtTarget { get; set; }
+	[Button( "Wire Extras default" ), Description( "Resets torque, force limit and collision. Sets friction to 0 instead of the initial 1. Keeps both lock settings." )]
+	public void WireExtrasDefault()
+	{
+		Torque = 3000;
+		Friction = 0;
+		ForceLimit = 0;
+		DisableCollision = true;
+	}
+
+	SelectionPoint _first;
+	SWServo _hover;
+	SWLine _axle = new SWLine();
+	SWLine _zero = new SWLine();
+	SWLine _arrow = new SWLine();
+	List<GameObject> _anchors = new List<GameObject>();
+	List<Vector3> _points = new List<Vector3>();
+	public int Stage => _first.IsValid() ? 1 : 0;
+	public override string Description => "Click the pivot on the rotating prop, then the base. Wire A: Angle on the prop. Shift starts another placement.";
+	public override string PrimaryAction => Stage == 1 ? "Select base" : _hover.IsValid() ? "Update Servo" : "Select rotating prop";
+	public override string SecondaryAction => _hover.IsValid() ? "Copy settings" : null;
+	public override string ReloadAction => Stage == 1 ? "Cancel" : null;
+
+	public void Copy( SWServo servo )
+	{
+		Torque = servo.Torque;
+		Friction = servo.Friction;
+		ForceLimit = servo.ForceLimit;
+		DisableCollision = servo.DisableCollision;
+		StartLocked = servo.StartLocked;
+		LockAtTarget = servo.LockAtTarget;
+	}
+
+	public void Store( SWServo servo )
+	{
+		servo.Settings( Torque, Friction, ForceLimit, DisableCollision, StartLocked, LockAtTarget );
+	}
+
+	void ClearLines()
+	{
+		_axle.Clear();
+		_zero.Clear();
+		_arrow.Clear();
+		_anchors.Clear();
+		_points.Clear();
+	}
+
+	protected override void OnDisabled()
+	{
+		_first = new SelectionPoint();
+		_hover = null;
+		ClearLines();
+		base.OnDisabled();
+	}
+
+	void Preview( SelectionPoint hit )
+	{
+		var aim = hit.WorldTransform();
+		var frame = SWServo.Frame( aim.Position, aim.Forward );
+		var origin = frame.Position + frame.Rotation.Up * 2f;
+		var zero = frame.Rotation.Forward * 12f;
+		var quarter = frame.Rotation.Left * 12f;
+		_axle.Draw( frame.Position, origin + frame.Rotation.Up * 14f, null, null, Color.Yellow, 0.5f );
+		_zero.Draw( origin, origin + zero * 1.25f, null, null, new Color( 1f, 0.48f, 0.05f ), 0.85f );
+		_anchors.Clear();
+		_points.Clear();
+		for ( int i=1; i<=12; i++ )
+		{
+			float arc = i * MathF.PI / 24f;
+			_anchors.Add( hit.GameObject );
+			_points.Add( hit.GameObject.WorldTransform.PointToLocal( origin + zero * MathF.Cos(arc) + quarter * MathF.Sin(arc) ) );
+		}
+		var tip = origin + quarter;
+		_anchors.Add( hit.GameObject );
+		_points.Add( hit.GameObject.WorldTransform.PointToLocal( tip + zero * 0.25f + quarter * 0.15f ) );
+		_anchors.Add( hit.GameObject );
+		_points.Add( hit.GameObject.WorldTransform.PointToLocal( tip ) );
+		_arrow.Draw( origin + zero, tip + zero * 0.25f - quarter * 0.15f, _anchors, _points, Color.Green, 0.4f );
+	}
+
+	static bool Surface( SelectionPoint hit ) => hit.IsValid() && !hit.IsPlayer &&
+		!hit.GameObject.GetComponentInParent<Player>().IsValid();
+
+	static bool Pair( SelectionPoint a, SelectionPoint b )
+	{
+		return Surface( a ) && Surface( b ) && SWHydraulic.CanJoin( a.GameObject, b.GameObject ) &&
+			(a.GameObject.Network.RootGameObject ?? a.GameObject) != (b.GameObject.Network.RootGameObject ?? b.GameObject);
+	}
+
+	public override void OnControl()
+	{
+		var hit = TraceSelect();
+		bool valid = Surface( hit );
+		_hover = valid && Stage == 0 && !Input.Down( "run" ) ? SWServo.Find( hit.GameObject ) : null;
+		IsValidState = Stage == 1 ? Pair( _first, hit ) : valid && !hit.IsWorld && hit.GameObject.GetComponentInParent<Rigidbody>().IsValid();
+		if ( Input.Pressed( "reload" ) ) { _first = new SelectionPoint(); ClearLines(); return; }
+		if ( Stage == 1 && IsValidState ) Preview( hit );
+		else ClearLines();
+		if ( !IsValidState ) return;
+		if ( _hover.IsValid() && Input.Pressed( "attack2" ) ) Copy( _hover );
+		else if ( !Input.Pressed( "attack1" ) ) return;
+		else if ( _hover.IsValid() ) Edit( hit, Torque, Friction, ForceLimit, DisableCollision, StartLocked, LockAtTarget );
+		else if ( Stage == 0 ) _first = hit;
+		else
+		{
+			Mount( _first, hit, Torque, Friction, ForceLimit, DisableCollision, StartLocked, LockAtTarget );
+			_first = new SelectionPoint();
+			ClearLines();
+		}
+		ShootEffects( hit );
+	}
+
+	bool Allowed( SelectionPoint hit )
+	{
+		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ||
+			!Surface( hit ) || hit.GameObject.Scene != Scene || !CanTarget( hit ) ) return false;
+		var aim = hit.WorldTransform();
+		var body = hit.GameObject.GetComponentInParent<Rigidbody>();
+		if ( body.IsValid() )
+		{
+			if ( body.IsProxy || !CanTarget( body.GameObject ) || !body.PhysicsBody.IsValid() ) return false;
+			if ( !body.GameObject.GetBounds().Contains( aim.Position, 2f ) ) return false;
+		}
+		else if ( !hit.IsWorld && !hit.GameObject.GetComponentInParent<Collider>().IsValid() ) return false;
+		return (aim.Position - Player.EyeTransform.Position).Length <= ToolTraceDistance &&
+			MathF.Abs( aim.Forward.Length - 1 ) < 0.001f && MathF.Abs( aim.Rotation.Up.Length - 1 ) < 0.001f;
+	}
+
+	static bool SettingsValid( float torque, float friction, float limit ) =>
+		torque >= 10 && torque <= 10000 && friction >= 0 && friction <= 100 && limit >= 0 && limit <= 50000;
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void Mount( SelectionPoint a, SelectionPoint b, float torque, float friction, float limit, bool noCollision, bool start, bool hold )
+	{
+		if ( !SettingsValid( torque, friction, limit ) || !Allowed( a ) || !Allowed( b ) || !Pair( a, b ) ) return;
+		var body = a.GameObject.GetComponentInParent<Rigidbody>();
+		var rotor = body.GameObject;
+		if ( IsWorldObject( rotor ) || !FireToolAction( ToolInput.Primary ) ) return;
+		var original = rotor.WorldTransform;
+		var face = a.WorldTransform();
+		var target = b.WorldTransform();
+		var axis = target.Forward;
+		var turn = Rotation.LookAt( -axis, target.Rotation.Up ) * face.Rotation.Inverse;
+		var mount = original;
+		mount.Rotation = turn * original.Rotation;
+		mount.Position = target.Position + axis + turn * (original.Position - face.Position);
+		if ( !float.IsFinite( mount.Position.Length ) ) return;
+		var frame = SWServo.Frame( target.Position, axis );
+		var obj = new GameObject( false, "Wire Servo" );
+		obj.Tags.Add( "constraint" );
+		var servo = obj.AddComponent<SWServo>();
+		servo.Settings( torque, friction, limit, noCollision, start, hold );
+		bool mounted = false;
+		try
+		{
+			var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, frame, obj );
+			if ( spawn == null ) return;
+			rotor.WorldTransform = mount;
+			obj.Parent = rotor;
+			servo.Attach( b.GameObject, frame );
+			mounted = spawn.Publish( obj );
+			if ( !mounted ) return;
+			body.Velocity = Vector3.Zero;
+			body.AngularVelocity = Vector3.Zero;
+			Track( obj );
+			AddUndoObject( obj, Name );
+			FirePostToolAction( ToolInput.Primary );
+		}
+		finally
+		{
+			if ( !mounted )
+			{
+				if ( obj.IsValid() ) obj.Destroy();
+				if ( rotor.IsValid() ) rotor.WorldTransform = original;
+			}
+		}
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void Edit( SelectionPoint hit, float torque, float friction, float limit, bool noCollision, bool start, bool hold )
+	{
+		if ( !SettingsValid( torque, friction, limit ) || !Allowed( hit ) ) return;
+		var servo = SWServo.Find( hit.GameObject );
+		if ( !servo.IsValid() || !CanTarget( servo.GameObject ) || !servo.Support.IsValid() || !CanTarget( servo.Support ) ) return;
+		var support = servo.Support.GetComponentInParent<Rigidbody>();
+		if ( support.IsValid() && (support.IsProxy || !CanTarget( support.GameObject )) ) return;
+		var owner = servo.GetComponent<Ownable>();
+		if ( owner.IsValid() && owner.Owner != Rpc.Caller ) return;
+		if ( !FireToolAction( ToolInput.Primary, true ) ) return;
+		servo.Settings( torque, friction, limit, noCollision, start, hold );
+		servo.GameObject.Network.Refresh();
+		FirePostToolAction( ToolInput.Primary );
+	}
+}
+
+[HiddenToolMode]
 [Title( "Wire Clutch" ), Group( "Wire / Physics" ), Icon( "memory" )]
 public sealed class SWPlaceClutch : SWPlacement
 {

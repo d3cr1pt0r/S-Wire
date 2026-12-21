@@ -973,6 +973,16 @@ public sealed class SWGuide
 				Out( "Angle", "Current hinge angle." );
 				Out( "Out", "1 when the axle is connected, even while stationary." );
 				break;
+			case "SWPlaceServo":
+				Start( "Swing a lever to a chosen angle.", "Click its pivot end, then the base. The orange mark is zero. Green shows increasing angles. Unfreeze the arm and wire a 0/90 switch to A: Angle on the arm. Connect Angle to a screen." );
+				Tip( "Mounting", "R cancels. Left-click the arm to update, right-click to copy or Shift-click to start another placement. The placed pose stays zero." );
+				Tip( "Holding a load", "Start locked holds the initial pose until a turn. Lock at target holds after each turn. Leave it off to brake once and allow pushing." );
+				Tip( "Tuning", "Raise torque for heavy arms. Friction resists spin. A nonzero force limit lets the axle break. Allow collision with the base only if the arm can clear it. Wire Extras default sets friction to 0 instead of 1 and leaves both locks alone." );
+				In( "A: Angle", "Target degrees from the base. −10 means 350°. A changed target replaces the move. Disconnect to return to zero." );
+				In( "B: Direction", "For the next target, use 0 for the shorter turn, negative for increasing angles or positive for decreasing. A tie goes increasing." );
+				In( "C: SpeedMod", "Adjust torque on the next turn. −50 halves it, +100 doubles it, −100 cuts drive and lower values reverse the route." );
+				Out( "Angle", "Measured degrees from 0 up to 360, sampled every 0.3 seconds even if blocked or pushed." );
+				break;
 			case "SWPlaceHydraulic":
 				Start( "Move two attachment points together or apart with a spring or winch.", "Click two attachment points, then place the controller. Right-click a prop to find the opposite point. Reload cancels placement or removes the link." );
 				Tip( "Choosing the motion", "Use a spring to push and pull, or a winch for pull only. A load can stretch the spring beyond its target length." );

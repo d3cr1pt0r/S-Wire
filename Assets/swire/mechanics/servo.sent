@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/mechanics/servo.prefab",
+  "Title": "Wire Servo",
+  "Description": "Use the Servo tool to select a pivot on a prop, then its base. Wire A: Angle on the rotating prop.",
+  "Category": "Wire/Physics/Force",
+  "__references": [],
+  "__version": 0
+}

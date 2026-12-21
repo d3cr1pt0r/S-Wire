@@ -2,6 +2,14 @@
 // so a feedback wire can never recurse through the circuit on the call stack.
 public class SWDevice : Component
 {
+	public static SWDevice AtHit( GameObject hit )
+	{
+		var device = hit.GetComponentInParent<SWDevice>();
+		if ( device.IsValid() && !(device is SWServo loose && !loose.Mounted) ) return device;
+		var mounted = SWServo.Find( hit );
+		return mounted.IsValid() ? mounted : device;
+	}
+
 	[Property, Hide] public TextRenderer Display { get; set; }
 	[Property, Hide] public GameObject Support { get; set; }
 	[Property, ClientEditable, Title( "Label" )] public string Caption { get; set; } = "";

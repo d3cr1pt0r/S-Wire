@@ -280,7 +280,7 @@ public sealed class SWCable : Component
 			// Undo destroys the source object. Its outgoing cables live on
 			// surviving receivers, which need their own network refresh.
 			var owner = GameObject;
-			bool refresh = Source is SWDevice a && (a.TracksInputChanges || a.TracksOutputChanges) ||
+			bool refresh = Source is SWServo || Source is SWDevice a && (a.TracksInputChanges || a.TracksOutputChanges) ||
 				Target is SWDevice b && (b.TracksInputChanges || b.TracksOutputChanges);
 			RemoveCable();
 			if ( refresh && owner.IsValid() && owner.Network.Active ) owner.Network.Refresh();
