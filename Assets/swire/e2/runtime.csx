@@ -50,7 +50,8 @@ public sealed class SW2Runtime
 	float _interval;
 	float _until;
 	bool _exit;
-	SW2Value[] _stack = new SW2Value[256];
+	public const int StackLimit = 256;
+	SW2Value[] _stack = new SW2Value[StackLimit];
 	SW2Value[] _args = new SW2Value[12];
 	SW2Value[] _locals = new SW2Value[384];
 	int[] _returns = new int[24];
@@ -177,7 +178,8 @@ public sealed class SW2Runtime
 	public bool Block( int start, int end )
 	{
 		Line = Program.Code[start].Line;
-		if ( !Charge(end-start) ) return false;
+		// In a structured loop Pc can still point past the previous jump.
+		if ( !Charge(end-start) ) { Pc = start; return false; }
 		if ( _top+end-start>_stack.Length ) { Fail("Stack limit"); return false; }
 		Pc = end;
 		return true;
@@ -204,6 +206,23 @@ public sealed class SW2Runtime
 		else _locals[_frame-1-i] = _stack[--_top];
 	}
 	public void Pop() { _top--; }
+	// Numeric events keep intermediate values in Breen locals. Cross into
+	// the ordinary host stack only for the arguments of a native call.
+	public void PushValue( SW2Value value ) { _stack[_top++] = value; }
+	public void PushNumber( float value ) { PushValue(SW2Math.N(value)); }
+	public float PopNumber() => _stack[--_top].N;
+	public void StoreNumber( int slot, float value ) { Fields[slot] = SW2Math.N(value); }
+	public float ReadNumber( int at, SW2Value target, float index )
+	{
+		Line = Program.Code[at].Line;
+		return SW2Data.Index(this,target,SW2Math.N(index),null).N;
+	}
+	public bool WriteNumber( int at, SW2Value target, float index, float value )
+	{
+		Line = Program.Code[at].Line;
+		SW2Data.Index(this,target,SW2Math.N(index),SW2Math.N(value));
+		return Error=="";
+	}
 	public void Unary( int at )
 	{
 		var a = _stack[_top-1];
@@ -238,11 +257,16 @@ public sealed class SW2Runtime
 		var value = SW2Data.Index(this,_stack[_top],_stack[_top+1],write ? _stack[_top+2] : null);
 		if ( !write ) _stack[_top++] = value;
 	}
-	public void Native( int at )
+	public bool ChargeNative( int at )
 	{
 		var ins = Program.Code[at];
 		Line = ins.Line;
-		if ( !Charge(ins.Native.Cost) ) return;
+		return Charge(ins.Native.Cost);
+	}
+	public void Native( int at )
+	{
+		if ( !ChargeNative(at) ) return;
+		var ins = Program.Code[at];
 		int count = ins.Index;
 		_top -= count;
 		for ( int j=0; j<count; j++ ) _args[j] = _stack[_top+j];

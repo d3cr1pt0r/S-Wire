@@ -157,6 +157,7 @@ public sealed class SW2Function
 	public string Kind;
 	public int Body;
 	public int Entry;
+	public int End;
 	public int Size;
 	public List<string> Names = new List<string>();
 }
@@ -165,6 +166,7 @@ public sealed class SW2Op
 	public string Op;
 	public int Index;
 	public int Line;
+	public int ElseJump = -1;
 	public SW2Value Literal;
 	public SW2Function Function;
 	public SW2Signature Native;

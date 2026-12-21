@@ -5,6 +5,9 @@ public sealed class SW2Compiler
 	public List<SW2Symbol> Fields = new List<SW2Symbol>();
 	public Dictionary<string, SW2Function> Methods = new Dictionary<string, SW2Function>();
 	public List<SW2Op> Code = new List<SW2Op>();
+	// Loop test entry -> conditional branch. Keep structure for Breen without
+	// changing the instructions or the cost of any control-flow edge.
+	public Dictionary<int,int> Loops = new Dictionary<int,int>();
 	public List<SW2Token> Tokens = new List<SW2Token>();
 	public string Error = "";
 	public int Offset;
@@ -57,15 +60,26 @@ public sealed class SW2Compiler
 		return true;
 	}
 	public Sandbox.Script Executable;
+	public int OptimizedEvents;
 
 	// Host only. Check binding before retiring the previous working chip.
-	public bool Bind()
+	public bool Bind( bool optimize = true )
 	{
 		if ( Error != "" || Code.Count == 0 ) return false;
 		if ( Executable != null ) return true;
+		if ( optimize && BindScript(true) ) return true;
+		// A rejected specialization can be retried only before execution.
+		// Replaying a running event could duplicate device writes.
+		return BindScript(false);
+	}
+	bool BindScript( bool optimize )
+	{
+		OptimizedEvents = 0;
+		Error = "";
 		try
 		{
-			var candidate = Game.Scripting.CreateScript( SW2Breen.Generate(this) );
+			var generator = new SW2Breen();
+			var candidate = Game.Scripting.CreateScript( generator.Generate(this,optimize) );
 			candidate.SetArgument("e",new SW2Runtime());
 			if ( !candidate.Compile() )
 			{
@@ -73,6 +87,7 @@ public sealed class SW2Compiler
 				return false;
 			}
 			Executable = candidate;
+			OptimizedEvents = generator.OptimizedEvents;
 			return true;
 		}
 		catch ( Exception ex )
@@ -604,6 +619,7 @@ public sealed class SW2Compiler
 		int test = Code.Count;
 		if ( counting && Word == ";" ) Push( SW2Value.Number( 1 ) );
 		else if ( Expr( 0 ) != "n" ) Fail( "Expected loop condition" );
+		Loops[test] = Code.Count;
 		var stop = Emit( "if" );
 		int increment = test;
 		if ( counting )
@@ -661,6 +677,7 @@ public sealed class SW2Compiler
 			while ( _locals.Count > count ) _locals.RemoveAt( _locals.Count-1 );
 			if ( Take( "else" ) )
 			{
+				test.ElseJump = Code.Count;
 				var skip = Emit( "jmp" );
 				test.Index = Code.Count;
 				returns = Statement() && yes;
@@ -711,6 +728,7 @@ public sealed class SW2Compiler
 		bool returns = Block();
 		if ( f.Kind != "-" && !returns ) Fail( "Missing return in " + f.Name );
 		Emit( "ret" );
+		f.End = Code.Count;
 	}
 	public bool Compile( string source )
 	{

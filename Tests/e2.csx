@@ -439,7 +439,8 @@ void CheckExpression2API( SWChecks t )
 			var vm = chip.Machine;
 			var code = vm.Program.Code;
 			// This probe replaces instructions in place. Rebind the generated
-			// blocks when the shape changes, keeping arguments as host data.
+			// stack blocks when arity changes. Specialization also depends on
+			// argument types and the identity of the native call.
 			int boundArgs = -1;
 			var lib = SW2Api.Library();
 			var run = new SW2Op();
@@ -467,7 +468,8 @@ void CheckExpression2API( SWChecks t )
 				if ( boundArgs != sig.Args.Length )
 				{
 					vm.Program.Executable = null;
-					t.Check(vm.Program.Bind(),"E2 bind test call "+sig.Name);
+					vm.Program.Methods["OnTick"].End = code.Count;
+					t.Check(vm.Program.Bind(false),"E2 bind test call "+sig.Name);
 					boundArgs = sig.Args.Length;
 				}
 				vm.Error = "";

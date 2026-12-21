@@ -3,6 +3,11 @@
 // names, game references and upload text stay in the host's data structures.
 public sealed class SW2Breen
 {
+	// Each specialized instruction can add a local and several expressions
+	// to the script compiled synchronously on upload. Bound that expansion
+	// across the chip. Loop iterations spend no additional source space.
+	const int MaxOptimizedInstructions = 256;
+
 	static bool Branch( string op )
 	{
 		return op=="if" || op=="jmp" || op=="||" || op=="&&";
@@ -29,7 +34,9 @@ public sealed class SW2Breen
 		}
 	}
 
-	public static string Generate( SW2Compiler program )
+	public int OptimizedEvents;
+
+	public string Generate( SW2Compiler program, bool optimize )
 	{
 		var code = program.Code;
 		var starts = new bool[code.Count+1];
@@ -42,18 +49,47 @@ public sealed class SW2Breen
 			if ( Branch(op.Op) || op.Op=="buffer" || op.Op=="call" || op.Op=="ret" || op.Op=="api" || op.Op=="read" || op.Op=="write" )
 				starts[i+1] = true;
 		}
-		var lines = new List<string>();
-		lines.Add("while (e.Running()) { switch (e.Pc) {");
+		// Both generators must precharge exactly the same blocks, even when
+		// a loop becomes a direct Breen loop or an expression spans blocks.
+		var ends = new int[code.Count];
 		for ( int start=0; start<code.Count; )
 		{
 			int end = start+1;
 			while ( end<code.Count && !starts[end] && end-start<32 ) end++;
-			lines.Add("case "+start+": if (!e.Block("+start+","+end+")) return false;");
-			for ( int i=start; i<end; i++ ) lines.Add(Statement(code[i].Op,i));
-			lines.Add("break;");
+			ends[start] = end;
 			start = end;
 		}
-		lines.Add("default: return false; } } return true;");
+		var lines = new List<string>();
+		var blocks = new List<string>();
+		int remaining = MaxOptimizedInstructions;
+		OptimizedEvents = 0;
+		foreach ( var method in program.Methods.Values )
+		{
+			// Only the host can enter an event. Calls and their return PCs
+			// always stay in the stack machine.
+			int size = method.End-method.Entry;
+			if ( optimize && size<=remaining && method.Name.StartsWith("On") && method.Args=="" &&
+				new SW2Numeric().Generate(program,method,ends,lines) )
+			{
+				remaining -= size;
+				OptimizedEvents++;
+				continue;
+			}
+			for ( int start=method.Entry; start<method.End; start=ends[start] )
+			{
+				int end = ends[start];
+				blocks.Add("case "+start+": if (!e.Block("+start+","+end+")) return false;");
+				for ( int i=start; i<end; i++ ) blocks.Add(Statement(code[i].Op,i));
+				blocks.Add("break;");
+			}
+		}
+		if ( blocks.Count==0 ) lines.Add("return false;");
+		else
+		{
+			lines.Add("while (e.Running()) { switch (e.Pc) {");
+			lines.AddRange(blocks);
+			lines.Add("default: return false; } } return true;");
+		}
 		return string.Join("\n",lines);
 	}
 }

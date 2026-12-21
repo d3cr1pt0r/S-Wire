@@ -1,5 +1,75 @@
+// Sweep budgets across block and native charge boundaries. A failure must
+// preserve the same partial state and diagnostic as the stack generator.
+void CompareBreen( SWChecks t, string label, string src, int events, int sweep = 0 )
+{
+	var stack = new SW2Compiler();
+	var fast = new SW2Compiler();
+	bool ok = stack.Compile(src) && stack.Bind(false) && fast.Compile(src) && fast.Bind();
+	t.Check(ok && stack.OptimizedEvents==0 && fast.OptimizedEvents==events,
+		"Breen selection "+label+" "+fast.OptimizedEvents+" "+stack.Error+fast.Error);
+	if ( !ok ) return;
+	for ( int i=0; i<=sweep; i++ )
+	{
+		int budget = i==sweep ? 2048 : i;
+		var a = new SW2Runtime();
+		var b = new SW2Runtime();
+		a.Init(stack,new SW2Host());
+		b.Init(fast,new SW2Host());
+		a.Budget = budget;
+		b.Budget = budget;
+		for ( int tick=0; tick<2; tick++ )
+		{
+			a.Begin(0.02f); a.End();
+			b.Begin(0.02f); b.End();
+			bool same = a.Error==b.Error && a.Spent==b.Spent && a.Pc==b.Pc && a.Line==b.Line &&
+				a.Restart==b.Restart && a.ConsoleText==b.ConsoleText;
+			for ( int j=0; j<a.Fields.Length; j++ )
+			{
+				var x = a.Fields[j];
+				var y = b.Fields[j];
+				if ( x.Kind=="i" || x.Kind=="f" )
+				{
+					for ( int k=0; k<x.Length; k++ )
+						if ( x.Kind=="i" ? x.IntegerAt(k)!=y.IntegerAt(k) : x.Numbers[k]!=y.Numbers[k] ) same=false;
+				}
+				else if ( !x.EqualContents(y) ) same=false;
+			}
+			t.Check(same,"Breen "+label+" budget "+budget+" tick "+tick+" got "+b.Spent+" at "+b.Pc+" "+b.Error+" expected "+a.Spent+" at "+a.Pc+" "+a.Error);
+			if ( !same || a.Error!="" ) break;
+		}
+	}
+}
+
+void CheckNumericBreen( SWChecks t )
+{
+	CompareBreen(t,"loops","float n; void OnTick(){ for(int i=0;i<3;i++){ int j; while(j<2){ if(i==j) n+=i+1; else n-=2; j++; } } }",1,200);
+	CompareBreen(t,"nested for","float n; void OnTick(){for(int i=0;i<3;i++)for(int j=0;j<=i;j++)n+=i*j;}",1);
+	CompareBreen(t,"interval","float n; void OnStart(){Interval(20);} void OnInterval(){n+=ops();} void OnTick(){n+=ops();}",3,20);
+	CompareBreen(t,"empty loop","void OnTick(){for(;;){}}",1,8);
+	CompareBreen(t,"early return","float n; void OnTick(){ n++; if(n>1)return; n+=3; }",1);
+	CompareBreen(t,"api","float n; void OnStart(){n=ops();}\nvoid OnTick(){n+=min(sin(30),cos(30))+sinr(1)+Math.Cos(0.5);\nn+=perf(50)+ops(); print(n);}",2,52);
+	CompareBreen(t,"line","float n; void OnTick(){\n n=1;\n n=sin(n);\n n=2;\n}",1,11);
+	CompareBreen(t,"buffers","int[] a=new int[4]; float[] b=new float[4]; float n; void OnTick(){ a[1]=-2.5; b[1]=a[1]/4; n+=b[1]+a.Length;\n a[4]=9; n=10; }",1,36);
+	CompareBreen(t,"wire charge","[Input] Wirelink w; float n; void OnTick(){w[0]=n+1;\n n=1+w[0];}",1,32);
+	CompareBreen(t,"short circuit","float n; int[] a=new int[1]; void OnTick(){ n+=2+(1 || a[2]); n+=0 && a[3]; if(n && (0 || ops())) n+=3; while(n<9 && perf()) n++; }",1,93);
+	CompareBreen(t,"floats","float x; float y; float z; void OnTick(){x=3e38*2+1; y=(1/0)+2; z=(1%0)+3;}",1);
+	CompareBreen(t,"bits","float x; float y; float z; void OnTick(){x=(int)3.5+(~1&255); y=(2<<5)^(8>>1)|1; z=(!x)+(0.2<0.7)+(0.7>0.2)+(x!=y);}",1);
+	CompareBreen(t,"split","float n; void OnTick(){ n=1+2+3+4+5+6+7+8+9+10+11+12+13+14+15+16+17+18+19+20; }",1,46);
+	CompareBreen(t,"exit","float n; void OnStart(){ n=4; exit(); n=7; } void OnTick(){n++;}",2);
+	CompareBreen(t,"reset","float n; void OnTick(){ n=4; reset(); n=7; }",1);
+	CompareBreen(t,"mixed","float n; float f(float a){return a+1;} void OnStart(){n=f(2);} void OnTick(){n++;}",1);
+	CompareBreen(t,"branches","float n; void OnTick(){for(;;){if(n==0 || n>3)break; n++;} n=n>1?2:3;}",0);
+	CompareBreen(t,"ternary","float n; void OnTick(){ n=first()?1:2; }",0);
+	CompareBreen(t,"types","string a; void OnTick(){a=a+\"x\";}",0);
+	string many = new string('a',130).Replace("a","+1");
+	CompareBreen(t,"large event","float x; void OnStart(){x=0"+many+";} void OnTick(){x++;}",1);
+	string few = new string('a',70).Replace("a","+1");
+	CompareBreen(t,"combined size","float x; void OnStart(){x=0"+few+";} void OnTick(){x+=1"+few+";}",1);
+}
+
 void CheckBreen( SWChecks t )
 {
+	CheckNumericBreen(t);
 	var scene=new Scene();
 	try
 	{
@@ -7,8 +77,13 @@ void CheckBreen( SWChecks t )
 		{
 			var chip=new GameObject().AddComponent<SW2Chip>();
 			var p=new SW2Compiler();
-			t.Check(p.Compile("void OnTick(){ print(\"untrusted_marker\"); }") && p.Bind(),"Breen host binding");
-			t.Check(!SW2Breen.Generate(p).Contains("untrusted_marker"),"no player literals in generated source");
+			t.Check(p.Compile("float private_name; void OnTick(){ private_name=876543; print(\"untrusted_marker\"); }") && p.Bind(),"Breen host binding");
+			var generated = new SW2Breen().Generate(p,true);
+			t.Check(p.OptimizedEvents==1 && !generated.Contains("untrusted_marker") && !generated.Contains("private_name") &&
+				!generated.Contains("876543"),"no player identifiers or literals in generated source");
+			t.Check(chip.Upload("[Output] float Out; float prior; void OnTick(){Out=3; prior=Out+ioSetOutput(\"Out\",9); Out+=prior;}"),"Breen host side effect");
+			scene.GameTick(0.02);
+			t.Check(chip.Machine.Program.OptimizedEvents==1 && chip.Machine.Fields[0].N==13,"ordered field loads across host writes");
 			t.Check(chip.Upload("[Output] float Out; int[] a=new int[2]; void OnTick(){ float[] b=new float[4]; a[1]=7; b[2]=0.5; Out=a[1]+b[2]+a.Length; }"),"Breen typed buffers");
 			scene.GameTick(0.02);
 			t.Near(chip.Machine.Fields[0].N,9.5f,"fixed buffer access");
@@ -41,6 +116,7 @@ void CheckBreen( SWChecks t )
 			var d=GameObject.Clone("swire/outputs/digital.prefab").GetComponent<SWDigital>();
 			d.PixelWidth=256; d.PixelHeight=256; d.RGB=true;
 			t.Check(chip.Upload(docs.Template("RGB noise")),"noise upload");
+			t.Check(chip.Machine.Program.OptimizedEvents==2,"RGB noise uses both optimized events");
 			SWCable.Connect(d,"Memory",chip,"Screen");
 			for ( int i=0; i<60; i++ ) scene.GameTick(0.02);
 			chip.Control("Pause");
@@ -81,6 +157,7 @@ void CheckBreen( SWChecks t )
 			for ( int i=0; i<6; i++ ) scene.GameTick(0.02);
 			t.Check(d.Tiles.Count==0 && d.FramePixel(1)==0 && d.Picture.GetPixel(255,1).r<0.1f,"full frame cleared");
 			t.Check(chip.Upload(docs.Template("Pixel sweep")),"pixel sweep upload");
+			t.Check(chip.Machine.Program.OptimizedEvents==2,"pixel sweep uses both optimized events");
 			if ( SWCable.At(chip,"Screen")==null ) SWCable.Connect(d,"Memory",chip,"Screen");
 			for ( int i=0; i<12; i++ ) scene.GameTick(0.02);
 			t.Check(chip.Problem=="" && d.Read(128*256+chip.Machine.Fields[1].N)==16753920,"moving pixel in center row");
