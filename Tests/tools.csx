@@ -206,17 +206,61 @@ void CheckTools( SWChecks t )
 			finally { Input.SetAction("run",false); }
 			var debug = gun.GetMode<SWDebugger>();
 			t.Check(gun.GetCurrentMode()==debug,"wiring shortcut switches to debugger");
-			debug.OnControl();
-			var overlay = scene.GetAllComponents<ScreenPanel>().FirstOrDefault(x=>x.GameObject.Name=="Wire debugger");
-			t.Check(SWHasStyle(overlay,"swire/debugger"),"debugger stylesheet");
-			t.Check(SWDebugger.Ports(placed,false,true).Contains("A = 49"),"debugger reads connected value");
-			SWPress(debug,"attack1");
-			var watcher = overlay.GetComponent<SWDebugHud>();
-			t.Check(watcher.Watching && watcher.Focus == placed,"pin traced gate");
-			t.Check(overlay.GetPanel().Descendants.OfType<Sandbox.UI.Label>().Any(x=>x.Text.Contains("A = 49")),"live input in HUD");
-			SWPress(debug,"attack2");
-			t.Check(!watcher.Watching,"unpin traced gate");
-			SWPress(debug,"attack1");
+			var defaults = new SWDebugger();
+			t.Check( defaults.ShowAimedPorts && defaults.OnePortPerLine && defaults.ShowZones, "debugger defaults" );
+			// Sandbox saves the owner's properties when a tool is disabled, including in this scene.
+			bool previousPorts = debug.ShowAimedPorts;
+			bool previousVertical = debug.OnePortPerLine;
+			SWDebugHud watcher;
+			try
+			{
+				debug.ShowAimedPorts = true;
+				debug.OnePortPerLine = true;
+				debug.OnControl();
+				var overlay = scene.GetAllComponents<ScreenPanel>().First( x => x.GameObject.Name == "Wire debugger" );
+				t.Check( SWHasStyle( overlay, "swire/debugger" ), "debugger stylesheet" );
+				watcher = overlay.GetComponent<SWDebugHud>();
+				var labels = overlay.GetPanel().Descendants.OfType<Sandbox.UI.Label>();
+				var inputs = labels.First( x => x.HasClass( "inputs" ) );
+				var outputs = labels.First( x => x.HasClass( "outputs" ) );
+				t.Check( !watcher.Watching && watcher.Focus == placed && !inputs.HasClass( "hidden" ) &&
+					inputs.Text.Contains( "IN\nA = 49\nB = —" ) && !outputs.HasClass( "hidden" ) &&
+					outputs.Text.Contains( "OUT\nOut = " ), "aim alone shows both port states before pinning" );
+				watcher.Aim( null, 0 );
+				t.Check( inputs.HasClass( "hidden" ) && outputs.HasClass( "hidden" ), "looking away hides both sides" );
+				SWPress( debug, "attack1" );
+				SWPress( debug, "attack1" );
+				var list = overlay.GetPanel().Descendants.First( x => x.HasClass( "watches" ) );
+				var card = list.Children.First();
+				t.Check( watcher.Watching && watcher.Focus == placed && list.Children.Count() == 1 &&
+					SWPortVisible( overlay, "A = 49\nB = —", "inputs" ) && SWPortVisible( overlay, "OUT", "outputs" ),
+					"duplicate pin keeps a single device with vertical inputs and separate outputs" );
+				debug.OnePortPerLine = false;
+				watcher.Aim( value, 1 );
+				t.Check( list.Children.Count() == 2 && SWPortVisible( overlay, "A = 49   B = —", "inputs" ) &&
+					card.Children.Count() == 3 && list.Children.Last().Children.Any( x => x.HasClass( "inputs" ) && x.HasClass( "hidden" ) ) &&
+					SWPortVisible( overlay, "Out = 49", "outputs" ), "compact groups stay separate and output-only pins omit inputs" );
+				watcher.Aim( value, 2 );
+				t.Check( watcher.Watching && list.Children.Last().HasClass( "hidden" ), "remove only one watch" );
+				matrixRelay.WorldPosition = value.WorldPosition + Vector3.Up * 100f;
+				matrixRelay.Throws = 10;
+				watcher.Aim( matrixRelay, 1 );
+				var relayText = list.Children.Last().Descendants.OfType<Sandbox.UI.Label>()
+					.First( x => x.HasClass( "ports" ) && x.Parent.HasClass( "inputs" ) ).Text;
+				t.Check( relayText.Contains( "\n" ) && relayText.EndsWith( "…" ) && !relayText.Contains( "=\n" ),
+					"compact relay wraps between readings and flags a shortened list" );
+				matrixRelay.WorldPosition = Vector3.Left * 5000f;
+				watcher.Aim( placed, 1 );
+				t.Check( watcher.Watching && list.Children.Last().HasClass( "hidden" ), "prune an out-of-range device and keep the gate" );
+				SWPress( debug, "attack2" );
+				t.Check( !watcher.Watching && card.HasClass( "hidden" ), "unpin traced gate" );
+				SWPress( debug, "attack1" );
+			}
+			finally
+			{
+				debug.ShowAimedPorts = previousPorts;
+				debug.OnePortPerLine = previousVertical;
+			}
 			Input.SetAction("run",true);
 			try { SWPress(debug,"Flashlight"); }
 			finally { Input.SetAction("run",false); }
@@ -228,29 +272,42 @@ void CheckTools( SWChecks t )
 			t.Check(!watcher.Watching,"reload clears watches");
 			gun.SetToolMode( "SWPlaceTrigger" );
 			var zoneTool = gun.GetMode<SWPlaceTrigger>();
-			t.Check( new GameObject().AddComponent<SWPlaceTrigger>().ZonePreview == SWZoneMode.Contextual &&
-				new GameObject().AddComponent<SWDebugger>().ShowZones, "zone preview defaults" );
+			t.Check( new GameObject().AddComponent<SWPlaceTrigger>().ZonePreview == SWZoneMode.Contextual, "zone preview defaults" );
 			var previousMode = zoneTool.ZonePreview;
 			var previousDimensions = zoneTool.Dimensions;
-			bool previousPorts = debug.ShowPorts;
-			zoneTool.ZonePreview = SWZoneMode.Contextual;
-			zoneTool.Dimensions = new Vector3( 100, 60, 120 );
-			SWPress( zoneTool, "attack1" );
-			var zone = scene.GetAllComponents<SWTrigger>().First();
-			zoneTool.ZonePreview = SWZoneMode.Off;
-			zoneTool.Dimensions = Vector3.One;
-			SWPress( zoneTool, "attack2" );
-			t.Check( zoneTool.ZonePreview == SWZoneMode.Off && zoneTool.Dimensions == zone.Dimensions, "copy keeps local preview preference" );
-			zoneTool.ZonePreview = SWZoneMode.MyTriggers;
-			zoneTool.OnControl();
+			SWTrigger zone;
+			try
+			{
+				zoneTool.ZonePreview = SWZoneMode.Contextual;
+				zoneTool.Dimensions = new Vector3( 100, 60, 120 );
+				SWPress( zoneTool, "attack1" );
+				zone = scene.GetAllComponents<SWTrigger>().First();
+				zoneTool.ZonePreview = SWZoneMode.Off;
+				zoneTool.Dimensions = Vector3.One;
+				SWPress( zoneTool, "attack2" );
+				t.Check( zoneTool.ZonePreview == SWZoneMode.Off && zoneTool.Dimensions == zone.Dimensions, "copy keeps local preview preference" );
+				zoneTool.ZonePreview = SWZoneMode.MyTriggers;
+				zoneTool.OnControl();
+			}
+			finally
+			{
+				zoneTool.ZonePreview = previousMode;
+				zoneTool.Dimensions = previousDimensions;
+			}
 			gun.SetToolMode( "SWDebugger" );
-			debug.ShowPorts = false;
-			SWPress( debug, "attack1" );
-			t.Check( watcher.ZonePins.Length == 1 && watcher.ZonePins[0] == zone, "pin own zone with aimed port labels off" );
+			try
+			{
+				debug.ShowAimedPorts = false;
+				SWPress( debug, "attack1" );
+				t.Check( watcher.Focus == null && watcher.ZonePins.Length == 1 && watcher.ZonePins[0] == zone,
+					"pin own zone with aimed port labels off" );
+			}
+			finally { debug.ShowAimedPorts = previousPorts; }
 			gun.SetToolMode( "SWWiringTool" );
 			scene.GameTick( 0.02 );
 			t.Check( watcher.ZonePins.Length == 1 && watcher.Focus == null, "zone pin survives switch" );
 			gun.SetToolMode( "SWDebugger" );
+			t.Check( debug.ShowAimedPorts == previousPorts && debug.OnePortPerLine == previousVertical, "zone checks preserve debugger preferences" );
 			SWPress( debug, "attack2" );
 			t.Check( watcher.ZonePins.Length == 0, "unpin zone" );
 			SWPress( debug, "attack1" );
@@ -259,9 +316,6 @@ void CheckTools( SWChecks t )
 			t.Check( watcher.ZonePins.Length == 0, "losing ownership hides the watched zone" );
 			SWPress( debug, "reload" );
 			t.Check( watcher.ZonePins.Length == 0 && !watcher.Watching, "clear zone watches" );
-			debug.ShowPorts = previousPorts;
-			zoneTool.ZonePreview = previousMode;
-			zoneTool.Dimensions = previousDimensions;
 			zone.GameObject.Destroy();
 			gun.SetToolMode("SWPlaceGate");
 

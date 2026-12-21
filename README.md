@@ -78,10 +78,11 @@ The picker includes **120 buttons and switches**, **6 dynamic buttons** and **71
 
 Choose **S&Wire → Tools → Debugging Tool** or press **Shift + F** with the Wiring Tool. Aim at a chip to see its inputs on the left and outputs on the right. A dash means no wire supplies the input. Reference ports can show a linked object name. A short pulse can fall between HUD samples.
 
-- **Left-click** pins a live watch. Up to eight watches stay visible when you switch back to wiring.
+- **Left-click** pins a numbered card in the upper right. Each card separates inputs from outputs. Up to eight watches stay visible when you switch back to wiring.
 - **Right-click** removes the aimed device from the watch list. **R** clears all watches.
 - **Show detection zones** shows your own Trigger zones while aiming or watching them. Turn it off to keep just the port readouts.
-- Turn off **Show ports while aiming** for pinned values only. Enable **Vertical watch list** for one port per line.
+- **Show ports while aiming** starts on. Turn it off for pinned values only.
+- **One port per line in watches** starts on. Turn it off for compact rows. An ellipsis means the list was shortened to fit.
 
 ## Devices
 

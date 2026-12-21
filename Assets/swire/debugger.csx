@@ -1,3 +1,44 @@
+// Keep each pin's title and directions separate even in compact mode.
+public sealed class SWDebugWatch
+{
+	Sandbox.UI.Panel _card;
+	Sandbox.UI.Label _title, _inputs, _outputs;
+
+	Sandbox.UI.Label Group( string css, string heading )
+	{
+		var row = _card.AddChild<Sandbox.UI.Panel>();
+		row.Classes = "direction hidden " + css;
+		SWDebugHud.Label( row, "heading" ).Text = heading;
+		return SWDebugHud.Label( row, "ports" );
+	}
+
+	public void Create( Sandbox.UI.Panel list )
+	{
+		_card = list.AddChild<Sandbox.UI.Panel>();
+		_card.Classes = "watch";
+		_title = SWDebugHud.Label( _card, "device" );
+		_inputs = Group( "inputs", "IN" );
+		_outputs = Group( "outputs", "OUT" );
+	}
+
+	void SetGroup( Sandbox.UI.Label label, string text )
+	{
+		if ( label.Text == text ) return;
+		label.Text = text;
+		label.Parent.SetClass( "hidden", text == "" );
+	}
+
+	public void Show( int number, string title, string inputs, string outputs )
+	{
+		_card.SetClass( "hidden", false );
+		_title.Text = "#" + number + "   " + title;
+		SetGroup( _inputs, inputs );
+		SetGroup( _outputs, outputs );
+	}
+
+	public void Hide() { _card.SetClass( "hidden", true ); }
+}
+
 // The HUD belongs to the local player. It can keep watching a pinned device
 // when the player switches tools. Only the host reads live ports.
 public sealed class SWDebugHud : Component
@@ -6,17 +47,18 @@ public sealed class SWDebugHud : Component
 	public Component Focus;
 	public bool Watching;
 	public Component[] ZonePins;
-	Sandbox.UI.Label _inputs, _outputs, _watch;
+	Sandbox.UI.Label _inputs, _outputs;
+	Sandbox.UI.Panel _list;
+	List<SWDebugWatch> _watches = new List<SWDebugWatch>();
 	float _next;
 
-	Sandbox.UI.Label Card( Sandbox.UI.Panel root, string css )
+	public static Sandbox.UI.Label Label( Sandbox.UI.Panel root, string css )
 	{
 		var label = root.AddChild<Sandbox.UI.Label>();
-		label.Classes = "debugcard "+css;
+		label.Classes = css;
 		label.Tokenize = false;
 		label.IsRich = false;
 		label.Selectable = false;
-		label.Style.Set("display: none;");
 		return label;
 	}
 	public void Create( SWDebugger tool )
@@ -27,39 +69,51 @@ public sealed class SWDebugHud : Component
 		var root = screen.GetPanel();
 		root.Style.Set("pointer-events: none;");
 		root.StyleSheet.AddInline(Sheet,"swire/debugger");
-		_inputs = Card(root,"inputs");
-		_outputs = Card(root,"outputs");
-		_watch = Card(root,"watch");
+		_inputs = Label( root, "debugcard inputs hidden" );
+		_outputs = Label( root, "debugcard outputs hidden" );
+		_list = root.AddChild<Sandbox.UI.Panel>();
+		_list.Classes = "watches";
 	}
 	void Set( Sandbox.UI.Label label, string text )
 	{
 		if ( label.Text == text ) return;
 		label.Text = text;
-		label.Style.Set(text == "" ? "display: none;" : "display: flex;");
+		label.SetClass( "hidden", text == "" );
 	}
-	public void Show( string inputs, string outputs, string watch )
+	public void Show( string inputs, string outputs, string[] watches )
 	{
 		Set(_inputs,inputs);
 		Set(_outputs,outputs);
-		Set(_watch,watch);
-		Watching = watch != "";
+		int count = watches.Length / 3;
+		Watching = count > 0;
+		while ( _watches.Count < count )
+		{
+			var card = new SWDebugWatch();
+			card.Create( _list );
+			_watches.Add( card );
+		}
+		for ( int i = 0; i < count; i++ )
+			_watches[i].Show( i + 1, watches[i*3], watches[i*3+1], watches[i*3+2] );
+		for ( int i = count; i < _watches.Count; i++ ) _watches[i].Hide();
 	}
 	public void Aim( Component target, int action )
 	{
-		bool changed = Focus != target;
-		Focus = target;
+		var previous = Focus;
+		Focus = Tool.ShowAimedPorts ? target : null;
+		bool changed = Focus != previous;
 		if ( changed ) { Set(_inputs,""); Set(_outputs,""); }
-		if ( action != 0 || changed && _next <= 0 ) Read(action);
+		// Pin actions still need the traced device with aimed readouts off.
+		if ( action != 0 || changed && Focus.IsValid() && _next <= 0 ) Read(target,action);
 	}
-	void Read( int action )
+	void Read( Component target, int action )
 	{
 		_next = 0.15f;
-		Tool.Request(Focus,action,Tool.Vertical);
+		Tool.Request(target,action,Tool.OnePortPerLine);
 	}
 	protected override void OnUpdate()
 	{
 		if ( !Tool.IsValid() || Tool.IsProxy ) { GameObject.Destroy(); return; }
-		if ( !Tool.Active || !Focus.IsValid() )
+		if ( !Tool.Active || !Tool.ShowAimedPorts || !Focus.IsValid() )
 		{
 			Focus = null;
 			Set(_inputs,"");
@@ -72,9 +126,10 @@ public sealed class SWDebugHud : Component
 				if ( pin.IsValid() && pin is SWTrigger trigger ) trigger.DrawZone();
 		}
 		_next -= Time.Delta;
-		if ( _next <= 0 && (Focus.IsValid() || Watching) ) Read(0);
+		if ( _next <= 0 && (Focus.IsValid() || Watching) ) Read(Focus,0);
 	}
 	const string Sheet = """
+	.hidden { display: none; }
 	.debugcard {
 		position: absolute; background-color: rgba(13,22,32,0.94);
 		border-radius: 8px; padding: 14px 18px; font-family: Inconsolata;
@@ -82,7 +137,26 @@ public sealed class SWDebugHud : Component
 		pointer-events: none; overflow: hidden; max-height: 78%;
 		&.inputs { right: 54%; top: 50%; transform: translateY(-50%); color: #82efd1; }
 		&.outputs { left: 54%; top: 50%; transform: translateY(-50%); color: #92cdff; }
-		&.watch { left: 2%; top: 6%; color: #f7d49e; font-size: 17px; max-width: 60%; }
+	}
+	.watches {
+		position: absolute; top: 12%; right: 2%; max-height: 84%; width: 23%;
+		flex-direction: column; align-items: flex-end; gap: 6px;
+		font-family: Inconsolata; font-size: 14px; font-weight: 500;
+		color: #edf4fa; pointer-events: none;
+		.watch {
+			flex-direction: column; min-width: 178px; max-width: 100%;
+			background-color: rgba(13,22,32,0.93); border-radius: 6px;
+			padding: 6px 10px; gap: 3px; overflow: hidden;
+		}
+		.device {
+			font-size: 15px; font-weight: 700; color: #f7d49e;
+			white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+		}
+		.direction { align-items: flex-start; }
+		.heading { width: 34px; flex-shrink: 0; font-weight: 700; }
+		.inputs .heading { color: #82efd1; }
+		.outputs .heading { color: #92cdff; }
+		.ports { white-space: pre-wrap; overflow: hidden; }
 	}
 	""";
 }
@@ -91,10 +165,14 @@ public sealed class SWDebugHud : Component
 [Title( "Debugging Tool" ), Group( "Wire" ), Icon( "bug_report" )]
 public sealed class SWDebugger : ToolMode
 {
-	[Property, Title( "Show ports while aiming" )] public bool ShowPorts { get; set; } = true;
+	// Sandbox keys tool preferences by property name. Older sessions can
+	// still save ShowPorts=false and Vertical=false after an update.
+	[Property, Title( "Show ports while aiming" )] public bool ShowAimedPorts { get; set; } = true;
 	[Property, Title( "Show detection zones" )] public bool ShowZones { get; set; } = true;
-	[Property, Title( "Vertical watch list" )] public bool Vertical { get; set; }
-	public override string Description => "Aim to inspect live ports. Pin up to eight devices to keep watching while building.";
+	[Property, Title( "One port per line in watches" )] public bool OnePortPerLine { get; set; } = true;
+	public override string Description => ShowAimedPorts
+		? "Aim to inspect live ports. Pin up to eight devices to keep watching while building."
+		: "Pinned devices only. Turn on Show ports while aiming in the tool settings.";
 	public override string PrimaryAction => "Pin to HUD";
 	public override string SecondaryAction => "Unpin";
 	public override string ReloadAction => "Clear watches";
@@ -131,7 +209,7 @@ public sealed class SWDebugger : ToolMode
 		IsValidState = target.IsValid();
 		if ( ShowZones && target is SWTrigger trigger ) trigger.DrawZone();
 		int action = Input.Pressed("reload") ? 3 : Input.Pressed("attack2") ? 2 : Input.Pressed("attack1") ? 1 : 0;
-		_hud.Aim(ShowPorts || action != 0 ? target : null,action);
+		_hud.Aim(target,action);
 	}
 
 	static string Clean( string value ) => SWText.Clip(value,48).Replace("\n"," ").Replace("\r"," ");
@@ -163,14 +241,19 @@ public sealed class SWDebugger : ToolMode
 	}
 	public static string Ports( Component device, bool output, bool vertical )
 	{
-		var ports = SWPorts.For(device);
+		var ports = SWPorts.For( device );
 		if ( ports == null ) return "";
+		string rows = Rows( device, ports, output, vertical, 720, 40 );
+		if ( rows == "" ) return "";
+		return (output ? "OUT" : "IN") + (vertical ? "\n" : "   ") + rows;
+	}
+	static string Rows( Component device, SWPorts ports, bool output, bool vertical, int limit, int maxRows )
+	{
 		var list = output ? ports.Outputs : ports.Inputs;
-		if ( list.Count == 0 ) return "";
-		string line = output ? "OUT" : "IN";
+		string rows = "";
+		int lineWidth = 0, lines = 0;
 		foreach ( var pin in list )
 		{
-			if ( line.Length > 720 ) return line+" …";
 			string value = "—";
 			if ( output ) value = Sample(device,pin);
 			else
@@ -179,9 +262,17 @@ public sealed class SWDebugger : ToolMode
 				if ( cable.IsValid() ) value = Sample(cable.Source,SWPorts.Find(cable.Source,cable.Output,true));
 			}
 			string kind = pin.Kind == SWLink.Number ? "" : " ["+pin.Kind+"]";
-			line += (vertical ? "\n" : "   ") + Clean(pin.Label(device)) + kind + " = " + value;
+			string entry = Clean(pin.Label(device)) + kind + " = " + value;
+			// Wrap compact lists between complete readings, including on narrow screens.
+			bool newLine = vertical || lineWidth == 0 || lineWidth + 3 + entry.Length > 34;
+			string gap = lines == 0 ? "" : newLine ? "\n" : "   ";
+			if ( (newLine && lines >= maxRows) || rows.Length + gap.Length + entry.Length > limit - 2 )
+				return rows + " …";
+			if ( newLine ) lines++;
+			lineWidth = newLine ? entry.Length : lineWidth + gap.Length + entry.Length;
+			rows += gap + entry;
 		}
-		return line;
+		return rows;
 	}
 	string TitleOf( Component device )
 	{
@@ -205,15 +296,28 @@ public sealed class SWDebugger : ToolMode
 		if ( !Allowed(device) ) device = null;
 		if ( action == 1 && device.IsValid() && _pins.Count < 8 && !_pins.Contains(device) ) _pins.Add(device);
 		if ( action == 2 ) _pins.Remove(device);
-		string watch = "";
-		var zones = new List<Component>();
 		for ( int i=_pins.Count-1; i>=0; i-- )
+			if ( !Allowed(_pins[i]) ) _pins.RemoveAt(i);
+
+		// Reserve room for every pin in the 3200-character watch budget.
+		// Send complete title/input/output groups so values never need parsing.
+		var zones = new List<Component>();
+		var watches = new string[_pins.Count * 3];
+		int count = Math.Max( 1, _pins.Count );
+		int limit = Math.Min( 720, (3200 / count - 48) / 2 );
+		// Allow two lines per card for the title and padding. Give unused
+		// rows from a short direction to the other side.
+		int rows = 50 / count - 2;
+		for ( int i=0; i<_pins.Count; i++ )
 		{
 			var pin = _pins[i];
-			if ( !Allowed(pin) ) { _pins.RemoveAt(i); continue; }
 			if ( pin is SWTrigger trigger && trigger.CanPreview( Rpc.Caller ) ) zones.Add( pin );
-			string gap = vertical ? "\n" : "    ";
-			watch = (i+1)+"  "+TitleOf(pin)+gap+Ports(pin,false,vertical)+gap+Ports(pin,true,vertical)+"\n"+watch;
+			var ports = SWPorts.For( pin );
+			int inputRows = Math.Max( rows / 2, rows - ports.Outputs.Count );
+			int outputRows = rows - Math.Min( inputRows, ports.Inputs.Count );
+			watches[i*3] = TitleOf( pin );
+			watches[i*3+1] = Rows( pin, ports, false, vertical, limit, inputRows );
+			watches[i*3+2] = Rows( pin, ports, true, vertical, limit, outputRows );
 		}
 		string inputs = "", outputs = "";
 		if ( device.IsValid() )
@@ -223,14 +327,14 @@ public sealed class SWDebugger : ToolMode
 			if ( inputs != "" ) inputs = TitleOf(device)+"\n"+inputs;
 			else outputs = TitleOf(device)+"\n"+outputs;
 		}
-		Reply(device,inputs,outputs,SWText.Clip(watch,3200),zones.ToArray());
+		Reply(device,inputs,outputs,watches,zones.ToArray());
 	}
 	[Rpc.Owner( NetFlags.HostOnly )]
-	public void Reply( Component device, string inputs, string outputs, string watch, Component[] zones )
+	public void Reply( Component device, string inputs, string outputs, string[] watches, Component[] zones )
 	{
 		if ( !_hud.IsValid() ) return;
-		bool visible = Active && ShowPorts && device == _hud.Focus;
+		bool visible = Active && ShowAimedPorts && device == _hud.Focus;
 		_hud.ZonePins = zones;
-		_hud.Show(visible ? inputs : "",visible ? outputs : "",watch);
+		_hud.Show(visible ? inputs : "",visible ? outputs : "",watches);
 	}
 }
