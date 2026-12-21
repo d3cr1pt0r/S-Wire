@@ -8,7 +8,7 @@
 2. Select **Start here → Adder** in Examples and click **Validate**. Close the editor and left-click a surface to place it. Aim at it with **S&Wire → Tools → Debugging Tool** to see its status and live ports.
 3. Place two Wire Value devices and one Wire Screen. Set the values to 2 and 3. Use **Wiring Tool** to select input `A` on the chip and then `Out` on the first Value. Connect `B` to the second Value. Select `A` on the screen and connect it to `Out` on the chip. Expect 5.
 4. Right-click the chip with the Expression 2 tool. Replace `+` with `*` and click **Upload**. The screen should show 6. The inspector shows the host revision, operation count, fields and console.
-5. Change `A` to `Missing` inside the method. Click **Validate** and click the diagnostic to jump to the error. The last uploaded program keeps running.
+5. Change `A` to `Missing` inside the method. Click **Validate** to select `Missing`. Open **Problems** below the code to see all reported errors. The last uploaded program keeps running.
 
 ```csharp
 [Input] float A;
@@ -56,6 +56,19 @@ Right-click a changed chip to fetch its latest revision. The editor refreshes a 
 - **A−**, **A+** and **Theme** control the code area. Hide Library or Reference to gain editing space. **Esc** dismisses completion, closes search, or closes the editor. The close button and tool switching also close the panel.
 - The game stores local files in `swire-programs-v1.json` and drafts in `swire-recovery-v2.json`. Older v1 drafts reopen without file links. Save explicitly to link them again. Player programs have no API to access these files.
 
+### Problems
+
+[See the Problems panel in Play](expression2-diagnostics.png)
+
+Open **Problems** below the code to see the active tab’s diagnostics. The count on the button updates after a short typing pause. **Validate**, **Ctrl+B** or a click on the status message takes you to the first issue. Click any row’s message to select that range and scroll it into view. The numbers give the line and column, starting at 1.
+
+- **Red underlines** mark compile errors. A short mark between characters shows where something is missing. You can save the draft locally while you fix errors. The host checks uploads independently.
+- **Amber underlines** mark warnings. You can still upload. An unused variable has no recorded read. Assigning a value alone does not count as a read. Outputs and the name `_` are exempt. Unreachable code follows a path that always returns, breaks or continues.
+- **Insert ;** adds a missing semicolon before trailing comments. **Remove unreachable** deletes the indicated statement, which may span several lines. Each fix checks the draft again and takes one Undo to reverse. Review the range first, especially if later statements refer to a declaration.
+- **Copy** puts the severity, location and message on the E2 clipboard. Use **Shift+Insert** to paste in E2. For the system clipboard, press **Ctrl+C** in the code with nothing selected.
+
+The editor shows up to 64 problems per check. Fix the earliest error first if later messages look unexpected. An unfinished declaration or string can prevent checking the method bodies. Warnings appear after compilation succeeds.
+
 ### Editing shortcuts
 
 | Keys in the code field | Action |
@@ -66,7 +79,7 @@ Right-click a changed chip to fetch its latest revision. The editor refreshes a 
 | Ctrl+I / Ctrl+O | Indent or outdent. Backspace and Delete also remove four leading spaces at an indent boundary. |
 | Ctrl+G | Go to a line by number, starting at 1. |
 | Home / Ctrl+↑ or ↓ | Toggle between the first code character and column one, or scroll by one line. |
-| Ctrl+B | Validate the active draft. |
+| Ctrl+B | Validate and jump to the first error or warning. |
 | Ctrl+T / Ctrl+W | Open a new draft or close the active tab. Repeat Ctrl+W to confirm discarding changes. |
 | Ctrl+Page Up / Ctrl+Page Down | Switch to the previous or next tab, wrapping at either end. |
 | Ctrl+Q | Close the editor with draft recovery. |

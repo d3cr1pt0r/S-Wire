@@ -81,7 +81,8 @@ public sealed class SW2Editor : SW2Documents
 	GameObject _window;
 	SWPlaceExpression2 _tool;
 	Sandbox.UI.Panel _root, _tabs, _library, _results, _sidebar, _left, _search, _gutter;
-	Sandbox.UI.Label _status, _notice, _inspector, _position, _numbers, _target, _count;
+	Sandbox.UI.Panel _problems;
+	Sandbox.UI.Label _toggle, _status, _notice, _inspector, _position, _numbers, _target, _count;
 	SW2Entry _name, _filter, _query, _find, _replace;
 	Sandbox.UI.Label _measure;
 	public SW2Entry Code;
@@ -197,7 +198,7 @@ public sealed class SW2Editor : SW2Documents
 		var main = Row(body,"column expand");
 		_tabs = Row(main,"tabs");
 		var controls = Row(main,"group controls");
-		Button(controls,"Validate",()=>Validate());
+		Button(controls,"Validate",()=>Jump());
 		Button(controls,"Find",()=>Search());
 		Button(controls,"Undo",()=>Code.Undo());
 		Button(controls,"Redo",()=>Code.Redo());
@@ -220,7 +221,10 @@ public sealed class SW2Editor : SW2Documents
 		_numbers = Label(_gutter,"","digits");
 		_match = Row(_area,"match hidden");
 		_popup = Row(_area,"column suggestions hidden");
-		_status = Button(main,"",()=>Jump(),"diagnostic");
+		var validation = Row(main,"group validation");
+		_toggle = Button(validation,"Problems",()=>ToggleProblems());
+		_status = Button(validation,"",()=>Jump(),"diagnostic expand");
+		_problems = Row(main,"column scroll problems hidden");
 		_sidebar = Row(body,"column right");
 		var top = Row(_sidebar,"group");
 		_count = Label(top,"","heading expand");
@@ -371,7 +375,7 @@ public sealed class SW2Editor : SW2Documents
 			Message("Close and left-click to place, or right-click an existing chip to edit it");
 			return;
 		}
-		if ( action == "Upload" && !Validate() ) { Jump(); return; }
+		if ( action == "Upload" && !Validate() ) { Navigate(Program.Diagnostics.Items[0]); return; }
 		bool upload = action=="Upload";
 		_tool.Request(Active.Target,action,Active.Revision,upload ? Active.Code : "",upload ? BeginUpload(Active.Target) : 0);
 	}
@@ -560,6 +564,11 @@ public sealed class SW2Editor : SW2Documents
 		_caret = -1;
 		_validate = 0.25f;
 		_backup = 1.5f;
+		_markCaret = -1;
+		_problems.DeleteChildren(true);
+		_toggle.Text = "Problems";
+		_status.SetClass("bad",false);
+		_status.SetClass("warn",false);
 		_status.Text = "Checking…";
 	}
 	public void Tick( float dt )
@@ -583,8 +592,11 @@ public sealed class SW2Editor : SW2Documents
 			_caret = Active.Caret;
 			int line = 1;
 			int column = 1;
-			for ( int i=0; i<_caret && i<Active.Code.Length; i++ )
+			var label = TextLabel();
+			int offset = label==null ? _caret : SourceOffset(label,_caret);
+			for ( int i=0; i<offset && i<Active.Code.Length; i++ )
 				if ( Active.Code[i] == '\n' ) { line++; column = 1; } else column++;
+			if ( label!=null && label.TextLength!=Code.Text.Length ) column = _caret-NativeOffset(label,offset-column+1)+1;
 			_position.Text = "Ln "+line+"    Col "+column;
 		}
 		if ( _completion!=null ) PositionPopup();
@@ -606,9 +618,9 @@ public sealed class SW2Editor : SW2Documents
 		Sync();
 		_validate = 0;
 		Program = new SW2Compiler();
-		bool ok = Program.Compile(Active.Code);
-		_status.SetClass("bad",!ok);
-		_status.Text = ok ? "Ready     "+Program.Fields.Count+" fields     "+Program.Methods.Count+" methods     "+Active.Code.Length+" / 16384 chars" : Program.Error;
+		bool ok = Program.Analyze(Active.Code);
+		_markCaret = -1;
+		ShowProblems(Program.Diagnostics);
 		Highlight();
 		return ok;
 	}
@@ -617,11 +629,91 @@ public sealed class SW2Editor : SW2Documents
 		foreach ( var child in Code.Children ) if ( child is Sandbox.UI.Label label && label.Text == Code.Text ) return label;
 		return null;
 	}
+	void ToggleProblems()
+	{
+		_problems.ToggleClass("hidden");
+		_toggle.SetClass("open",!_problems.HasClass("hidden"));
+		Focus(Code);
+	}
+
+	// With Unicode text, measuring a native offset requires laying out a
+	// prefix. Cache endpoints for scrolling and caret movement in this report.
+	readonly Dictionary<int,int> _problemOffsets = new Dictionary<int,int>();
+	int ProblemOffset( Sandbox.UI.Label label, int offset )
+	{
+		if ( label.TextLength==Code.Text.Length ) return offset;
+		if ( !_problemOffsets.ContainsKey(offset) ) _problemOffsets[offset] = NativeOffset(label,offset);
+		return _problemOffsets[offset];
+	}
+
+	void ShowProblems( SW2Diagnostics report )
+	{
+		_problemOffsets.Clear();
+		_problems.DeleteChildren(true);
+		_problems.ScrollOffset = Vector2.Zero;
+		int count = report.Items.Count;
+		_toggle.Text = "Problems  "+count+(report.Truncated ? "+" : "");
+		_status.SetClass("bad",report.Errors>0);
+		_status.SetClass("warn",count>0 && report.Errors==0);
+		if ( count==0 )
+		{
+			_status.Text = "Ready     "+Program.Fields.Count+" fields     "+Program.Methods.Count+" methods     "+Active.Code.Length+" / 16384 chars";
+			Label(_problems,"No problems found","heading");
+			return;
+		}
+		var label = TextLabel();
+		foreach ( var problem in report.Items )
+		{
+			if ( label!=null && label.TextLength!=Code.Text.Length )
+				problem.Column = ProblemOffset(label,problem.Start)-ProblemOffset(label,problem.Start-problem.Column+1)+1;
+			ProblemRow(problem);
+		}
+		_status.Text = report.Items[0].Caption;
+	}
+
+	void ProblemRow( SW2Problem problem )
+	{
+		var row = Row(_problems,"group issue");
+		Button(row,problem.Caption,()=>Navigate(problem),problem.Warning ? "expand warning" : "expand error");
+		if ( problem.Replacement!=null )
+			Button(row,problem.Replacement=="" ? "Remove unreachable" : "Insert ;",()=>Fix(problem),"fix");
+		Button(row,"Copy",()=>{ if ( Current(problem) ) { CopyText(problem.Caption); Focus(Code); } },"copy");
+	}
+
+	bool Current( SW2Problem problem )
+	{
+		return Visible && _validate<=0 && Code.Text==Program.Diagnostics.Source && Program.Diagnostics.Items.Contains(problem);
+	}
+
 	void Jump()
 	{
-		if ( Validate() ) return;
+		Dismiss();
+		Validate();
+		if ( Program.Diagnostics.Items.Count>0 ) Navigate(Program.Diagnostics.Items[0]);
+		else Focus(Code);
+	}
+
+	void Navigate( SW2Problem problem )
+	{
+		if ( !Current(problem) ) return;
+		var label = TextLabel();
+		if ( label==null ) return;
+		Dismiss();
 		Focus(Code);
-		Code.CaretPosition = Program.Offset;
+		int first = ProblemOffset(label,problem.Start);
+		Code.CaretPosition = first;
+		label.SetSelection(ProblemOffset(label,problem.End),first);
+		label.ScrollToCaret();
+	}
+
+	void Fix( SW2Problem problem )
+	{
+		if ( !Current(problem) || TextLabel()==null ) return;
+		var edit = new SW2Edit(Code.Text,problem.Start,problem.End);
+		edit.Replacement = problem.Replacement;
+		edit.Anchor = edit.Edge = problem.Start+edit.Replacement.Length;
+		Apply(edit);
+		Validate();
 	}
 	string ColoredSource()
 	{
@@ -634,7 +726,7 @@ public sealed class SW2Editor : SW2Documents
 	void Highlight( List<string> parts = null )
 	{
 		var label = TextLabel();
-		if ( label == null || Program == null ) return;
+		if ( label == null || Program == null || Program.Diagnostics.Source!=Code.Text ) return;
 		label.ClearStyleSpans();
 		var colors = new Dictionary<string,Sandbox.UI.Styles>();
 		int last = 0;
@@ -650,8 +742,7 @@ public sealed class SW2Editor : SW2Documents
 			}
 			last = token.Start+text.Length;
 			string color = "";
-			if ( token.Line == Program.ErrorLine && token.Start == Program.Offset ) color = Light ? "#b82137" : "#ff7987";
-			else if ( text[0] == '"' ) color = Light ? "#9a4516" : "#ffbc82";
+			if ( text[0] == '"' ) color = Light ? "#9a4516" : "#ffbc82";
 			else if ( SW2Compiler.Kind(text) != "" || " Input Output Persist Local ".Contains(" "+text+" ") ) color = Light ? "#006965" : "#67e6cb";
 			else if ( " for if else while break continue return var new true false ".Contains(" "+text+" ") ) color = Light ? "#7a2eb0" : "#d8a4ff";
 			else if ( SW2Compiler.Digit(text[0]) ) color = Light ? "#195fb8" : "#8bc6ff";
@@ -1021,24 +1112,49 @@ public sealed class SW2Editor : SW2Documents
 		_markCaret = -1;
 	}
 
-	void Mark( Sandbox.UI.Label label, int start, int length, bool bracket )
+	void Mark( Sandbox.UI.Label label, int start, int length, string css )
 	{
 		var a = label.GetCaretRect(start);
 		var view = Code.Box.Rect;
 		if ( a.Bottom<=view.Top || a.Top>=view.Bottom || a.Left>=view.Right ) return;
 		var b = label.GetCaretRect(start+length);
 		float left = Math.Max(a.Left,view.Left);
-		float right = Math.Min(b.Left,view.Right);
+		float right = Math.Min(length==0 ? a.Left+6 : b.Left,view.Right);
 		if ( right<=left || a.Top!=b.Top ) return;
 		if ( _marks.Count==_markCount ) _marks.Add(Row(_area,"match"));
 		var mark = _marks[_markCount++];
-		mark.Classes = bracket ? "match pair" : "match occurrence";
+		mark.Classes = "match "+css;
 		var area = _area.Box.Rect;
 		float scale = _area.ScaleFromScreen;
 		mark.Style.Left = Sandbox.UI.Length.Pixels((left-area.Left)*scale);
 		mark.Style.Top = Sandbox.UI.Length.Pixels((a.Top-area.Top)*scale);
 		mark.Style.Width = Sandbox.UI.Length.Pixels((right-left)*scale);
 		mark.Style.Height = Sandbox.UI.Length.Pixels(a.Height*scale);
+	}
+
+	// Source ranges can cross several unwrapped lines. Use the same native
+	// caret geometry and clipped overlay pool as bracket and word matches.
+	void Underline( Sandbox.UI.Label label, SW2Problem problem )
+	{
+		int start = problem.Start;
+		int native = ProblemOffset(label,start);
+		string css = problem.Warning ? "warning" : "error";
+		if ( start==problem.End ) { Mark(label,native,0,css); return; }
+		if ( label.GetCaretRect(ProblemOffset(label,problem.End)).Bottom<=_markView.Top ) return;
+		while ( start<problem.End )
+		{
+			if ( label.GetCaretRect(native).Top>=_markView.Bottom ) break;
+			int end = Code.Text.IndexOf('\n',start,problem.End-start);
+			if ( end<0 ) end = problem.End;
+			int length = end-start;
+			if ( length>0 )
+			{
+				if ( label.TextLength!=Code.Text.Length ) length = NativeLength(Code.Text.Substring(start,length));
+				Mark(label,native,length,css);
+			}
+			start = end+1;
+			native += length+1;
+		}
 	}
 
 	void ShowMarks()
@@ -1092,7 +1208,7 @@ public sealed class SW2Editor : SW2Documents
 			{
 				int pos = _occurrences[i];
 				if ( label.GetCaretRect(pos).Top>=_markView.Bottom ) break;
-				Mark(label,pos,Math.Abs(end-start),false);
+				Mark(label,pos,Math.Abs(end-start),"occurrence");
 			}
 		}
 		else
@@ -1102,10 +1218,12 @@ public sealed class SW2Editor : SW2Documents
 			int other = _brackets.Match(at);
 			if ( other>=0 )
 			{
-				Mark(label,NativeOffset(label,at),1,true);
-				Mark(label,NativeOffset(label,other),1,true);
+				Mark(label,NativeOffset(label,at),1,"pair");
+				Mark(label,NativeOffset(label,other),1,"pair");
 			}
 		}
+		if ( _validate<=0 && Program.Diagnostics.Source==Code.Text )
+			foreach ( var problem in Program.Diagnostics.Items ) Underline(label,problem);
 		for ( int i=_markCount; i<previous; i++ ) _marks[i].AddClass("hidden");
 	}
 
@@ -1151,8 +1269,10 @@ public sealed class SW2Editor : SW2Documents
 		{
 			var view = new SW2UndoSelection();
 			view.Source = Code.Text;
-			view.First = first;
-			view.Last = last;
+			// Native Undo restores an insertion with selection (0,0),
+			// regardless of the actual insertion caret.
+			view.First = first==last ? 0 : first;
+			view.Last = first==last ? 0 : last;
 			view.Caret = previousCaret;
 			view.Anchor = anchor;
 			view.Edge = edge;
@@ -1344,7 +1464,7 @@ public sealed class SW2Editor : SW2Documents
 			_line.Text = "";
 			Focus(_line);
 		}
-		else if ( ctrl && button=="b" ) { Dismiss(); Validate(); }
+		else if ( ctrl && button=="b" ) Jump();
 		else if ( ctrl && button=="q" ) Close();
 		else if ( ctrl && button=="t" ) BlankTab();
 		else if ( ctrl && button=="w" ) Drop(Active);
@@ -1536,6 +1656,18 @@ public sealed class SW2Editor : SW2Documents
 		.code label { white-space: pre; flex-shrink: 0; }
 		&.light .area { background-color: #f2f6fa; }
 		&.light .code { color: #162733; }
+		.match.error, .match.warning { background-color: transparent; border-bottom: 2px solid #ff647b; }
+		.match.warning { border-bottom-color: #ffcb55; }
+		&.light .match.error { border-bottom-color: #b82137; }
+		&.light .match.warning { border-bottom-color: #995400; }
+		.validation { background-color: #172534; padding: 4px; }
+		.problems { height: 22%; flex-shrink: 0; padding: 5px; gap: 4px; background-color: #0c1621; }
+		.issue .action { font-size: 14px; }
+		.issue .error, .issue .warning { white-space: normal; background-color: #172534; color: #ffabb7; }
+		.issue .warning { color: #ffda84; }
+		.issue .error:hover, .issue .warning:hover { background-color: #30455a; }
+		.issue .fix { color: #85eed2; }
+		.diagnostic.warn { background-color: #463825; color: #ffda84; }
 		.diagnostic { background-color: #16353a; color: #84ecd1; border-radius: 0; padding: 9px 14px; }
 		.diagnostic.bad { background-color: #462634; color: #ffb5b8; }
 	}

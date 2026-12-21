@@ -132,13 +132,43 @@ public sealed class SW2Compiler
 		}
 		return "";
 	}
-	void Fail( string reason )
+	public SW2Diagnostics Diagnostics;
+	public bool Analyze( string source )
+	{
+		Diagnostics = new SW2Diagnostics(source);
+		bool ok = Compile(source);
+		Diagnostics.Finish();
+		if ( Diagnostics.Errors==0 ) return ok;
+		// Recovery clears Error temporarily. Never expose a runnable partial program.
+		var first = Diagnostics.Items[0];
+		Offset = first.Start;
+		ErrorLine = first.Line;
+		Error = "Line "+ErrorLine+"  "+first.Message;
+		return false;
+	}
+
+	void Fail( string reason, int token = -1, int through = -1, string insert = null )
 	{
 		if ( Error != "" ) return;
 		if ( Scope!=null ) Scope.AddRange(_locals);
 		Offset = _pos < Tokens.Count ? Tokens[_pos].Start : Offset;
 		ErrorLine = Line;
 		Error = "Line " + Line + "  " + reason;
+		if ( Diagnostics==null ) return;
+		if ( token<0 ) token = _pos;
+		int start = token<Tokens.Count ? Tokens[token].Start : Diagnostics.Source.Length;
+		int end = start;
+		if ( token<Tokens.Count )
+		{
+			var last = Tokens[Math.Clamp(through,token,Tokens.Count-1)];
+			end = last.Start+last.Text.Length;
+		}
+		if ( insert!=null && token>0 )
+		{
+			var previous = Tokens[token-1];
+			start = end = previous.Start+previous.Text.Length;
+		}
+		Diagnostics.Add(reason,start,end,false,insert);
 	}
 	bool Take( string t )
 	{
@@ -146,7 +176,10 @@ public sealed class SW2Compiler
 		_pos++;
 		return true;
 	}
-	void Need( string t ) { if ( !Take( t ) ) Fail( "Expected " + t ); }
+	void Need( string t )
+	{
+		if ( !Take( t ) ) Fail( "Expected " + t,-1,-1,t==";" ? t : null );
+	}
 	string Next()
 	{
 		string t = Word;
@@ -182,13 +215,23 @@ public sealed class SW2Compiler
 			token.Text = "";
 			Tokens.Add( token );
 			_pos = Tokens.Count - 1;
-			if ( Tokens.Count > 4096 ) { Fail( "Token limit" ); break; }
+			if ( Tokens.Count > 4096 )
+			{
+				if ( Diagnostics!=null ) token.Text = source.Substring(start,1);
+				Fail( "Token limit" );
+				break;
+			}
 			if ( c == '/' && i < source.Length && source[i] == '*' )
 			{
 				i++;
 				while ( i+1 < source.Length && !(source[i] == '*' && source[i+1] == '/') )
 					if ( source[i++] == '\n' ) line++;
-				if ( i+1 >= source.Length ) { Fail( "Unclosed comment" ); break; }
+				if ( i+1 >= source.Length )
+				{
+					if ( Diagnostics!=null ) token.Text = source.Substring(start);
+					Fail( "Unclosed comment" );
+					break;
+				}
 				i += 2;
 				Tokens.RemoveAt( _pos );
 				continue;
@@ -215,9 +258,21 @@ public sealed class SW2Compiler
 					if ( source[i] == '\\' ) i++;
 					i++;
 				}
-				if ( i >= source.Length || source[i] != '"' ) { Fail( "Unclosed string" ); break; }
+				if ( i >= source.Length || source[i] != '"' )
+				{
+					if ( Diagnostics!=null ) token.Text = source.Substring(start,Math.Min(i,source.Length)-start);
+					Fail( "Unclosed string" );
+					if ( Diagnostics==null || Diagnostics.Errors>=SW2Diagnostics.Limit ) break;
+					Error = "";
+					continue;
+				}
 				i++;
-				if ( i-start > 1026 ) Fail( "String limit" );
+				if ( i-start > 1026 )
+				{
+					token.Text = source.Substring(start,i-start);
+					Fail( "String limit" );
+					break;
+				}
 			}
 			else if ( i < source.Length && ((source[i] == '=' && "=<>!+-*/%".Contains( c )) ||
 				(source[i] == c && "+-&|<>".Contains( c ))) ) i++;
@@ -239,7 +294,7 @@ public sealed class SW2Compiler
 		if ( w == "_PI" || w == "PI" ) return SW2Value.Number( MathF.PI );
 		if ( w.EndsWith( "f" ) || w.EndsWith( "F" ) ) w = w.Substring( 0, w.Length-1 );
 		float n;
-		if ( !float.TryParse( w, out n ) || !float.IsFinite( n ) ) { Fail( "Expected literal" ); n = 0f; }
+		if ( !float.TryParse( w, out n ) || !float.IsFinite( n ) ) { Fail( "Expected literal",_pos-1 ); n = 0f; }
 		return SW2Value.Number( n );
 	}
 	SW2Symbol Lookup( string name )
@@ -261,7 +316,7 @@ public sealed class SW2Compiler
 			int n;
 			if ( !int.TryParse(Next(),out n) || n<1 || n>262144/size )
 			{
-				Fail("Expected a positive constant buffer size up to 262144");
+				Fail("Expected a positive constant buffer size up to 262144",_pos-1);
 				return 0;
 			}
 			size *= n;
@@ -272,7 +327,7 @@ public sealed class SW2Compiler
 	string BufferKind( string type )
 	{
 		Need("]");
-		if ( type!="int" && type!="float" ) Fail("Only int[] and float[] are supported");
+		if ( type!="int" && type!="float" ) Fail("Only int[] and float[] are supported",_pos-3,_pos-1);
 		return type=="int" ? "i" : "f";
 	}
 
@@ -282,32 +337,34 @@ public sealed class SW2Compiler
 		if ( Take( "[" ) )
 		{
 			mode = Name();
-			if ( mode != "Input" && mode != "Output" && mode != "Local" && mode != "Persist" ) Fail( "Unknown attribute " + mode );
+			if ( mode != "Input" && mode != "Output" && mode != "Local" && mode != "Persist" ) Fail( "Unknown attribute " + mode,_pos-1 );
 			Need( "]" );
 		}
 		string type = Name();
 		string kind = Kind( type );
-		if ( kind == "" ) { Fail( "Unknown type " + type ); return; }
+		if ( kind == "" ) { Fail( "Unknown type " + type,_pos-1 ); return; }
 		bool buffer = Take("[");
 		if ( buffer )
 		{
 			kind = BufferKind(type);
-			if ( mode=="Input" || mode=="Output" ) Fail("Buffers must be local to the chip");
+			if ( mode=="Input" || mode=="Output" ) Fail("Buffers must be local to the chip",_pos-3,_pos-1);
 		}
+		int nameAt = _pos;
 		string name = Name();
-		if ( Lookup( name ) != null || Methods.ContainsKey( name ) || name == "Wirelink" || name == "Fault" || name == "Restart" || name == "Pause" ) Fail( "Duplicate or reserved name " + name );
+		if ( Lookup( name ) != null || Methods.ContainsKey( name ) || name == "Wirelink" || name == "Fault" || name == "Restart" || name == "Pause" ) Fail( "Duplicate or reserved name " + name,nameAt );
 		if ( Error != "" ) return;
 		if ( !buffer && Take( "(" ) )
 		{
-			if ( mode != "Local" || Methods.Count >= 64 ) { Fail( "Invalid method declaration" ); return; }
+			if ( mode != "Local" || Methods.Count >= 64 ) { Fail( "Invalid method declaration",nameAt ); return; }
 			var f = new SW2Function();
 			f.Name = name;
+			if ( Diagnostics!=null ) Diagnostics.MethodNames[f] = nameAt;
 			f.Kind = kind;
 			while ( Word != ")" && Error == "" )
 			{
 				string k = Kind( Name() );
 				string arg = Name();
-				if ( k == "" || k == "-" || f.Names.Count >= 12 || f.Names.Contains( arg ) || Lookup( arg ) != null ) Fail( "Invalid parameter " + arg );
+				if ( k == "" || k == "-" || f.Names.Count >= 12 || f.Names.Contains( arg ) || Lookup( arg ) != null ) Fail( "Invalid parameter " + arg,_pos-2,_pos-1 );
 				f.Names.Add( arg );
 				f.Args += k;
 				if ( !Take( "," ) ) break;
@@ -325,35 +382,36 @@ public sealed class SW2Compiler
 			Methods.Add( name, f );
 			return;
 		}
-		if ( kind == "-" || Fields.Count >= 96 ) { Fail( "Field limit or invalid type" ); return; }
+		if ( kind == "-" || Fields.Count >= 96 ) { Fail( "Field limit or invalid type",nameAt-1,nameAt ); return; }
 		var field = new SW2Symbol();
 		field.Kind = kind;
 		field.Name = name;
 		field.Mode = mode;
+		if ( Diagnostics!=null ) Diagnostics.Declare(field,Tokens[nameAt]);
 		field.Slot = Fields.Count;
 		field.Initial = SW2Value.Zero( kind );
 		if ( buffer )
 		{
 			field.Capacity = BufferSize(type);
 			_bufferCells += field.Capacity;
-			if ( _bufferCells>262144 ) Fail("Persistent buffer limit");
+			if ( _bufferCells>262144 ) Fail("Persistent buffer limit",nameAt,_pos-1);
 			Fields.Add(field);
 			Need(";");
 			return;
 		}
 		if ( mode == "Input" || mode == "Output" )
 		{
-			if ( kind=="o" ) Fail("EGP objects are local handles");
-			if ( ++_ports > 48 ) Fail( "48 port limit" );
-			if ( type == "Graphics" && mode == "Output" ) Fail( "Use Wirelink for graphics outputs" );
+			if ( kind=="o" ) Fail("EGP objects are local handles",_pos-1);
+			if ( ++_ports > 48 ) Fail( "48 port limit",_pos-1 );
+			if ( type == "Graphics" && mode == "Output" ) Fail( "Use Wirelink for graphics outputs",_pos-1 );
 			Schema += (mode == "Input" ? "I" : "O") + (type == "Graphics" ? "g" : kind) + name + " ";
 		}
 		if ( Take( "=" ) )
 		{
-			if ( mode == "Input" ) Fail( "Read-only input" );
+			if ( mode == "Input" ) Fail( "Read-only input",_pos-1 );
 			bool minus = Take( "-" );
 			var v = Literal();
-			if ( kind != v.Kind || (minus && kind != "n") ) Fail( "Initializer type" );
+			if ( kind != v.Kind || (minus && kind != "n") ) Fail( "Initializer type",_pos-1 );
 			if ( minus ) v.N = -v.N;
 			field.Initial = v;
 		}
@@ -394,15 +452,15 @@ public sealed class SW2Compiler
 		}
 		return -1;
 	}
-	string Binary( string op, string left, string right )
+	string Binary( string op, string left, string right, int at )
 	{
-		if ( left == "-" || right == "-" ) Fail( "Void operand" );
+		if ( left == "-" || right == "-" ) Fail( "Void operand",at );
 		var operation = Emit( op );
-		operation.Kind = BinaryKind( op, left, right );
+		operation.Kind = BinaryKind( op, left, right, at );
 		if ( left!="n" || right!="n" ) operation.FullPrice = HostWork;
 		return operation.Kind;
 	}
-	string BinaryKind( string op, string left, string right )
+	string BinaryKind( string op, string left, string right, int at )
 	{
 		if ( op == "+" && (left == "s" || right == "s") ) return "s";
 		if ( (op == "==" || op == "!=") && left == right ) return "n";
@@ -410,19 +468,21 @@ public sealed class SW2Compiler
 		if ( "+-*/".Contains( op ) && "v2a4qc".Contains( left ) && (left == right || right == "n") ) return left;
 		if ( op == "*" && left == "n" && "v2a4qc".Contains( right ) ) return right;
 		if ( left == "m" && op == "*" && (right == "v" || right == "m") ) return right;
-		Fail( "Invalid operands for " + op );
+		Fail( "Invalid operands for " + op,at );
 		return "n";
 	}
 	string Call( string name, string args, bool property )
 	{
+		int at = _pos-1;
 		if ( !property )
 		{
 			Need( "(" );
 			while ( Word != ")" && Error == "" )
 			{
+				int argAt = _pos;
 				args += Expr( 0 );
-				if ( args.Contains( "-" ) ) Fail( "Void argument" );
-				if ( args.Length > 12 ) Fail( "Argument limit" );
+				if ( args.Contains( "-" ) ) Fail( "Void argument",argAt,_pos-1 );
+				if ( args.Length > 12 ) Fail( "Argument limit",argAt,_pos-1 );
 				if ( !Take( "," ) ) break;
 			}
 			Need( ")" );
@@ -431,14 +491,14 @@ public sealed class SW2Compiler
 		if ( Methods.ContainsKey( name ) )
 		{
 			var f = Methods[name];
-			if ( f.Args != args || name.StartsWith( "On" ) ) Fail( "Invalid call " + name );
+			if ( f.Args != args || name.StartsWith( "On" ) ) Fail( "Invalid call " + name,at );
 			Emit( "call", args.Length ).Function = f;
 			return f.Kind;
 		}
 		var native = Api.Resolve( name, args );
 		if ( native == null )
 		{
-			Fail( "Unknown or invalid call " + name + "(" + args + ")" );
+			Fail( "Unknown or invalid call " + name + "(" + args + ")",at );
 			return "n";
 		}
 		var call = Emit( "api", args.Length );
@@ -448,6 +508,7 @@ public sealed class SW2Compiler
 	}
 	string Atom()
 	{
+		int at = _pos;
 		string w = Word;
 		if ( Take( "(" ) )
 		{
@@ -455,7 +516,7 @@ public sealed class SW2Compiler
 			{
 				string cast = Next();
 				Next();
-				if ( Expr( 11 ) != "n" ) Fail( "Numeric cast required" );
+				if ( Expr( 11 ) != "n" ) Fail( "Numeric cast required",at,at+2 );
 				if ( cast == "int" ) Emit( "int" );
 				return "n";
 			}
@@ -466,7 +527,7 @@ public sealed class SW2Compiler
 		if ( Take( "-" ) || Take( "!" ) || Take( "+" ) || Take( "~" ) )
 		{
 			string k = Expr( 11 );
-			if ( k != "n" && !(w == "-" && "v2a4qc".Contains( k )) ) Fail( "Invalid unary operator" );
+			if ( k != "n" && !(w == "-" && "v2a4qc".Contains( k )) ) Fail( "Invalid unary operator",at );
 			if ( w != "+" )
 			{
 				var unary = Emit( w == "-" ? "neg" : w );
@@ -493,7 +554,8 @@ public sealed class SW2Compiler
 		}
 		if ( create || Word == "(" ) return Call( w, "", false );
 		var sym = Lookup( w );
-		if ( sym == null ) { Fail( "Unknown variable " + w ); return "n"; }
+		if ( sym == null ) { Fail( "Unknown variable " + w,_pos-1 ); return "n"; }
+		if ( Diagnostics!=null ) Diagnostics.Read(sym);
 		Emit( "load", sym.Slot ).Kind = sym.Kind;
 		return sym.Kind;
 	}
@@ -514,10 +576,11 @@ public sealed class SW2Compiler
 			}
 			if ( Take( "[" ) )
 			{
+				int indexAt = _pos;
 				string index = Expr( 0 );
 				Need( "]" );
-				if ( !"rtswif".Contains(k) ) Fail( "Not indexable" );
-				if ( index != "n" && !(k == "t" && index == "s") ) Fail( "Invalid index" );
+				if ( !"rtswif".Contains(k) ) Fail( "Not indexable",indexAt-1,_pos-1 );
+				if ( index != "n" && !(k == "t" && index == "s") ) Fail( "Invalid index",indexAt,_pos-2 );
 				var read = Emit( "read" );
 				read.FullPrice = k=="i" || k=="f" ? BufferWork : HostWork;
 				k = k == "s" ? "s" : "n";
@@ -526,19 +589,20 @@ public sealed class SW2Compiler
 			}
 			int p = Priority( Word );
 			if ( p < min ) break;
+			int opAt = _pos;
 			string op = Next();
 			if ( op == "&&" || op == "||" )
 			{
 				var branch = Emit( op );
-				if ( k != "n" || Expr( p+1 ) != "n" ) Fail( "Expected condition" );
+				if ( k != "n" || Expr( p+1 ) != "n" ) Fail( "Expected condition",opAt );
 				Emit( "bool" );
 				branch.Index = Code.Count;
 			}
-			else k = Binary( op, k, Expr( p+1 ) );
+			else k = Binary( op, k, Expr( p+1 ), opAt );
 		}
 		if ( min == 0 && Take( "?" ) )
 		{
-			if ( k != "n" ) Fail( "Expected condition" );
+			if ( k != "n" ) Fail( "Expected condition",_pos-1 );
 			var test = Emit( "if" );
 			k = Expr( 0 );
 			Need( ":" );
@@ -546,19 +610,21 @@ public sealed class SW2Compiler
 			test.ElseJump = Code.Count;
 			var skip = Emit( "jmp" );
 			test.Index = Code.Count;
-			if ( Expr( 0 ) != k ) Fail( "Different result types" );
+			int other = _pos;
+			if ( Expr( 0 ) != k ) Fail( "Different result types",other,_pos-1 );
 			skip.Index = Code.Count;
 		}
 		_depth--;
 		return k;
 	}
 
-	SW2Symbol Local( string name, string kind )
+	SW2Symbol Local( string name, string kind, int at )
 	{
 		var s = new SW2Symbol();
 		s.Name = name;
 		s.Kind = kind;
-		if ( Lookup( name ) != null || _method.Size >= 96 || kind == "-" ) Fail( "Invalid or duplicate local " + name );
+		if ( Lookup( name ) != null || _method.Size >= 96 || kind == "-" ) Fail( "Invalid or duplicate local " + name,at );
+		if ( Diagnostics!=null && Error=="" ) Diagnostics.Declare(s,Tokens[at]);
 		s.Slot = -1 - _method.Size++;
 		_method.Locals += kind;
 		_locals.Add( s );
@@ -573,19 +639,21 @@ public sealed class SW2Compiler
 			if ( Take("[") )
 			{
 				kind = BufferKind(type);
+				int bufferAt = _pos;
 				string buffer = Name();
 				int size = BufferSize(type);
-				if ( size>65536 ) Fail("Temporary buffer limit");
+				if ( size>65536 ) Fail("Temporary buffer limit",bufferAt,_pos-1);
 				Emit("buffer",size).Literal = SW2Value.Zero(kind);
-				Emit("store",Local(buffer,kind).Slot);
+				Emit("store",Local(buffer,kind,bufferAt).Slot);
 				return;
 			}
+			int nameAt = _pos;
 			string name = Name();
 			if ( Take( "=" ) )
 			{
 				string init = Expr( 0 );
 				if ( kind == "" ) kind = init;
-				if ( kind != init ) Fail( "Wrong value for " + name );
+				if ( kind != init ) Fail( "Wrong value for " + name,nameAt+2,_pos-1 );
 			}
 			else
 			{
@@ -594,7 +662,7 @@ public sealed class SW2Compiler
 				zero.Literal = SW2Value.Zero( kind );
 				if ( kind!="n" ) zero.FullPrice = HostWork;
 			}
-			Emit( "store", Local( name, kind ).Slot );
+			Emit( "store", Local( name, kind, nameAt ).Slot );
 			return;
 		}
 		var sym = Lookup( Word );
@@ -604,30 +672,35 @@ public sealed class SW2Compiler
 			return;
 		}
 		Next();
-		if ( sym.Mode == "Input" && !(sym.Kind == "w" && Word == "[") ) { Fail( "Read-only input " + sym.Name ); return; }
+		if ( sym.Mode == "Input" && !(sym.Kind == "w" && Word == "[") ) { Fail( "Read-only input " + sym.Name,_pos-1 ); return; }
 		if ( Take( "[" ) )
 		{
+			if ( Diagnostics!=null ) Diagnostics.Read(sym);
 			Emit( "load", sym.Slot ).Kind = sym.Kind;
+			int indexAt = _pos;
 			string index = Expr( 0 );
-			if ( (index != "n" && !(index == "s" && sym.Kind == "t")) || !"rtwif".Contains( sym.Kind ) ) Fail( "Invalid index" );
+			if ( (index != "n" && !(index == "s" && sym.Kind == "t")) || !"rtwif".Contains( sym.Kind ) ) Fail( "Invalid index",indexAt,_pos-1 );
 			Need( "]" );
 			Need( "=" );
-			if ( Expr( 0 ) != "n" ) Fail( "Expected number" );
+			int valueAt = _pos;
+			if ( Expr( 0 ) != "n" ) Fail( "Expected number",valueAt,_pos-1 );
 			Emit( "write" ).FullPrice = sym.Kind=="i" || sym.Kind=="f" ? BufferWork : HostWork;
 			return;
 		}
-		if ( sym.Kind=="i" || sym.Kind=="f" ) { Fail("Fixed buffer cannot be replaced"); return; }
+		if ( sym.Kind=="i" || sym.Kind=="f" ) { Fail("Fixed buffer cannot be replaced",_pos-1); return; }
+		int opAt = _pos;
 		string op = Next();
 		string result = "";
 		if ( op == "=" ) result = Expr( 0 );
 		else if ( op == "++" || op == "--" || op == "+=" || op == "-=" || op == "*=" || op == "/=" || op == "%=" )
 		{
 			Emit( "load", sym.Slot ).Kind = sym.Kind;
+			if ( Diagnostics!=null ) Diagnostics.Read(sym);
 			string rhs = op == "++" || op == "--" ? Push( SW2Value.Number( 1 ) ) : Expr( 0 );
-			result = Binary( op.Substring( 0, 1 ), sym.Kind, rhs );
+			result = Binary( op.Substring( 0, 1 ), sym.Kind, rhs, opAt );
 		}
-		else Fail( "Expected assignment" );
-		if ( result != sym.Kind ) Fail( "Wrong value for " + sym.Name );
+		else Fail( "Expected assignment",opAt );
+		if ( result != sym.Kind ) Fail( "Wrong value for " + sym.Name,opAt+1,_pos-1 );
 		Emit( "store", sym.Slot );
 	}
 	void Loop( bool counting )
@@ -639,8 +712,9 @@ public sealed class SW2Compiler
 			Need( ";" );
 		}
 		int test = Code.Count;
+		int condition = _pos;
 		if ( counting && Word == ";" ) Push( SW2Value.Number( 1 ) );
-		else if ( Expr( 0 ) != "n" ) Fail( "Expected loop condition" );
+		else if ( Expr( 0 ) != "n" ) Fail( "Expected loop condition",condition,_pos-1 );
 		Loops[test] = Code.Count;
 		var stop = Emit( "if" );
 		int increment = test;
@@ -669,15 +743,66 @@ public sealed class SW2Compiler
 		_breaks = outer;
 		_continue = next;
 	}
+	// Resume only at a complete sibling. Never treat a for-header semicolon
+	// as a boundary or consume an enclosing block's closing brace.
+	void Recover( int start, bool declaration )
+	{
+		if ( Diagnostics==null || Error=="" || Diagnostics.Errors>=SW2Diagnostics.Limit ) return;
+		// A missing terminator before the next line need not swallow it.
+		var issue = Diagnostics.Items[Diagnostics.Errors-1];
+		if ( issue.Replacement==";" && _pos>start && _pos<Tokens.Count &&
+			Tokens[_pos].Line>Tokens[_pos-1].Line && Tokens[start].Text!="for" )
+		{
+			Error = "";
+			return;
+		}
+		int braces = 0, parens = 0;
+		for ( int i=start; i<Tokens.Count; i++ )
+		{
+			string word = Tokens[i].Text;
+			if ( word=="{" ) braces++;
+			if ( word=="}" )
+			{
+				if ( braces==0 && declaration ) return;
+				braces--;
+			}
+			if ( word=="(" ) parens++;
+			if ( word==")" ) parens--;
+			if ( braces>0 ) continue;
+			if ( word=="}" || (parens==0 && word==";") )
+			{
+				int next = braces<0 ? i : i+1;
+				if ( next<=start ) return;
+				_pos = next;
+				Error = "";
+				return;
+			}
+		}
+	}
+
+	// Track fallthrough separately from the language's existing return check.
+	bool _stops;
 	bool Block()
 	{
-		bool returns = false;
+		bool returns = false, stopped = false, reported = false;
 		while ( Word != "}" && Error == "" )
 		{
 			int before = _pos;
 			if ( Statement() ) returns = true;
 			if ( _pos == before ) Fail( "Expected statement" );
+			if ( Diagnostics!=null )
+			{
+				if ( Error!="" ) Recover(before,false);
+				else if ( stopped && !reported && Tokens[before].Text!=";" )
+				{
+					var last = Tokens[_pos-1];
+					Diagnostics.Add("Unreachable code",Tokens[before].Start,last.Start+last.Text.Length,true,"");
+					reported = true;
+				}
+				stopped = stopped || _stops;
+			}
 		}
+		_stops = stopped;
 		Need( "}" );
 		return returns;
 	}
@@ -687,15 +812,17 @@ public sealed class SW2Compiler
 		if ( _depth >= 24 ) { Fail( "Statement nesting limit" ); return false; }
 		_depth++;
 		int count = _locals.Count;
-		bool returns = false;
-		if ( Take( "{" ) ) returns = Block();
+		bool returns = false, stops = false;
+		if ( Take( "{" ) ) { returns = Block(); stops = _stops; }
 		else if ( Take( "if" ) )
 		{
 			Need( "(" );
-			if ( Expr( 0 ) != "n" ) Fail( "Expected condition" );
+			int condition = _pos;
+			if ( Expr( 0 ) != "n" ) Fail( "Expected condition",condition,_pos-1 );
 			Need( ")" );
 			var test = Emit( "if" );
 			bool yes = Statement();
+			bool yesStops = _stops;
 			while ( _locals.Count > count ) _locals.RemoveAt( _locals.Count-1 );
 			if ( Take( "else" ) )
 			{
@@ -703,6 +830,7 @@ public sealed class SW2Compiler
 				var skip = Emit( "jmp" );
 				test.Index = Code.Count;
 				returns = Statement() && yes;
+				stops = yesStops && _stops;
 				skip.Index = Code.Count;
 			}
 			else test.Index = Code.Count;
@@ -711,14 +839,16 @@ public sealed class SW2Compiler
 		else if ( Take( "for" ) ) Loop( true );
 		else if ( Take( "return" ) )
 		{
+			int at = _pos;
 			string result = Word == ";" ? "-" : Expr( 0 );
-			if ( result != _method.Kind ) Fail( "Wrong return type" );
+			if ( result != _method.Kind ) Fail( "Wrong return type",at==_pos ? at-1 : at,_pos-1 );
 			Need( ";" );
 			Emit( "ret" );
 			returns = true;
 		}
 		else if ( Word == "break" || Word == "continue" )
 		{
+			stops = true;
 			if ( _breaks == null ) Fail( "Outside loop" );
 			else if ( Next() == "break" ) _breaks.Add( Emit( "jmp" ) );
 			else Emit( "jmp", _continue );
@@ -732,23 +862,28 @@ public sealed class SW2Compiler
 		}
 		while ( _locals.Count > count ) _locals.RemoveAt( _locals.Count-1 );
 		_depth--;
+		_stops = stops || returns;
 		return returns;
 	}
 	void Body( SW2Function f )
 	{
 		_method = f;
 		_pos = f.Body;
+		int at = Diagnostics==null ? -1 : Diagnostics.MethodNames[f];
+		int errorsBefore = Diagnostics==null ? 0 : Diagnostics.Errors;
 		_locals.Clear();
 		if ( f.Name.StartsWith( "On" ) )
 		{
-			if ( !Api.Events.ContainsKey(f.Name) ) Fail( "Unknown event " + f.Name );
+			if ( !Api.Events.ContainsKey(f.Name) ) Fail( "Unknown event " + f.Name,at );
 			else if ( f.Kind != "-" || (f.Args != "" && f.Args != Api.Events[f.Name].Args) )
-				Fail( "Invalid event signature " + f.Name );
+				Fail( "Invalid event signature " + f.Name,at,f.Body-2 );
 		}
-		for ( int i = 0; i < f.Names.Count; i++ ) Local( f.Names[i], f.Args.Substring( i, 1 ) );
+		// Parameters are type/name pairs separated by commas.
+		for ( int i = 0; i < f.Names.Count; i++ )
+			Local( f.Names[i], f.Args.Substring( i, 1 ), at+3+i*3 );
 		f.Entry = Code.Count;
 		bool returns = Block();
-		if ( f.Kind != "-" && !returns ) Fail( "Missing return in " + f.Name );
+		if ( f.Kind != "-" && !returns && (Diagnostics==null || Diagnostics.Errors==errorsBefore) ) Fail( "Missing return in " + f.Name,at );
 		Emit( "ret" );
 		f.End = Code.Count;
 	}
@@ -758,14 +893,24 @@ public sealed class SW2Compiler
 		Offset = source.Length;
 		Api = SW2Api.Library();
 		Scan( source );
-		while ( Word != "" && Error == "" ) Declaration();
+		if ( Diagnostics!=null && Diagnostics.Errors>0 ) return false;
+		while ( Word != "" && Error == "" )
+		{
+			int before = _pos;
+			Declaration();
+			if ( Error!="" ) Recover(before,true);
+		}
+		if ( Diagnostics!=null && Diagnostics.Errors>0 ) return false;
 		bool eventFound = false;
 		foreach ( var name in Methods.Keys )
 		{
 			if ( Error != "" ) break;
 			if ( name.StartsWith( "On" ) ) eventFound = true;
 			Body( Methods[name] );
+			// Method bodies have independent entry points from the declaration pass.
+			if ( Diagnostics!=null && Diagnostics.Errors<SW2Diagnostics.Limit ) Error = "";
 		}
+		if ( Diagnostics!=null && Diagnostics.Errors>0 ) return false;
 		if ( !eventFound ) Fail( "Declare void OnTick() or another event" );
 		return Error == "";
 	}

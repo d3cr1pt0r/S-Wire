@@ -1,0 +1,35 @@
+# Expression 2 editor · Phase 3
+
+Baseline S&Wire c301ab6. Reference [Garry’s Mod Wiremod d2535e0ae77755695079c32d7b75c7dba528f3ce](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua). Paths start in its `lua` directory. The `base/` files are under `entities/gmod_wire_expression2/` and editor files under `wire/client/text_editor/`.
+
+## Inventory and acceptance checks before implementation
+
+| Reference behavior | S&Wire checks |
+| --- | --- |
+| `entities/gmod_wire_expression2/cl_init.lua` 52–96 runs the validation stages. `base/tokenizer.lua` 125–146 collects traced errors. `base/parser.lua` 182–191 and `base/compiler.lua` 122–155 can stop on the first failure. | Reproduce the baseline where `Missing` in `print(Missing);` points at the following parenthesis. Check identifiers, calls, operators, value types, declarations, unterminated strings and comments, insertion points at EOF and Unicode prefixes. Recover independent errors at safe boundaries. Keep malformed input bounded, fail validation on any error and never bind recovered code. |
+| `base/compiler.lua` 245–270, 853, 1000, 1618 and 2138–2150 track unused declarations, exempt underscore and outputs, and flag the first unreachable statement with a deletion fix. | Check unused fields, inputs, locals and parameters against actual reads, scope reuse, writes and compound assignments. Check return, both branches, loop exits and reachable fallthrough. Warnings must allow successful compilation and leave generated operations and execution intact. |
+| `wire/client/text_editor/issue_viewer.lua` shows a collapsible bottom list with severity, position, fix availability and a clean state. `wire_expression2_editor.lua` 893–926 and 1712–1765 validate, navigate to the first issue or a clicked trace, copy messages, replace traced text and validate again. | Check the active tab’s counts and list after idle edits, explicit validation, fixes and switching tabs. Select and reveal the exact range. Check markers on both themes, zoom, scrolling, multiline text and empty spans in Play. Copy a located message through the Phase 2 clipboard. Verify one-step fix undo/redo, stale row rejection, source limit and independent tab history, scroll and selection. |
+| [Earlier phases](Expression2-Plan.md) | Run the full editor suite and scripted Play. Keep Save, host upload checks, chip execution, syntax, tool actions, placement, wiring, physics, effects and sounds unchanged. Leave completion and workspace features for later phases. |
+
+## Results on s&box 26.12.18
+
+In an isolated copy with Play stopped, the original tool and document scripts restored, and the same E2 scripts and tests as the checkout, `python3 Tools/check.py --editor <sbox installation>` passed **21,449 checks with zero failures**, up from 21,362. The final run used temporary links to the installed addons and the running editor’s rotated log. The workspace passed `python3 Tools/check.py` with 127 spawn entries, 143 placement tools, 994 asset IDs and 791 object IDs.
+
+| Check | Evidence |
+| --- | --- |
+| Source ranges and recovery | The baseline returned offset 28 on the closing parenthesis for `void OnTick(){ print(Missing); print(Other); }`. The editor now reports both identifiers, beginning at offsets 21 and 37. [Automated checks](../Tests/e2diagnostics.csx) cover token spans, expressions, parameters, buffers, nested control flow, EOF, multiple bad declarations and statements, and bounded failure. Failed analysis refuses to bind. |
+| Warnings | Tests resolve declarations by symbol, including same-name locals in sibling blocks. Reads, compound assignments and indexed writes count as uses. Simple writes alone leave a variable unused. Tests cover returns, branches, break, continue, and fallthrough out of a loop. A warning-only program bound successfully with the same schema and operation sequence as ordinary compilation. |
+| Problems and navigation | In scripted Play, Ctrl+B selected `Missing` at line 3, column 19 after an emoji. The next row selected `Other`. Three errors produced three red marks including a short insertion marker. A warning tab showed four amber marks across an unused identifier and a three-line unreachable statement. Clicking that warning selected the entire statement. Captures covered dark and light code themes and zoom. |
+| Clipboard and fixes | Copy returned the severity, position and message through the native copy handler with no selection. Inserting a semicolon before a comment reduced the count from three to two. Undo restored the source and reverse selection 12 to 5. Removing the multiline statement left one warning. Undo restored selection 102 to 67 and redo still worked after switching tabs. Fixing a single missing semicolon cleared the list and marks. Automated checks reject old actions on edited or identical sibling drafts and preserve text at the source limit. |
+| Scroll and history | The off-screen identifier `FarAway` had no visible mark until navigation. The row scrolled it into view, selected it and showed one mark. At a fixed zoom the scroll offset before and after switching tabs was 871 in one run and 944 at the larger font. Each tab retained its own field and history. |
+
+[Play capture of three errors and a semicolon fix](expression2-diagnostics.png)
+
+## Adaptations and remaining limits
+
+- [Compiler analysis](../Assets/swire/e2/compiler.csx) uses the existing C#-style scanner and both compiler passes. Only editor validation opts into recovery and [warnings](../Assets/swire/e2/diagnostics.csx). Normal host compilation and prefix probes still stop on the first failure. No runtime, tool, chip, network or file format changes were made.
+- The editor lists up to 64 problems. It resumes at statement, block, declaration or method boundaries where possible. A failed scan or declaration pass prevents later stages. Earlier errors can obscure subsequent errors or produce secondary messages. Warnings appear only after successful compilation. Unreachable checks cover unconditional exits and both arms of a branch, without constant folding. The existing compiler still checks and emits unreachable statements.
+- S&Wire keeps idle checks and adds exact selection and underlines. Its collapsible panel uses a fixed height and direct Copy and fix buttons. Wiremod’s draggable sizing, context menus for issues and warning-scroll preference are absent. A fix targets a single statement or insertion point and may reveal another problem. Unused declarations have no automatic deletion because initializers can have side effects.
+- Testing used a temporary project and recovery paths, scripted handlers, native fields, real panel actions and visual captures. An initial hotload during Play invalidated callbacks. The scripted sequence passed after restarting Play without reloading open controls. Physical input, OS clipboard transfer into another application, separate-client networking and packaged builds remain unverified.
+
+Phase 3 ends here. See the [player guide](Expression2.md#problems) and [plan](Expression2-Plan.md). IntelliSense and workspace work remain pending.

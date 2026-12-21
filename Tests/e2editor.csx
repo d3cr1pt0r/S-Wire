@@ -3,6 +3,7 @@
 void CheckExpression2Documents( SWChecks t, SW2Chip chip )
 {
 	CheckExpression2Editing(t);
+	CheckExpression2Diagnostics(t);
 	var ui = new SW2Editor();
 	ui.Transient = true;
 	ui.Open(null);
