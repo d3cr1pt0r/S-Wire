@@ -4,6 +4,12 @@
 
 The placement and inspection guides describe what players can do in S&Wire. The baseline is the [original Wiremod at d2535e0ae77755695079c32d7b75c7dba528f3ce](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua). The [per-tool source index](WiremodParityReview.md) links the tools in `lua/wire/stools` and their server, shared and client implementations in `lua/entities`. See [component comparisons](ComponentParity.md) for placement, settings, effects, timing, ownership, cleanup and known differences. Gate operations are in `lua/wire/gates`. This is a help change. Existing behavior and short toolgun hints stay in place.
 
+## Clock · 21 December 2026
+
+The [Clock update](ClockPorts.md) changes the ports and the tool hint as well as the guide. Q follows the placement settings. The context inspector follows the placed Clock. Both show the current waveform, timing example, expected result, settings, active ports and what a change disconnects. Triangle and Sine have the same ports and different examples. Changing Square duty only affects the Square guide.
+
+`CheckClockHelp` compares the two guides with independent pin lists for all five waves, checks the text and exercises the open and collapsed states. Scripted Play checked both panels with Inputs open. See [Saw in Q](clock-q.png) and [Pulse in the inspector with the wiring HUD](clock-inspector.png). Physical input remains open.
+
 ## Inventory and acceptance checks
 
 The old panel showed one unstructured tool description. It could not explain a particular input, distinguish a numeric output from a memory connection, or show the commands a player could write. Check each catalog entry against its mounted ports and the component's input handling and output calculations. Check inherited ports and optional groups too. Use the same entry in the placement menu and on the placed object.

@@ -179,10 +179,10 @@ public sealed class SWPortHud
 	}
 
 	public void Update( CameraComponent camera, SWStage stage, List<SWSocket> inputs, int index,
-		List<SWSocket> outputs, int outputIndex, List<SWSocket> selected )
+		List<SWSocket> outputs, int outputIndex, List<SWSocket> selected, bool inspecting = false )
 	{
 		if ( (inputs.Count == 0 && outputs.Count == 0 && selected.Count == 0) || !camera.IsValid()
-			|| SpawnMenuHost.IsOpen || !Hud.IsVisible( HudElement.ToolInfo ) )
+			|| (SpawnMenuHost.IsOpen && !inspecting) || !Hud.IsVisible( HudElement.ToolInfo ) )
 		{
 			Hide();
 			return;

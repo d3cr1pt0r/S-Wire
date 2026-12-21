@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/time/clock.prefab",
   "Title": "Wire Clock",
-  "Description": "Adjust period, duty, waveform and levels. Connecting Run overrides Free Running. Use TickTime for Pulse or PulseTime and GapTime for Square.",
+  "Description": "Choose a wave and its timing. Run overrides Free Running. Updating the wave disconnects inputs it no longer uses.",
   "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0

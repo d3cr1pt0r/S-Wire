@@ -63,13 +63,14 @@ public class SWDevice : Component
 	}
 	protected virtual void OnHousingChanged( BoxCollider box ) {}
 	protected virtual void AnimateBody( SWModel model, float dt ) {}
-	// Cache layout per device. A layout change keeps existing output objects and
-	// cables alive, so temporarily hidden ports resume when a mode is restored.
+	// Enumeration only builds the cache. Devices that retire ports reconcile
+	// their cables separately when the host commits an edit.
 	SWPorts _pins;
 	int _layout;
 	protected virtual int Layout => 0;
 	[Property, Hide, Sync( SyncFlags.FromHost )] public bool ExposeWirelink { get; set; }
 	public int PortLayout => ExposeWirelink ? ~Layout : Layout;
+	public virtual int InputRevision( string name ) => 0;
 
 	// Host cable bindings, independent of signal levels. Zero is a valid signal.
 	HashSet<string> _connections;

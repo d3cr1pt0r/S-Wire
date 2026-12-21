@@ -1208,7 +1208,83 @@ public sealed class SWGuide
 		}
 	}
 
-	void Timing( string id, int index )
+	// Only the settings printed in the open Clock guide participate in refresh.
+	bool _free;
+	float _seconds;
+	float _duty;
+	float _min;
+	float _max;
+	public bool ClockChanged( Component subject )
+	{
+		if ( subject is SWClock clock )
+			return _free != clock.FreeRunning || _seconds != clock.Seconds || _min != clock.Min || _max != clock.Max ||
+				(clock.Wave == SWWave.Square && _duty != clock.Duty);
+		if ( subject is SWPlaceClock tool )
+			return _free != tool.FreeRunning || _seconds != tool.Seconds || _min != tool.Min || _max != tool.Max ||
+				(tool.Wave == SWWave.Square && _duty != tool.Duty);
+		return false;
+	}
+
+	void Clock( SWWave wave, Component subject, bool board )
+	{
+		var clock = subject as SWClock;
+		var tool = subject as SWPlaceClock;
+		_free = clock != null ? clock.FreeRunning : tool == null || tool.FreeRunning;
+		_seconds = clock != null ? clock.Seconds : tool == null ? 1f : tool.Seconds;
+		_duty = clock != null ? clock.Duty : tool == null ? 0.5f : tool.Duty;
+		_min = clock != null ? clock.Min : tool == null ? 0f : tool.Min;
+		_max = clock != null ? clock.Max : tool == null ? 1f : tool.Max;
+		switch ( wave )
+		{
+			case SWWave.Square:
+				Start( "Square alternates between two steady levels.", "Feed 0.25 to PulseTime and 0.75 to GapTime from two Values. The light stays on for a quarter second and off for three quarters." );
+				Tip( "Without timing wires", "Square duty sets the high fraction of each cycle. The current value is " + _duty + " (default 0.5)." );
+				Out( "Out", "Square sends Max through the end of the high time, then Min during the gap." );
+				break;
+			case SWWave.Saw:
+				Start( "Saw rises and falls in straight ramps with optional holds.", "Send 1 to SlopeRaiseTime and 1 to SlopeDescendTime. Leave both holds free. Out climbs for one second and falls for one second." );
+				Tip( "Without timing wires", "Out rises from Min towards Max and jumps back to Min each cycle." );
+				Out( "Out", "Saw reports the current ramp value or the level of the active hold." );
+				break;
+			case SWWave.Pulse:
+				Start( "Pulse sends a single high update at regular intervals.", "Connect Out to a Counter’s Increment and send 0.5 to TickTime. With levels 0 and 1 the counter advances twice per second." );
+				Out( "Out", "Pulse sends the high level for one update, then the low level until the next tick." );
+				break;
+			case SWWave.Triangle:
+				Start( "Triangle climbs and descends at a constant speed.", "Feed 2 to Period. A Screen on Out shows a straight rise to Max in one second and a straight fall to Min in the next." );
+				Out( "Out", "Triangle reaches Max halfway through each cycle and returns to Min at the end." );
+				break;
+			case SWWave.Sine:
+				Start( "Sine moves smoothly between two levels.", "Feed 4 to Period. Watch Out on an Oscilloscope’s Y input. The smooth curve starts halfway up, peaks after one second and bottoms out after three." );
+				Out( "Out", "Sine starts at the midpoint and slows near Max and Min." );
+				break;
+		}
+		if ( board ) Tip( "Counting Board", "The green Clock flashes the indicator and advances the purple counter. The red screen shows the total. These ports belong to the Clock." );
+		Tip( "Before trying it", "Use a fresh Clock with levels 0 and 1. Connect an Indicator’s A to Out. " +
+			(_free ? "Free Running is on by default. Leave Run free." : "Free Running is off. Send 1 to Run.") );
+		Tip( "Settings", "Seconds per cycle is " + _seconds + " (default 1). The shortest fallback cycle takes two updates and the longest takes one day. The low and high settings are " + _min + " and " + _max + "." );
+		Tip( "Changing Wave", "Changing the wave restarts the cycle. Matching inputs and Out keep their wires. Other inputs disconnect and need rewiring if you switch back." );
+		In( "Run", "A connected number overrides Free Running. Positive runs, zero or negative pauses at the low level." );
+		In( "Reset", "Hold positive to clear elapsed time and stay low, even while Run is high." );
+		if ( wave == SWWave.Pulse )
+		{
+			In( "TickTime", "Seconds between ticks. Zero or less sends high every update. Leave free to use Seconds per cycle." );
+			return;
+		}
+		if ( wave == SWWave.Square || wave == SWWave.Saw )
+		{
+			Tip( "Stage timing", "Connecting any stage replaces cycle timing. Unconnected or negative stages last zero seconds. If all durations are zero, Out stays at Min." );
+			if ( wave == SWWave.Saw ) In( "SlopeRaiseTime", "Seconds to climb from Min to Max." );
+			In( "PulseTime", "Seconds to hold Max." );
+			if ( wave == SWWave.Saw ) In( "SlopeDescendTime", "Seconds to fall from Max to Min." );
+			In( "GapTime", "Seconds to hold Min before repeating." );
+		}
+		else In( "Period", "Seconds per complete cycle. A positive number overrides Seconds per cycle. Zero or less uses the setting." );
+		In( "Min", "Override the configured low level, initially 0." );
+		In( "Max", "Override the configured high level, initially 1." );
+	}
+
+	void Timing( string id, int index, Component subject )
 	{
 		switch ( id )
 		{
@@ -1234,17 +1310,7 @@ public sealed class SWGuide
 				break;
 			case "SWPlacement":
 			case "SWPlaceClock":
-				if ( id == "SWPlacement" )
-					Start( "Watch a complete counting circuit run on one board.", "Place it on a flat surface. The green clock flashes the indicator and advances the purple counter. The red screen shows the total. The ports listed here belong to the green clock." );
-				else Start( "Produce a repeating signal for a blinking light, a counter or a moving gauge.", "Connect an Indicator’s A to Out. The default square wave spends half a second on and half a second off. Try Sine for a smooth fade." );
-				In( "Run", "Wiring this overrides Free Running. Keep positive to run." );
-				In( "Period", "Seconds for one full cycle. A positive value overrides Seconds." );
-				In( "Min, Max", "Low and high output levels, normally 0 and 1." );
-				In( "TickTime", "In Pulse mode, seconds between brief ticks." );
-				In( "PulseTime, GapTime", "Set high and low times in seconds for Square or Saw instead of using Period." );
-				In( "SlopeRaiseTime, SlopeDescendTime", "In Saw mode, seconds spent rising and falling." );
-				In( "Reset", "Hold positive to return to the start at the low level." );
-				Out( "Out", "The current point on the waveform. Pulse stays high for just one update per cycle." );
+				Clock( (SWWave)index, subject, id == "SWPlacement" );
 				break;
 			case "SWPlaceDelay":
 				Start( "Wait before sending a timed pulse.", "Connect Clk to a Button. Set Delay to 2 seconds and Hold to 1. The output turns on two seconds after the press and stays on for one second." );
@@ -1668,7 +1734,7 @@ public sealed class SWGuide
 		guide.Visuals( id );
 		guide.Effects( id );
 		int index = OperationIndex( subject );
-		guide.Timing( id, index );
+		guide.Timing( id, index, subject );
 		guide.Gates( id, index );
 		if ( guide.Rows.Any( r => (r.Page == "Setup" || r.Page == "Inputs") && (r.Text.Contains( "pulse " ) || r.Text.StartsWith( "Pulse " )) ) )
 			guide.Tip( "Sending a pulse", "Connect the input to a Button’s Pressed output. Press and release it once to send 1 and then 0." );
@@ -1679,6 +1745,8 @@ public sealed class SWGuide
 
 	public static int OperationIndex( Component subject )
 	{
+		if ( subject is SWPlaceClock preview ) return (int)preview.Wave;
+		if ( subject is SWClock clock ) return (int)clock.Wave;
 		if ( subject is SWPlaceTimer placement ) return (int)placement.Mode;
 		if ( subject is SWTimer timer ) return (int)timer.Mode;
 		if ( subject is SWPlacement tool ) return tool.GateIndex;

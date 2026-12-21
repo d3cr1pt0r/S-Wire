@@ -263,6 +263,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckServerLimits( t );
     CheckLogic( t );
     CheckBasicGates( t );
+    CheckClock( t );
     CheckExpression2( t );
     CheckExpression2Examples( t );
     CheckBreen( t );

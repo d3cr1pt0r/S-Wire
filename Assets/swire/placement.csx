@@ -298,6 +298,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	public GameObject Build( GameObject support, Transform tx, bool attach, bool force, string settings )
 	{
+		// Sandbox applies properties in order and catches conversion exceptions.
+		// Validate the whole edit before a Wave setter can disconnect anything.
+		if ( this is SWPlaceClock && !SWClock.ValidSettings( settings ) ) return null;
 		var existing = force ? null : Match( support );
 		if ( existing != null )
 		{

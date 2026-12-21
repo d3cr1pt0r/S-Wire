@@ -5,6 +5,7 @@ public sealed class SWSocket
 	public Component Device;
 	public SWPin Pin;
 	public Vector3 Point;
+	public int Revision;
 	public string DeviceLabel()
 	{
 		var chip = Device as SWDevice;
@@ -76,9 +77,30 @@ public sealed class SWWiringTool : ToolMode
 
 	string CurrentSchema() => _dynamic.IsValid() && _dynamic is SW2Chip chip ? chip.Schema : "";
 
+	bool ValidSelection()
+	{
+		foreach ( var item in _selected )
+		{
+			if ( !item.Device.IsValid() || !item.Device.Active ) return false;
+			if ( !(item.Device is SWClock clock) ) continue;
+			var pin = SWPorts.Find( item.Device, item.Pin.Name, false );
+			if ( pin == null || pin.Kind != item.Pin.Kind || clock.InputRevision( pin.Name ) != item.Revision ) return false;
+			item.Pin = pin;
+		}
+		return Stage != SWStage.Output || (_focus.IsValid() && Output != null && Output.Device.IsValid() && Output.Device.Active);
+	}
+
 	public void Focus( GameObject obj )
 	{
-		if ( Stage == SWStage.Output ) return;
+		if ( !ValidSelection() ) Cancel();
+		// During output selection the source stays locked even if aim moves.
+		// Keep the chosen socket by identity through a Clock layout change.
+		var choice = Stage == SWStage.Output ? Output : null;
+		if ( choice != null )
+		{
+			if ( !(_dynamic is SWClock) || _layout == _dynamic.PortLayout ) return;
+			obj = _focus;
+		}
 		if ( obj == _focus && obj.IsValid() && (!_dynamic.IsValid() || (_dynamic.PortLayout == _layout && CurrentSchema() == _schema)) ) return;
 		_dynamic = obj.IsValid() ? obj.GetComponentInParent<SWDevice>() : null;
 		_layout = _dynamic.IsValid() ? _dynamic.PortLayout : 0;
@@ -98,6 +120,17 @@ public sealed class SWWiringTool : ToolMode
 		{
 			foreach ( var component in obj.GetComponents<Component>() ) AddPins( component );
 		}
+		if ( choice == null ) return;
+		var point = choice.Device.WorldTransform.PointToWorld( choice.Point );
+		int index = -1;
+		for ( int i = 0; i < _outputs.Count; i++ )
+		{
+			var socket = _outputs[i];
+			socket.Point = socket.Device.WorldTransform.PointToLocal( point );
+			if ( socket.Device == choice.Device && socket.Pin.Name == choice.Pin.Name && socket.Pin.Kind == choice.Pin.Kind ) index = i;
+		}
+		if ( index < 0 ) Cancel();
+		else _outputIndex = index;
 	}
 
 	public void Cycle( int direction )
@@ -114,6 +147,7 @@ public sealed class SWWiringTool : ToolMode
 		var pick = new SWSocket();
 		pick.Device = socket.Device;
 		pick.Pin = socket.Pin;
+		if ( socket.Device is SWDevice device ) pick.Revision = device.InputRevision( socket.Pin.Name );
 		pick.Point = socket.Device.WorldTransform.PointToLocal( hit );
 		_selected.Add( pick );
 	}
@@ -212,10 +246,11 @@ public sealed class SWWiringTool : ToolMode
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	public void ConnectRequest( Component source, string output, Vector3 from, Component target, string input, Vector3 to,
-		GameObject[] anchors, Vector3[] offsets, float width, Color tint )
+		GameObject[] anchors, Vector3[] offsets, float width, Color tint, int revision )
 	{
 		if ( !Networking.IsHost || !Active || !Player.IsValid() ) return;
 		if ( !Allowed( source, from ) || !Allowed( target, to ) ) return;
+		if ( target is SWDevice device && (input == null || revision != device.InputRevision( input )) ) return;
 		if ( anchors == null || offsets == null || anchors.Length != offsets.Length || anchors.Length > 8 ) return;
 		if ( !(width >= 0.1f && width <= 3f) ) return;
 		for ( int i = 0; i < anchors.Length; i++ )
@@ -251,6 +286,7 @@ public sealed class SWWiringTool : ToolMode
 
 	public void Complete( bool automatic )
 	{
+		if ( Stage == SWStage.Output ) Focus( _focus );
 		if ( Stage != SWStage.Output || Output == null ) return;
 		int count = 0;
 		foreach ( var item in _selected )
@@ -260,7 +296,7 @@ public sealed class SWWiringTool : ToolMode
 			var output = _outputs[index];
 			if ( !item.Pin.Compatible( output.Pin, output.Device ) ) continue;
 			ConnectRequest( output.Device, output.Pin.Name, output.Point, item.Device, item.Pin.Name, item.Point,
-				_anchors.ToArray(), _offsets.ToArray(), Width, Tint );
+				_anchors.ToArray(), _offsets.ToArray(), Width, Tint, item.Revision );
 			count++;
 		}
 		if ( count > 0 ) Cancel();
@@ -298,10 +334,20 @@ public sealed class SWWiringTool : ToolMode
 		if ( !IsValidState ) _info += "  ·  Incompatible";
 	}
 
-	void ShowPorts()
+	void ShowPorts( bool inspecting = false )
 	{
 		int output = Stage == SWStage.Output ? _outputIndex : PreferredOutput();
-		_hud.Update( Scene.Camera, Stage, _inputs, _index, _outputs, output, _selected );
+		_hud.Update( Scene.Camera, Stage, _inputs, _index, _outputs, output, _selected, inspecting );
+	}
+
+	protected override void OnUpdate()
+	{
+		// Sandbox suspends tool controls while editing. Keep the existing aim
+		// and refresh the HUD without treating menu clicks as wiring actions.
+		if ( !SpawnMenuHost.IsOpen || !(_dynamic is SWClock || _selected.Any( x => x.Device is SWClock )) ) return;
+		Focus( _focus );
+		Readout();
+		ShowPorts( SpawnMenuHost.GetActiveMode() is ContextMenuHost );
 	}
 
 	[Property, Title( "Shift + F switches tools" )] public bool QuickSwitch { get; set; } = true;
@@ -314,14 +360,11 @@ public sealed class SWWiringTool : ToolMode
 			GetComponent<Toolgun>().SetToolMode("SWDebugger");
 			return;
 		}
-		foreach ( var item in _selected )
-		{
-			if ( !item.Device.IsValid() || !item.Device.Active ) { Cancel(); return; }
-		}
-		if ( Stage == SWStage.Output && (!_focus.IsValid() || !Output.Device.IsValid() || !Output.Device.Active) ) { Cancel(); return; }
 		var hit = TraceSelect();
 		bool valid = hit.IsValid() && !hit.IsPlayer;
+		bool selecting = SelectedCount > 0;
 		Focus( valid ? hit.GameObject : null );
+		if ( selecting && SelectedCount == 0 ) return;
 		bool shift = Input.Down( "run" );
 		bool alt = Input.Down( "walk" );
 		if ( !shift ) FinishInputs();

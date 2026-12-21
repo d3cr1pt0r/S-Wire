@@ -158,7 +158,22 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 			var obj = context.Inspector.Selected.First();
 			if ( obj.IsValid() && obj != _ignored )
 			{
-				if ( obj == _inspected ) return;
+				if ( obj == _inspected )
+				{
+					// The stock inspector includes hidden client-editable fields.
+					// Housing is selected by thumbnail in Q, never by its numeric ID.
+					if ( _clockInspector.IsValid() )
+					{
+						var sheet = _clockInspector.Descendants.OfType<UISheet>().FirstOrDefault();
+						if ( sheet.IsValid() )
+						{
+							sheet.PropertyFilter = property => UISheet.PropertiesAndButtons( property );
+							sheet.Rebuild();
+							_clockInspector = null;
+						}
+					}
+					return;
+				}
 				if ( Inspect( obj ) ) return;
 			}
 		}
@@ -166,6 +181,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		Present( mode );
 	}
 	GameObject _ignored;
+	GameObjectInspector _clockInspector;
 
 	public bool Inspect( GameObject obj )
 	{
@@ -176,7 +192,8 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		_body.ScrollOffset = Vector2.Zero;
 		TitleRow( obj.Name );
 		_body.AddChild<SWHelp>().Bind( id, obj.GetComponentInParent<SWDevice>() );
-		_body.AddChild<GameObjectInspector>();
+		var inspector = _body.AddChild<GameObjectInspector>();
+		_clockInspector = obj.GetComponentInParent<SWDevice>() is SWClock ? inspector : null;
 		return true;
 	}
 
@@ -282,7 +299,7 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		base.Tick();
 		if ( Page == "" || !_subject.IsValid() ) return;
 		if ( _operation != SWGuide.OperationIndex( _subject ) || (_subject is SWDevice device && _linked != device.ExposeWirelink)
-			|| _portNames != PortNames() ) Open( Page );
+			|| _portNames != PortNames() || _guide.ClockChanged( _subject ) ) Open( Page );
 	}
 
 	void Open( string page )

@@ -290,7 +290,7 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Buoyancy | Percent, Entity · Entity | Out |
 | Button | Set, Toggle | Out, Entity · Entity, EntID, Pressed |
 | Camera Controller | Seat · Entity, Vehicles · EntityList, Distance, MaxDistance, FLIR, UnRoll, Direction · Vector, Parent · Entity, FilterEntities · EntityList, Activated, X, Y, Z, Pitch, Yaw, Roll, FOV, Camera · Video, Position · Vector, Angle · Vector | X, Y, Z, Magnitude, On, HitPos, CamPos · Vector, CamDir · Vector, CamAng · Angle, Trace · Ranger |
-| Clock | Run, Period, TickTime, Min, Max, PulseTime, GapTime, SlopeRaiseTime, SlopeDescendTime, Reset | Out |
+| [Clock](ClockPorts.md) · Square by default | Run, Reset, PulseTime, GapTime, Min, Max · [other waves](ClockPorts.md#inventory-and-acceptance-criteria) | Out |
 | Clutch | Target · Entity, Strength, Range, NoCollide, Friction, Pairs · EntityList | Out |
 | Colorer | Fire, R, G, B, A, Length, RGB · Vector | Out, R, G, B, A |
 | Constraint Latch | Target · Entity, Strength, Range, NoCollide, Ent1 · Entity, Ent2 · Entity, Activate | Out, Welded |

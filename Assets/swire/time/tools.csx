@@ -24,15 +24,15 @@ public sealed class SWPlaceClock : SWPlacement
 {
 	public override string AssetPath => "swire/time/clock.prefab";
 	public override string ToolId => "SWPlaceClock";
-	public override string Description => "Adjust period, duty, waveform and levels. Connecting Run overrides Free Running. Use TickTime for Pulse or PulseTime and GapTime for Square.";
+	public override string Description => "Choose a wave and its timing. Run overrides Free Running. Updating the wave disconnects inputs it no longer uses.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 3;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWWave Wave { get; set; }
 	[Property] public bool FreeRunning { get; set; } = true;
-	[Property] public float Seconds { get; set; } = 1f;
-	[Property, Range( 0, 1 )] public float Duty { get; set; } = 0.5f;
+	[Property, Title( "Seconds per cycle" )] public float Seconds { get; set; } = 1f;
+	[Property, Range( 0, 1 ), Title( "Square duty" ), Description( "Fraction of the Square cycle spent high without timing wires." )] public float Duty { get; set; } = 0.5f;
 	[Property] public float Min { get; set; }
 	[Property] public float Max { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWClock>();

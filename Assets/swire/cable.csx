@@ -72,9 +72,43 @@ public sealed class SWCable : Component
 	{
 		var old = At( target, input );
 		if ( old == null ) return false;
-		old.Enabled = false;
-		old.Destroy();
+		old.RemoveCable();
 		return true;
+	}
+
+	void RemoveCable()
+	{
+		Enabled = false;
+		Destroy();
+	}
+
+	// Only called on committed layout changes. The bound pin retains the old
+	// type and slot for Detach, even after the device has published new pins.
+	public static void ReconcileInputs( SWDevice target, SWPorts previous, NetDictionary<string, int> revisions )
+	{
+		if ( !Networking.IsHost || !target.IsValid() || !target.GameObject.IsValid() ) return;
+		// Invalidate pending selections even for an unwired input. A delayed
+		// request must not connect a new port that reused the old name.
+		foreach ( var pin in previous.Inputs )
+		{
+			var current = SWPorts.Find( target, pin.Name, false );
+			if ( current == null || current.Kind != pin.Kind ) revisions[pin.Name] = target.InputRevision( pin.Name ) + 1;
+		}
+		bool removed = false;
+		foreach ( var cable in target.GameObject.GetComponents<SWCable>( true ).ToList() )
+		{
+			if ( cable.Target != target || !cable.Enabled || cable._input == null ) continue;
+			var current = SWPorts.Find( target, cable.InputName, false );
+			if ( current != null && current.Kind == cable._input.Kind &&
+				current.Compatible( SWPorts.Find( cable.Source, cable.Output, true ), cable.Source ) )
+			{
+				cable._input.Slot = current.Slot;
+				continue;
+			}
+			cable.RemoveCable();
+			removed = true;
+		}
+		if ( removed && target.GameObject.Network.Active ) target.GameObject.Network.Refresh();
 	}
 
 	public static SWCable Connect( Component source, string output, Component target, string input )
@@ -166,7 +200,19 @@ public sealed class SWCable : Component
 			Destroy();
 			return;
 		}
-		if ( _input == null ) Bind();
+		if ( _input == null )
+		{
+			Bind();
+			// A save from the combined Clock layout can contain obsolete inputs.
+			// Wait until both endpoints are loaded before discarding them.
+			if ( _input == null && Target is SWClock && Source.Active && Target.Active && SWPorts.Find( Target, InputName, false ) == null )
+			{
+				var owner = GameObject;
+				RemoveCable();
+				if ( owner.Network.Active ) owner.Network.Refresh();
+				return;
+			}
+		}
 		if ( _channel is SWArrayChannel array && array.Refresh() )
 			_delivery.Deliver( Target, _input, 0f, false, array );
 		var button = Source as ButtonEntity;

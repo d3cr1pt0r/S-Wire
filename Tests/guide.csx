@@ -180,3 +180,62 @@ void CheckComponentHelp( SWChecks t )
 	}
 	finally { scene.Destroy(); }
 }
+
+void CheckClockHelp( SWChecks t, SWPlaceClock place, SWClock clock, SWWave[] waves )
+{
+	var panel = new GameObject().AddComponent<ScreenPanel>().GetPanel();
+	var q = panel.AddChild<SWTab>();
+	var inspector = panel.AddChild<SWTab>();
+	q.Present( place );
+	inspector.Inspect( clock.GameObject );
+	var preview = q.Descendants.OfType<SWHelp>().First();
+	var live = inspector.Descendants.OfType<SWHelp>().First();
+	preview.Toggle();
+	live.Toggle();
+	preview.ShowPage( "Inputs" );
+	live.ShowPage( "Inputs" );
+	place.Copy( clock );
+	foreach ( var wave in waves )
+	{
+		var old = clock.Wave;
+		place.Wave = wave;
+		preview.Tick();
+		t.Check( clock.Wave == old, "Clock Q preview leaves inspector alone" );
+		clock.Wave = wave;
+		live.Tick();
+		string example = wave == SWWave.Saw ? "SlopeRaiseTime" : wave == SWWave.Square ? "PulseTime" :
+			wave == SWWave.Pulse ? "TickTime" : wave == SWWave.Triangle ? "straight" : "smooth";
+		foreach ( var help in new SWHelp[] { preview, live } )
+		{
+			var labels = help.Descendants.OfType<Sandbox.UI.Label>();
+			t.Check( help.Page == "Inputs" && labels.Any( l => l.HasClass( "guide-summary" ) && l.Text.Contains( wave.ToString() ) ) &&
+				string.Join( ",", labels.Where( l => l.HasClass( "guide-key" ) ).Select( l => l.Text ) ) == ClockInputs( wave ), "Clock open help " + wave );
+		}
+		foreach ( var subject in new Component[] { place, clock } )
+		{
+			var guide = SWGuide.Build( "SWPlaceClock", subject );
+			SWCheckGuide( t, "SWPlaceClock", subject, clock.Pins() );
+			t.Check( guide.Rows.Any( r => r.Title == "Try it" && r.Text.Contains( example ) ) &&
+				guide.Rows.Any( r => r.Title == "Out" && r.Text.Contains( wave.ToString() ) ) &&
+				guide.Rows.Count( r => r.Page == "Outputs" ) == 1 && !guide.Rows.Any( r => r.Page == "Memory" ), "Clock example and result " + wave );
+		}
+	}
+	preview.Toggle();
+	place.Wave = SWWave.Saw;
+	preview.Tick();
+	t.Check( preview.Page == "", "Clock preview stays closed" );
+	live.ShowPage( "Setup" );
+	var summary = live.Descendants.OfType<Sandbox.UI.Label>().First( l => l.HasClass( "guide-summary" ) );
+	clock.Duty = 0.75f;
+	live.Tick();
+	t.Check( summary.IsValid() && live.Descendants.Contains( summary ), "Clock ignores Square duty when showing Sine" );
+	clock.Seconds = 7;
+	clock.FreeRunning = false;
+	live.Tick();
+	t.Check( live.Page == "Setup" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains( "cycle is 7" ) ) &&
+		live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains( "Free Running is off" ) ), "Clock setup follows effective settings" );
+	live.ShowPage( "Outputs" );
+	clock.ExposeWirelink = true;
+	live.Tick();
+	t.Check( live.Page == "Outputs" && live.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wirelink" ), "Clock optional Wirelink" );
+}
