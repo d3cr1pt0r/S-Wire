@@ -1,6 +1,6 @@
 # Expression 2 execution in s&box Play
 
-See [production results](Production.md) for the optimizer now used by the addon. The comparison below records the earlier decision to develop it.
+See the [four-player quota study](Multiplayer.md) for the current recommendation and [production results](Production.md) for the optimizer now used by the addon. The comparison below records the earlier decision to develop it.
 
 **Keep the 2,048-op default and develop typed Breen for numeric programs.** Keep the current generator available for unsupported code until there is broader coverage. Reverting the entire Breen change would discard independent buffer and screen work. Using the old dispatch loop alone did reduce median time for every tested program relative to the stack generator. The typed prototype cut the largest costs much further.
 

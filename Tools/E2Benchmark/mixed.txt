@@ -1,0 +1,286 @@
+// Private editor benchmark. Slots 0..3 have different owners. Slots 4..7
+// repeat those owners. Object creation order and ownership rotate each round.
+public sealed class SWMixedQuota : Component
+{
+    SWBenchCases cases=new SWBenchCases();
+    int[] caps=new int[]{1024,1536,2048,2304,2560,3072,4096};
+    public int Series;
+    int[] peak=new int[]{1024,1280,1408,1536,1664,1792,2048,2048,3072,4096};
+    int[] cost=new int[]{19,23,27,22,19};
+    int[] overhead=new int[]{11,11,13,11,13};
+    int[] original=new int[]{100,80,64,100,96};
+    int[] ids=new int[]{1,2,4,1,3,5,6};
+    int[] iterations=new int[5];
+    float[] expected=new float[5];
+    SW2Chip[] chips=new SW2Chip[8];
+    SWDigital wire;
+    SWDigital bulk;
+    SWGraphics display;
+    List<GameObject> objects=new List<GameObject>();
+    List<Connection> owners=new List<Connection>();
+    int[] ran=new int[8];
+    int[] missed=new int[8];
+    int[] charges=new int[8];
+    int group;
+    int tick;
+    int wait=20;
+    int round;
+    int cap;
+    int frames;
+    int profile;
+    string tag;
+    string samples="";
+    bool stopped;
+    System.Diagnostics.Stopwatch clock=new System.Diagnostics.Stopwatch();
+
+    void Clean()
+    {
+        foreach(var obj in objects)if(obj.IsValid())obj.Destroy();
+        objects.Clear();
+    }
+    void Stop(string why)
+    {
+        stopped=true;
+        Log.Info("E2MIX "+why);
+        Clean();
+        GameObject.Destroy();
+    }
+    void Check(bool ok,string reason)
+    {
+        if(!ok)throw new Exception(reason);
+    }
+    int Quota(int slot)
+    {
+        if(slot<2)return cap;
+        if(profile==4 || profile==7 || profile==8)return 1280;
+        return profile>=5?2048:cap;
+    }
+    string Source(int slot)
+    {
+        if(slot==7)return "[Output] float Out; void OnTick(){ Ranger hit=Ranger(1024); Out=hit.Distance(); }";
+        string src=cases.Code(ids[slot]);
+        if(slot>=5)return src;
+        if(slot==3)src=src.Replace("void OnTick","float F(float x){return x*0.234+1.5;} void OnTick").Replace("a+=i*0.234+1.5","a+=F(i)");
+        int pct=(profile==1 || profile==5) && (slot==2 || slot==3)?45:95;
+        int target=Quota(slot)*pct/100;
+        if(profile==0)target=768;
+        if(profile==3 || profile==4 || profile>=7)target=Quota(slot);
+        int n=(target-overhead[slot])/cost[slot];
+        iterations[slot]=n;
+        float result=0;
+        for(int j=0;j<n;j++)
+        {
+            if(slot==1)result+=MathF.Sin(j*(MathF.PI/180f))*MathF.Cos((j+1)*(MathF.PI/180f));
+            else result+=j*.234f+1.5f;
+        }
+        expected[slot]=result;
+        return src.Replace("i<"+original[slot],"i<"+n);
+    }
+    GameObject ObjectAt(string path,int slot,Connection owner)
+    {
+        var obj=Sandbox.GameObject.Clone("swire/"+path+".prefab");
+        objects.Add(obj);
+        obj.Name="E2Mix"+slot;
+        obj.WorldPosition=new Vector3(80*(slot%8),0,3200+(slot/8)*90);
+        obj.GetComponent<Rigidbody>().MotionEnabled=false;
+        Ownable.Set(obj,owner);
+        return obj;
+    }
+    void Create(int s)
+    {
+        var owner=owners[(s+round)%4];
+        var obj=ObjectAt("computing/expression2",s,owner);
+        var chip=obj.GetComponent<SW2Chip>();
+        chips[s]=chip;
+        Check(chip.Upload(Source(s),false),"upload "+s+" "+chip.Problem);
+        var vm=chip.Machine;
+        vm.Budget=Quota(s);
+        Check(chip.World.Creator()==owner,"owner "+s);
+        Check(vm.Program.OptimizedEvents==(s==3||s==7?0:(s==5?2:1)),"backend "+s);
+        if(s==2 || s==5)
+        {
+            var device=ObjectAt("outputs/digital",s+8,owner);
+            var screen=device.GetComponent<SWDigital>();
+            screen.PixelWidth=256;screen.PixelHeight=256;screen.RGB=true;
+            if(s==2)wire=screen;else bulk=screen;
+            Check(device.NetworkSpawn(true,null),"spawn digital");
+            Check(SWCable.Connect(screen,"Memory",chip,"Screen").IsValid(),"wire digital");
+        }
+        if(s==6)
+        {
+            var device=ObjectAt("outputs/graphics",s+8,owner);
+            display=device.GetComponent<SWGraphics>();
+            var box=display.Make(1,1);
+            box.Pos=new Vector2(256,256);box.Size=new Vector2(160,60);
+            Check(device.NetworkSpawn(true,null),"spawn EGP");
+            Check(SWCable.Connect(display,"EGP",chip,"Display").IsValid(),"wire EGP");
+        }
+        Check(obj.NetworkSpawn(true,null),"spawn chip "+s);
+        charges[s]=0;
+    }
+    void StartGroup()
+    {
+        if(group==0)
+        {
+            foreach(var c in Connection.All)if(c.IsActive)owners.Add(c);
+            Check(owners.Count==4 && Scene.GetAllComponents<Player>().Count()==4,"expected four players");
+            Log.Info("E2MIX RUN owners "+owners.Count+" dt "+Time.Delta);
+        }
+        round=group/16;
+        int phase=group%16;
+        if(Series==3)
+        {
+            round=group/2;
+            profile=7+(group+round)%2;
+            cap=profile==7?1280:4096;
+        }
+        else if(Series==2)
+        {
+            round=group/6;
+            phase=group%6;
+            profile=5+(phase+round)%2;
+            cap=2048+((phase/2+round)%3)*1024;
+        }
+        else if(Series==1)
+        {
+            round=group/10;
+            phase=(group+round*3)%10;
+            profile=phase>=7?4:3;
+            cap=peak[phase];
+        }
+        else if(phase==0 || phase==15)
+        {
+            profile=0;
+            cap=(phase==0)==(round%2==0)?2048:4096;
+        }
+        else
+        {
+            profile=1+(phase-1+round)%2;
+            cap=caps[((phase-1)/2+round*3)%7];
+        }
+        tag=group+" "+round+" "+profile+" "+cap;
+        for(int s=0;s<8;s++)Create((s+round*3)%8);
+        Log.Info("E2MIX start "+tag);
+    }
+    bool Valid(int s,SW2Runtime vm,int delivered)
+    {
+        float value=vm.Fields[0].N;
+        if(s==0 || s==1 || s==3)return MathF.Abs(value-expected[s])<.01f;
+        if(s==2 || s==4)
+        {
+            int k=iterations[s]-1;
+            return value==delivered%256 && (s==2?wire.Read(k):vm.Fields[1].IntegerAt(k))==k*256+value;
+        }
+        if(s==5)
+        {
+            if(value!=delivered/5)return false;
+            if(vm.Spent==0 || delivered==1)return true;
+            var pixels=vm.Fields[2];
+            return pixels.NoiseSeed!=0 && bulk.Read(0)==pixels.IntegerAt(0) && bulk.Read(65535)==pixels.IntegerAt(65535);
+        }
+        if(s==6)return value==delivered%360 && display.Item(1).Angle==value;
+        return float.IsFinite(value) && value>=0;
+    }
+    void Sample()
+    {
+        bool measure=tick>30;
+        if(tick==30){clock.Restart();frames=0;}
+        if(measure)samples+=" ";
+        for(int s=0;s<8;s++)
+        {
+            var ch=chips[s];
+            var vm=ch.Machine;
+            Check(ch.Problem=="" && ch.World.Creator()==owners[(s+round)%4],"chip "+s+" "+ch.Problem);
+            Check(ch.BenchAt==chips[0].BenchAt,"unaligned "+s+" "+ch.BenchAt+" vs "+chips[0].BenchAt);
+            int steps=ch.BenchTicks-ran[s];
+            if(tick>2)Check(steps>=0 && steps<=1 && steps+ch.DeferredSteps-missed[s]==1,"missing fixed step "+s);
+            ran[s]=ch.BenchTicks;
+            missed[s]=ch.DeferredSteps;
+            if(steps>0 && tick>2)
+            {
+                int n=vm.Spent;
+                Check(n>=0 && n<=Quota(s),"quota "+s);
+                if(s==5)Check(n==(ran[s]==1?4:(ran[s]%5==0?475:0)),"interval cost "+n);
+                if(s<5)Check(n==overhead[s]+cost[s]*iterations[s],"cost "+s+" "+n);
+                if(s==5 && n==475 && measure)frames++;
+                if(s!=5 || n==475)
+                {
+                    if(charges[s]==0)charges[s]=n;
+                    Check(n>0 && n==charges[s],"unstable charge "+s);
+                }
+                Check(Valid(s,vm,ran[s]),"value "+s+" "+vm.Fields[0].N+" step "+ran[s]+" ops "+n);
+            }
+            if(measure)
+            {
+                if(s>0)samples+=",";
+                samples+=steps==0?"-":(ch.LastMilliseconds*1000).ToString("0.0");
+            }
+        }
+        if(measure && tick%10==0)
+        {
+            Log.Info("E2MIX us "+group+" "+(tick-30)+samples);
+            samples="";
+        }
+    }
+    protected override void OnFixedUpdate()
+    {
+        if(stopped || !Networking.IsHost)return;
+        try
+        {
+            if(wait>0){wait--;return;}
+            if(tick==0)StartGroup();
+            else
+            {
+                Check(Connection.All.Count==4 && Time.Delta==.02f,"players or timestep");
+                foreach(var c in owners)Check(c.IsActive,"disconnect");
+                Sample();
+            }
+            if(tick==(Series==3?530:130))
+            {
+                clock.Stop();
+                string ops="";
+                for(int s=0;s<8;s++)ops+=" "+charges[s];
+                Log.Info("E2MIX end "+group+" "+frames+" "+clock.Elapsed.TotalMilliseconds+ops);
+                Clean();tick=0;group++;wait=10;
+                if(group==(Series==3?8:(Series==2?24:(Series==1?40:48))))Stop("DONE "+group);
+                return;
+            }
+            tick++;
+        }
+        catch(Exception ex){Stop("FAIL "+tag+" tick "+tick+" "+ex.Message);}
+    }
+    protected override void OnDisabled(){Clean();}
+}
+
+// Each client witnesses a changing synced seed, independent of host timing.
+public sealed class SWMixedWitness : Component
+{
+    int tick;
+    int previous;
+    int updates;
+    protected override void OnFixedUpdate()
+    {
+        if(++tick%5!=0)return;
+        foreach(var d in Scene.GetAllComponents<SWDigital>())
+        {
+            if(d.GameObject.Name!="E2Mix13" || d.NoiseBase==0 || previous==d.NoiseBase)continue;
+            previous=d.NoiseBase;
+            if(++updates==5)
+            {
+                Log.Info("E2MIX peer saw 5 seeds connections "+Connection.All.Count);
+                GameObject.Destroy();return;
+            }
+        }
+        if(tick>1500)GameObject.Destroy();
+    }
+}
+if(Game.IsPlaying && Game.ActiveScene!=null)
+{
+    using(Game.ActiveScene.Push())
+    {
+        var probe=new GameObject(true,"Quota observer");
+        probe.NetworkMode=NetworkMode.Never;
+        if(Networking.IsHost)probe.AddComponent<SWMixedQuota>();
+        else probe.AddComponent<SWMixedWitness>();
+    }
+}
