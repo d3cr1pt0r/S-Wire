@@ -78,6 +78,10 @@ void CheckWheel( SWChecks t )
 			var original = wheel.GetComponent<WheelEntity>();
 			SWCheckPorts( t, wheel.Pins().Inputs, "Wire Wheel", false );
 			SWCheckPorts( t, wheel.Pins().Outputs, "Wire Wheel", true );
+			var inspector = new GameObject().AddComponent<SW2Chip>();
+			t.Check(inspector.Upload(new SW2Documents().Template("Port Inspector")),"wheel inspector");
+			CheckInspectorPorts(t,inspector,wheel);
+			inspector.GameObject.Destroy();
 			var joint = wheel.GetComponentInChildren<WheelJoint>();
 			var body = wheel.GetComponent<Rigidbody>();
 			t.Check( !joint.EnableCollision && joint.BreakForce == 0f && joint.EnableSuspension, "Sandbox suspension defaults" );

@@ -124,6 +124,7 @@ def check_tool_inputs():
 
 def check_files(game):
     subprocess.run([sys.executable, ROOT / "Tools/build_devices.py", "--check"], check=True)
+    subprocess.run([sys.executable, ROOT / "Tools/e2_examples.py", "--check"], check=True)
     check_ui(ASSETS)
     check_tool_inputs()
     scene = json.loads((ROOT / "s_wire.sbproj").read_text())["Metadata"]["StartupScene"]
@@ -257,6 +258,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckLogic( t );
     CheckBasicGates( t );
     CheckExpression2( t );
+    CheckExpression2Examples( t );
     CheckBreen( t );
     CheckGraphics( t );
     CheckLinks( t );

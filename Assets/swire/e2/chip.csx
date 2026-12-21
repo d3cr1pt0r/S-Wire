@@ -66,7 +66,7 @@ public sealed class SW2Chip : SWDevice
 		return adapter;
 	}
 
-	public const string Example = "// A and B <- Value.Out. Out -> Screen.A.\n[Input] float A;\n[Input] float B;\n[Output] float Out;\n\nvoid OnTick()\n{\n    Out = A + B;\n}\n";
+	public const string Example = SW2Example.Adder;
 	[Sync( SyncFlags.FromHost )] public string Schema { get; private set; } = "InA InB OnOut ";
 	[Sync( SyncFlags.FromHost )] public string Status { get; private set; } = "Expression 2";
 	[Sync( SyncFlags.FromHost )] public int Revision { get; private set; }

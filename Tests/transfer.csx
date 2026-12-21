@@ -29,12 +29,17 @@ void CheckTransfer( SWChecks t )
 			SWCable.Connect( rx, "H", display, "B" );
 			SWCable.Connect( meter, "HiSpeed_DataRate", rate, "A" );
 			SWCable.Connect( meter, "Wire_DataRate", rate, "B" );
+			var courier = new GameObject().AddComponent<SW2Chip>();
+			t.Check(courier.Upload(new SW2Documents().Template("Beam courier")),"beam courier upload");
+			SWCable.Connect(sender,"Memory",courier,"Link");
+			sender.In0 = 42f;
 			sender.In7 = 23f;
 			sender.StoreEnabled = 1f;
 			for ( int i = 0; i < 20; i++ ) scene.GameTick( 0.02 );
 			t.Near( meter.Read( 7f ), 23f, "transfer to physical store" );
 			t.Near( display.A, 23f, "read store back" );
 			sender.StoreEnabled = 0f;
+			store.WriteCell(0,27);
 			meter.WriteCell( 7f, 91f );
 			meter.Input( 3f ); meter.Input( 3f );
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
@@ -42,6 +47,8 @@ void CheckTransfer( SWChecks t )
 			t.Near( display.A, 91f, "read only transfer" );
 			t.Check( rate.A > 3f && rate.A < 5f && rate.B > 1f && rate.B < 3f, "meter counts changes and accesses" );
 
+			t.Check(ExampleField(courier,"Outgoing").N==42 && ExampleField(courier,"Received").N==27 &&
+				ExampleField(courier,"Linked").N==1,"beam courier distinguishes outgoing and incoming data");
 			store.GameObject.Destroy();
 			dish.WorldPosition = new Vector3( 0, 0, 50 );
 			for ( int i = 0; i < 15; i++ ) scene.GameTick( 0.02 );
@@ -58,6 +65,7 @@ void CheckTransfer( SWChecks t )
 			rx.WorldPosition = new Vector3( 100, 0, 50 );
 			for ( int i = 0; i < 35; i++ ) scene.GameTick( 0.02 );
 			t.Near( display.B, 0f, "transfer timeout" );
+			t.Near(ExampleField(courier,"Linked").N,0,"beam courier lost target");
 		}
 	}
 	finally { scene.Destroy(); }

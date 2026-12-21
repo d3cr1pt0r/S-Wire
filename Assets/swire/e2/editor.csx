@@ -32,16 +32,17 @@ public sealed class SW2Editor : SW2Documents
 	SWPlaceExpression2 _tool;
 	Sandbox.UI.Panel _root, _tabs, _library, _results, _sidebar, _left, _search, _gutter;
 	Sandbox.UI.Label _status, _notice, _inspector, _position, _numbers, _target, _count;
-	SW2Entry _name, _query, _find, _replace;
+	SW2Entry _name, _filter, _query, _find, _replace;
 	public SW2Entry Code;
 	public SW2Compiler Program;
 	public bool Visible => _window.IsValid();
-	string _lastQuery = "";
+	string _lastQuery = "", _lastFilter = "";
 	string _confirm = "";
 	float _expiry, _validate, _backup, _poll;
 	int _caret = -1;
 	SW2Reference _reference;
 	HashSet<string> _expanded = new HashSet<string>();
+	HashSet<string> _exampleGroups = new HashSet<string> { "Start here" };
 	Sandbox.UI.Panel _area, _popup;
 	SW2Completion _completion;
 	int _selected;
@@ -136,6 +137,8 @@ public sealed class SW2Editor : SW2Documents
 		Button(actions,"Save",()=>FileAction("Save"));
 		Button(actions,"Rename",()=>FileAction("Rename"));
 		Button(actions,"Delete",()=>FileAction("Delete"),"danger");
+		_filter = Entry(_left,"Find device, call or event");
+		_filter.Classes = "entry example-search";
 		_library = Row(_left,"expand scroll column");
 		var main = Row(body,"column expand");
 		_tabs = Row(main,"tabs");
@@ -198,7 +201,7 @@ public sealed class SW2Editor : SW2Documents
 	}
 	void Release()
 	{
-		foreach ( var entry in new SW2Entry[] { Code,_find,_replace,_name,_query } )
+		foreach ( var entry in new SW2Entry[] { Code,_find,_replace,_name,_query,_filter } )
 			if ( entry.IsValid() ) entry.Blur();
 		if ( _root.IsValid() ) _root.Blur();
 		if ( _window.IsValid() ) _window.Destroy();
@@ -260,22 +263,60 @@ public sealed class SW2Editor : SW2Documents
 	}
 	void Library()
 	{
-		_library.DeleteChildren();
-		Label(_library,"LOCAL FILES   /   "+Files.Count,"heading");
-		foreach ( var path in Files.Keys )
+		_library.DeleteChildren(true);
+		_lastFilter = _filter.Text;
+		string query = _lastFilter.Trim().ToLower();
+		if ( query=="" )
 		{
-			string key = path;
-			Button(_library,key+".cs",()=>OpenFile(key),"item");
+			Label(_library,"LOCAL FILES   /   "+Files.Count,"heading");
+			foreach ( var path in Files.Keys )
+			{
+				string key = path;
+				Button(_library,key+".cs",()=>OpenFile(key),"item");
+			}
 		}
-		Label(_library,"EXAMPLES","heading");
-		foreach ( var item in SW2Documents.Examples() )
+		var header = Row(_library,"group");
+		var groups = new Dictionary<string,List<SW2Example>>();
+		int count = 0;
+		foreach ( var sample in Samples )
 		{
-			if ( item=="RGB noise" ) Label(_library,"PIXELS AND TEXT","heading");
-			if ( item=="RAM history" ) Label(_library,"WIRELINK MEMORY","heading");
-			if ( item=="EGP compass" ) Label(_library,"GRAPHICS SCREEN","heading");
-			string name = item;
-			Button(_library,name,()=>NewTab(name,Template(name)),"item sample");
+			if ( !sample.Matches(query) ) continue;
+			if ( !groups.ContainsKey(sample.Group) ) groups.Add(sample.Group,new List<SW2Example>());
+			groups[sample.Group].Add(sample);
+			count++;
 		}
+		Label(header,"EXAMPLES   "+count,"heading expand");
+		if ( query=="" )
+			Button(header,"Collapse",()=>{ _exampleGroups.Clear(); Library(); },"example-collapse");
+		else
+			Button(header,"Clear",()=>{ _filter.Text = ""; Library(); },"example-clear");
+		foreach ( var group in groups.Keys )
+		{
+			var matches = groups[group];
+			Action<Sandbox.UI.Panel> fill = list=>
+			{
+				foreach ( var item in matches )
+				{
+					var sample = item;
+					Button(list,sample.Name,()=>NewTab(sample.Name,sample.Code),"item sample");
+				}
+			};
+			Branch(_library,group,matches.Count,query=="" ? _exampleGroups : null,true,fill);
+		}
+		if ( count==0 ) Label(_library,"No examples. Try Radio or OnUse.","explain");
+		_library.ScrollOffset = Vector2.Zero;
+	}
+	void Related( Sandbox.UI.Panel details, string key )
+	{
+		int count = 0;
+		foreach ( var sample in Samples ) if ( sample.Matches(key+"(") ) count++;
+		if ( count == 0 ) return;
+		Button(details,"View examples ("+count+")",()=>
+		{
+			_left.RemoveClass("hidden");
+			_filter.Text = key+"(";
+			Library();
+		},"item related");
 	}
 	public void FileAction( string action )
 	{
@@ -367,7 +408,7 @@ public sealed class SW2Editor : SW2Documents
 	{
 		if ( !Visible ) return;
 		if ( Input.EscapePressed && !SpawnMenuHost.IsOpen && (_root.HasFocus || Code.HasFocus ||
-			_name.HasFocus || _find.HasFocus || _replace.HasFocus || _query.HasFocus) ) { Escape(); return; }
+			_filter.HasFocus || _name.HasFocus || _find.HasFocus || _replace.HasFocus || _query.HasFocus) ) { Escape(); return; }
 		bool edited = Code.Text!=Active.Code;
 		Sync();
 		if ( edited && Code.HasFocus && !SpawnMenuHost.IsOpen ) Complete(false);
@@ -376,6 +417,7 @@ public sealed class SW2Editor : SW2Documents
 		if ( _expiry > 0 && (_expiry -= dt) <= 0 ) _confirm = "";
 		if ( _validate > 0 && (_validate -= dt) <= 0 ) Validate();
 		if ( _backup > 0 && (_backup -= dt) <= 0 && !Recover() ) Message(Notice);
+		if ( _lastFilter != _filter.Text ) Library();
 		if ( _lastQuery != _query.Text ) Browse(false);
 		if ( _caret != Active.Caret )
 		{
@@ -482,34 +524,38 @@ public sealed class SW2Editor : SW2Documents
 				if ( topic.Handler!=null ) events++;
 				else calls += topic.Calls.Count;
 			}
-			Branch(group,matches,query,collapse);
+			Action<Sandbox.UI.Panel> fill = list=>
+			{
+				foreach ( var topic in matches ) Leaf(list,topic,matches.Count==1 || topic.Key==query);
+			};
+			Branch(_results,group,matches.Count,query=="" ? _expanded : null,!collapse && matches.Count<=80,fill);
 		}
 		_count.Text = "API   "+calls+(calls==1 ? " call" : " calls")+"   ·   "+events+(events==1 ? " event" : " events");
 		if ( calls+events==0 ) Label(_results,"No matches. Try a name like OnTick or a type like Wirelink.","explain");
 		_results.ScrollOffset = Vector2.Zero;
 	}
 
-	void Branch( string group, List<SW2Topic> matches, string query, bool collapse )
+	// Search shows temporary branches. Clearing it restores the unfiltered tree.
+	void Branch( Sandbox.UI.Panel parent, string group, int count, HashSet<string> expanded, bool showMatches, Action<Sandbox.UI.Panel> populate )
 	{
-		bool open = !collapse && (query=="" ? _expanded.Contains(group) : matches.Count<=80);
-		var children = Row(_results,"column branch");
+		bool open = expanded==null ? showMatches : expanded.Contains(group);
+		var children = Row(parent,"column branch");
 		var toggle = Button(children,"",null,"category");
 		var list = Row(children,"column leaves");
 		Action refresh = ()=>
 		{
-			toggle.Text = (open ? "−  " : "+  ")+group+"   ·   "+matches.Count;
+			toggle.Text = (open ? "−  " : "+  ")+group+"  ·  "+count;
 			toggle.SetClass("open",open);
-			list.DeleteChildren();
-			if ( !open ) return;
-			foreach ( var topic in matches ) Leaf(list,topic,matches.Count==1 || topic.Key==query);
+			list.DeleteChildren(true);
+			if ( open ) populate(list);
 		};
 		toggle.Run = ()=>
 		{
 			open = !open;
-			if ( query=="" )
+			if ( expanded!=null )
 			{
-				if ( open ) _expanded.Add(group);
-				else _expanded.Remove(group);
+				if ( open ) expanded.Add(group);
+				else expanded.Remove(group);
 			}
 			refresh();
 		};
@@ -532,8 +578,10 @@ public sealed class SW2Editor : SW2Documents
 			{
 				Label(details,handler.Description+(handler.Args=="" ? "" : " You can omit all parameters."),"explain");
 				Button(details,handler.Declaration,()=>AddHandler(handler),"signature");
+				Related(details,topic.Key);
 				return;
 			}
+			Related(details,topic.Calls[0].Name.ToLower());
 			if ( topic.Calls[0].Group=="Math" )
 				Label(details,"Math and MathF also accept scalar calls. Their standard trig functions use radians.","dim explain");
 			string previous = "";
@@ -817,6 +865,8 @@ public sealed class SW2Editor : SW2Documents
 		}
 		.left, .right { width: 232px; padding: 12px; gap: 9px; flex-shrink: 0; }
 		.left .action { padding: 6px 8px; }
+		.left .category { font-size: 14px; }
+		.left .sample { padding: 5px 6px; }
 		.right { width: 25%; min-width: 260px; max-width: 440px; }
 		.item { background-color: transparent; padding: 6px; color: #d3e2f1; }
 		.sample { color: #82ceff; }

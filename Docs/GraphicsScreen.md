@@ -29,14 +29,19 @@ void OnInput(string name)
 
 A handle identifies a screen and slot. Reusing the slot changes what that handle addresses. Keep handles inside the chip. For example, `face.setAngle(-Degrees)` and `Display.egpAngle(1,-Degrees)` update the same object. Look up both forms in the [generated API reference](Expression2-API.md#graphics).
 
+See the [example library](Expression2-Examples.md#graphics-and-hud) for the full scripts and wiring.
+
 | Editor example | What to connect or try |
 | --- | --- |
 | Dial | Connect Display and watch the needle. Out is the current angle. |
-| Radar | Move an object above the chip to change the reading. |
+| Rangefinder | Move an object above the chip to change the reading. |
+| Treasure radar | Place props nearby and use the chip to select a target. |
+| Rally dashboard | Connect Display to EGP HUD.EGP and try two Values for Speed and Heading. |
+| Finish line | Connect Board to EGP Emitter.EGP and use the chip to start the countdown. |
 | EGP compass | Connect a Value to Heading to rotate a parented pointer. |
-| EGP chart | Watch a line strip rebuilt from an array of 16 points. |
+| EGP chart | Connect a Signal to replace the demo wave. Freeze holds the last 16 samples. |
 | EGP pages | Toggle Page to swap two saved drawings. |
-| EGP cursor | Aim at the button. Hover changes when the owner's cursor enters the rectangle. |
+| EGP cursor | Aim at SELECT as the owner. Reload toggles the Selected output. |
 | EGP tracker | Connect Target to Entity Marker.Entity. Look through the screen toward the target. |
 | EGP monitor | Connect Feed to a Digital Screen's Memory output. Run RGB noise on a second chip. Published counts graphics batches, independent of changes in the source image. |
 

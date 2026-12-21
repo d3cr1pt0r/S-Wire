@@ -269,12 +269,14 @@ The ray samples roughly every 125 ms. **Default Zero** clears stale values after
 
 ## Expression 2
 
-Select **Chips, Gates → Expression 2**. Right-click to open the editor. The first tab adds A and B. The host compiles validated programs to Breen with per-step operation limits. For a 10 Hz pixel demo, load **RGB noise** and connect the chip’s `Screen` input to a 256 × 256 Digital Screen’s `Memory` output with RGB enabled. Close it and left-click a surface to place the chip, then use the Wiring Tool. Right-click your chip to edit, inspect or upload a replacement. **Save** writes a local copy. **Upload** changes a running chip. The [language and API guide](Docs/Expression2.md) covers examples, limits and compatibility.
+Select **Chips, Gates → Expression 2**. Right-click to open the editor. The first tab adds A and B. The host compiles validated programs to Breen with per-step operation limits. For a 10 Hz pixel demo, load **RGB noise** and connect the chip’s `Screen` input to a 256 × 256 Digital Screen’s `Memory` output with RGB enabled. Close it and left-click a surface to place the chip, then use the Wiring Tool. Right-click your chip to edit, inspect or upload a replacement. **Save** writes a local copy. **Upload** changes a running chip. The [language and API guide](Docs/Expression2.md) covers limits and compatibility.
+
+Search **Library** for a device, function or event. [Port Inspector](Docs/Expression2-Examples.md#port-inspector) lists a linked device’s ports. Try [Reaction Lights](Docs/Expression2-Examples.md#reaction-lights) with a Button and Indicator or play [Pocket Sequencer](Docs/Expression2-Examples.md#pocket-sequencer) with a Sound Emitter. The [example library and Wirelink index](Docs/Expression2-Examples.md) includes all the scripts and wiring steps.
 
 ### Drawing on a Graphics Screen
 
 1. Place **Visuals / Screens → Graphics Screen**.
-2. Open the **Expression 2** editor, select **Examples → Dial**, then close the editor and place the chip.
+2. Open the **Expression 2** editor, select **Graphics and HUD → Dial**, then close the editor and place the chip.
 3. With the **Wiring Tool**, select the chip’s `Display` input first, then the screen’s `EGP` output.
 
 The chip draws the face once when connected and redraws it if the screen is cleared. The hand turns clockwise every six seconds. The chip’s `Out` reports the angle in degrees. Edit the `60` in `OnTick` to change the speed, then click **Upload**.
@@ -306,6 +308,9 @@ python3 Tools/check.py
 # Regenerate prefab and spawn sources after editing the generator
 python3 Tools/build_devices.py
 
+# Refresh the E2 Library after editing Docs/Expression2-Examples.md or changing device names
+python3 Tools/e2_examples.py
+
 # Regenerate the four Sound Emitter presets from their waveforms
 python3 Tools/build_tones.py
 
@@ -328,7 +333,7 @@ For a release check, start a fresh Sandbox host with both addons and join from a
 
 The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. Open the editor, click the toolbar to move focus away from the code field, press Escape and check that movement and the spawn menu work. Then aim the Wiring Tool at a Wire Screen to check the input list.
 
-The file check verifies generated assets, placement tools, metadata IDs, internal references, script class names and the guide's catalog. The optional editor check writes a temporary script under `Assets`, reads its result from `logs/sbox-dev.log` and removes the script. It uses isolated scenes. It selects every placement tool, clones every prefab, advances the simulation, tests connections and device behavior, and runs the Dial example. A Sandbox player and toolgun exercise simulated input actions against real scene traces. Wait for content compilation to finish before running it. If the editor has stale prefab paths, reopen the project and run it again.
+The file check verifies generated assets, placement tools, metadata IDs, internal references, script class names and the guide's catalog. The optional editor check writes a temporary script under `Assets`, reads its result from `logs/sbox-dev.log` and removes the script. It uses isolated scenes. It selects every placement tool, clones every prefab, advances the simulation, tests connections and device behavior, compiles and binds every E2 example, and exercises wired projects and editor actions. A Sandbox player and toolgun exercise simulated input actions against real scene traces. Wait for content compilation to finish before running it. If the editor has stale prefab paths, reopen the project and run it again.
 
 The images above are editor renders. Tests exercise port visibility, placement, scene traces, simulated Use, the text submit handler and an empty buggy on a test floor. Manual menu selection, physical keyboard input, audio playback, multiple network clients, disk persistence across restarts and a published package still need separate testing.
 

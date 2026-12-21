@@ -31,6 +31,8 @@ void SWTestCatalog( SWChecks t )
 			var gun = new GameObject().AddComponent<Toolgun>();
 			gun.CreateToolComponents();
 			var paths = new Dictionary<string, string>();
+			var inspector = new GameObject().AddComponent<SW2Chip>();
+			t.Check(inspector.Upload(new SW2Documents().Template("Port Inspector")),"catalog inspector");
 			// PREFABS
 			foreach ( var path in paths.Keys )
 			{
@@ -90,6 +92,7 @@ void SWTestCatalog( SWChecks t )
 							t.Check( ports.Inputs.Count + ports.Outputs.Count > 0, path + " visible ports" );
 							SWCheckPorts( t, ports.Inputs, path, false );
 							SWCheckPorts( t, ports.Outputs, path, true );
+							CheckInspectorPorts(t,inspector,device);
 						}
 					}
 				}

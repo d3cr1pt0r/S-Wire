@@ -5,7 +5,7 @@
 ## Build a circuit
 
 1. Open the S&Wire tab and select **Chips, Gates → Expression 2**. Right-click away from a chip to open the editor.
-2. Select **Adder** in Examples and click **Validate**. Close the editor and left-click a surface to place it. Aim at it with **S&Wire → Tools → Debugging Tool** to see its status and live ports.
+2. Select **Start here → Adder** in Examples and click **Validate**. Close the editor and left-click a surface to place it. Aim at it with **S&Wire → Tools → Debugging Tool** to see its status and live ports.
 3. Place two Wire Value devices and one Wire Screen. Set the values to 2 and 3. Use **Wiring Tool** to select input `A` on the chip and then `Out` on the first Value. Connect `B` to the second Value. Select `A` on the screen and connect it to `Out` on the chip. Expect 5.
 4. Right-click the chip with the Expression 2 tool. Replace `+` with `*` and click **Upload**. The screen should show 6. The inspector shows the host revision, operation count, fields and console.
 5. Change `A` to `Missing` inside the method. Click **Validate** and click the diagnostic to jump to the error. The last uploaded program keeps running.
@@ -41,9 +41,10 @@ The host validates uploaded source again, checks caller, ownership, range and re
 
 ![Expression 2 editor with OnTick help and member suggestions](expression2-editor.png)
 
+- Expand a category in **Library** or search for a device, call or event. **Clear** restores your open categories. **Collapse** closes them all. Try `Sound Emitter`, `WritePixels(` or `OnUse`. Opening a project creates a separate draft. The [project guide](Expression2-Examples.md) includes setup, source and a Wirelink index.
 - **Save** or **Ctrl+S** writes the current text to the local library. Use a name such as `Vehicles/Cruise`. Rename, duplicate and delete are available in the left pane. Confirm a destructive action by clicking it again. Deleting a file keeps the open draft.
 - Up to 12 tabs and 128 named files are supported. After an idle period the editor saves recovery copies, including unsaved edits. Closing also saves the session. Restored tabs are local drafts. Reconnect to a chip explicitly before using **Upload**.
-- **Reference** opens a searchable tree. Expand **Events** for `OnStart`, `OnTick` and the other host callbacks. Expand a function to read its description, overloads, return type and base operation cost. Click a signature to insert a call or an event declaration. The tree shows the receiver as the first argument, so `writeCell(Wirelink, float, float)` can be written as `Screen.writeCell(address, value)`.
+- **Reference** opens a searchable tree. Expand **Events** for `OnStart`, `OnTick` and the other host callbacks. Expand a function to read its description, overloads, return type and base operation cost. Click a signature to insert a call or an event declaration. **View examples** filters the Library to projects using that name. The tree shows the receiver as the first argument, so `writeCell(Wirelink, float, float)` can be written as `Screen.writeCell(address, value)`.
 - Search by name, category, type or words in the description. **Collapse** closes the branches. Clearing a search restores the branches you had open.
 - Suggestions appear by the caret as you type. Try `void OnSta` at file scope, or type `Screen.` inside a method after declaring `[Input] Wirelink Screen;`. **Ctrl+Space** opens the list manually. Use **↑** and **↓** to choose, **Tab** or **Enter** to accept, or click a suggestion. The popup shows the arguments you still need to supply. It works with the Reference pane hidden.
 - **Ctrl+F** opens literal search and replace.
@@ -66,7 +67,7 @@ Fields accept literal initializers. Use `OnStart` for computed values. Inputs ca
 
 The numeric type is a single-precision float. `int`, `double` and `bool` are numeric spellings. Nonzero is true, integer casts truncate and `/` uses numeric division. Numbers pass through the addon's finite-value handling. Large integers such as Unix timestamps can lose precision. Keep Steam IDs as strings. Bare trig functions use degrees and the `Math` and `MathF` trig functions use radians.
 
-Other types are `string`, `Vector2`, `Vector3`, `Vector4`, `Angles`, `Complex`, `Quaternion`, `Matrix` (3×3), `Entity`, `Ranger`, `Wirelink`, `Array` and `Table`. `Graphics` is an input for the Graphics Screen. `Memory` is an alias for Wirelink. `Vector` and `Rotation` name Vector3 and Quaternion. Angle and Vector2 sockets use the existing vector transport. Arrays on legacy array devices carry numeric cells. An E2-to-E2 wire can carry a typed array or table snapshot.
+Other types are `string`, `Vector2`, `Vector3`, `Vector4`, `Angles`, `Complex`, `Quaternion`, `Matrix` (3×3), `Entity`, `Ranger`, `Wirelink`, `Array` and `Table`. `Graphics` connects to the EGP output on a Graphics Screen, EGP HUD or EGP Emitter. `Memory` is an alias for Wirelink. `Vector` and `Rotation` name Vector3 and Quaternion. Angle and Vector2 sockets use the existing vector transport. Arrays on legacy array devices carry numeric cells. An E2-to-E2 wire can carry a typed array or table snapshot.
 
 - Statements include `if`/`else`, `while`, `for`, `break`, `continue`, `return`, assignments, arithmetic compound assignments and statement-level `++` and `--`. Use an ordinary method for reusable logic. Functions support forward calls and bounded recursion.
 - Expressions include arithmetic, bit operations, comparisons, short-circuit logic, ternaries, calls, indexing, numeric casts and registered members. `a.Length`, `a.Length()` and `Length(a)` use the same registry. Vector setters such as `SetX` return a value.
@@ -77,45 +78,11 @@ Other types are `string`, `Vector2`, `Vector3`, `Vector4`, `Angles`, `Complex`, 
 
 Declare `int[] pixels = new int[256 * 256];` at file scope for reusable storage. Local declarations allocate on execution. Use positive integer literals or products for sizes. Fixed buffers hold up to 262,144 cells across fields and 65,536 temporary cells per host step. Use `pixels.Length` and zero-based subscripts. Out-of-range access faults the chip. Fixed buffers are internal state. Use `Array` for wired collections.
 
-Open **Examples → RGB noise**. Set a Digital Screen to 256 × 256 with RGB enabled. Connect the chip’s `Screen` input to the screen’s `Memory` output.
-
-```csharp
-// Screen <- 256 x 256 Digital Screen.Memory (RGB on).
-[Input] Wirelink Screen;
-[Output] float Frames;
-int[] pixels = new int[256 * 256];
-
-void OnStart()
-{
-    Interval(100);
-}
-
-void OnInterval()
-{
-    if (!Screen.IsValid()) return;
-    if (Screen[1048573] != 256 || Screen[1048572] != 256) return;
-    Screen[1048569] = 2;
-    pixels.Randomize(0, 16777215);
-    Frames += Screen.WritePixels(pixels);
-}
-```
+Open **Pixels and text → [RGB noise](Expression2-Examples.md#rgb-noise)**. Set a Digital Screen to 256 × 256 with RGB enabled. Connect the chip’s `Screen` input to the screen’s `Memory` output. Watch `Frames`, `Rejected` and `Status`. [Pixel garden](Expression2-Examples.md#pixel-garden) shows how to compute an image over several steps.
 
 `WritePixels` accepts one complete row-major frame in packed RGB mode 2 per publication interval. Each value is 0xRRGGBB. It returns 1 for an accepted frame and 0 on rejection. Ordinary frames are limited to 65,536 pixels. Above 1,024 pixels the display sends changed blocks with a default 512 KiB/s allowance for encoded data per screen. If a submission would exceed that allowance, the previous image stays intact. Retry on a later interval. An untouched full-range randomized buffer can use the screen’s full 512 × 512 capacity. The host retains the cells and sends a seed for clients to reconstruct the image. Edits to the screen then send changed tiles. `WriteArray` performs individual memory writes and charges per cell. A loop over 65,536 cells will exceed the operation limit.
 
-| Example | Connect chip input to device output | Action |
-| --- | --- | --- |
-| Pixel sweep | Screen ← Digital Screen.Memory | Clear a row and move a single pixel |
-| Console meter | Screen ← Console Screen.Memory | Write characters and colors from Level |
-| RAM history, ROM lookup | Memory ← RAM.Memory or ROM.Memory | Record on a clock edge or read an address |
-| Store vector | Store ← Data Store.Memory | Save three components on a pulse |
-| Array sequence | Bank ← Array Gate.Memory | Load and cycle a one-based sequence |
-| Flash preset | Drive ← Flash Drive.Memory | Save or recall a slot on a private drive ID |
-| Port bridge | Port ← Data Port.Memory | Read channel 0 and write channel 1 |
-| Bus monitor | Bus ← Address Bus.Memory or Extended Bus.Memory | Read a mapped pair of addresses |
-| Disk sector | Disk ← Optical Disk.Memory | Read a sector or pulse Write to overwrite it |
-| Chip mailbox | Peer ← another chip’s Wirelink | Send a string and read the local inbox |
-| EGP monitor | Feed ← Digital Screen.Memory and Display ← Graphics Screen.EGP | Mirror a live source and count publications |
-| Dial and EGP examples | Display ← Graphics Screen.EGP | [Draw, query and animate objects](GraphicsScreen.md) |
+The [Wirelink index](Expression2-Examples.md#wirelink-index) lists the projects for each device. Try [Port Inspector](Expression2-Examples.md#port-inspector) to check a mounted device, then [Reaction Lights](Expression2-Examples.md#reaction-lights) to control a free numeric input by name.
 
 ## Events
 

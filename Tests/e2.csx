@@ -234,6 +234,14 @@ void CheckExpression2Help( SWChecks t )
 void CheckExpression2Browser( SWChecks t, SW2Editor ui, Sandbox.UI.Panel panel )
 {
 	var query = panel.Descendants.OfType<SW2Entry>().First(x=>x.HasClass("api-search"));
+	var library = panel.Descendants.First(x=>x.HasClass("left"));
+	var starter = library.Descendants.OfType<SW2Action>().First(x=>x.HasClass("category") && x.Text.Contains("Start here"));
+	var links = library.Descendants.OfType<SW2Action>().First(x=>x.HasClass("category") && x.Text.Contains("Wirelink tools"));
+	t.Check(starter.HasClass("open") && !links.HasClass("open"),"E2 opens only starter projects by default");
+	starter.Activate();
+	links.Activate();
+	t.Check(library.Descendants.OfType<SW2Action>().Any(x=>x.Text=="Reaction Lights") &&
+		!library.Descendants.OfType<SW2Action>().Any(x=>x.Text=="Adder"),"E2 independent library groups");
 	var events = panel.Descendants.OfType<SW2Action>().First(x=>x.HasClass("category") && x.Text.Contains("Events"));
 	events.Activate();
 	var tick = panel.Descendants.OfType<SW2Action>().First(x=>x.HasClass("leaf") && x.Text.Contains("OnTick"));
@@ -245,10 +253,34 @@ void CheckExpression2Browser( SWChecks t, SW2Editor ui, Sandbox.UI.Panel panel )
 	query.Text = "packed RGB frame";
 	ui.Tick(0.01f);
 	var pixels = panel.Descendants.OfType<SW2Action>().First(x=>x.HasClass("signature") && x.Text.Contains("writePixels"));
+	var filter = panel.Descendants.OfType<SW2Entry>().First(x=>x.HasClass("example-search"));
+	pixels.Parent.Children.OfType<SW2Action>().First(x=>x.HasClass("related")).Activate();
+	var matches = panel.Descendants.OfType<SW2Action>().Where(x=>x.HasClass("sample")).Select(x=>x.Text).ToList();
+	t.Check(matches.Contains("RGB noise") && matches.Contains("Pixel garden") && matches.Count==2,"E2 exact WritePixels projects");
 	ui.NewTab("Help","[Input] Wirelink Screen; void OnTick(){ Screen.");
 	ui.Code.CaretPosition = ui.Code.Text.Length;
 	pixels.Activate();
 	t.Check(ui.Code.Text.EndsWith("Screen.writePixels("),"E2 search descriptions and insert a member");
+	var draft = ui.Active;
+	filter.Text = "sound emitter";
+	ui.Tick(0.01f);
+	panel.Descendants.OfType<SW2Action>().First(x=>x.HasClass("sample") && x.Text=="Cartridge jukebox").Activate();
+	t.Check(ui.Active.Name=="Cartridge jukebox" && draft.Dirty && draft.Code.EndsWith("Screen.writePixels("),"E2 search opens a separate draft");
+	ui.Drop(ui.Active);
+	t.Check(ui.Active==draft && ui.Code.Text==draft.Code,"E2 return to unsaved work");
+	library.Descendants.OfType<SW2Action>().First(x=>x.HasClass("example-clear")).Activate();
+	t.Check(filter.Text=="" && library.Descendants.OfType<SW2Action>().Any(x=>x.Text=="Reaction Lights") &&
+		!library.Descendants.OfType<SW2Action>().Any(x=>x.Text=="Pocket Sequencer"),"E2 search restores expansion");
+	library.Descendants.OfType<SW2Action>().First(x=>x.HasClass("example-collapse")).Activate();
+	t.Check(!library.Descendants.Any(x=>x.HasClass("sample")),"E2 collapse all examples");
+	foreach ( var category in library.Descendants.OfType<SW2Action>().Where(x=>x.HasClass("category")).ToList() )
+		category.Activate();
+	t.Check(library.Descendants.OfType<SW2Action>().Where(x=>x.HasClass("sample")).Select(x=>x.Text).SequenceEqual(ui.Samples.Select(x=>x.Name)),
+		"E2 each category opens its own projects in guide order");
+	filter.Text = "Thruster";
+	ui.Tick(0.01f);
+	t.Check(library.Descendants.OfType<SW2Action>().Any(x=>x.Text=="Port Inspector"),"E2 search by ordinary device name");
+	filter.Text = "";
 	ui.Code.Text = "";
 	ui.Tick(0.3f);
 	query.Text = "oninput";
@@ -311,14 +343,19 @@ void CheckExpression2Editor( SWChecks t, Scene scene, SW2Chip chip )
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="A+").Activate();
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="Theme").Activate();
 	t.Check(ui.Font==19 && ui.Light,"E2 font size and theme actions");
-	foreach ( var name in SW2Documents.Examples() )
+	var events = new HashSet<string>();
+	foreach ( var sample in ui.Samples )
 	{
+		var name = sample.Name;
 		ui.NewTab(name,ui.Template(name));
 		t.Check(ui.Active.Name==name,"E2 opened "+name);
 		ui.Tick(0.3f);
 		t.Check(ui.Program.Error=="" && ui.Program.Bind(),"E2 example "+name+" "+ui.Program.Error);
+		foreach ( var method in ui.Program.Methods.Keys ) events.Add(method);
 		ui.Drop(ui.Active);
 	}
+	foreach ( var handler in SW2Api.Library().Events.Values )
+		t.Check(events.Contains(handler.Name) && ui.Samples.Any(x=>x.Matches(handler.Name.ToLower()+"(")),"E2 example for "+handler.Name);
 	ui.Code.Text = "void OnTick(){ prin";
 	ui.Code.CaretPosition = ui.Code.Text.Length;
 	ui.Tick(0.4f);
@@ -418,6 +455,22 @@ void CheckExpression2Tool( SWChecks t )
 			t.Near(chip.Machine.Fields[0].N,0,"E2 player callbacks wait for host step");
 			scene.GameTick(0.02);
 			t.Near(chip.Machine.Fields[0].N,29,"E2 dispatches player events");
+			t.Check(chip.Upload(ui.Template("Landing records")),"records upload");
+			ExampleSteps(t,scene,chip,8,"first load");
+			t.Check(ExampleField(chip,"Status").S=="No record yet","missing file");
+			listener.OnPlayerJumped(player);
+			ExampleSteps(t,scene,chip,16,"flight");
+			listener.OnPlayerLanded(player,7,Vector3.Zero);
+			ExampleSteps(t,scene,chip,20,"save landing");
+			float record = ExampleField(chip,"AirMs").N;
+			t.Check(record>0 && ExampleField(chip,"Status").S=="Saved","saved JSON record");
+			chip.Receive("Restart",1,true,null);
+			ExampleSteps(t,scene,chip,10,"reload landing");
+			t.Check(ExampleField(chip,"BestMs").N==record && ExampleField(chip,"Status").S=="Loaded","reload JSON after restart");
+			chip.Machine.Fire("OnUse");
+			ExampleSteps(t,scene,chip,20,"list records");
+			t.Check(ExampleField(chip,"Status").S=="jumps/best","list saved record");
+
 			chip.Upload(SW2Chip.Example);
 			scene.GameTick(0.02);
 			t.Check(!listener.IsValid(),"E2 releases event listener");
