@@ -1,6 +1,9 @@
 	SelectionPoint _first, _second;
 	SWLine _preview = new SWLine();
 	SWMotor _controller;
+	SWMotorEnd _pending;
+	float _offset;
+	bool _waiting;
 	bool Updating => _controller.IsValid();
 	public int Stage { get; private set; }
 	public override string PrimaryAction => Stage == 2 ? "Place controller" : Stage == 1 ? "Select base or map" : Updating ? "Update motor" : "Select driven prop";
@@ -8,6 +11,7 @@
 	public override string ReloadAction => Stage != 0 ? "Cancel" : "Remove motors" + ModelHint;
 	void Cancel()
 	{
+		_waiting = false;
 		Stage = 0;
 		_first = new SelectionPoint();
 		_second = new SelectionPoint();
@@ -18,8 +22,16 @@
 
 	protected override void OnDisabled()
 	{
-		Cancel();
+		// Holstering the tool to unfreeze the wheel must not remove its axle.
+		_preview.Clear();
+		if ( Stage != 2 && !_waiting ) Cancel();
 		base.OnDisabled();
+	}
+
+	protected override void OnDestroy()
+	{
+		if ( Networking.IsHost ) DiscardAxle();
+		base.OnDestroy();
 	}
 
 	static bool Surface( SelectionPoint hit ) => hit.IsValid() && !hit.IsPlayer && hit.GameObject.GetComponentInParent<Player>() == null;
@@ -31,7 +43,11 @@
 
 	public override void OnControl()
 	{
-		if ( Stage > 0 && !_first.IsValid() || Stage == 2 && !_second.IsValid() ) Cancel();
+		if ( Stage > 0 && (!_first.IsValid() || Stage == 2 && !_second.IsValid()) )
+		{
+			CancelAxle();
+			Cancel();
+		}
 		if ( Stage == 0 && ApplySelectedModel() ) return;
 		var hit = TraceSelect();
 		bool valid = Surface( hit );
@@ -42,7 +58,7 @@
 
 		if ( Input.Pressed( "reload" ) )
 		{
-			if ( Stage != 0 ) Cancel();
+			if ( Stage != 0 ) { CancelAxle(); Cancel(); }
 			else if ( valid && !hit.IsWorld && !Input.Down( "run" ) )
 			{
 				Remove( hit );
@@ -62,7 +78,7 @@
 			_preview.Draw( _first.WorldPosition(), Stage == 2 ? _second.WorldPosition() : hit.WorldPosition(),
 				null, null, new Color( 1f, 0.72f, 0.15f ), 0.5f );
 		else _preview.Clear();
-		if ( !IsValidState ) return;
+		if ( !IsValidState || _waiting ) return;
 
 		if ( Updating && Input.Pressed("attack2") )
 		{
@@ -73,11 +89,16 @@
 		if ( !Input.Pressed( "attack1" ) ) return;
 		if ( Updating ) UpdateController( hit, Settings() );
 		else if ( Stage == 0 ) { _first = hit; Stage = 1; }
-		else if ( Stage == 1 ) { _second = hit; Stage = 2; }
+		else if ( Stage == 1 )
+		{
+			_second = hit;
+			_waiting = true;
+			MountAxle( _first, hit, PositionOffset, Friction, ForceLimit, DisableCollision );
+		}
 		else
 		{
-			PlacePair( _first, _second, hit, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
-			Cancel();
+			_waiting = true;
+			PlaceController( hit, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
 		}
 		ShootEffects( hit );
 	}
@@ -90,42 +111,106 @@
 		return (aim.Position - Player.EyeTransform.Position).Length <= reach && MathF.Abs( aim.Forward.Length - 1f ) < 0.001f;
 	}
 
-	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlacePair( SelectionPoint a, SelectionPoint b, SelectionPoint hit, int angle, bool attach, string settings )
+	void DiscardAxle()
 	{
-		if ( !Allowed( a, ToolTraceDistance ) || !Allowed( hit, ToolTraceDistance ) ) return;
-		if ( settings == null || settings.Length > 16384 || angle < -180 || angle > 180 ) return;
-		if ( !Allowed( b, ToolTraceDistance ) || !ValidPair( a, b ) ) return;
-		var moving = a.GameObject.Network.RootGameObject ?? a.GameObject;
-		if ( !CanTarget(moving) || moving.GetComponentInParent<Player>().IsValid() || IsWorldObject(moving) ) return;
-		if ( !FireToolAction( ToolInput.Primary ) ) return;
-		var aim = hit.WorldTransform();
-		var tx = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
-		var owner = Player.Network.Owner;
-		var spawn = SWSpawn.Begin( Scene, owner, AssetPath, tx );
-		if ( spawn == null ) return;
-		var obj = Build( hit.GameObject, tx, attach, true, settings );
-		if ( !obj.IsValid() ) return;
-		var motor = obj.GetComponent<SWMotor>();
-		if ( !motor.IsValid() ) { obj.Destroy(); return; }
-		var original = moving.WorldTransform;
-		var mount = GetEasyModePlacement(a,b);
-		var normal = b.WorldTransform().Forward;
-		mount.Position += normal * SWMath.Limit(motor.PositionOffset,0,512);
+		if ( _pending.IsValid() && !_pending.Controller.IsValid() ) _pending.GameObject.Destroy();
+		_pending = null;
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void CancelAxle()
+	{
+		if ( Networking.IsHost && Player.IsValid() && Player.Network.Owner == Rpc.Caller ) DiscardAxle();
+	}
+
+	[Rpc.Owner( NetFlags.HostOnly )]
+	public void PlacementResult( bool mounted, bool failed )
+	{
+		if ( !_waiting ) return;
+		_waiting = false;
+		if ( mounted ) Stage = 2;
+		else Cancel();
+		if ( failed ) Notices.AddNotice( "info", mounted ? "Controller placement failed. Try another surface or press R to cancel." : "Motor axle could not be attached.", 3f );
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void MountAxle( SelectionPoint a, SelectionPoint b, float offset, float friction, float limit, bool noCollide )
+	{
+		if ( !Networking.IsHost || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
+		DiscardAxle();
+		bool mounted = TryMountAxle( a, b, offset, friction, limit, noCollide );
+		PlacementResult( mounted, !mounted );
+	}
+
+	bool TryMountAxle( SelectionPoint a, SelectionPoint b, float offset, float friction, float limit, bool noCollide )
+	{
+		if ( !Allowed( a, ToolTraceDistance ) || !Allowed( b, ToolTraceDistance ) || !ValidPair( a, b ) ) return false;
+		if ( !float.IsFinite( offset ) || !float.IsFinite( friction ) || !float.IsFinite( limit ) ) return false;
 		var body = a.GameObject.GetComponentInParent<Rigidbody>();
-		if ( !body.IsValid() || body.IsProxy || !float.IsFinite(mount.Position.Length) ) { obj.Destroy(); return; }
+		var moving = body.GameObject;
+		if ( body.IsProxy || IsWorldObject( moving ) || !CanTarget( moving ) || !FireToolAction( ToolInput.Primary ) ) return false;
+
+		var original = moving.WorldTransform;
+		var face = a.WorldTransform();
+		var target = b.WorldTransform();
+		var normal = target.Forward;
+		_offset = SWMath.Limit( offset, 0, 512 );
+		// Turn the picked face toward the base, then translate that exact
+		// contact point. The picked collider may be a child of the rigid body.
+		var turn = Rotation.LookAt( -normal, target.Rotation.Up ) * face.Rotation.Inverse;
+		var mount = original;
+		mount.Rotation = turn * original.Rotation;
+		mount.Position = target.Position + normal * _offset + turn * (original.Position - face.Position);
+		if ( !float.IsFinite( mount.Position.Length ) ) return false;
 		moving.WorldTransform = mount;
-		if ( !motor.Join( a.GameObject, b.GameObject, b.WorldPosition(), normal, owner ) || !spawn.Publish(obj) )
+		_pending = SWMotorEnd.Mount( moving, b.GameObject, target.Position, normal, Player.Network.Owner, friction, limit, noCollide );
+		if ( !_pending.IsValid() )
 		{
 			moving.WorldTransform = original;
-			if ( obj.IsValid() ) obj.Destroy();
-			return;
+			return false;
 		}
 		body.Velocity = Vector3.Zero;
 		body.AngularVelocity = Vector3.Zero;
-		Track( obj, motor.First.GameObject, motor.Second.GameObject );
+		Track( _pending.GameObject, _pending.Other.GameObject );
+		AddUndoObject( _pending.GameObject, Name );
+		FirePostToolAction( ToolInput.Primary );
+		return true;
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void PlaceController( SelectionPoint hit, int angle, bool attach, string settings )
+	{
+		if ( !Networking.IsHost || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
+		bool placed = TryPlaceController( hit, angle, attach, settings );
+		PlacementResult( _pending.IsValid(), !placed );
+	}
+
+	bool TryPlaceController( SelectionPoint hit, int angle, bool attach, string settings )
+	{
+		if ( !_pending.IsValid() || !_pending.Other.IsValid() || !CanTarget( _pending.GameObject.Parent ) ||
+			!CanTarget( _pending.Other.GameObject.Parent ) ) { DiscardAxle(); return false; }
+		if ( !Allowed( hit, ToolTraceDistance ) || settings == null || settings.Length > 16384 || angle < -180 || angle > 180 ) return false;
+		if ( !FireToolAction( ToolInput.Primary ) ) return false;
+		var aim = hit.WorldTransform();
+		var tx = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
+		var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, tx );
+		if ( spawn == null ) return false;
+		var obj = Build( hit.GameObject, tx, attach, true, settings );
+		if ( !obj.IsValid() ) return false;
+		var motor = obj.GetComponent<SWMotor>();
+		if ( !motor.IsValid() || !motor.Adopt( _pending ) )
+		{
+			obj.Destroy();
+			DiscardAxle();
+			return false;
+		}
+		motor.PositionOffset = _offset;
+		_pending = null;
+		if ( !spawn.Publish( obj ) ) return false;
+		Track( obj );
 		AddUndoObject( obj, Name );
 		FirePostToolAction( ToolInput.Primary );
+		return true;
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]

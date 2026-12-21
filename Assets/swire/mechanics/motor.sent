@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/motor.prefab",
   "Title": "Wire Motor",
-  "Description": "Select a driven prop, a base, then the controller. Mul scales torque and reverses direction below zero. Zero releases the drive.",
+  "Description": "Click the wheel hub, then the base to attach the axle. Place the controller separately. Mul sets signed torque. Zero lets the wheel coast.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

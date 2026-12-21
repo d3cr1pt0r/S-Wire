@@ -82,7 +82,7 @@ Compared the primary and additional categories of every mapped tool against the 
 | `rom` | Changed | Upstream uses the dupe drive entity. Local ROM accepts arrays, addressed writes and Clear under AllowWrite. Prefill and capacity are bounded. | [OriginalStorage](../Tests/original.csx#L162) |
 | `cd_disk` | Changed | Added Optical Disk Lock. Tested physical capture, joint release, two-second cooldown and cleanup. Disk uses a fixed local layout. | [DiskLock](../Tests/original.csx#L392) |
 | `cd_ray` | Changed | Range 64, hold on miss and global and local sector reporting. One stack of 16 tracks with 64 sectors each. | [Optical](../Tests/original.csx#L365) |
-| `motor` | Checked | Verified selection, placement and hinge behavior. Play measured both directions and coasting. Native torque units differ. | [MotorPlacement](../Tests/actuators.csx#L210) |
+| `motor` | Checked | Local Play held the wheel through physics-gun release before and after controller placement. Editor checks covered reversal and zero drive. Native torque units differ. | [Motor checks and limits](Motor.md) |
 | `hydraulic` | Checked | Tested elastic and pull-only motion, guided travel and link cleanup. Play measured loaded travel, reversal and removal. | [Hydraulics](../Tests/hydraulic.csx#L261) |
 | `clutch` | Adapted | Pairs, marked bodies and single hinges use Sandbox joint friction. Verify heavy loads and repeated relinking. | [Mechanics](../Tests/mechanics.csx#L38) |
 | `latch` | Adapted | Constraint latch joins two bodies or a marked target. Check failure under load and restoring saved links. | [Mechanics](../Tests/mechanics.csx#L38) |

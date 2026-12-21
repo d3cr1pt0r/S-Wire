@@ -223,7 +223,7 @@ public static class SWCatalog
 		if ( device is SWServer ) return "Read Players, MaxPlayers and Uptime. Connect ServerName to the Source input of a Text Screen.";
 		if ( device is SWLatchJoint ) return "Hold Activate to weld to a marked or traced prop. Lower Activate to release.";
 		if ( device is SWGrabber ) return "Hold Grab to lock the first prop in front of this chip. Release to drop it.";
-		if ( device is SWMotor ) return "Select a driven prop, a base, then the controller. Mul scales torque and reverses direction below zero. Zero releases the drive.";
+		if ( device is SWMotor ) return "Click the wheel hub, then the base to attach the axle. Place the controller separately. Mul sets signed torque. Zero lets the wheel coast.";
 		if ( device is SWClutch ) return "Right-click the controller and two props to pair them. R on a prop removes its pairs. Friction controls resistance.";
 		if ( device is SWHydraulic ) return "Click two attachment points, then place the controller. Right-click a prop to find the opposite point. R cancels or removes. Drive Length, In or Out.";
 		if ( device is SWFastener ) return "Pulse Weld, Axis or Ballsocket to attach an aimed prop. Pulse Release to remove the joint.";

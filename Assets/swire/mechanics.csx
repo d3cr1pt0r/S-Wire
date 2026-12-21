@@ -159,14 +159,70 @@ public sealed class SWGrabber : SWConstraint
 	}
 }
 
+// Before the controller is placed, the tool owns this pair of pivots.
 public sealed class SWMotorEnd : Component
 {
 	[Property, Hide] public SWMotor Controller { get; set; }
+	[Property, Hide] public SWMotorEnd Other { get; set; }
+
 	protected override void OnDestroy()
 	{
-		if ( Networking.IsHost && Controller.IsValid() && (Controller.First == this || Controller.Second == this) )
-			Controller.GameObject.Destroy();
+		if ( Networking.IsHost )
+		{
+			if ( Controller.IsValid() && (Controller.First == this || Controller.Second == this) )
+				Controller.GameObject.Destroy();
+			if ( Other.IsValid() && Other.Other == this )
+			{
+				Other.Other = null;
+				Other.GameObject.Destroy();
+			}
+		}
 		base.OnDestroy();
+	}
+
+	static SWMotorEnd Anchor( GameObject parent, Transform frame, Connection owner )
+	{
+		var obj = new GameObject( false, "Wire motor pivot" );
+		obj.Parent = parent;
+		obj.WorldTransform = frame;
+		obj.Tags.Add( "constraint" );
+		if ( owner != null ) Ownable.Set( obj, owner );
+		return obj.AddComponent<SWMotorEnd>();
+	}
+
+	public static SWMotorEnd Mount( GameObject rotor, GameObject support, Vector3 point, Vector3 axis,
+		Connection owner, float friction, float limit, bool noCollide )
+	{
+		if ( !Networking.IsHost || !SWHydraulic.CanJoin( rotor, support ) ) return null;
+		if ( !float.IsFinite( point.Length ) || !(MathF.Abs( axis.Length - 1f ) < 0.001f) ) return null;
+		var reference = MathF.Abs( axis.z ) > 0.99f ? Vector3.Forward : Vector3.Up;
+		var frame = new Transform( point, Rotation.LookAt( Vector3.Cross( reference, axis ).Normal, axis ) );
+		var a = Anchor( rotor, frame, owner );
+		var b = Anchor( support, frame, owner );
+		a.Other = b;
+		b.Other = a;
+		bool mounted = false;
+		try
+		{
+			var hinge = a.GameObject.AddComponent<HingeJoint>();
+			hinge.Attachment = Joint.AttachmentMode.LocalFrames;
+			hinge.LocalFrame1 = Joint.GetBodyLocalFrame( rotor, frame );
+			hinge.LocalFrame2 = Joint.GetBodyLocalFrame( support, frame );
+			hinge.Body = b.GameObject;
+			hinge.EnableCollision = !noCollide;
+			hinge.Friction = SWMath.Limit( friction, 0, 100 ) * 10f;
+			hinge.BreakForce = SWMath.Limit( limit, 0, 50000 );
+			mounted = b.GameObject.NetworkSpawn( true, null ) && a.GameObject.NetworkSpawn( true, null );
+			return mounted ? a : null;
+		}
+		finally
+		{
+			if ( !mounted )
+			{
+				if ( a.IsValid() ) a.GameObject.Destroy();
+				if ( b.IsValid() ) b.GameObject.Destroy();
+			}
+		}
 	}
 }
 
@@ -182,23 +238,24 @@ public sealed class SWMotor : SWConstraint
 	[Property, Hide] public SWMotorEnd First { get; set; }
 	[Property, Hide] public SWMotorEnd Second { get; set; }
 	[Property, Hide] public bool Paired { get; set; }
-	public bool Connected => First.IsValid() && Second.IsValid() && First.Controller == this && Second.Controller == this && Link.IsValid();
+	public bool Connected
+	{
+		get
+		{
+			if ( !First.IsValid() || !Second.IsValid() || First.Controller != this || Second.Controller != this ) return false;
+			if ( !Link.IsValid() || !Link.Active || Link.IsBroken || Link.GameObject != First.GameObject || Link.Body != Second.GameObject ) return false;
+			var rotor = First.GetComponentInParent<Rigidbody>();
+			var support = Second.GetComponentInParent<Rigidbody>();
+			if ( !rotor.IsValid() || !Link.Body1.IsValid() || Link.Body1 != rotor.PhysicsBody ) return false;
+			if ( !Link.Body2.IsValid() ) return false;
+			return support.IsValid() ? Link.Body2 == support.PhysicsBody : Link.Object2 == Second.GameObject.Parent;
+		}
+	}
 	protected override bool LaserEnabled => !Paired && base.LaserEnabled;
 	float _torque, _friction;
 	public float Mul { get; set; }
 	public SWOutput Angle { get; set; } = new SWOutput();
 
-	SWMotorEnd Anchor( GameObject parent, Transform frame, Connection owner )
-	{
-		var obj = new GameObject(false,"Wire motor pivot");
-		obj.Parent = parent;
-		obj.WorldTransform = frame;
-		obj.Tags.Add("constraint");
-		var end = obj.AddComponent<SWMotorEnd>();
-		end.Controller = this;
-		if ( owner != null ) Ownable.Set(obj,owner);
-		return end;
-	}
 	void RemoveEnds()
 	{
 		var a = First;
@@ -211,55 +268,63 @@ public sealed class SWMotor : SWConstraint
 
 	public bool Join( GameObject rotor, GameObject support, Vector3 point, Vector3 axis, Connection owner )
 	{
-		if ( !Networking.IsHost || !SWHydraulic.CanJoin(rotor,support) || rotor.Scene != Scene || rotor == GameObject || support == GameObject ) return false;
-		if ( !float.IsFinite(point.Length) || !(MathF.Abs(axis.Length-1f) < 0.001f) ) return false;
-		var reference = MathF.Abs(axis.z) > 0.99f ? Vector3.Forward : Vector3.Up;
-		var frame = new Transform( point, Rotation.LookAt(Vector3.Cross(reference,axis).Normal,axis) );
-		var a = Anchor(rotor,frame,owner);
-		var b = Anchor(support,frame,owner);
-		try
-		{
-			var hinge = a.GameObject.AddComponent<HingeJoint>();
-			hinge.Body = b.GameObject;
-			Drive(hinge);
-			if ( !b.GameObject.NetworkSpawn(true,null) || !a.GameObject.NetworkSpawn(true,null) ) return false;
-			if ( !Paired && Link.IsValid() ) Link.Destroy();
-			RemoveEnds();
-			First = a;
-			Second = b;
-			Link = hinge;
-			Paired = true;
-			return true;
-		}
-		finally
-		{
-			if ( First != a && a.IsValid() ) a.GameObject.Destroy();
-			if ( Second != b && b.IsValid() ) b.GameObject.Destroy();
-		}
+		if ( !rotor.IsValid() || rotor.Scene != Scene || rotor == GameObject || support == GameObject ) return false;
+		var pivot = SWMotorEnd.Mount( rotor, support, point, axis, owner, Friction, ForceLimit, DisableCollision );
+		if ( !pivot.IsValid() ) return false;
+		if ( Adopt( pivot ) ) return true;
+		pivot.GameObject.Destroy();
+		return false;
+	}
+
+	public bool Adopt( SWMotorEnd pivot )
+	{
+		if ( !Networking.IsHost || !pivot.IsValid() || !pivot.Other.IsValid() || pivot.Controller.IsValid() ) return false;
+		var hinge = pivot.GetComponent<HingeJoint>();
+		if ( !hinge.IsValid() || hinge.IsBroken || hinge.Body != pivot.Other.GameObject ) return false;
+		if ( !Paired && Link.IsValid() ) Link.Destroy();
+		RemoveEnds();
+		First = pivot;
+		Second = pivot.Other;
+		First.Controller = this;
+		Second.Controller = this;
+		Link = hinge;
+		Paired = true;
+		Configure( hinge );
+		return true;
 	}
 	public bool Rebuild( Connection owner )
 	{
 		return Connected && Join( First.GameObject.Parent, Second.GameObject.Parent, First.WorldPosition, First.WorldRotation.Up, owner );
 	}
-	void Drive( HingeJoint hinge )
+	void Configure( HingeJoint hinge )
 	{
 		hinge.EnableCollision = Wired("NoCollide") ? NoCollide <= 0 : !DisableCollision;
 		hinge.BreakForce = SWMath.Limit( Wired("Strength") ? Strength : ForceLimit, 0, 50000 );
 		hinge.Friction = SWMath.Limit( Wired("Friction") ? _friction : Friction, 0, 100 ) * 10f;
-		float drive = SWMath.Clean( Mul * (Wired("Torque") ? _torque : Torque) );
-		hinge.Motor = drive == 0 ? HingeJoint.MotorMode.Disabled : HingeJoint.MotorMode.TargetVelocity;
-		hinge.TargetVelocity = drive > 0 ? 3600f : drive < 0 ? -3600f : 0f;
-		hinge.MaxTorque = SWMath.Limit( MathF.Abs(drive) * 200f, 0f, 1e9f );
+		hinge.Motor = HingeJoint.MotorMode.Disabled;
 	}
+
 	public override float Evaluate( float dt )
 	{
 		if ( Paired )
 		{
-			if ( !Connected ) { GameObject.Destroy(); return 0f; }
+			if ( !Link.IsValid() || Link.IsBroken || !First.IsValid() || !Second.IsValid() ) { GameObject.Destroy(); return 0f; }
+			// Native body references are populated by the physics step after spawning.
+			if ( !Connected ) { Send( Angle, 0f ); return 0f; }
 		}
 		else if ( !Engage( Target.IsValid() || Link.IsValid() || Mul != 0f, 1 ) ) { Send(Angle,0); return 0; }
 		var hinge = Link as HingeJoint;
-		Drive(hinge);
+		Configure( hinge );
+		// Wiremod uses a passive axis plus signed torque on the driven body.
+		// Preserve the existing conversion to Sandbox torque units.
+		float drive = SWMath.Clean( Mul * (Wired( "Torque" ) ? _torque : Torque) );
+		if ( drive != 0f )
+		{
+			var rotor = Paired ? First.GetComponentInParent<Rigidbody>() : hinge.Body.GetComponentInParent<Rigidbody>();
+			var axis = Paired ? Second.WorldRotation.Up : WorldRotation.Up;
+			if ( rotor.IsValid() && rotor.MotionEnabled && !rotor.IsProxy )
+				rotor.ApplyTorque( axis * SWMath.Limit( drive * 200f, -1e9f, 1e9f ) );
+		}
 		Send( Angle, hinge.Angle );
 		return 1f;
 	}

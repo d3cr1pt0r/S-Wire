@@ -27,7 +27,7 @@ void CheckMotorRotation( SWChecks t )
 			float spin = body.AngularVelocity.Dot( Vector3.Left );
 			t.Check( MathF.Abs( spin ) > 0.1f, "motor spins around mounting normal " + body.AngularVelocity );
 			drive.Touch( 0f, 0.5f, true );
-			for ( int i = 0; i < 30; i++ ) scene.GameTick( 0.02 );
+			for ( int i = 0; i < 70; i++ ) scene.GameTick( 0.02 );
 			t.Check( spin * body.AngularVelocity.Dot( Vector3.Left ) < 0f, "reverse motor spin " + body.AngularVelocity );
 		}
 	}
@@ -148,7 +148,7 @@ void CheckMechanics( SWChecks t )
 			motor.Target = marker;
 			motor.Mul = -1f;
 			motor.Evaluate( 0.02f );
-			t.Near( (motor.Link as HingeJoint).TargetVelocity, -3600f, "hinge drive" );
+			t.Check( (motor.Link as HingeJoint).Motor == HingeJoint.MotorMode.Disabled, "legacy motor uses direct torque" );
 			motor.Enabled = false;
 			var ram = GameObject.Clone( "swire/mechanics/hydraulic.prefab" ).GetComponent<SWHydraulic>();
 			SWCable.Connect( marker, "Entity", ram, "Target" );
