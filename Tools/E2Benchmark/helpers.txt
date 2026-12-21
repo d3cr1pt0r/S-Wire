@@ -1,0 +1,31 @@
+    // These are only used by the typed test programs.
+    public float BValue(int i) => Fields[i].N;
+    public float BConst(int at) => Program.Code[at].Literal.N;
+    public void BStore(int i,float v) { Fields[i]=SW2Math.N(v); }
+    public bool BWrite(int at,int slot,float i,float v)
+    {
+        Line=Program.Code[at].Line;
+        SW2Data.Index(this,Fields[slot],SW2Math.N(i),SW2Math.N(v));
+        return Error=="";
+    }
+    public float BRead(int at,int slot,float i)
+    {
+        Line=Program.Code[at].Line;
+        return SW2Data.Index(this,Fields[slot],SW2Math.N(i),null).N;
+    }
+    public float BApi(int at,int first,int second,int third)
+    {
+        // Only direct field and literal operands. Preserve the native path,
+        // including dynamic op charges, ownership, seed and bandwidth checks.
+        if(first>=0) BArgument(first);
+        if(second>=0) BArgument(second);
+        if(third>=0) BArgument(third);
+        Native(at);
+        if(_top==0) return 0f;
+        return _stack[--_top].N;
+    }
+    void BArgument(int at)
+    {
+        if(Program.Code[at].Op=="push") Literal(at);
+        else Load(at);
+    }

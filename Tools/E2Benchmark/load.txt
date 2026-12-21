@@ -1,0 +1,97 @@
+// Exercise the existing owner and scene budgets. Count all deliveries, including
+// the later chips which might be deferred for every step in the sample.
+public sealed class SWBenchLoad : Component
+{
+    SW2Chip[] chips=new SW2Chip[4];
+    int[] ran=new int[4];
+    int[] missed=new int[4];
+    int group;
+    int tick;
+    int mode;
+    int round;
+    int cap;
+    int wait;
+    bool stopped;
+    void Clean()
+    {
+        for(int i=0;i<4;i++){
+            if(chips[i].IsValid())chips[i].GameObject.Destroy();
+            chips[i]=null;
+        }
+    }
+    void Stop(string reason)
+    {
+        stopped=true;
+        Log.Info("E2LOAD "+reason);
+        Clean();
+        GameObject.Destroy();
+    }
+    void Create()
+    {
+        round=group/6;
+        mode=(group%3+round)%3;
+        cap=group%6<3?2048:4096;
+        string src=new SWBenchCases().Code(1);
+        if(cap==4096)src=src.Replace("i<100","i<200");
+        for(int i=0;i<4;i++){
+            var p=new SW2Compiler();
+            p.BenchMode=mode;
+            if(!p.Compile(src)||!p.Bind()){Stop("FAIL "+p.Error);return;}
+            var go=new GameObject(true,"Bench chip "+i);
+            go.WorldPosition=new Vector3(i*35,0,3200);
+            Ownable.Set(go,Connection.Local);
+            var chip=go.AddComponent<SW2Chip>();
+            chips[i]=chip;
+            chip.Install(p,src,false);
+            if(chip.World.Creator()==null || chip.World.Creator()!=Connection.Local){Stop("FAIL owner");return;}
+            chip.Machine.Budget=cap;
+        }
+    }
+    protected override void OnFixedUpdate()
+    {
+        if(stopped||!Networking.IsHost)return;
+        try{
+            if(wait>0){wait--;return;}
+            if(tick==0)Create();
+            if(tick==24){
+                for(int i=0;i<4;i++){
+                    ran[i]=chips[i].BenchTicks;
+                    missed[i]=chips[i].DeferredSteps;
+                }
+            }
+            if(tick==120){
+                string counts="";
+                for(int i=0;i<4;i++){
+                    var ch=chips[i];
+                    int delivered=ch.BenchTicks-ran[i];
+                    int deferred=ch.DeferredSteps-missed[i];
+                    if(ch.Problem!="" || delivered+deferred!=96){Stop("FAIL "+ch.Problem+" clocks "+delivered+" "+deferred);return;}
+                    if(delivered>0){
+                        int cost=cap==2048?1911:3811;
+                        float reference=cap==2048?1308.3f:4956.6f;
+                        if(ch.Machine.Spent!=cost || MathF.Abs(ch.Machine.Fields[0].N-reference)>.01f){
+                            Stop("FAIL spent "+ch.Machine.Spent+" value "+ch.Machine.Fields[0].N);return;
+                        }
+                    }
+                    counts+=" "+delivered;
+                }
+                Log.Info("E2LOAD row "+round+" "+cap+" "+mode+counts);
+                Clean();
+                tick=0;group++;wait=4;
+                if(group==18)Stop("DONE 18");
+                return;
+            }
+            tick++;
+        }
+        catch(Exception ex){Stop("FAIL "+ex.Message);}
+    }
+    protected override void OnDisabled(){Clean();}
+}
+if(Game.IsPlaying && Networking.IsHost)
+{
+    using(Game.ActiveScene.Push())
+    {
+        new GameObject(true,"S&Wire E2 load test").AddComponent<SWBenchLoad>();
+        Log.Info("E2LOAD RUN");
+    }
+}

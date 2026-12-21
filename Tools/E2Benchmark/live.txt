@@ -1,0 +1,137 @@
+// Fixed-step sampler for a private comparison scene, one target chip at a time.
+public sealed class SWBenchLive : Component
+{
+    SWBenchCases cases=new SWBenchCases();
+    SW2Chip chip;
+    SWDigital screen;
+    SWGraphics graphic;
+    int group;
+    int last;
+    int active;
+    int round;
+    int id;
+    int mode;
+    int steps;
+    int cooldown;
+    int ops;
+    int frames;
+    string tag;
+    string samples="";
+    bool done;
+    void Clean()
+    {
+        if(chip.IsValid())chip.GameObject.Destroy();
+        if(screen.IsValid())screen.GameObject.Destroy();
+        if(graphic.IsValid())graphic.GameObject.Destroy();
+        chip=null;screen=null;graphic=null;
+    }
+    void Stop(string why)
+    {
+        done=true;
+        Log.Info("E2LIVE "+why);
+        Clean();
+        GameObject.Destroy();
+    }
+    void StartGroup()
+    {
+        round=group/21;
+        id=(group%21)/3;
+        mode=(group%3+round)%3;
+        tag=round+" "+cases.Name(id)+" "+mode;
+        last=0;active=0;steps=0;ops=0;frames=0;
+        var src=cases.Code(id);
+        var p=new SW2Compiler();
+        p.BenchMode=mode;
+        var sw=System.Diagnostics.Stopwatch.StartNew();
+        if(!p.Compile(src) || !p.Bind()){Stop("FAIL "+tag+" "+p.Error);return;}
+        sw.Stop();
+        var go=new GameObject(true,"Bench target");
+        go.WorldPosition=new Vector3(0,0,3200);
+        chip=go.AddComponent<SW2Chip>();
+        chip.Install(p,src,false);
+        if(id==0){chip.Receive("A",3,false,null);chip.Receive("B",4,false,null);}
+        if(id==6){
+            var obj=Sandbox.GameObject.Clone("swire/outputs/graphics.prefab");
+            obj.WorldPosition=go.WorldPosition+new Vector3(0,0,30);
+            graphic=obj.GetComponent<SWGraphics>();
+            var box=graphic.Make(1,1);
+            box.Pos=new Vector2(256,256);
+            box.Size=new Vector2(160,60);
+            if(!SWCable.Connect(graphic,"EGP",chip,"Display").IsValid()){Stop("FAIL egp "+tag);return;}
+        }
+        else if(id>=4)
+        {
+            var obj=Sandbox.GameObject.Clone("swire/outputs/digital.prefab");
+            obj.WorldPosition=go.WorldPosition+new Vector3(0,0,30);
+            screen=obj.GetComponent<SWDigital>();
+            screen.PixelWidth=256;screen.PixelHeight=256;screen.RGB=true;
+            if(!SWCable.Connect(screen,"Memory",chip,"Screen").IsValid()){Stop("FAIL wire "+tag);return;}
+        }
+        Log.Info("E2LIVE start "+tag+" bind_us "+(sw.Elapsed.TotalMilliseconds*1000)+" dt "+Time.Delta);
+    }
+    void Record()
+    {
+        if(chip.Problem!=""){Stop("FAIL "+tag+" "+chip.Problem);return;}
+        steps++;
+        if(steps>1200){Stop("FAIL timeout "+tag);return;}
+        if(chip.BenchTicks==last)return;
+        if(chip.BenchTicks!=last+1){Stop("FAIL missed "+tag+" "+last+" to "+chip.BenchTicks);return;}
+        last=chip.BenchTicks;
+        var vm=chip.Machine;
+        if(id==5 && vm.Spent<10)return;
+        active++;
+        float value=vm.Fields[id==0?2:0].N;
+        if(active==1)ops=vm.Spent;
+        if(ops!=vm.Spent||ops<=0||ops>2048){Stop("FAIL quota "+tag+" "+vm.Spent);return;}
+        bool good=true;
+        if(id==0)good=value==7;
+        if(id==1)good=MathF.Abs(value-1308.3f)<0.001f;
+        if(id==2)good=MathF.Abs(value-27.087368f)<0.0001f;
+        if(id==3)good=value==active%256 && vm.Fields[1].IntegerAt(95)==95*256+value && vm.Fields[1].IntegerAt(0)==value;
+        if(id==4)good=value==active%256 && screen.Read(63)==63*256+value && screen.Read(0)==value;
+        if(id==5)
+        {
+            good=value==active && vm.Fields[2].NoiseSeed!=0 && screen.Read(0)==vm.Fields[2].IntegerAt(0)
+                && screen.Read(273)==vm.Fields[2].IntegerAt(273) && screen.Read(65535)==vm.Fields[2].IntegerAt(65535);
+            frames=(int)value;
+        }
+        if(id==6)good=value==active%360 && graphic.Item(1).Angle==value;
+        if(!good){Stop("FAIL result "+tag+" "+value+" active "+active+" ops "+ops);return;}
+        int warm=id==5?8:24;
+        int n=id==5?40:96;
+        if(active<=warm)return;
+        samples+=" "+(chip.LastMilliseconds*1000).ToString("0.0");
+        if((active-warm)%8==0)
+        {
+            Log.Info("E2LIVE us "+tag+" "+(active-warm)+samples);
+            samples="";
+        }
+        if(active-warm==n)
+        {
+            Log.Info("E2LIVE end "+tag+" ops "+ops+" steps "+last+" deferred "+chip.DeferredSteps+" frames "+frames);
+            Clean();
+            group++;
+            cooldown=4;
+            if(group==63)Stop("DONE 63");
+        }
+    }
+    protected override void OnFixedUpdate()
+    {
+        if(done || !Networking.IsHost)return;
+        try{
+            if(cooldown>0){cooldown--;return;}
+            if(chip==null)StartGroup();
+            else Record();
+        }
+        catch(Exception ex){Stop("FAIL exception "+tag+" "+ex.Message);}
+    }
+    protected override void OnDisabled(){Clean();}
+}
+if(Game.IsPlaying && Networking.IsHost)
+{
+    using(Game.ActiveScene.Push())
+    {
+        var test=new GameObject(true,"S&Wire E2 benchmark").AddComponent<SWBenchLive>();
+        Log.Info("E2LIVE RUN "+Game.IsPlaying);
+    }
+}

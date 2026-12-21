@@ -1,0 +1,159 @@
+// Experimental lowering for the closed set of finite, bounded benchmark fixtures.
+// Supports single counted loops, numeric locals, sin/cos in degrees, indexed
+// writes/reads and selected direct API arguments. No player-source interpolation.
+public sealed class SWBenchTyped
+{
+    SW2Compiler p;
+    List<string> stack=new List<string>();
+    List<int> source=new List<int>();
+    List<string> lines=new List<string>();
+    List<string> vars=new List<string>();
+    int pc;
+    int block;
+    int test=-1;
+    int exit=-1;
+    int inc=-1;
+    int body=-1;
+    int temp;
+    void Push(string v,int at=-1) {stack.Add(v);source.Add(at);}
+    string Pop()
+    {
+        int i=stack.Count-1;
+        string v=stack[i];
+        stack.RemoveAt(i);source.RemoveAt(i);
+        return v;
+    }
+    int Arg()
+    {
+        int at=source[source.Count-1];Pop();
+        if(at<0) throw new Exception("Expected simple operand");
+        return at;
+    }
+    string V(int i) => i<0 ? "local"+(-i) : "field"+i;
+    string NextVar() => "t"+(temp++);
+    void FinishBlock(int last)
+    {
+        if(last>block) lines.Insert(startLine,"if(!e.Block("+block+","+last+"))return false;");
+        Start(last);
+    }
+    int startLine;
+    void Start(int i) {block=i;startLine=lines.Count;}
+    void EmitApi(SW2Op op)
+    {
+        string key=op.Native.Name.ToLower();
+        string t=NextVar();
+        if(key=="sin" || key=="cos")
+        {
+            lines.Add("if(!e.Charge("+op.Native.Cost+"))return false;");
+            string fn=key=="sin"?"Sin":"Cos";
+            lines.Add("float "+t+"=MathF."+fn+"("+Pop()+"*(MathF.PI/180f));");
+            Push(t);
+        }
+        else
+        {
+            if(key!="interval" && key!="randomize" && key!="writepixels" && key!="egpangle")throw new Exception("API "+key);
+            int c=op.Index>=3?Arg():-1;
+            int b=op.Index>=2?Arg():-1;
+            int a=Arg();
+            lines.Add("float "+t+"=e.BApi("+pc+","+a+","+b+","+c+");");
+            lines.Add("if(!e.Running())return false;");
+            if(op.Native.Result!="-")Push(t);
+        }
+        FinishBlock(pc+1);
+    }
+    void Instruction(SW2Op op)
+    {
+        int i=op.Index;
+        switch(op.Op)
+        {
+            case "push":
+                vars.Add("float c"+pc+"=e.BConst("+pc+");");
+                Push("c"+pc,pc);
+                break;
+            case "load":Push(V(i),pc);break;
+            case "store":
+                lines.Add(V(i)+"="+Pop()+";");
+                if(i>=0)lines.Add("e.BStore("+i+","+V(i)+");");
+                break;
+            case "+":case "-":case "*":case "%":case "<":
+                string b=Pop();
+                string a=Pop();
+                Push("("+a+op.Op+b+")");break;
+            case "write":
+                string val=Pop();
+                string idx=Pop();
+                int dest=p.Code[Arg()].Index;
+                lines.Add("if(!e.BWrite("+pc+","+dest+","+idx+","+val+"))return false;");
+                FinishBlock(pc+1);
+                break;
+            case "read":
+                string addr=Pop();
+                int src=p.Code[Arg()].Index;
+                string t=NextVar();
+                lines.Add("float "+t+"=e.BRead("+pc+","+src+","+addr+");");
+                lines.Add("if(!e.Running())return false;");
+                Push(t);
+                FinishBlock(pc+1);
+                break;
+            case "api":EmitApi(op);break;
+            case "ret":FinishBlock(pc+1);lines.Add("return true;");break;
+            default:throw new Exception("Unexpected opcode "+op.Op);
+        }
+    }
+    void Range(int a,int b)
+    {
+        Start(a);
+        for(pc=a;pc<b;pc++)Instruction(p.Code[pc]);
+        FinishBlock(b);
+    }
+    void Method(SW2Function f,int end)
+    {
+        lines.Clear();vars.Clear();stack.Clear();source.Clear();
+        for(int i=0;i<f.Size;i++)vars.Add("float "+V(-1-i)+"=0f;");
+        foreach(var field in p.Fields)if(field.Kind=="n")
+            vars.Add("float "+V(field.Slot)+"=e.BValue("+field.Slot+");");
+        int stop=-1;
+        for(int i=f.Entry;i<end;i++) if(p.Code[i].Op=="if")stop=i;
+        if(stop<0) Range(f.Entry,end);
+        else
+        {
+            // The common compiler emits test, conditional, jump, increment,
+            // jump to test, body, jump to increment.
+            exit=p.Code[stop].Index;
+            body=p.Code[stop+1].Index;
+            inc=p.Code[exit-1].Index;
+            test=p.Code[body-1].Index;
+            if(inc!=stop+2 || p.Code[body-1].Op!="jmp" || p.Code[exit-1].Op!="jmp" || p.Code[stop+1].Op!="jmp")
+                throw new Exception("Unexpected loop");
+            Range(f.Entry,test);
+            lines.Add("while(true){");
+            Start(test);
+            for(pc=test;pc<stop;pc++)Instruction(p.Code[pc]);
+            FinishBlock(stop+1);
+            lines.Add("if(!"+Pop()+")break;");
+            lines.Add("if(!e.Block("+(stop+1)+","+inc+"))return false;");
+            Start(body);
+            for(pc=body;pc<exit-1;pc++)Instruction(p.Code[pc]);
+            FinishBlock(exit);
+            Start(inc);
+            for(pc=inc;pc<body-1;pc++)Instruction(p.Code[pc]);
+            FinishBlock(body);
+            lines.Add("}");
+            Range(exit,end);
+        }
+        if(stack.Count!=0)throw new Exception("Unbalanced expression");
+    }
+    public string Generate(SW2Compiler program)
+    {
+        p=program;
+        string result="";
+        foreach(var f in p.Methods.Values)
+        {
+            int end=p.Code.Count;
+            foreach(var next in p.Methods.Values)if(next.Entry>f.Entry && next.Entry<end)end=next.Entry;
+            Method(f,end);
+            result+="if(e.Pc=="+f.Entry+"){\n"+string.Join("\n",vars)+"\n"+string.Join("\n",lines)+"\n}\n";
+        }
+        return result+"return false;";
+    }
+}

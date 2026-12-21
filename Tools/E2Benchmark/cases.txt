@@ -1,0 +1,19 @@
+public sealed class SWBenchCases
+{
+    public string Name(int id)
+    {
+        return "adder math trig buffer wire bulk egp".Split(' ')[id];
+    }
+    public string Code(int id)
+    {
+        if(id==0)return SW2Chip.Example;
+        if(id==1)return "[Output] float Out; void OnTick(){float a=0; for(int i=0;i<100;i++) a+=i*0.234+1.5; Out=a;}";
+        if(id==2)return "[Output] float Out; void OnTick(){float a=0; for(int i=0;i<80;i++) a+=sin(i)*cos(i+1); Out=a;}";
+        if(id==3)return "[Output] float Out; int[] pixels=new int[256*256]; void OnTick(){Out=(Out+1)%256; for(int i=0;i<96;i++) pixels[i]=i*256+Out;}";
+        if(id==4)return "[Output] float Out; [Input] Wirelink Screen; void OnTick(){Out=(Out+1)%256; for(int i=0;i<64;i++) Screen[i]=i*256+Out;}";
+        if(id==5)return "[Output] float Out; [Input] Wirelink Screen; int[] pixels=new int[256*256]; void OnStart(){Interval(100);} void OnInterval(){pixels.Randomize(0,16777215);Out+=Screen.WritePixels(pixels);}";
+        if(id==6)return "[Output] float Out; [Input] Graphics Display; void OnTick(){Out=(Out+1)%360;Display.egpAngle(1,Out);}";
+        if(id==7)return "[Output] float Out; void OnTick(){float a=0; for(int i=0;i<300;i++) a+=i*0.234+1.5; Out=a;}";
+        return "int[] pixels=new int[2]; void OnTick(){pixels[2]=1;}";
+    }
+}

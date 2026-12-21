@@ -1,0 +1,77 @@
+// Negative tests run outside Play. No timings from this detached scene enter the comparison.
+if(!Game.IsPlaying){
+    Log.Info("E2CHECK RUN");
+    var cases=new SWBenchCases();
+    int screens=0;
+    for(int test=0;test<2;test++){
+        for(int mode=0;mode<3;mode++){
+            var view=new Scene();
+            try{
+                using(view.Push()){
+                    var p=new SW2Compiler();
+                    p.BenchMode=mode;
+                    string src=cases.Code(5);
+                    if(test==1)src=src.Replace("pixels.Randomize(0,16777215);","");
+                    if(!p.Compile(src) || !p.Bind()){
+                        Log.Info("E2CHECK FAIL "+test+" "+mode+" "+p.Error);
+                        continue;
+                    }
+                    var ch=new GameObject().AddComponent<SW2Chip>();
+                    ch.Install(p,src,false);
+                    var d=GameObject.Clone("swire/outputs/digital.prefab").GetComponent<SWDigital>();
+                    d.PixelWidth=256;d.PixelHeight=256;d.RGB=true;
+                    SWCable.Connect(d,"Memory",ch,"Screen");
+                    var buffer=ch.Machine.Fields[2];
+                    if(test==1){
+                        Array.Fill(buffer.Integers,0xF24A39);
+                        buffer.Integers[273]=0x27AE60;
+                        buffer.Integers[65535]=0x2366EB;
+                    }
+                    for(int i=0;i<12;i++)view.GameTick(.02);
+                    ch.Control("Pause");
+                    for(int i=0;i<10;i++)view.GameTick(.02);
+                    bool ok=ch.Problem=="" && ch.Machine.Fields[0].N>=1 && d.Picture!=null;
+                    foreach(int address in new int[]{0,273,65535}){
+                        if(!ok)break;
+                        int pixel=buffer.IntegerAt(address);
+                        var color=d.Picture.GetPixel(255-address/256,address%256);
+                        ok=d.FramePixel(address)==pixel && d.Read(address)==pixel &&
+                            MathF.Abs(color.r*255-(pixel>>16))<1 && MathF.Abs(color.g*255-(pixel>>8&255))<1 &&
+                            MathF.Abs(color.b*255-(pixel&255))<1;
+                    }
+                    if(ok)screens++;
+                    Log.Info("E2CHECK display "+test+" "+mode+" "+ok);
+                }
+            }
+            finally{view.Destroy();}
+        }
+    }
+    Log.Info("E2CHECK displays "+screens+"/6");
+    var scene=new Scene();
+    int faultCount=0;
+    try{
+        using(scene.Push()){
+            for(int id=7;id<=8;id++){
+                for(int mode=0;mode<3;mode++){
+                    var p=new SW2Compiler();
+                    p.BenchMode=mode;
+                    string src=cases.Code(id);
+                    if(!p.Compile(src) || !p.Bind()){
+                        Log.Info("E2CHECK FAIL "+id+" "+mode+" "+p.Error);
+                        continue;
+                    }
+                    var ch=new GameObject().AddComponent<SW2Chip>();
+                    ch.Install(p,src,false);
+                    for(int i=0;i<5;i++)scene.GameTick(.02);
+                    var fault=ch.Problem;
+                    string expected=id==7?"Instruction limit":"Buffer index out of bounds";
+                    if(fault.Contains(expected) && ch.BenchTicks==1)faultCount++;
+                    Log.Info("E2CHECK result "+id+" "+mode+" "+ch.Machine.Spent+" "+fault);
+                    ch.GameObject.Destroy();
+                }
+            }
+        }
+    }
+    finally{scene.Destroy();}
+    Log.Info("E2CHECK faults "+faultCount+"/6");
+}
