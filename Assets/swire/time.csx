@@ -3,30 +3,59 @@ public enum SWTimeMode { Timer, Accumulator, Smoother, Derivative, Delta, Delta3
 [Icon( "timer" ), Title( "Wire Timer" )]
 public sealed class SWTimer : SWNumber
 {
-	[Property, ClientEditable] public SWTimeMode Mode { get; set; }
+	SWTimeMode _mode;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWTimeMode Mode
+	{
+		get => _mode;
+		set
+		{
+			if ( _mode == value ) return;
+			_mode = value;
+			_state = 0f;
+			_previous = 0f;
+			_trigger = false;
+			DisconnectRemovedInputs();
+		}
+	}
+	protected override int Layout => (int)Mode;
 	public float A { get; set; }
 	public float Run { get; set; }
 	public float Hold { get; set; }
 	public float Rate { get; set; }
-	[Property, ClientEditable] public float DefaultRate { get; set; } = 1f;
+	[Property, ClientEditable, Title( "Smoother Default Rate" )] public float DefaultRate { get; set; } = 1f;
 	float _state;
 	float _previous;
 	bool _reset;
 	bool _trigger;
 	float _time;
-	[Property, ClientEditable] public float Duration { get; set; } = 1f;
+	[Property, ClientEditable, Title( "Monostable Duration (seconds)" )] public float Duration { get; set; } = 1f;
 
-	public void Reset( float value )
+	public void Reset( float value ) => _reset = value > 0f;
+
+	void DisconnectRemovedInputs()
 	{
-		_reset = value > 0f;
-		if ( _reset ) { _state = 0f; _previous = A; _trigger = false; }
+		if ( !Networking.IsHost || !GameObject.IsValid() ) return;
+		bool changed = false;
+		// Unlink destroys components. Keep the original cable and signal on every shared input.
+		foreach ( var cable in GameObject.GetComponents<SWCable>().ToList() )
+		{
+			if ( cable.Target != this || !cable.Enabled ) continue;
+			if ( SWPorts.Find( this, cable.InputName, false ) == null )
+				changed |= SWCable.Unlink( this, cable.InputName );
+		}
+		if ( changed && GameObject.Network.Active ) GameObject.Network.Refresh();
 	}
 
 	public override string DeviceName => Mode.ToString();
 	public override float Evaluate( float dt )
 	{
-		if ( _reset ) return 0f;
-		if ( Hold > 0f ) return Mode == SWTimeMode.Monostable ? (_state > 0f ? 1f : 0f) : _state;
+		if ( _reset && (Mode == SWTimeMode.Timer || Mode == SWTimeMode.Accumulator || Mode == SWTimeMode.Monostable) )
+		{
+			_state = 0f;
+			_trigger = false;
+			return 0f;
+		}
 		float delta = A - _previous;
 		_previous = A;
 		switch ( Mode )
@@ -40,7 +69,7 @@ public sealed class SWTimer : SWNumber
 				_trigger = false;
 				return _state > 0f ? 1f : 0f;
 			case SWTimeMode.Timer: if ( Run > 0f ) _state += dt; break;
-			case SWTimeMode.Accumulator: _state += A * dt; break;
+			case SWTimeMode.Accumulator: if ( Hold <= 0f ) _state += A * dt; break;
 			case SWTimeMode.Smoother:
 				float step = MathF.Abs( Rate == 0f && !Wired( "Rate" ) ? DefaultRate : Rate ) * dt;
 				_state += SWMath.Limit( A - _state, -step, step );
@@ -56,16 +85,18 @@ public sealed class SWTimer : SWNumber
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "A" ) ) A = p.Value;
-		if ( p.Number( "Run" ) )
+		// Removed inputs still need the neutral level sent by Unlink.
+		bool run = Mode == SWTimeMode.Timer || Mode == SWTimeMode.Monostable;
+		if ( (p.Releasing || !run) && p.Number( "A" ) ) A = p.Value;
+		if ( (p.Releasing || run) && p.Number( "Run" ) )
 		{
 			if ( Mode == SWTimeMode.Monostable && !_reset && _state <= 0f && Run <= 0f && p.Value > 0f ) _trigger = true;
 			Run = p.Value;
 		}
-		if ( p.Number( "Time" ) ) _time = p.Value;
-		if ( p.Number( "Hold" ) ) Hold = p.Value;
-		if ( p.Number( "Rate" ) ) Rate = p.Value;
-		if ( p.Number( "Reset" ) ) Reset( p.Value );
+		if ( (p.Releasing || Mode == SWTimeMode.Monostable) && p.Number( "Time" ) ) _time = p.Value;
+		if ( (p.Releasing || Mode == SWTimeMode.Accumulator) && p.Number( "Hold" ) ) Hold = p.Value;
+		if ( (p.Releasing || Mode == SWTimeMode.Smoother) && p.Number( "Rate" ) ) Rate = p.Value;
+		if ( (p.Releasing || run || Mode == SWTimeMode.Accumulator) && p.Number( "Reset" ) ) Reset( p.Value );
 	}
 }
 

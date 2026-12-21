@@ -87,10 +87,17 @@ void CheckLogic( SWChecks t )
 	var timer = new SWTimer();
 	timer.Run = 1f;
 	timer.Evaluate( 0.1f );
-	timer.Hold = 1f;
-	t.Near( timer.Evaluate( 0.5f ), 0.1f, "timer hold" );
+	timer.Run = -1f;
+	t.Near( timer.Evaluate( 0.5f ), 0.1f, "timer pauses on negative Run" );
+	timer.Run = 0.5f;
+	timer.Reset( 1f );
+	timer.Reset( 0f );
+	t.Near( timer.Evaluate( 0.2f ), 0.3f, "timer samples Reset at the update" );
 	timer.Reset( 1f );
 	t.Near( timer.Evaluate( 0.02f ), 0f, "timer reset" );
+	t.Near( timer.Evaluate( 0.02f ), 0f, "timer reset dominates Run while held" );
+	timer.Reset( 0f );
+	t.Near( timer.Evaluate( 0.02f ), 0.02f, "timer resumes after Reset" );
 	var d = new SWDelay();
 	d.DelaySeconds = 0.1f; d.HoldSeconds = 0.1f;
 	d.Clk();
@@ -108,6 +115,98 @@ void CheckLogic( SWChecks t )
 	t.Check( text.TransformText( "abc", "" ).Length <= 256, "string cap" );
 }
 
+void CheckTimerMode( SWChecks t, SWTimer timer, SWPlaceTimer placement, SWWiringTool tool, SWTimeMode mode, string expected )
+{
+	placement.Mode = mode;
+	var updated = placement.Build( timer.GameObject, Transform.Zero, false, false, placement.Settings() );
+	t.Check( updated == timer.GameObject && timer.Mode == mode, "update timer in place " + mode );
+	placement.Mode = mode == SWTimeMode.Timer ? SWTimeMode.Accumulator : SWTimeMode.Timer;
+	placement.Copy( timer );
+	t.Check( placement.Mode == mode, "copy timer mode " + mode );
+	var pins = timer.Pins();
+	var names = expected.Split( ',' );
+	t.Check( pins.Inputs.Count == names.Length && pins.Outputs.Count == 1 && pins.Outputs[0].Port == timer.Out &&
+		pins.Outputs[0].Name == "Out", "timer port count and output " + mode );
+	tool.Focus( timer.GameObject );
+	foreach ( var name in names )
+	{
+		var input = SWPorts.Find( timer, name, false );
+		t.Check( input != null && input.Kind == SWLink.Number && tool.SelectedPort == name, "timer wiring order " + mode + " " + name );
+		tool.Cycle( 1 );
+	}
+	t.Check( tool.SelectedPort == names[0], "timer port cycle " + mode );
+	foreach ( var subject in new Component[] { placement, timer } )
+	{
+		var guide = SWGuide.Build( "SWPlaceTimer", subject );
+		SWCheckGuidePins( t, guide, "Timer " + mode, pins.Inputs, "Inputs" );
+		t.Check( guide.Rows.Count( r => r.Page == "Inputs" ) == names.Length, "timer guide lists only active inputs " + mode );
+	}
+}
+
+void CheckTimer( SWChecks t )
+{
+	var timer = GameObject.Clone( "swire/time/timer.prefab" ).GetComponent<SWTimer>();
+	var placement = new GameObject().AddComponent<SWPlaceTimer>();
+	var tool = new GameObject().AddComponent<SWWiringTool>();
+	var source = new GameObject().AddComponent<SWValue>();
+	var sink = new GameObject().AddComponent<SWGate>();
+	var output = SWCable.Connect( timer, "Out", sink, "A" );
+	t.Check( timer.Mode == SWTimeMode.Timer && placement.Mode == timer.Mode, "default timer mode" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Timer, "Run,Reset" );
+	t.Check( SWCable.Connect( source, "Out", timer, "Hold" ) == null, "Timer rejects Hold" );
+	SWCable.Connect( source, "Out", timer, "Run" );
+	source.Out.Emit( source, 2f );
+	t.Near( timer.Evaluate( 0.25f ), 0.25f, "Timer Run is a level" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Accumulator, "A,Hold,Reset" );
+	t.Check( !timer.Wired( "Run" ) && timer.Run == 0f && source.Out.Connections.Count == 0, "removed Run releases both ends" );
+	SWCable.Connect( source, "Out", timer, "A" );
+	t.Near( timer.Evaluate( 0.25f ), 0.5f, "mode change clears old reading" );
+	SWCable.Connect( source, "Out", timer, "Hold" );
+	t.Near( timer.Evaluate( 0.25f ), 0.5f, "Accumulator Hold" );
+	var reset = SWCable.Connect( source, "Out", timer, "Reset" );
+	t.Near( timer.Evaluate( 0.25f ), 0f, "Accumulator Reset wins over Hold" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Timer, "Run,Reset" );
+	t.Check( SWCable.At( timer, "A" ) == null && SWCable.At( timer, "Hold" ) == null &&
+		!timer.Wired( "A" ) && !timer.Wired( "Hold" ) && source.Out.Connections.Count == 1, "update removes A and Hold at both ends" );
+	t.Check( reset != null && SWCable.At( timer, "Reset" ) == reset && source.Out.Connections.Contains( reset ), "update preserves shared Reset" );
+	t.Check( output != null && SWCable.At( sink, "A" ) == output && timer.Out.Connections.Contains( output ), "update preserves Out" );
+	timer.Mode = SWTimeMode.Accumulator;
+	source.Out.Emit( source, 3f );
+	t.Check( timer.A == 0f && timer.Hold == 0f && SWCable.At( timer, "A" ) == null && SWCable.At( timer, "Hold" ) == null,
+		"switching back neither restores removed cables nor retains their levels" );
+	source.Out.Emit( source, 2f );
+	var signal = SWCable.Connect( source, "Out", timer, "A" );
+	timer.Mode = SWTimeMode.Smoother;
+	t.Check( SWCable.At( timer, "Reset" ) == null && signal != null && SWCable.At( timer, "A" ) == signal &&
+		source.Out.Connections.Count == 1, "direct mode edit removes Reset and keeps rewired A" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Smoother, "A,Rate" );
+	var rate = new GameObject().AddComponent<SWValue>();
+	SWCable.Connect( rate, "Out", timer, "Rate" );
+	t.Near( timer.Evaluate( 0.25f ), 0f, "Smoother wired zero" );
+	rate.Out.Emit( rate, 4f );
+	t.Near( timer.Evaluate( 0.25f ), 1f, "Smoother uses Rate" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Derivative, "A" );
+	t.Check( !timer.Wired( "Rate" ) && rate.Out.Connections.Count == 0 && timer.Rate == 0f, "removed Rate releases its value" );
+	t.Near( timer.Evaluate( 0.25f ), 8f, "Derivative starts from zero" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Delta, "A" );
+	t.Near( timer.Evaluate( 0.25f ), 2f, "Delta starts from zero" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Delta360, "A" );
+	source.Out.Emit( source, 350f );
+	t.Near( timer.Evaluate( 0.25f ), -10f, "Delta360 wraps" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Monostable, "Run,Time,Reset" );
+	t.Near( timer.Evaluate( 0.25f ), 0f, "Monostable starts without the old Run" );
+	var run = SWCable.Connect( source, "Out", timer, "Run" );
+	rate.Out.Emit( rate, 0.25f );
+	SWCable.Connect( rate, "Out", timer, "Time" );
+	t.Near( timer.Evaluate( 0.25f ), 1f, "Monostable through endpoint" );
+	t.Near( timer.Evaluate( 0.25f ), 0f, "Monostable gap" );
+	CheckTimerMode( t, timer, placement, tool, SWTimeMode.Timer, "Run,Reset" );
+	t.Check( run != null && SWCable.At( timer, "Run" ) == run && !timer.Wired( "Time" ) && rate.Out.Connections.Count == 0, "keep Run and remove Time" );
+	t.Near( timer.Evaluate( 0.25f ), 0.25f, "shared Run stays high" );
+	SWCable.Unlink( timer, "Run" );
+	t.Near( timer.Evaluate( 0.25f ), 0.25f, "disconnect pauses Timer" );
+}
+
 void CheckBasicGates( SWChecks t )
 {
 	var scene = new Scene();
@@ -115,6 +214,7 @@ void CheckBasicGates( SWChecks t )
 	{
 		using ( scene.Push() )
 		{
+			CheckTimer( t );
 			var a = new GameObject().AddComponent<SWValue>();
 			var b = new GameObject().AddComponent<SWValue>();
 			var zero = new GameObject().AddComponent<SWValue>();

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/time/timer.prefab",
   "Title": "Wire Timer",
-  "Description": "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Monostable produces a pulse lasting Time seconds. Other modes process A.",
+  "Description": "In Timer mode, set Run high to count seconds and low to pause. Reset clears the reading. Change Mode to select a different set of inputs.",
   "Category": "Wire/Chips, Gates",
   "__references": [],
   "__version": 0

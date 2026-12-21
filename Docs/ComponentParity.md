@@ -130,7 +130,7 @@ Compared the primary and additional categories of every mapped tool against the 
 
 ### Additional S&Wire utilities
 
-These local devices have no separate original placement tool to claim parity against. They received the same placement and copy pass. The local utility checks cover a pulse clock, delay, latch, held timer, switch, spark, signal pop and player counts.
+These local devices have no separate original placement tool to claim parity against. They received the same placement and copy pass. The local utility checks cover a pulse clock, delay, latch, paused timer, switch, spark, signal pop and player counts.
 
 | Devices | Focus | Relevant check |
 |---|---|---|
@@ -143,6 +143,28 @@ These local devices have no separate original placement tool to claim parity aga
 | `timed_pop` | Timed effect | [World](../Tests/world.csx#L2) |
 
 The Counting Board is a composite example. The additional Sandbox Camera and Camera Monitor are native prefab references. They are outside the 109 addon-device count.
+
+### Timer modes and acceptance checks
+
+Wiremod revision `d2535e0ae77755695079c32d7b75c7dba528f3ce` defines five of these gates in [time.lua](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/gates/time.lua) and both deltas in [arithmetic.lua](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/gates/arithmetic.lua#L320-L354). The [Gates tool](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/stools/gates.lua) selects and copies the action. The [entity](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/entities/gmod_wire_gate.lua) adjusts ports on setup, resets gate state and supplies one numeric `Out`. Timed gates sample on Think, requesting 20 ms between updates. Unconnected numeric inputs default to zero.
+
+| S&Wire mode | Inputs in wiring order | Check on Out |
+|---|---|---|
+| Timer (default) | Run, Reset | Start at zero. Positive Run counts seconds, zero or negative pauses, positive Reset wins. A Reset pulse entirely between samples has no effect. |
+| Accumulator | A, Hold, Reset | Integrate A per second. Positive Hold freezes the total. Reset overrides Hold. |
+| Smoother | A, Rate | Approach A at the supplied rate. Wired zero stops movement. |
+| Derivative | A | Divide the change in A by elapsed seconds. |
+| Delta | A | Subtract the previous sample. |
+| Delta360 | A | Wrap that difference into [−180, 180). |
+| Monostable | Run, Time, Reset | Start a pulse on Run, stay high through Time, then drop for a tick. Reset cancels it. |
+
+Use the Timer placement tool and inspect the placed device. Cycle all inputs after each mode edit without moving the Wiring Tool. Compare both help panels with the table. Check that copying preserves the mode and switching clears accumulated state. Wire A, Hold and Reset on an Accumulator, then update it to Timer. Verify that A and Hold lose their cables at both ends, their lines disappear, Reset and Out keep their original connections, and switching back requires rewiring A and Hold. Repeat with a direct mode edit and check remote clients separately. Placement, housing, physics, removal and optional Wirelink use the shared S&Wire paths. No gate-specific sounds or effects apply.
+
+Wiremod [removes obsolete inputs and links](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/server/wirelib.lua#L371-L419) while keeping compatible inputs. S&Wire uses fixed steps even for the upstream input-driven deltas, captures short Monostable triggers, and offers unwired Duration and Default Rate settings (both 1 by default). Smoother uses the magnitude of Rate.
+
+On 2026-12-21 the [Timer checks](../Tests/logic.csx) reproduced the six-input layout, between-update Reset issue and obsolete connections. The updated addon passed 24,300 editor checks on s&box 26.12.18. Scripted host Play passed 129 Timer assertions covering the mounted prefab, placement updates, Wiring Tool cycling, copy, both guides, cables and mode calculations. Two wired Switches drove the Timer through start, pause, resume, reset, release and disconnection at 50 Hz.
+
+On a networked Accumulator in host Play, updating to Timer removed both A and Hold cables, reduced the scene's cable line count by two and cleared both values. Reset and Out retained the original cables. A direct change back to Accumulator left A and Hold disconnected. This behavior applies to Timer mode changes only. Physical UI interaction, save/reload and remote clients were not tested.
 
 ## Sources and scope
 
@@ -353,7 +375,7 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Text Receiver | Clear | Out, Clk, Message, Player · Entity, Match 1, Matches 1 · Text, PatternError · Text |
 | Thruster | A, Mul, Activate, Reverse, Power | — |
 | Timed Pop | Delay, Start, Cancel | Out, Remaining |
-| Timer | A, Run, Time, Hold, Rate, Reset | Out |
+| [Timer](#timer-modes-and-acceptance-checks) | Run, Reset (default) | Out |
 | Trail | Set, Length, StartSize, EndSize, R, G, B, A | Out |
 | Trigger | Size · Vector, Index, Offset · Vector, Filter, Owneronly | Out, Entity · Entity, EntCount, Entities · EntityList, Entered · Entity, Exited · Entity, Enter Pulse, Exit Pulse |
 | Turret | Fire, Shoot, Sound · Text, Tracer · Text, Damage, Delay, Force, Spread, NumBullets | Out, HitEntity · Entity, Bullet · Ranger |

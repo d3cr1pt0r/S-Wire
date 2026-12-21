@@ -1168,7 +1168,47 @@ public sealed class SWGuide
 		}
 	}
 
-	void Timing( string id )
+	void Timer( SWTimeMode mode )
+	{
+		switch ( mode )
+		{
+			case SWTimeMode.Timer:
+				Start( "Measure elapsed time in seconds.", "Connect Run to a Switch, Reset to a Button and Out to a Screen. Turn the Switch off to pause and on to resume." );
+				In( "Run", "Count while positive. Zero or a negative value pauses the timer." );
+				In( "Reset", "Keep positive through an update to clear the timer. It stays at zero until released." );
+				Out( "Out", "Elapsed seconds, excluding pauses." );
+				break;
+			case SWTimeMode.Accumulator:
+				Start( "Add a changing amount each second.", "Connect a Value of 2 to A to add two units per second. Use a negative value to subtract." );
+				In( "A", "Amount to add per second." );
+				In( "Hold", "Keep positive to freeze the total." );
+				In( "Reset", "Keep positive to clear the total, even while held." );
+				Out( "Out", "Running total." );
+				break;
+			case SWTimeMode.Smoother:
+				Start( "Limit how quickly a number changes.", "Set Default Rate to 2 and switch A from 0 to 10. Out takes five seconds to reach 10." );
+				In( "A", "Target value." );
+				In( "Rate", "Maximum change per second. Zero stops movement. Disconnect to use Default Rate." );
+				Out( "Out", "Smoothed value." );
+				break;
+			case SWTimeMode.Monostable:
+				Start( "Turn a short press into a timed pulse.", "Connect Run to a Button and Out to an Indicator. Set Duration in seconds or wire Time." );
+				In( "Run", "Pulse to start. Hold positive to repeat with one update off between pulses." );
+				In( "Time", "Pulse length in seconds. Disconnect to use Duration." );
+				In( "Reset", "Keep positive to cancel the pulse and prevent another one." );
+				Out( "Out", "1 during a pulse and 0 otherwise." );
+				break;
+			default:
+				Start( "Measure how a number changes.", "Connect a changing sensor reading to A and display Out on a Screen." );
+				In( "A", "Number to sample each update." );
+				if ( mode == SWTimeMode.Derivative ) Out( "Out", "Change per second." );
+				else if ( mode == SWTimeMode.Delta360 ) Out( "Out", "Change since the last update, wrapped to −180 up to but excluding 180 degrees." );
+				else Out( "Out", "Current value minus the previous sample." );
+				break;
+		}
+	}
+
+	void Timing( string id, int index )
 	{
 		switch ( id )
 		{
@@ -1189,12 +1229,8 @@ public sealed class SWGuide
 				Out( "Out", "Stored reading or the selected toggle level." );
 				break;
 			case "SWPlaceTimer":
-				Start( "Measure elapsed time or process a changing number over time.", "Connect Run to a Switch in Timer mode and show Out on a Screen. To make a short press last a fixed time, choose Monostable and pulse Run." );
-				In( "Run, Time", "Run counts seconds in Timer mode. In Monostable, a pulse starts the timed output and Time sets its duration in seconds." );
-				In( "Hold, Reset", "Hold freezes the reading. Reset clears it and holds it at 0." );
-				In( "A", "Signal to process in the other modes. Accumulator adds A per second. Delta measures each change, Delta360 wraps angles and Derivative gives change per second." );
-				In( "Rate", "In Smoother mode, the most Out can move toward A per second." );
-				Out( "Out", "Elapsed seconds, a 1 during a timed pulse, or the processed value for the selected mode." );
+				Timer( (SWTimeMode)index );
+				Tip( "Changing mode", "Updating a chip clears its reading and disconnects wires for inputs the new mode lacks. Shared inputs and Out stay connected. Switching back requires rewiring the removed inputs." );
 				break;
 			case "SWPlacement":
 			case "SWPlaceClock":
@@ -1631,8 +1667,9 @@ public sealed class SWGuide
 		guide.Vehicles( id );
 		guide.Visuals( id );
 		guide.Effects( id );
-		guide.Timing( id );
-		guide.Gates( id, OperationIndex( subject ) );
+		int index = OperationIndex( subject );
+		guide.Timing( id, index );
+		guide.Gates( id, index );
 		if ( guide.Rows.Any( r => (r.Page == "Setup" || r.Page == "Inputs") && (r.Text.Contains( "pulse " ) || r.Text.StartsWith( "Pulse " )) ) )
 			guide.Tip( "Sending a pulse", "Connect the input to a Button’s Pressed output. Press and release it once to send 1 and then 0." );
 		if ( subject is SWDevice device && device.ExposeWirelink && !(device is SW2Chip) )
@@ -1642,6 +1679,8 @@ public sealed class SWGuide
 
 	public static int OperationIndex( Component subject )
 	{
+		if ( subject is SWPlaceTimer placement ) return (int)placement.Mode;
+		if ( subject is SWTimer timer ) return (int)timer.Mode;
 		if ( subject is SWPlacement tool ) return tool.GateIndex;
 		if ( subject is SWGate gate ) return (int)gate.Operation;
 		if ( subject is SWFunction function ) return (int)function.Operation;

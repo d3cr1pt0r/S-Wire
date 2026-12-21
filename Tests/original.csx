@@ -545,8 +545,8 @@ void CheckLocalUtilities( SWChecks t )
 			t.Near( latch.Evaluate( 0.02f ), 12f, "stored sample" );
 			timer.Run = 1f;
 			timer.Evaluate( 0.2f );
-			timer.Hold = 1f;
-			t.Near( timer.Evaluate( 0.1f ), 0.2f, "hold time" );
+			timer.Run = 0f;
+			t.Near( timer.Evaluate( 0.1f ), 0.2f, "pause time" );
 			delay.DelaySeconds = 0.1f;
 			delay.HoldSeconds = 0.1f;
 			delay.Clk();

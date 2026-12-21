@@ -6,14 +6,14 @@ public sealed class SWPlaceTimer : SWPlacement
 {
 	public override string AssetPath => "swire/time/timer.prefab";
 	public override string ToolId => "SWPlaceTimer";
-	public override string Description => "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Monostable produces a pulse lasting Time seconds. Other modes process A.";
+	public override string Description => "In Timer mode, set Run high to count seconds and low to pause. Reset clears the reading. Change Mode to select a different set of inputs.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 3;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWTimeMode Mode { get; set; }
-	[Property] public float DefaultRate { get; set; } = 1f;
-	[Property] public float Duration { get; set; } = 1f;
+	[Property, Title( "Smoother Default Rate" )] public float DefaultRate { get; set; } = 1f;
+	[Property, Title( "Monostable Duration (seconds)" )] public float Duration { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWTimer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTimer>();
 }

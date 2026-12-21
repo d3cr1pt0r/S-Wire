@@ -38,7 +38,7 @@ DEVICES = [
     ("read_port", "SWReadPort", "Read Port", "Memory", "Connect a Memory socket and supply an Address."),
     ("rom", "SWRom", "ROM", "Memory", "Enter numbers from address zero or connect an array to Data. Wire zero to AllowWrite to protect the contents. Pulse Clear to erase."),
     ("bus", "SWAddressBus", "Address Bus", "Memory", "Map four memory devices by start address, size and local offset. Rate counts external accesses per second."),
-    ("timer", "SWTimer", "Timer", "Time", "Hold Run high to count seconds. Hold pauses the timer and Reset clears it. Monostable produces a pulse lasting Time seconds. Other modes process A."),
+    ("timer", "SWTimer", "Timer", "Time", "In Timer mode, set Run high to count seconds and low to pause. Reset clears the reading. Change Mode to select a different set of inputs."),
     ("clock", "SWClock", "Clock", "Time", "Adjust period, duty, waveform and levels. Connecting Run overrides Free Running. Use TickTime for Pulse or PulseTime and GapTime for Square."),
     ("delay", "SWDelay", "Delay", "Time", "A pulse on Clk triggers the delay then the hold. Set zero delay for a one-shot."),
     ("screen", "SWScreen", "Screen", "Outputs", "Display A and optionally B. Hold freezes the reading."),
