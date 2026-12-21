@@ -1,9 +1,37 @@
 // Input stays in the normal game UI. The host sees only explicit tool requests.
 public sealed class SW2Action : Sandbox.UI.Label
 {
-	public Action Run;
+	public Action Run, Context, Middle;
+	protected override void OnRightClick( Sandbox.UI.MousePanelEvent e ) { if ( Context!=null ) { e.StopPropagation(); Context(); } }
+	protected override void OnMiddleClick( Sandbox.UI.MousePanelEvent e ) { if ( Middle!=null ) { e.StopPropagation(); Middle(); } }
 	public void Activate() { if ( Run != null ) Run(); }
 	protected override void OnClick( Sandbox.UI.MousePanelEvent e ) { Activate(); }
+}
+
+public sealed class SW2Divider : Sandbox.UI.Panel
+{
+	public bool Vertical;
+	public Action<int> Adjust;
+	float _pending;
+	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( e.Button!="mouseleft" ) return;
+		_pending = 0;
+		SetMouseCapture(true);
+		e.StopPropagation();
+	}
+	protected override void OnMouseMove( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( !HasMouseCapture ) return;
+		_pending += (Vertical ? e.MouseDelta.x : e.MouseDelta.y)*ScaleFromScreen;
+		int delta = (int)_pending;
+		_pending -= delta;
+		if ( delta!=0 ) Adjust(delta);
+	}
+	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( HasMouseCapture ) SetMouseCapture(false);
+	}
 }
 
 public sealed class SW2Status : Sandbox.UI.Label
@@ -190,11 +218,13 @@ public sealed class SW2Editor : SW2Documents
 		var bar = Row(_root,"bar");
 		Label(bar,"E2","logo");
 		_target = Label(bar,"Expression 2","expand heading");
-		Button(bar,"Library",()=>_left.ToggleClass("hidden"));
-		Button(bar,"Reference",()=>_sidebar.ToggleClass("hidden"));
+		Button(bar,"Library",()=>ShowSide(false,_left.HasClass("hidden")));
+		Button(bar,"Reference",()=>ShowSide(true,_sidebar.HasClass("hidden")));
 		Button(bar,"A−",()=>Resize(-1));
 		Button(bar,"A+",()=>Resize(1));
 		Button(bar,"Theme",()=>{ Light = !Light; Resize(0); });
+		Button(bar,"Preferences",()=>Settings());
+		_sizeButton = Button(bar,"Maximize",()=>{ Preferences.Fullscreen = !Preferences.Fullscreen; Layout(); Focus(Code); });
 		Button(bar,"Close   Esc",()=>Close(),"close");
 		var body = Row(_root,"expand");
 		_left = Row(body,"left column");
@@ -202,7 +232,7 @@ public sealed class SW2Editor : SW2Documents
 		Button(files,"+ New",()=>BlankTab(),"primary");
 		Button(files,"Duplicate",()=>{ Sync(); NewTab("Copy",Active.Code); });
 		_name = Entry(_left,"Folder/Name");
-		_name.MaxLength = 60;
+		_name.MaxLength = 63;
 		var actions = Row(_left,"group");
 		Button(actions,"Save",()=>FileAction("Save"));
 		Button(actions,"Rename",()=>FileAction("Rename"));
@@ -210,8 +240,12 @@ public sealed class SW2Editor : SW2Documents
 		_filter = Entry(_left,"Find files or examples");
 		_filter.Classes = "entry example-search";
 		_library = Row(_left,"expand scroll column");
+		_leftGrip = Divider(body,true,n=>Preferences.LibraryWidth+=n);
 		var main = Row(body,"column expand");
-		_tabs = Row(main,"tabs");
+		var strip = Row(main,"group");
+		_tabs = Row(strip,"tabs expand");
+		Button(strip,"+",()=>BlankTab());
+		Button(strip,"Tabs",()=>TabList());
 		var controls = Row(main,"group controls");
 		Button(controls,"Validate",()=>Jump());
 		Button(controls,"Find",()=>Search());
@@ -236,10 +270,12 @@ public sealed class SW2Editor : SW2Documents
 		_numbers = Label(_gutter,"","digits");
 		_match = Row(_area,"match hidden");
 		_popup = Row(_area,"column suggestions hidden");
+		_problemGrip = Divider(main,false,n=>Preferences.ProblemHeight-=n);
 		var validation = Row(main,"group validation");
 		_toggle = Button(validation,"Problems",()=>ToggleProblems());
 		_status = Button(validation,"",()=>Jump(),"diagnostic expand");
 		_problems = Row(main,"column scroll problems hidden");
+		_rightGrip = Divider(body,true,n=>Preferences.ReferenceWidth-=n);
 		_sidebar = Row(body,"column right");
 		var top = Row(_sidebar,"group");
 		_count = Label(top,"","heading expand");
@@ -247,13 +283,16 @@ public sealed class SW2Editor : SW2Documents
 		_query = Entry(_sidebar,"Search calls, events, types or help");
 		_query.Classes = "entry api-search";
 		_results = Row(_sidebar,"scroll column expand");
+		Divider(_sidebar,false,n=>Preferences.InspectorHeight-=n);
 		Label(_sidebar,"INSPECTOR     /     CONSOLE","heading inspect");
-		_inspector = Label(Row(_sidebar,"scroll watch column"),"","readout");
+		_watch = Row(_sidebar,"scroll watch column");
+		_inspector = Label(_watch,"","readout");
 		var footer = Row(_root,"bar footer");
 		_notice = Label(footer,"","expand");
 		Label(footer,"F1   Help      Ctrl+S   Save      Ctrl+Space   Complete      Ctrl+Enter   Upload","dim");
 		Library();
 		Switch(Active);
+		Layout();
 		Resize(0);
 		if ( _reference==null )
 		{
@@ -280,6 +319,9 @@ public sealed class SW2Editor : SW2Documents
 		// Blur queues a focus change. Detach the editor subtree now, before
 		// its ScreenPanel goes away, so a focused entry can't keep the keys.
 		if ( _root.IsValid() ) _root.Delete(true);
+		_path = null;
+		_submit = null;
+		_selectedTab = null;
 		_fields.Clear();
 		_marks.Clear();
 		_markCount = 0;
@@ -289,6 +331,7 @@ public sealed class SW2Editor : SW2Documents
 		_measure = null;
 		_editTicket = 0;
 		_completion = null;
+		_currentRow = null;
 		_hint = null;
 		_hintText = null;
 		_hintTokens = null;
@@ -298,6 +341,100 @@ public sealed class SW2Editor : SW2Documents
 		_window = null;
 		if ( _tool.IsValid() ) _tool.Closed();
 		_tool = null;
+	}
+	Sandbox.UI.Panel _leftGrip, _rightGrip, _problemGrip, _watch, _selectedTab;
+	Sandbox.UI.Label _sizeButton;
+	int _width, _height;
+	void Layout()
+	{
+		var p = Preferences;
+		p.Clamp();
+		_root.SetClass("full",p.Fullscreen);
+		_sizeButton.Text = p.Fullscreen ? "Restore" : "Maximize";
+		_width = (int)(_root.Box.Rect.Width*_root.ScaleFromScreen);
+		_height = (int)(_root.Box.Rect.Height*_root.ScaleFromScreen);
+		int width = _width>0 ? _width : 1500;
+		int height = _height>0 ? _height : 900;
+		// Keep the full toolbar and a useful code column. If both panes cannot
+		// fit, temporarily show the last one requested without losing sizes.
+		int room = width-660;
+		bool left = p.Library, right = p.Reference;
+		if ( left && right && room<516 )
+		{
+			if ( _preferRight ) left = false;
+			else right = false;
+		}
+		int leftWidth = Math.Min(p.LibraryWidth,Math.Max(240,room-(right ? 276 : 8)));
+		int rightWidth = Math.Min(p.ReferenceWidth,Math.Max(260,room-(left ? leftWidth+16 : 8)));
+		_left.Style.Width = Sandbox.UI.Length.Pixels(leftWidth);
+		_sidebar.Style.Width = Sandbox.UI.Length.Pixels(rightWidth);
+		_left.SetClass("hidden",!left);
+		_leftGrip.SetClass("hidden",!left);
+		_sidebar.SetClass("hidden",!right);
+		_rightGrip.SetClass("hidden",!right);
+		_problems.SetClass("hidden",!p.Problems);
+		_problemGrip.SetClass("hidden",!p.Problems);
+		_toggle.SetClass("open",p.Problems);
+		_problems.Style.Height = Sandbox.UI.Length.Pixels(Math.Min(p.ProblemHeight,Math.Max(96,height-470)));
+		_watch.Style.Height = Sandbox.UI.Length.Pixels(Math.Min(p.InspectorHeight,Math.Max(80,height-430)));
+		_gutter.SetClass("hidden",!p.LineNumbers);
+		_root.SetClass("compact",width<1150);
+		_root.SetClass("narrow",width<920);
+		_selectedTab = _tabs.Children.FirstOrDefault(x=>x.HasClass("selected"));
+		_backup = 1;
+		_markCaret = -1;
+	}
+	bool _preferRight;
+	void ShowSide( bool right, bool visible )
+	{
+		if ( right ) Preferences.Reference = visible;
+		else Preferences.Library = visible;
+		if ( visible ) _preferRight = right;
+		Layout();
+		Focus(Code);
+	}
+	SW2Divider Divider( Sandbox.UI.Panel parent, bool vertical, Action<int> adjust )
+	{
+		var grip = parent.AddChild<SW2Divider>();
+		grip.Classes = vertical ? "divider vertical" : "divider horizontal";
+		grip.Vertical = vertical;
+		grip.Adjust = amount=>{ adjust(amount); Layout(); };
+		return grip;
+	}
+	void Settings()
+	{
+		var p = Preferences;
+		BeginMenu("Preferences");
+		Option("Code theme   ·   "+(Light ? "Light" : "Dark"),()=>{ Light = !Light; Resize(0); Settings(); });
+		Option("Font size   ·   "+Font+" px   ·   Smaller",()=>{ Resize(-1); Settings(); });
+		Option("Font size   ·   "+Font+" px   ·   Larger",()=>{ Resize(1); Settings(); });
+		Setting("Line numbers",p.LineNumbers,()=>p.LineNumbers = !p.LineNumbers);
+		Setting("Automatic suggestions",p.AutoComplete,()=>p.AutoComplete = !p.AutoComplete);
+		Setting("Parameter hints",p.Hints,()=>p.Hints = !p.Hints);
+		Setting("Highlight selected word",p.Occurrences,()=>p.Occurrences = !p.Occurrences);
+		Setting("Automatic indentation",p.AutoIndent,()=>p.AutoIndent = !p.AutoIndent);
+		Setting("Jump to warnings",p.JumpWarnings,()=>p.JumpWarnings = !p.JumpWarnings);
+		Option("Reset preferences and layout",()=>
+		{
+			Preferences = new SW2Preferences();
+			_preferRight = false;
+			Light = false;
+			Font = 18;
+			Resize(0);
+			Layout();
+		});
+		Option("Done",()=>Focus(Code));
+		PlaceMenu(true);
+	}
+	void Setting( string name, bool enabled, Action change )
+	{
+		Option(name+(enabled ? "   ·   On" : "   ·   Off"),()=>
+		{
+			change();
+			_hintText = null;
+			Layout();
+			Settings();
+		});
 	}
 	void Resize( int change )
 	{
@@ -401,6 +538,145 @@ public sealed class SW2Editor : SW2Documents
 		bool upload = action=="Upload";
 		_tool.Request(Active.Target,action,Active.Revision,upload ? Active.Code : "",upload ? BeginUpload(Active.Target) : 0);
 	}
+	readonly HashSet<string> _openFolders = new HashSet<string>();
+	SW2Entry _path;
+	Action _submit;
+	void BeginMenu( string title )
+	{
+		Sync();
+		HideMenu();
+		Dismiss();
+		_backdrop = Button(_root,"",()=>{ HideMenu(); Focus(Code); },"backdrop");
+		_menu = Row(_root,"column scroll code-menu workspace-menu");
+		Label(_menu,title,"heading explain");
+	}
+	void Option( string title, Action run )
+	{
+		var menu = _menu;
+		Button(menu,title,()=>
+		{
+			if ( menu!=_menu || !Visible || SpawnMenuHost.IsOpen ) return;
+			HideMenu();
+			Focus(Code);
+			run();
+		},"menu-command");
+	}
+	void Prompt( string action, string source, string initial )
+	{
+		BeginMenu(action+(source=="" ? "" : "   ·   "+source));
+		_path = Entry(_menu,"Folder/Name");
+		_path.Classes = "entry destination";
+		_path.MaxLength = 63;
+		_path.Text = initial;
+		_path.CaretPosition = initial.Length;
+		var error = Label(_menu,"Use / for folders","explain");
+		var menu = _menu;
+		var doc = Active;
+		string overwrite = null;
+		_submit = ()=>
+		{
+			if ( _menu!=menu || Active!=doc || !Visible || SpawnMenuHost.IsOpen ) return;
+			string path = _path.Text.Trim();
+			if ( action=="Save as" )
+			{
+				if ( !Save(path,"Save",path==overwrite) )
+				{
+					overwrite = path;
+					error.Text = Notice;
+					return;
+				}
+			}
+			else if ( !Organize(action,source,path) ) { error.Text = Notice; return; }
+			HideMenu();
+			if ( path.EndsWith(".cs") ) path = path.Substring(0,path.Length-3);
+			Reveal(path);
+			if ( action=="New file" ) OpenFile(path);
+			else Focus(Code);
+		};
+		Button(_menu,action,_submit,"primary");
+		Option("Cancel",()=>Focus(Code));
+		PlaceMenu();
+		Focus(_path);
+	}
+	void Reveal( string path )
+	{
+		_confirm = "";
+		_openFolders.IntersectWith(AllFolders());
+		while ( path!="" )
+		{
+			path = ParentFolder(path);
+			if ( path!="" ) _openFolders.Add(path);
+		}
+		_filter.Text = "";
+		Library();
+		TabBar();
+		_name.Text = Active.Name;
+		Message(Notice);
+	}
+	void BrowserMenu( string path, bool folder )
+	{
+		string parent = folder ? path : ParentFolder(path);
+		string prefix = parent=="" ? "" : parent+"/";
+		BeginMenu(folder ? path+"/" : path+".cs");
+		if ( !folder )
+		{
+			Option("Open",()=>OpenFile(path));
+			Option("Open saved copy in new tab",()=>NewTab(path,Files[path]));
+			Option("Save active tab here…",()=>Prompt("Save as","",path));
+			Option("Copy file",()=>Prompt("Copy file",path,path));
+			Option("Move / rename file",()=>Prompt("Move file",path,path));
+			Option("Delete file…",()=>DeleteEntry(path,false));
+		}
+		else
+		{
+			Option("Save active tab here…",()=>Prompt("Save as","",prefix+Leaf(Active.Name)));
+			Option("Move / rename folder",()=>Prompt("Move folder",path,path));
+			Option("Delete empty folder…",()=>DeleteEntry(path,true));
+		}
+		Option("New file",()=>Prompt("New file","",prefix));
+		Option("New folder",()=>Prompt("New folder","",prefix));
+		PlaceMenu();
+	}
+	void DeleteEntry( string path, bool folder )
+	{
+		BeginMenu("Remove "+path+(folder ? "/" : ".cs")+" from the library?");
+		Option("Confirm delete",()=>
+		{
+			if ( Organize(folder ? "Delete folder" : "Delete file",path,"") ) Reveal("");
+			else Message(Notice);
+		});
+		Option("Cancel",()=>Focus(Code));
+		PlaceMenu();
+	}
+	string Leaf( string path ) { return path.Substring(path.LastIndexOf('/')+1); }
+	void BrowserRow( string path, bool folder, int depth, bool searching )
+	{
+		bool open = _openFolders.Contains(path);
+		string name = searching ? path : Leaf(path);
+		var row = Row(_library,"group browser-row");
+		row.Style.PaddingLeft = Sandbox.UI.Length.Pixels(Math.Min(72,depth*13));
+		var item = Button(row,folder ? (open ? "−  " : "+  ")+name+"/" : name+".cs",()=>
+		{
+			if ( !folder ) { OpenFile(path); return; }
+			if ( !_openFolders.Remove(path) ) _openFolders.Add(path);
+			var offset = _library.ScrollOffset;
+			Library();
+			_library.ScrollOffset = offset;
+		},folder ? "item expand folder" : "item expand file");
+		item.Context = ()=>BrowserMenu(path,folder);
+		Button(row,"…",item.Context,"more");
+	}
+	void FolderRows( string parent, List<string> folders, List<string> files, int depth )
+	{
+		foreach ( var folder in folders )
+		{
+			if ( ParentFolder(folder)!=parent ) continue;
+			BrowserRow(folder,true,depth,false);
+			if ( _openFolders.Contains(folder) ) FolderRows(folder,folders,files,depth+1);
+		}
+		foreach ( var path in files )
+			if ( ParentFolder(path)==parent ) BrowserRow(path,false,depth,false);
+	}
 	void Library()
 	{
 		_library.DeleteChildren(true);
@@ -409,15 +685,18 @@ public sealed class SW2Editor : SW2Documents
 		var files = new List<string>();
 		foreach ( var path in Files.Keys )
 			if ( query=="" || (path+".cs").ToLower().Contains(query) ) files.Add(path);
-		if ( query=="" || files.Count>0 )
+		files.Sort();
+		var local = Row(_library,"group");
+		Label(local,"FILES   "+files.Count,"heading expand");
+		Button(local,"+ File",()=>Prompt("New file","",""));
+		Button(local,"+ Folder",()=>Prompt("New folder","",""));
+		if ( query=="" )
 		{
-			Label(_library,"LOCAL FILES   /   "+files.Count,"heading");
-			foreach ( var path in files )
-			{
-				string key = path;
-				Button(_library,key+".cs",()=>OpenFile(key),"item");
-			}
+			var folders = AllFolders().ToList();
+			folders.Sort();
+			FolderRows("",folders,files,0);
 		}
+		else foreach ( var path in files ) BrowserRow(path,false,0,true);
 		var header = Row(_library,"group");
 		var groups = new Dictionary<string,List<SW2Example>>();
 		int count = 0;
@@ -456,7 +735,7 @@ public sealed class SW2Editor : SW2Documents
 		if ( count == 0 ) return;
 		Button(details,"View examples ("+count+")",()=>
 		{
-			_left.RemoveClass("hidden");
+			ShowSide(false,true);
 			_filter.Text = key+"(";
 			Library();
 		},"item related");
@@ -470,9 +749,7 @@ public sealed class SW2Editor : SW2Documents
 		_confirm = success ? "" : key;
 		_expiry = 4;
 		if ( !success ) return;
-		Library();
-		TabBar();
-		_name.Text = Active.Name;
+		Reveal(Active.Name);
 		Focus(Code);
 	}
 	public void OpenFile( string name )
@@ -485,21 +762,130 @@ public sealed class SW2Editor : SW2Documents
 		file.File = name;
 		Switch(file);
 	}
+	SW2Document _shown, _previous;
+	string Caption( SW2Document doc, bool compact = false )
+	{
+		string live = doc.Target.IsValid() ? "  r"+doc.Revision+(doc.PendingUpload ? " ↑" : "") : "";
+		string name = compact ? Leaf(doc.Name) : doc.Name;
+		string title = name+(doc.File=="" ? "" : ".cs");
+		if ( compact && Tabs.Any(x=>x!=doc && Leaf(x.Name)==name && (x.File=="")==(doc.File=="")) )
+			title = (Tabs.IndexOf(doc)+1)+"  "+title;
+		return (doc.Dirty ? "• " : "")+title+live;
+	}
+	void TabList()
+	{
+		BeginMenu("Open tabs   ·   "+Tabs.Count+" / 12");
+		foreach ( var tab in Tabs )
+		{
+			var doc = tab;
+			Option((doc==Active ? "›  " : "")+(Tabs.IndexOf(doc)+1)+"   "+Caption(doc),()=>Switch(doc));
+		}
+		Option("Active tab actions…",()=>TabMenu(Active));
+		PlaceMenu();
+	}
+	void TabMenu( SW2Document doc )
+	{
+		if ( !Tabs.Contains(doc) ) return;
+		BeginMenu(Caption(doc));
+		Option("Save",()=>
+		{
+			if ( doc==Active ) FileAction("Save");
+			else if ( doc.File=="" ) { Switch(doc); Prompt("Save as","",doc.Name); }
+			else
+			{
+				if ( SaveDocument(doc,doc.File,"Save",false) ) { TabBar(); Library(); }
+				Message(Notice);
+			}
+		});
+		Option("Save as…",()=>{ if ( doc!=Active ) Switch(doc); Prompt("Save as","",doc.Name); });
+		Option("Duplicate draft",()=>NewTab("Copy",doc.Code));
+		if ( doc.File!="" )
+		{
+			Option("Reload saved file",()=>ReloadFile(doc,false));
+			Option("Copy file path",()=>CopyText(doc.File+".cs"));
+		}
+		if ( Tabs.Any(x=>x.File!="") )
+			Option("Copy all file paths",()=>CopyText(string.Join(";",Tabs.Where(x=>x.File!="").Select(x=>x.File+".cs"))));
+		if ( Tabs.IndexOf(doc)>0 ) Option("Move left",()=>MoveTab(doc,-1));
+		if ( Tabs.IndexOf(doc)+1<Tabs.Count ) Option("Move right",()=>MoveTab(doc,1));
+		Option("Close",()=>Drop(doc));
+		if ( Tabs.Count>1 ) Option("Close others",()=>CloseOthers(doc,false));
+		PlaceMenu();
+	}
+	void MoveTab( SW2Document doc, int delta )
+	{
+		int index = Tabs.IndexOf(doc);
+		Tabs.RemoveAt(index);
+		Tabs.Insert(index+delta,doc);
+		_confirm = "";
+		TabBar();
+		_backup = 1;
+	}
+	void ReloadFile( SW2Document doc, bool confirmed )
+	{
+		if ( !Tabs.Contains(doc) || !Files.ContainsKey(doc.File) ) return;
+		if ( doc.Code==Files[doc.File] ) { Message("Already up to date"); return; }
+		if ( Active!=doc ) Switch(doc);
+		if ( !confirmed && (doc.Dirty || doc.PendingUpload) )
+		{
+			BeginMenu("Replace edits to "+doc.File+".cs with the saved text?");
+			Option("Confirm reload",()=>ReloadFile(doc,true));
+			Option("Cancel",()=>Focus(Code));
+			PlaceMenu();
+			return;
+		}
+		var edit = new SW2Edit(doc.Code,0,doc.Code.Length);
+		edit.Replacement = Files[doc.File];
+		edit.Anchor = edit.Edge = 0;
+		Apply(edit);
+		Validate();
+	}
+	void CloseOthers( SW2Document keep, bool confirmed )
+	{
+		int changes = Tabs.Count(x=>x!=keep && (x.Dirty || x.PendingUpload));
+		if ( changes>0 && !confirmed )
+		{
+			BeginMenu("Keep "+Caption(keep)+" and discard changes in "+changes+" other tabs?");
+			Option("Discard and close others",()=>CloseOthers(keep,true));
+			Option("Cancel",()=>Focus(Code));
+			PlaceMenu();
+			return;
+		}
+		if ( keep!=Active ) Switch(keep);
+		for ( int i=Tabs.Count-1; i>=0; i-- )
+			if ( Tabs[i]!=keep ) RemoveTab(Tabs[i]);
+		_confirm = "";
+		TabBar();
+		_backup = 1;
+	}
 	void TabBar()
 	{
-		_tabs.DeleteChildren();
+		_tabs.DeleteChildren(true);
 		foreach ( var tab in Tabs )
 		{
 			var doc = tab;
 			var group = Row(_tabs,tab == Active ? "tab selected" : "tab");
-			string live = tab.Target.IsValid() ? "  r"+tab.Revision+(tab.PendingUpload ? " ↑" : "") : "";
-			string title = tab.File=="" ? tab.Name : tab.File+".cs";
-			Button(group,(tab.Dirty ? "• " : "")+title+live,()=>{ Sync(); Switch(doc); },"tabname");
+			if ( doc==Active ) _selectedTab = group;
+			var title = Button(group,Caption(doc,true),()=>{ Sync(); Switch(doc); },"tabname");
+			title.Context = ()=>TabMenu(doc);
+			title.Middle = ()=>Drop(doc);
 			Button(group,"×",()=>Drop(doc),"cross");
+		}
+	}
+	void RemoveTab( SW2Document doc )
+	{
+		Tabs.Remove(doc);
+		if ( _previous==doc ) _previous = null;
+		if ( _shown==doc ) _shown = null;
+		if ( _fields.ContainsKey(doc) )
+		{
+			_fields[doc].Delete(true);
+			_fields.Remove(doc);
 		}
 	}
 	public void Drop( SW2Document doc )
 	{
+		if ( !Tabs.Contains(doc) ) return;
 		Sync();
 		string id = "drop"+Tabs.IndexOf(doc);
 		if ( (doc.Dirty || doc.PendingUpload) && _confirm != id )
@@ -510,16 +896,11 @@ public sealed class SW2Editor : SW2Documents
 			return;
 		}
 		_confirm = "";
-		Tabs.Remove(doc);
-		if ( _fields.ContainsKey(doc) )
-		{
-			_fields[doc].Delete(true);
-			_fields.Remove(doc);
-		}
+		RemoveTab(doc);
 		if ( Active != doc ) { TabBar(); _backup = 1; return; }
 		Code = null;
 		if ( Tabs.Count == 0 ) Add("Adder",SW2Chip.Example);
-		Switch(Tabs[Tabs.Count-1]);
+		Switch(_previous ?? Tabs[Tabs.Count-1]);
 	}
 	void BlankTab() { NewTab("Untitled","void OnTick()\n{\n    \n}\n"); }
 	public void NewTab( string name, string text )
@@ -539,6 +920,8 @@ public sealed class SW2Editor : SW2Documents
 		_editTicket = 0;
 		_hintText = null;
 		_hintTokens = null;
+		if ( _shown!=null && _shown!=doc ) _previous = _shown;
+		_shown = doc;
 		Active = doc;
 		_confirm = "";
 		_poll = 0;
@@ -598,12 +981,18 @@ public sealed class SW2Editor : SW2Documents
 	public void Tick( float dt )
 	{
 		if ( !Visible ) return;
-		if ( Input.EscapePressed && !SpawnMenuHost.IsOpen && (_root.HasFocus || Code.HasFocus ||
+		if ( _width!=(int)(_root.Box.Rect.Width*_root.ScaleFromScreen) || _height!=(int)(_root.Box.Rect.Height*_root.ScaleFromScreen) ) Layout();
+		if ( _selectedTab.IsValid() && _selectedTab.Box.Rect.Width>0 )
+		{
+			_tabs.ScrollIntoView(_selectedTab.Box.Rect);
+			_selectedTab = null;
+		}
+		if ( Input.EscapePressed && !SpawnMenuHost.IsOpen && (_root.HasFocus || Code.HasFocus || _path?.HasFocus==true ||
 			_line.HasFocus || _filter.HasFocus || _name.HasFocus || _find.HasFocus || _replace.HasFocus || _query.HasFocus) ) { Escape(); return; }
 		bool edited = Code.Text!=Active.Code;
 		if ( _menu.IsValid() && (edited || SpawnMenuHost.IsOpen) ) HideMenu();
 		Sync();
-		if ( edited && Code.HasFocus && !SpawnMenuHost.IsOpen ) Complete(false);
+		if ( Preferences.AutoComplete && edited && Code.HasFocus && !SpawnMenuHost.IsOpen ) Complete(false);
 		else if ( _completion!=null && (edited || _choiceCaret!=Active.Caret || TextLabel()?.HasSelection()==true || SpawnMenuHost.IsOpen ||
 			(!Transient && !Code.HasFocus && !_popup.HasHovered)) ) Dismiss();
 		if ( _expiry > 0 && (_expiry -= dt) <= 0 ) _confirm = "";
@@ -631,7 +1020,7 @@ public sealed class SW2Editor : SW2Documents
 		ShowMarks();
 		_gutter.ScrollOffset = new Vector2(0,Code.ScrollOffset.y);
 		bool live = Active.Target.IsValid();
-		_target.Text = live ? "Expression 2   /   "+Active.Name+"    r"+Active.Revision+(Active.PendingUpload ? "   ·   Not uploaded" : "") : "Expression 2   /   Local";
+		_target.Text = live ? "Expression 2   /   "+Active.Name+"    r"+Active.Revision+(Active.PendingUpload ? "   ·   Not uploaded" : "") : "Local   /   "+Caption(Active);
 		_poll -= dt;
 		if ( live && _tool.IsValid() && _poll <= 0 )
 		{
@@ -657,8 +1046,8 @@ public sealed class SW2Editor : SW2Documents
 	}
 	void ToggleProblems()
 	{
-		_problems.ToggleClass("hidden");
-		_toggle.SetClass("open",!_problems.HasClass("hidden"));
+		Preferences.Problems = !Preferences.Problems;
+		Layout();
 		Focus(Code);
 	}
 
@@ -715,7 +1104,7 @@ public sealed class SW2Editor : SW2Documents
 	{
 		Dismiss();
 		Validate();
-		if ( Program.Diagnostics.Items.Count>0 ) Navigate(Program.Diagnostics.Items[0]);
+		if ( Program.Diagnostics.Items.Count>0 && (Preferences.JumpWarnings || Program.Diagnostics.Errors>0) ) Navigate(Program.Diagnostics.Items[0]);
 		else Focus(Code);
 	}
 
@@ -882,7 +1271,7 @@ public sealed class SW2Editor : SW2Documents
 		}
 		if ( word=="" ) { Message("Select a call or event, or place the caret on its name."); return; }
 		Dismiss();
-		_sidebar.RemoveClass("hidden");
+		ShowSide(true,true);
 		_query.Text = word;
 		Browse(false,choice,true);
 	}
@@ -1050,6 +1439,7 @@ public sealed class SW2Editor : SW2Documents
 	void Dismiss()
 	{
 		_completion = null;
+		_currentRow = null;
 		_hint = null;
 		_popup.AddClass("hidden");
 		_popup.DeleteChildren(true);
@@ -1077,7 +1467,7 @@ public sealed class SW2Editor : SW2Documents
 
 	void UpdateHint()
 	{
-		if ( _completion!=null || _menu.IsValid() || SpawnMenuHost.IsOpen ||
+		if ( !Preferences.Hints || _completion!=null || _menu.IsValid() || SpawnMenuHost.IsOpen ||
 			(!Transient && !Code.HasFocus && !_popup.HasHovered) || TextLabel()?.HasSelection()==true )
 		{
 			if ( _hint!=null ) Dismiss();
@@ -1111,21 +1501,30 @@ public sealed class SW2Editor : SW2Documents
 		ShowChoices();
 	}
 
+	// A short code pane may not fit six candidates and the overload details.
+	// Keep the chosen row visible when the popup first lays out or resizes.
+	Sandbox.UI.Panel _currentRow;
+	float _popupHeight;
 	void ShowChoices()
 	{
 		var state = _completion;
 		var choice = CurrentChoice;
+		_currentRow = null;
+		_popupHeight = 0;
 		_popup.DeleteChildren(true);
 		_popup.RemoveClass("hidden");
 		_popup.ScrollOffset = Vector2.Zero;
 		if ( state!=null )
 		{
 			var choices = state.Choices;
-			int start = Math.Max(0,Math.Min(_selected-2,choices.Count-6));
-			for ( int i=start; i<Math.Min(start+6,choices.Count); i++ )
+			float height = _area.Box.Rect.Height*_area.ScaleFromScreen;
+			int rows = height<=0 ? 6 : Math.Clamp((int)((height*0.75f-140f)/26f),1,6);
+			int start = Math.Max(0,Math.Min(_selected-Math.Min(2,rows/2),choices.Count-rows));
+			for ( int i=start; i<Math.Min(start+rows,choices.Count); i++ )
 			{
 				int index = i;
-				Button(_popup,choices[i].Name,()=>Accept(state,index),i==_selected ? "candidate current" : "candidate");
+				var row = Button(_popup,choices[i].Name,()=>Accept(state,index),i==_selected ? "candidate current" : "candidate");
+				if ( i==_selected ) _currentRow = row;
 			}
 		}
 		var calls = choice.Overloads;
@@ -1174,6 +1573,11 @@ public sealed class SW2Editor : SW2Documents
 		float y = (caret.Top-area.Top)*scale;
 		float width = Math.Min(410f,area.Width*scale-8f);
 		float height = _popup.Box.Rect.Height*scale;
+		if ( _currentRow.IsValid() && _currentRow.Box.Rect.Height>0 && height!=_popupHeight )
+		{
+			_popup.ScrollIntoView(_currentRow.Box.Rect);
+			_popupHeight = height;
+		}
 		float top = y+caret.Height*scale+4f;
 		if ( top+height>area.Height*scale && y>height ) top = y-height-4f;
 		_popup.Style.Width = Sandbox.UI.Length.Pixels(Math.Max(0f,width));
@@ -1378,7 +1782,7 @@ public sealed class SW2Editor : SW2Documents
 		_markFont = Font;
 		int previous = _markCount;
 		_markCount = 0;
-		if ( start!=end )
+		if ( start!=end && Preferences.Occurrences )
 		{
 			if ( changed )
 			{
@@ -1503,7 +1907,7 @@ public sealed class SW2Editor : SW2Documents
 
 	public bool TypeBrace()
 	{
-		if ( !Visible || SpawnMenuHost.IsOpen ) return false;
+		if ( !Preferences.AutoIndent || !Visible || SpawnMenuHost.IsOpen ) return false;
 		var edit = Selection();
 		if ( edit==null ) return false;
 		edit.TypeBrace();
@@ -1563,6 +1967,8 @@ public sealed class SW2Editor : SW2Documents
 	Sandbox.UI.Panel _menu, _backdrop;
 	void HideMenu()
 	{
+		_path = null;
+		_submit = null;
 		if ( _menu.IsValid() ) _menu.Delete(true);
 		if ( _backdrop.IsValid() ) _backdrop.Delete(true);
 		_backdrop = null;
@@ -1610,12 +2016,19 @@ public sealed class SW2Editor : SW2Documents
 		MenuItem("Comment lines");
 		MenuItem("Uncomment lines");
 		MenuItem("Copy with BBCode colors");
+		PlaceMenu();
+	}
+	void PlaceMenu( bool settings = false )
+	{
 		var pos = _root.MousePosition*_root.ScaleFromScreen;
 		float w = _root.Box.Rect.Width*_root.ScaleFromScreen;
 		float h = _root.Box.Rect.Height*_root.ScaleFromScreen;
-		float height = Math.Min(h-8f,16f+_menu.ChildrenCount*32f);
+		bool workspace = _menu.HasClass("workspace-menu");
+		float height = Math.Min(h-8f,workspace ? 40f+_menu.ChildrenCount*34f : 16f+_menu.ChildrenCount*32f);
+		float width = workspace ? 388f : 300f;
+		if ( settings ) pos = new Vector2(w-width-12f,62f);
 		_menu.Style.Height = Sandbox.UI.Length.Pixels(Math.Max(0f,height));
-		_menu.Style.Left = Sandbox.UI.Length.Pixels(Math.Clamp(pos.x,0f,Math.Max(0f,w-300f)));
+		_menu.Style.Left = Sandbox.UI.Length.Pixels(Math.Clamp(pos.x,0f,Math.Max(0f,w-width)));
 		_menu.Style.Top = Sandbox.UI.Length.Pixels(Math.Clamp(pos.y,0f,Math.Max(0f,h-height-4f)));
 	}
 
@@ -1649,6 +2062,12 @@ public sealed class SW2Editor : SW2Documents
 	{
 		if ( !Visible || SpawnMenuHost.IsOpen || field.Owner != this || field.Multiline && field!=Code ) return false;
 		button = button.ToLower();
+		if ( field==_path && button!="escape" )
+		{
+			if ( button!="enter" ) return false;
+			_submit();
+			return true;
+		}
 		if ( button!="escape" ) HideMenu();
 		// Text input and a completion key can arrive before the next editor tick.
 		if ( field==Code && _completion!=null && !ctrl && button!="escape" )
@@ -1658,6 +2077,7 @@ public sealed class SW2Editor : SW2Documents
 			else if ( Code.CaretPosition!=_choiceCaret ) Dismiss();
 		}
 		if ( button == "escape" ) Escape();
+		else if ( ctrl && shift && button=="s" ) Prompt("Save as","",Active.Name);
 		else if ( ctrl && button == "s" ) FileAction("Save");
 		else if ( ctrl && button == "f" ) Search();
 		else if ( ctrl && button == "enter" ) Send("Upload");
@@ -1716,7 +2136,7 @@ public sealed class SW2Editor : SW2Documents
 			var edit = Selection();
 			if ( edit==null ) return false;
 			ScanBrackets();
-			string insert = _brackets.Newline(edit.Start);
+			string insert = Preferences.AutoIndent ? _brackets.Newline(edit.Start) : "\n";
 			if ( Code.Text.Length+insert.Length-edit.Slice().Length>Code.MaxLength ) Message("Edit exceeds the source limit");
 			else Insert(insert);
 		}
@@ -1800,11 +2220,25 @@ public sealed class SW2Editor : SW2Documents
 			flex-shrink: 0;
 			&:focus { border-color: #58dfbd; }
 		}
+		&.full { left: 0; right: 0; top: 0; bottom: 0; border-radius: 0; }
+		&.compact .bar { gap: 4px; padding: 6px; }
+		&.compact .bar .action, &.compact .controls .action { font-size: 13px; padding: 5px; }
+		&.compact .footer .dim, &.narrow .controls .dim { display: none; }
+		&.narrow .controls, &.narrow .bar { flex-wrap: wrap; }
+		&.narrow .controls .action { padding: 4px; font-size: 12px; }
+		.bar .heading, .controls .dim { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.divider { flex-shrink: 0; background-color: #223447; pointer-events: all; }
+		.divider.vertical { width: 8px; cursor: ew-resize; }
+		.divider.horizontal { height: 8px; cursor: ns-resize; }
+		.divider:hover { background-color: #68e4c4; }
+		.browser-row .more { padding: 1px 6px; color: #a4bbd1; background-color: transparent; }
+		.browser-row .folder { color: #83dccb; }
+		.browser-row .item { font-size: 14px; padding: 4px; }
 		.left, .right { width: 232px; padding: 12px; gap: 9px; flex-shrink: 0; }
 		.left .action { padding: 6px 8px; }
 		.left .category { font-size: 14px; }
 		.left .sample { padding: 5px 6px; }
-		.right { width: 25%; min-width: 260px; max-width: 440px; }
+		.right { width: 350px; }
 		.item { background-color: transparent; padding: 6px; color: #d3e2f1; }
 		.sample { color: #82ceff; }
 		.branch, .leaves, .details { flex-shrink: 0; }
@@ -1842,7 +2276,7 @@ public sealed class SW2Editor : SW2Documents
 		.tabs { overflow: scroll; height: 48px; align-items: center; flex-shrink: 0; gap: 4px; }
 		.tab { flex-shrink: 0; border-radius: 4px; background-color: #1e2d3b; }
 		.tab .action { background-color: transparent; }
-		.tab .tabname { max-width: 170px; }
+		.tab .tabname { max-width: 204px; }
 		.tab .cross { color: #a7bacc; }
 		.tab .action:hover { background-color: #32465c; color: white; }
 		.tab.selected { background-color: #203d44; border-bottom: 2px solid #6be4c6; color: #82ecd7; }
@@ -1863,6 +2297,9 @@ public sealed class SW2Editor : SW2Documents
 			position: absolute; z-index: 41; width: 296px; padding: 6px; background-color: #152537;
 			border: 1px solid #486987; border-radius: 7px; pointer-events: all;
 			box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+			&.workspace-menu { width: 384px; }
+			&.workspace-menu .menu-command { min-height: 32px; white-space: normal; }
+			&.workspace-menu .explain { padding: 6px; }
 			.menu-row { width: 100%; height: 32px; flex-shrink: 0; align-items: center; }
 			.menu-command { width: 100%; color: #e2edf7; background-color: transparent; padding: 2px 8px; overflow: visible; }
 			.action:hover { background-color: #355372; }
