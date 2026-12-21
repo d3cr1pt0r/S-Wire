@@ -86,6 +86,7 @@ void CheckExpression2( SWChecks t )
 			chip.Upload(SW2Chip.Example);
 			scene.GameTick(0.02);
 			t.Check(!holo.IsValid(),"E2 cleanup on replacement");
+			CheckExpression2HoloRemoval(t,scene);
 			var listener = new GameObject().AddComponent<SWTestSpawnListener>();
 			listener.Deny = true;
 			string spawn = "[Output] Entity P; void OnStart(){ P=propSpawn(\"cube\",vec(0),ang(0,0,0),1); }";
@@ -153,6 +154,33 @@ void CheckExpression2( SWChecks t )
 	finally { scene.Destroy(); }
 	CheckExpression2Tool(t);
 	CheckExpression2API(t);
+}
+
+void CheckExpression2HoloRemoval( SWChecks t, Scene scene )
+{
+	// Wiremod 7d8a345, core/hologram.lua: destruct clears this chip's holos.
+	var chip = new GameObject().AddComponent<SW2Chip>();
+	var peer = new GameObject().AddComponent<SW2Chip>();
+	Ownable.Set( chip.GameObject, Connection.Local );
+	Ownable.Set( peer.GameObject, Connection.Local );
+	t.Check( chip.Upload( "Entity A; Entity B; void OnStart(){ A=holoCreate(1); holoPos(1,vec(20,0,50)); } " +
+		"void OnTick(){ if(holoCanCreate() && holoAmount()==1) B=holoCreate(32); }" ), "E2 multi-hologram program" );
+	t.Check( peer.Upload( "Entity H; void OnStart(){ H=holoCreate(1); }" ), "E2 peer hologram program" );
+	for ( int i=0; i<10; i++ ) scene.GameTick(0.02);
+	var moved = ExampleField(chip,"A").Object;
+	var last = ExampleField(chip,"B").Object;
+	var other = ExampleField(peer,"H").Object;
+	t.Check( moved.IsValid() && moved.WorldPosition == new Vector3(20,0,50) && last.IsValid() && other.IsValid(),
+		"E2 owned holograms before removal" );
+	chip.GameObject.Destroy();
+	for ( int i=0; i<3; i++ ) scene.GameTick(0.02);
+	t.Check( !moved.IsValid() && !last.IsValid(), "E2 removal clears all its holograms" );
+	t.Check( other.IsValid(), "E2 removal preserves another chip's hologram for the same player" );
+	if ( other.IsValid() ) Ownable.Set( other, null );
+	peer.GameObject.Destroy();
+	for ( int i=0; i<3; i++ ) scene.GameTick(0.02);
+	t.Check( other.IsValid(), "E2 removal preserves a hologram whose ownership changed" );
+	if ( other.IsValid() ) other.Destroy();
 }
 
 void CheckExpression2Help( SWChecks t )

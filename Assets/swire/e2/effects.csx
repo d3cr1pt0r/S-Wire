@@ -5,6 +5,7 @@ public sealed class SW2Effects
 	public SW2World World;
 	SW2Chip Chip => World.Chip;
 	GameObject[] _holo = new GameObject[32];
+	Connection[] _holoOwners = new Connection[32];
 	List<GameObject> _props = new List<GameObject>();
 	List<Joint> _joints = new List<Joint>();
 	Dictionary<GameObject,Vector3> _moves = new Dictionary<GameObject,Vector3>();
@@ -21,11 +22,25 @@ public sealed class SW2Effects
 	{
 		if ( obj.IsValid() && Chip.SharesOwner( obj ) ) obj.Destroy();
 	}
+	void DeleteHolo( int index )
+	{
+		var obj = _holo[index];
+		var creator = _holoOwners[index];
+		_holo[index] = null;
+		_holoOwners[index] = null;
+		if ( !obj.IsValid() ) return;
+		if ( !Chip.GameObject.IsDestroyed ) { Delete( obj ); return; }
+
+		// During despawn the chip's Ownable is no longer discoverable.
+		// Only remove a tracked hologram that still has its original owner.
+		var owner = obj.GetComponentInParent<Ownable>();
+		if ( creator == null ? owner == null : owner.IsValid() && owner.Owner == creator ) obj.Destroy();
+	}
 	void ClearObjects( bool holograms )
 	{
 		if ( holograms )
 		{
-			for ( int i = 0; i < 32; i++ ) { Delete( _holo[i] ); _holo[i] = null; }
+			for ( int i = 0; i < _holo.Length; i++ ) DeleteHolo( i );
 		}
 		else
 		{
@@ -222,7 +237,7 @@ public sealed class SW2Effects
 				return SW2Math.N( op == "holocancreate" ? (ready && left > 0 ? 1 : 0) : left );
 			case "propdeleteall": ClearObjects(false); return a;
 			case "holodeleteall": ClearObjects(true); return a;
-			case "holodelete": if ( index ) { Delete(obj); _holo[i] = null; } return a;
+			case "holodelete": if ( index ) DeleteHolo(i); return a;
 			case "propdelete": if ( !_props.Remove(a.Object) ) return SW2Math.B(false); Delete(a.Object); return SW2Math.B(true);
 			case "propcancreate": PruneProps(); return SW2Math.B( ready && _props.Count < SWLimits.Get("props") );
 		}
@@ -260,9 +275,14 @@ public sealed class SW2Effects
 				if ( sig.Args.Length >= 4 ) made.WorldRotation = SW2Math.Rot(args[3]);
 				if ( sig.Args.Length >= 5 ) model.Tint = Tint(args[4].V,args[4].Kind=="4" ? Math.Clamp(args[4].N/255f,0f,1f) : 1f);
 			}
-			if ( !SWSpawn.PublishGenerated( made, World.Creator(), path ) ) return SW2Value.Entity(null);
+			var creator = World.Creator();
+			if ( !SWSpawn.PublishGenerated( made, creator, path ) ) return SW2Value.Entity(null);
 			if ( prop ) _props.Add(made);
-			else _holo[i] = made;
+			else
+			{
+				_holo[i] = made;
+				_holoOwners[i] = creator;
+			}
 			return SW2Value.Entity(made);
 		}
 		if ( !obj.IsValid() || !World.Writable(obj) ) return SW2Value.Zero( sig.Result );
