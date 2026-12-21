@@ -63,9 +63,17 @@ void SWTestCatalog( SWChecks t )
 				go.WorldPosition = new Vector3( count * 100f, 0f, 0f );
 				t.Check( go.GetComponent<Rigidbody>() != null, path + " body" );
 				t.Check( !string.IsNullOrEmpty( SWCatalog.HelpFor( go ) ), path + " inspection help" );
+				var tip = SWTipText.Target( go );
+				t.Check( tip.IsValid() && SWTipText.Title( tip ).Contains( " [" ) && SWTipText.Body( tip ) != null, path + " world tip" );
 				if ( path.StartsWith( "swire/" ) )
 				{
 					t.Check( go.GetComponent<SWDevice>() != null, path + " script" );
+					var source = FileSystem.Mounted.ReadAllText( path );
+					if ( source != null )
+					{
+						string name = Json.ParseToJsonObject( source )["RootObject"]["Name"].ToString();
+						t.Check( SWTipText.Title( tip ).StartsWith( name + " [" ), path + " world tip matches the catalog title" );
+					}
 					var limits = SWLimits.Current();
 					string family = limits.Family( go.GetComponent<SWDevice>() );
 					t.Check( family != "" && limits.Rules.ContainsKey(family), path + " server limit" );

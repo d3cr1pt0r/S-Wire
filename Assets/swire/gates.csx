@@ -77,6 +77,24 @@ public class SWFoldGate : SWNumber
 	public float H { get; set; }
 
 	int _wired;
+	int InputMask( int manualInputs ) => _wired == 0 ? (1 << Math.Clamp( manualInputs, 2, 8 )) - 1 : _wired;
+	public string TipValues()
+	{
+		var multi = this as SWMulti;
+		if ( multi != null && multi.Operation == SWFold.Select )
+			return "Select(" + SWMath.Format( multi.Choice ) + ") = " + SWMath.Format( Out.Value );
+		int mask = Extended ? InputMask( multi == null ? 2 : multi.Inputs ) : 3;
+		string values = "";
+		for ( int i = 0; i < 8; i++ )
+		{
+			if ( (mask & (1 << i)) == 0 ) continue;
+			if ( values != "" ) values += ", ";
+			values += SWMath.Format( Channel( i + 1 ) );
+		}
+		if ( (mask & (mask - 1)) == 0 ) values += ", 0";
+		return DeviceName + "(" + values + ") = " + SWMath.Format( Out.Value );
+	}
+
 	public override void WireChanged( string name, bool connected )
 	{
 		base.WireChanged( name, connected );
@@ -104,7 +122,7 @@ public class SWFoldGate : SWNumber
 	protected float Reduce( SWFold op, int manualInputs )
 	{
 		// Unwired instances can also be evaluated directly by other scripts.
-		int mask = _wired == 0 ? (1 << Math.Clamp( manualInputs, 2, 8 )) - 1 : _wired;
+		int mask = InputMask( manualInputs );
 		int count = 0;
 		int high = 0;
 		float total = 0f;

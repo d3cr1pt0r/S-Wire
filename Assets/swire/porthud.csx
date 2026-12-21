@@ -2,6 +2,8 @@
 public sealed class SWPortColumn
 {
 	Sandbox.UI.Panel _side;
+	Sandbox.UI.Panel _card;
+	public Rect Bounds => _card.IsValid() && !_side.HasClass("hidden") ? _card.Box.Rect : default;
 	Sandbox.UI.Panel _body;
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _detail;
@@ -24,6 +26,7 @@ public sealed class SWPortColumn
 		_side = root.AddChild<Sandbox.UI.Panel>();
 		_side.Classes = "swire-ports " + side;
 		var card = _side.AddChild<Sandbox.UI.Panel>();
+		_card = card;
 		card.Classes = "card";
 		var heading = card.AddChild<Sandbox.UI.Panel>();
 		heading.Classes = "heading";
@@ -71,6 +74,11 @@ public sealed class SWPortHud
 	ScreenPanel _screen;
 	SWPortColumn _left;
 	SWPortColumn _right;
+	public Rect Bounds( bool left )
+	{
+		var column = left ? _left : _right;
+		return column == null ? default : column.Bounds;
+	}
 
 	void EnsurePanel( CameraComponent camera )
 	{

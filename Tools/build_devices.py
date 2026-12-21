@@ -618,7 +618,15 @@ def build_catalog():
         extra = [key for key, location in EXTRA_GROUPS.items() if location == group]
         for key in sorted(keys.split() + extra, key=names.get):
             lines.append(f'\t\ttab.Entry( "{group}", "{names[key]}", "{tool(key)}" );')
-    lines += ["\t}", "\tpublic static string HelpFor( GameObject obj )", "\t{",
+    # Compiled prefab instances may only carry a file stem. Generate titles
+    # from the same catalog as the tools, testing derived types first.
+    lines += ["\t}", "\tpublic static string PrintName( SWDevice device )", "\t{",
+              f'\t\tif ( device is SWWheel ) return "Wire {names["wheel"]}";',
+              f'\t\tif ( device is SWClock && device.GetComponentInChildren<SWCounter>().IsValid() ) return "Wire {names["demo"]}";']
+    bases = ("SWDataPort", "SWArray", "SWInput", "SWGraphics", "SWLight", "SWLocator")
+    for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in bases):
+        lines.append(f'\t\tif ( device is {cls} ) return "Wire {names[key]}";')
+    lines += ['\t\treturn "Wire " + device.DeviceName;', "\t}", "\tpublic static string HelpFor( GameObject obj )", "\t{",
               '\t\tif ( !obj.IsValid() ) return "";',
               '\t\tvar device = obj.GetComponentInParent<SWDevice>();',
               '\t\tif ( device.IsValid() )',

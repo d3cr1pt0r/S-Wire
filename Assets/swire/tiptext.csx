@@ -1,0 +1,136 @@
+// The body describes the last published state. Never evaluate a device,
+// run a chip, read memory or synthesize a wire input to inspect it.
+public static class SWTipText
+{
+	public static Component Target( GameObject hit )
+	{
+		if ( !hit.IsValid() ) return null;
+		var device = hit.GetComponentInParent<SWDevice>();
+		if ( device.IsValid() && device.Active ) return device;
+		// These two entries in the S&Wire catalog place native Sandbox prefabs.
+		var camera = hit.GetComponentInParent<CameraFeed>();
+		if ( camera.IsValid() && camera.Active ) return camera;
+		var tv = hit.GetComponentInParent<TVEntity>();
+		return tv.IsValid() && tv.Active ? tv : null;
+	}
+
+	static string Line( string value, int limit ) => SWText.Clip( value, limit ).Replace( "\r", " " ).Replace( "\n", " " );
+
+	public static string Title( Component target )
+	{
+		string name = target is CameraFeed ? "Wire Camera" : "Wire Camera Monitor";
+		if ( target is SWDevice device )
+		{
+			// The signal name can be just an operation such as Square or Add.
+			name = string.IsNullOrWhiteSpace( device.Caption ) ? SWCatalog.PrintName( device ) : device.SignalDisplayName;
+		}
+		return Line( name, 48 ) + " [" + SWDevice.EntityNumber( target.GameObject ) + "]";
+	}
+
+	public static string Owner( Component target )
+	{
+		var own = target.GetComponentInParent<Ownable>();
+		var owner = own.IsValid() ? own.Owner : null;
+		return "(" + (owner == null ? "World" : Line( owner.DisplayName, 48 )) + ")";
+	}
+
+	static string N( float n ) => SWMath.Format( n );
+	static string XYZ( Vector3 v ) => v.x.ToString("F3") + ", " + v.y.ToString("F3") + ", " + v.z.ToString("F3");
+	static string Levels( float low, float high, float value ) => "(" + N(low) + " - " + N(high) + ") = " + N(value);
+	static string RGB( Color c ) => "RGB  " + MathF.Round(c.r*255) + "  " + MathF.Round(c.g*255) + "  " + MathF.Round(c.b*255);
+
+	static string Constants( SWConstants bank )
+	{
+		string text = "";
+		foreach ( var pin in bank.Pins().Outputs )
+		{
+			if ( !pin.Name.StartsWith("Value") ) continue;
+			string value = pin.Reference ? Line( bank.TextAt( pin.Slot ), 40 ) : N( pin.Port.Value );
+			if ( text != "" ) text += "\n";
+			text += pin.Name + " [" + pin.Kind + "] = " + value;
+		}
+		return text;
+	}
+
+	public static string Body( Component target )
+	{
+		if ( target is TVEntity tv ) return tv.On ? "On" : "Off";
+		if ( target is SW2Chip chip ) return SWText.Clip( chip.Status, 160 );
+		if ( target is SWButtonBase b ) return Levels( b.OffValue, b.OnValue, b.Pushed ? b.OnValue : b.OffValue );
+		if ( target is SWTyping entry ) return entry.Blocked ? "Disabled" : entry.User.IsValid() ? "In use" : "Ready";
+		if ( target is SWKeypad keypad ) return keypad.Valid.Value > 0 ? "Accepted" : keypad.Invalid.Value > 0 ? "Denied" : "";
+		if ( target is SWLever lever ) return Levels( lever.Minimum, lever.Maximum, lever.Position.Value );
+		if ( target is SWTablet tablet ) return "X = " + N(tablet.X.Value) + "   Y = " + N(tablet.Y.Value) +
+			"\nUse = " + N(tablet.Use.Value) + "   On Screen = " + N(tablet.OnScreen.Value);
+		if ( target is SWDualInput dual ) return "(" + N(dual.NegativeValue) + " - " + N(dual.OffValue) + " - " + N(dual.PositiveValue) + ") = " + N(dual.Out.Value);
+		if ( target is SWAdvancedInput advanced ) return Levels( advanced.Minimum, advanced.Maximum, advanced.Out.Value );
+		if ( target is SWInput input ) return Levels( input.OffValue, input.Scale, input.Out.Value );
+		if ( target is SWConstants bank ) return Constants( bank );
+		if ( target is SWFoldGate gate ) return gate.TipValues();
+		if ( target is SWFunction fn ) return fn.DeviceName + "(" + N(fn.A) + ") = " + N(fn.Out.Value);
+		if ( target is SWClock clock ) return clock.DeviceName + " = " + N(clock.Out.Value);
+		if ( target is SWRelay relay ) return relay.TipValues();
+		if ( target is SWSound sound ) return (sound.Playing ? "Playing" : "Stopped") + "   Volume = " + N(sound.Volume) + "%";
+		if ( target is SWRenderCamera camera ) return camera.ResolutionWidth + " × " + camera.ResolutionHeight + " pixels";
+		if ( target is SWRenderScreen view ) return view.SourceCamera.IsValid() ? "Receiving video" : "No video";
+		if ( target is SWGraphics graphics ) return "Objects = " + graphics.Order.Count;
+		if ( target is SWScreen screen ) return N(screen.First) + (screen.TwoRows ? "\n" + Line(screen.SecondLabel,40) + "  " + N(screen.Second) : "");
+		if ( target is SWConsole console ) return console.Columns + " × " + console.Rows + " characters";
+		if ( target is SWLcd lcd ) return lcd.Columns + " × " + lcd.Rows + " characters";
+		if ( target is SWDigital digital ) return digital.PixelWidth + " × " + digital.PixelHeight + " pixels";
+		if ( target is SWIndicator indicator ) return Levels( indicator.OffValue, indicator.OnValue, indicator.A ) +
+			"\n" + RGB( Color.Lerp( indicator.Low, indicator.High, indicator.Level ) );
+		if ( target is SWPixel pixel ) return RGB( pixel.Pixel );
+		if ( target is SWLight light ) return (light.Beam == Color.Black ? "Off" : "On") + "   Distance = " + N(light.Radius) +
+			(light is SWLamp ? "   FOV = " + N(light.Cone * 2f) : "");
+		if ( target is SWGps gps ) return "Position = " + XYZ( gps.WorldPosition );
+		if ( target is SWGyroscope gyro ) return "Angles = " + XYZ( gyro.Sample );
+		if ( target is SWSpeedometer speed ) return speed.LocalAxes ? "Velocity = " + XYZ(speed.Sample) : "Speed = " + N(speed.Speed.Value);
+		if ( target is SWRanger ranger ) return "Max Range = " + N(ranger.Wired("Length") ? ranger.Range : ranger.Distance) +
+			"\nRange = " + N(ranger.Dist.Value) + "\nPosition = " + XYZ(ranger.Sample);
+		if ( target is SWFinder finder ) return "Targets = " + N(finder.Count.Value) + "\nDistance = " + N(finder.Distance.Value);
+		if ( target is SWTrigger trigger ) return "Detected = " + N(trigger.Out.Value);
+		if ( target is SWMarkerList list ) return "Number of entities linked = " + N(list.Count.Value);
+		if ( target is SWMarker mark ) return mark.Marked.IsValid() ? "Linked to " + Line(mark.Marked.Name,40) : "No linked mark";
+		if ( target is SWWeight weight ) return "Weight: " + N(weight.TipMass);
+		if ( target is SWFreezer freezer ) return freezer.Freezing ? "Frozen" : "Unfrozen";
+		if ( target is SWWater water ) return water.Out.Value > 0 ? "Submerged" : "Above Water";
+		if ( target is SWWheel wheel ) return wheel.TipValues();
+		if ( target is SWThrust thrust ) return "Force multiplier = " + N(thrust.Force) + "\nForce applied = " + N(thrust.AppliedForce);
+		if ( target is SWHover hover ) return "Speed = " + N(hover.Speed) + "   Resistance = " + N(hover.Resistance) +
+			"\nStrength = " + N(hover.Strength) + "\nDistance to target Z = " + N(hover.TargetZ - hover.WorldPosition.z);
+		if ( target is SWHydraulic ram ) return ram.DeviceName + " length = " + N(ram.Reading) +
+			"\nConstant = " + N(ram.SpringConstant) + "   Damping = " + N(ram.SpringDamping);
+		if ( target is SWMotor motor ) return "Torque = " + N(motor.Torque) + "\nForce limit = " + N(motor.ForceLimit) +
+			"\nHinge friction = " + N(motor.Friction);
+		if ( target is SWClutch clutch ) return "Pairs = " + clutch.PairCount + "   Friction = " + N(clutch.Friction);
+		if ( target is SWLatchJoint latch ) return latch.Welded.Value > 0 ? "Welded" : "Deactivated";
+		if ( target is SWPod pod ) return pod.ActiveOutput.Value > 0 ? "Occupied" : "Unoccupied";
+		if ( target is SWCharge charge ) return (charge.Armed ? "Armed" : "Inactive") +
+			"\nDamage = " + N(charge.Damage) + "   Radius = " + N(charge.Radius);
+		if ( target is SWTurret turret ) return "Shots = " + turret.Shots;
+		if ( target is SWBalloon balloon ) return balloon.Deployed.Value > 0 ? "Deployed" : "Retracted";
+		if ( target is SWSpawner spawner ) return "Spawn delay = " + N(spawner.SpawnDelay) + "\nUndo delay = " +
+			N(spawner.UndoDelay) + "\nActive props = " + spawner.Entities.Count;
+		if ( target is SWDish dish ) return dish.Out.Value > 0 ? "Linked" : "Unlinked";
+		if ( target is SWConnector connector ) return connector.Connected.Value > 0 ? "Connected" : "Disconnected";
+		if ( target is SWTransfer transfer ) return transfer.Linked.Value > 0 ? "Linked" : "Unlinked";
+		if ( target is SWRadio radio ) return "Channel = " + radio.Frequency + (radio.Secure ? "   Secured" : "");
+		if ( target is SWDataRate rate ) return "Memory accesses/s = " + N(rate.MemoryRate.Value) + "\nSignal changes/s = " + N(rate.WireRate.Value);
+		if ( target is SWAddressBus bus ) return "Accesses/s = " + N(bus.Rate.Value);
+		if ( target is SWExtendedBus ext ) return "Accesses/s = " + N(ext.Rate.Value);
+		if ( target is SWRom rom ) return "Size = " + N(rom.Size.Value) + " cells";
+		if ( target is SWDrive drive ) return "Capacity = " + N(drive.Size.Value) + " cells";
+		if ( target is SWDupeDrive dupe ) return "Size = " + N(dupe.Size.Value) + " cells";
+		if ( target is SWArray array ) return "Elements = " + N(array.Count.Value);
+		if ( target is SWVectorSource vector ) return XYZ( vector.Sample );
+		// Some devices have no numeric Out. Don't show an inherited, unused
+		// register, private entry text or the contents of storage as a fallback.
+		if ( target is SWNumber number )
+		{
+			var pin = SWPorts.Find( number, "Out", true );
+			if ( pin != null && !pin.Reference && pin.Port != null ) return "Out = " + N(pin.Port.Value);
+		}
+		return "";
+	}
+}

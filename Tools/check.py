@@ -44,7 +44,8 @@ def check_overlap(root, other):
     print(f"Compared with {other}: {len(shared)} identical shared assets, no shared script paths or type names")
 
 def check_ui(assets):
-    for script, selector in (("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports")):
+    for script, selector in (("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports"),
+                             ("worldtip.csx", ".swire-tip")):
         path = assets / "swire" / script
         source = path.read_text()
         if ".StyleSheet.AddInline(" not in source or selector not in source or ".StyleSheet.Load(" in source:
@@ -287,6 +288,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckCountingBoard( t );
     CheckTools( t );
     CheckModels( t );
+    CheckWorldTips( t );
     CheckStorage( t );
     CheckMechanics( t );
     CheckActuators( t );

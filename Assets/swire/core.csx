@@ -243,6 +243,18 @@ public class SWDevice : Component
 	}
 	public string SignalDisplayName => SWText.Clip( string.IsNullOrWhiteSpace( Caption ) ? DeviceName : Caption, 40 );
 
+	[Rpc.Host]
+	public void WatchTip( int serial, bool enabled )
+	{
+		Scene.GetSystem<SWWorldTips>().Watch( Rpc.Caller, this, serial, enabled );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void ReceiveTip( int serial, string text )
+	{
+		Scene.GetSystem<SWWorldTips>().Receive( this, serial, text );
+	}
+
 	// Each peer creates exactly one local listener for this enabled device.
 	Component _adapter;
 	protected virtual Component CreateAdapter() => null;

@@ -33,6 +33,7 @@ public sealed class SWWiringTool : ToolMode
 	List<Vector3> _offsets = new List<Vector3>();
 	SWLine _preview = new SWLine();
 	SWPortHud _hud = new SWPortHud();
+	public Rect PortBounds( bool left ) => _hud.Bounds( left );
 	GameObject _focus;
 	SWDevice _dynamic;
 	string _schema;

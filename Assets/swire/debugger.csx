@@ -49,6 +49,14 @@ public sealed class SWDebugHud : Component
 	public Component[] ZonePins;
 	Sandbox.UI.Label _inputs, _outputs;
 	Sandbox.UI.Panel _list;
+	public Rect Bounds( bool left )
+	{
+		var panel = left ? _inputs : _outputs;
+		if ( !panel.IsValid() || panel.HasClass("hidden") ) return default;
+		// Box.Rect is the layout box before the card's translateY(-50%).
+		var box = panel.Box.Rect;
+		return new Rect( box.Left, box.Top - box.Height * 0.5f, box.Width, box.Height );
+	}
 	List<SWDebugWatch> _watches = new List<SWDebugWatch>();
 	float _next;
 
@@ -177,6 +185,7 @@ public sealed class SWDebugger : ToolMode
 	public override string SecondaryAction => "Unpin";
 	public override string ReloadAction => "Clear watches";
 	SWDebugHud _hud;
+	public Rect PortBounds( bool left ) => _hud.IsValid() ? _hud.Bounds( left ) : default;
 	List<Component> _pins = new List<Component>();
 	float _nextRead;
 	[Property, Title( "Shift + F switches tools" )] public bool QuickSwitch { get; set; } = true;

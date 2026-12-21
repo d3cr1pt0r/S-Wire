@@ -13,6 +13,7 @@ public class SWThrust : SWDevice
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable, Title( "Thrust sound" )] public SWThrustSound ThrustSound { get; set; } = SWThrustSound.Off;
 	[Sync( SyncFlags.FromHost )] public bool Running { get; set; }
+	public float AppliedForce { get; set; }
 
 	public string EffectPath
 	{
@@ -99,7 +100,8 @@ public sealed class SWThruster : SWThrust
 		float level = MathF.Abs(input) > MathF.Max(0.01f,ForceMin) && (Bidirectional || input > 0)
 			? MathF.Min(input,ForceMax) : 0f;
 		Running = level != 0 && Body.IsValid() && !Body.IsProxy;
-		if ( Running ) Body.ApplyForceAt(WorldPosition, WorldRotation.Down * SWMath.Limit(Force*level*50f*_power,-1e9f,1e9f));
+		AppliedForce = Running ? SWMath.Limit(Force*level*50f*_power,-1e9f,1e9f) : 0f;
+		if ( Running ) Body.ApplyForceAt(WorldPosition, WorldRotation.Down * AppliedForce);
 	}
 	protected override void DefinePorts( SWPorts p )
 	{
@@ -136,6 +138,7 @@ public sealed class SWVectorThruster : SWThrust
 	protected override void Step( float dt ) => Running = Thrust();
 	bool Thrust()
 	{
+		AppliedForce = 0f;
 		if ( Mul == 0f && !UseMagnitude ) return false;
 		var body = Entity == null ? Body : ControlledBody( Entity );
 		if ( !body.IsValid() || body.IsProxy ) return false;
@@ -147,8 +150,8 @@ public sealed class SWVectorThruster : SWThrust
 		float mul = UseMagnitude ? thrust.Length : Mul;
 		if ( !Bidirectional && mul < 0 || !UseMagnitude && MathF.Abs(mul) <= MathF.Max(0.01f,ForceMin) || thrust.Length < 0.0001f ) return false;
 		var max = MathF.Abs(ForceMax);
-		float strength = SWMath.Limit(Force*mul,-max,max)*50f;
-		body.ApplyForceAt( WorldPosition, thrust.Normal * strength );
+		AppliedForce = SWMath.Limit(Force*mul,-max,max)*50f;
+		body.ApplyForceAt( WorldPosition, thrust.Normal * AppliedForce );
 		return true;
 	}
 
@@ -177,6 +180,9 @@ public sealed class SWWeight : SWNumber
 	Rigidbody _modified;
 	float _original;
 	float _applied;
+	// A frozen body reports zero dynamic mass even with an active override.
+	public float TipMass => _modified.IsValid() && !_modified.MotionEnabled && _modified.MassOverride > 0f
+		? _modified.MassOverride : Out.Value;
 
 	void Restore()
 	{
@@ -262,6 +268,7 @@ public sealed class SWFreezer : SWDevice
 	List<SWRestriction> _ghosts = new List<SWRestriction>();
 	bool _on;
 	float _disable;
+	public bool Freezing => _on;
 	public override string DeviceName => "Freezer";
 
 	protected override void ReleaseOutputs()
@@ -328,7 +335,7 @@ public sealed class SWRadio : SWMemoryEndpoint
 	[Property, ClientEditable, Range( 1, 32 )] public int Signals { get; set; } = 4;
 	[Property, ClientEditable] public bool Secure { get; set; }
 	int _channel;
-	int Frequency => Wired( "Channel" ) ? _channel : Channel;
+	public int Frequency => Wired( "Channel" ) ? _channel : Channel;
 	protected override int Layout => Math.Clamp( Signals, 1, 32 );
 	public override string DeviceName => "Radio";
 
@@ -440,6 +447,13 @@ public sealed class SWWheel : SWInteractive
 	bool _hasGo, _stop, _driving, _steering;
 	float _showDirection;
 	bool _lastReversed;
+
+	public string TipValues()
+	{
+		return "Torque: " + SWMath.Format(Torque) + "   Friction: " + SWMath.Format(Friction) +
+			"\nSpeed: " + SWMath.Format(Out.Value) + "   Break: " + SWMath.Format(_stop ? 100f : _brake * 100f) +
+			"%\nSpeedMod: " + SWMath.Format(_modifier) + "%";
+	}
 
 	public override void Touch( float x, float y, bool down )
 	{

@@ -174,9 +174,18 @@ public sealed class SWRelay : SWDevice
 			_key == 3 ? Key3.GetAnalog() : _key == 4 ? Key4.GetAnalog() : Key5.GetAnalog();
 		if ( level <= 0f ) _key = -1;
 	}
+	int Selected => !NoKeySwitching && _key >= 0 ? _key : Wired( "Switch" ) ? (int)MathF.Abs( Switch ) : NormalPosition;
+	public string TipValues()
+	{
+		int pos = Selected;
+		string text = Lines + "P" + Positions + "T   Sel: " + (pos > 0 && pos <= Positions ? pos.ToString() : "off");
+		for ( int i = 0; i < Lines; i++ )
+			text += (i % 2 == 0 ? "\n" : "   ") + "ABCDEFGH"[i] + " = " + SWMath.Format( _outputs[i] == null ? 0f : _outputs[i].Value );
+		return text;
+	}
 	protected override void Step( float dt )
 	{
-		int pos = !NoKeySwitching && _key >= 0 ? _key : Wired( "Switch" ) ? (int)MathF.Abs( Switch ) : NormalPosition;
+		int pos = Selected;
 		bool on = pos > 0 && pos <= Positions;
 		for ( int i = 0; i < _outputs.Length; i++ )
 			Send( _outputs[i], on && i < Lines ? _values[(pos-1)*8+i] : 0f );

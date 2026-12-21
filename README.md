@@ -76,6 +76,8 @@ Release Q to preview the selected model at its actual size. To change only the m
 
 The picker includes **120 buttons and switches**, **6 dynamic buttons** and **71 chips and gates**, including 18 Expression 2 variants. The thumbnails show the converted Wiremod models. Some models are small. The thumbnails are normalized for visibility and the placement preview shows the actual size. Use **Toggle** for a latching switch. Leave it off for a momentary button. Button sends binary `Pressed` and configurable `Out`. Dynamic Button also has on and off colors. Leave the label blank to show only the original artwork. A custom label draws over the face.
 
+Aim at a component within 256 units with any tool or weapon to see its [world tip](Docs/WorldTips.md). It shows the label or component name, entity number, owner and any live readout. For example, a Button shows its off, on and current values. Its outline pulses red while it is on. Open **Q → Utilities → S&Wire → World Tips** to switch information and outlines on or off independently.
+
 Choose **S&Wire → Tools → Debugging Tool** or press **Shift + F** with the Wiring Tool. Aim at a chip to see its inputs on the left and outputs on the right. A dash means no wire supplies the input. Reference ports can show a linked object name. A short pulse can fall between HUD samples.
 
 - **Left-click** pins a numbered card in the upper right. Each card separates inputs from outputs. Up to eight watches stay visible when you switch back to wiring.
