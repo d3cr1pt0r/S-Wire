@@ -52,7 +52,7 @@ DEVICES = [
     ("speed", "SWSpeedometer", "Speedometer", "Sensors", "Read velocity in world or local space, angular velocity and speed in mph and km/h."),
     ("locator", "SWLocator", "Locator", "Sensors", "Output a beacon position and VX, VY and VZ velocity components."),
     ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority."),
-    ("trigger", "SWTrigger", "Trigger", "Sensors", "Read Entities and EntCount. Entered and Exited pulse on crossings. Filter 0 selects all, 1 players and 2 nonplayers."),
+    ("trigger", "SWTrigger", "Trigger", "Sensors", "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers."),
     ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Right-click the sensor and a beacon to link. Or wire Target to a position or finder channel such as 2. Local axes are right, forward and up."),
     ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read Pos, Dist, HitNormal, Entity and Vel. Enable extra motion, colour or ID outputs as needed."),
     ("probe", "SWEntityProbe", "Entity Probe", "Sensors", "Inspect the object under a Ranger. Read mass, frozen state and a vector property."),
@@ -537,6 +537,8 @@ def build_tools():
                 lines.append(f'\tpublic override int DefaultHousing => {housing(key, category)};')
             if kind == "SWWaypoint":
                 lines.append('\t[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }')
+            if kind == "SWTrigger":
+                lines.append('\t[Property, Title( "Detection Zone Preview" )] public SWZoneMode ZonePreview { get; set; } = SWZoneMode.Contextual;')
             if kind in {"SWButton", "SWDynamicButton"}:
                 enum = kind + "Model"
                 lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',

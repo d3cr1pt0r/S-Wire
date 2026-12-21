@@ -86,10 +86,11 @@ public sealed class SWPlaceTrigger : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/trigger.prefab";
 	public override string ToolId => "SWPlaceTrigger";
-	public override string Description => "Read Entities and EntCount. Entered and Exited pulse on crossings. Filter 0 selects all, 1 players and 2 nonplayers.";
+	public override string Description => "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 300;
+	[Property, Title( "Detection Zone Preview" )] public SWZoneMode ZonePreview { get; set; } = SWZoneMode.Contextual;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWTriggerFilter Filter { get; set; }
 	[Property] public bool SameOwner { get; set; }

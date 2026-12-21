@@ -46,6 +46,38 @@ void CheckBeacons( SWChecks t )
 			t.Near( edges.Reading, 0f, "trigger exit" );
 			t.Near( entered.Sample.x, 600f, "last entered object persists" );
 			t.Near( exited.Sample.x, 600f, "last exited object persists" );
+
+			// A preview must read the same sampled box, without adding ports or cables.
+			var pins = trigger.Pins();
+			string inputs = "", outputs = "";
+			foreach ( var pin in pins.Inputs ) inputs += pin.Name + "|";
+			foreach ( var pin in pins.Outputs ) outputs += pin.Name + "|";
+			t.Check( inputs == "Size|Index|Offset|Filter|Owneronly|" &&
+				outputs == "Out|Entity|EntCount|Entities|Entered|Exited|Enter Pulse|Exit Pulse|", "trigger port contract" );
+			t.Check( !trigger.CanPreview( Connection.Local ) && !trigger.CanPreview( null ), "unowned trigger stays hidden" );
+			Ownable.Set( trigger.GameObject, Connection.Local );
+			t.Check( trigger.CanPreview( Connection.Local ), "placer sees trigger" );
+			var size = new GameObject().AddComponent<SWVector>();
+			var offset = new GameObject().AddComponent<SWVector>();
+			var enabled = new GameObject().AddComponent<SWValue>();
+			size.Offset = new Vector3( -128f, 0f, 1200f );
+			offset.Offset = Vector3.Forward * 100f;
+			trigger.WorldRotation = Rotation.FromYaw( 90f );
+			var cable = SWCable.Connect( size, "Vector", trigger, "Size" );
+			SWCable.Connect( offset, "Vector", trigger, "Offset" );
+			SWCable.Connect( enabled, "Out", trigger, "Filter" );
+			SWCable.Connect( enabled, "Out", trigger, "Owneronly" );
+			for ( int i = 0; i < 15; i++ ) scene.GameTick( 0.02 );
+			var zone = trigger.ZoneBounds;
+			t.Near( (zone.Size - new Vector3( 128f, 0.2f, 1000f )).Length, 0f, "zone clamps full world-axis dimensions" );
+			t.Near( (zone.Center - trigger.WorldPosition - Vector3.Left * 100f).Length, 0f, "zone rotates only local offset" );
+			t.Check( trigger.ZoneFilter == SWTriggerFilter.Players && trigger.ZoneOwnerOnly, "preview follows wired filters" );
+			trigger.DrawZone();
+			t.Check( trigger.GameObject.GetComponents<SWCable>().Count() == 4 && SWCable.At( trigger, "Size" ) == cable, "preview leaves cables intact" );
+			foreach ( var pin in pins.Inputs ) SWCable.Unlink( trigger, pin.Name );
+			for ( int i = 0; i < 15; i++ ) scene.GameTick( 0.02 );
+			t.Check( trigger.ZoneBounds.Size == Vector3.One * 64f && trigger.ZoneBounds.Center == trigger.WorldPosition &&
+				trigger.ZoneFilter == SWTriggerFilter.All && !trigger.ZoneOwnerOnly, "zone reverts after disconnect" );
 		}
 	}
 	finally { scene.Destroy(); }

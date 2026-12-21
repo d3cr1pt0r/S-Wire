@@ -181,7 +181,7 @@ public static class SWCatalog
 		if ( device is SWSpeedometer ) return "Read velocity in world or local space, angular velocity and speed in mph and km/h.";
 		if ( device is SWLocator ) return "Output a beacon position and VX, VY and VZ velocity components.";
 		if ( device is SWWaypoint ) return "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority.";
-		if ( device is SWTrigger ) return "Read Entities and EntCount. Entered and Exited pulse on crossings. Filter 0 selects all, 1 players and 2 nonplayers.";
+		if ( device is SWTrigger ) return "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers.";
 		if ( device is SWBeacon ) return "Right-click the sensor and a beacon to link. Or wire Target to a position or finder channel such as 2. Local axes are right, forward and up.";
 		if ( device is SWRanger ) return "Aim the face or wire a direction or target position. Read Pos, Dist, HitNormal, Entity and Vel. Enable extra motion, colour or ID outputs as needed.";
 		if ( device is SWEntityProbe ) return "Inspect the object under a Ranger. Read mass, frozen state and a vector property.";

@@ -78,6 +78,7 @@ Choose **S&Wire → Tools → Debugging Tool** or press **Shift + F** with the W
 
 - **Left-click** pins a live watch. Up to eight watches stay visible when you switch back to wiring.
 - **Right-click** removes the aimed device from the watch list. **R** clears all watches.
+- **Show detection zones** shows your own Trigger zones while aiming or watching them. Turn it off to keep just the port readouts.
 - Turn off **Show ports while aiming** for pinned values only. Enable **Vertical watch list** for one port per line.
 
 ## Devices
@@ -144,6 +145,10 @@ Right-click Beacon Sensor, then a Waypoint, Locator or Target Finder with the se
 Water Sensor checks for water every 0.125 seconds. Buoyancy uses a ratio from −10 to 10 on its `Percent` input. A value of 1 keeps normal lift. Right-click the controller and each body to link more than one.
 
 Trigger counts distinct physics object roots within a world-aligned box ten times per second. It ignores its own root. Set **Dimensions** and **Local Offset**, or provide vector links to `Size` and `Offset`. Wire a counter’s `Increment` and `Decrement` inputs to `Enter Pulse` and `Exit Pulse` respectively. Use `Entered` and `Exited` to identify the last objects that crossed. Enable **Same Owner** to restrict detections. The one-based `Index` selects which object to publish through `Entity`. Fast crossings between samples can be missed.
+
+**Detection Zone Preview** defaults to **Contextual**. The cyan box shows the dimensions before placement. Aim at your own Trigger to see its current dimensions, filter and count. Yellow means empty and green means occupied. A line connects the housing to the offset center. **My Triggers** also shows your other zones within 4096 units while holding the tool. **Off** hides the Trigger tool previews.
+
+To walk through the zone while testing, pin your Trigger with the **Debugging Tool**, then switch tools. Right-click it with the debugger to unpin, or press **R** to clear all watches. Only the owner sees the zone, regardless of the **Same Owner** detection filter. No extra wiring is needed.
 
 ### Controls and messages
 

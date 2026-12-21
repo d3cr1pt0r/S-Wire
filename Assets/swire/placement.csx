@@ -133,6 +133,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_preview.Create(null,_previewId);
 			}
 			tx = SeatModel( tx, _previewId, _preview.Center, _preview.Dimensions );
+			if ( this is SWPlaceTrigger trigger && trigger.ZonePreview != SWZoneMode.Off )
+				SWZonePreview.Placement( trigger, tx );
 			if ( this is SWPlaceButton button )
 				_preview.PreviewButton(button.Caption,Color.White);
 			else if ( this is SWPlaceDynamicButton variable )
@@ -239,6 +241,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		if ( ApplySelectedModel() ) return;
 		var hit = TraceSelect();
+		if ( this is SWPlaceTrigger trigger )
+			SWZonePreview.Inspect( trigger, hit.IsValid() && !hit.IsPlayer ? hit.GameObject : null );
 		if ( LinkControl(hit,hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) : null) ) return;
 		if ( Input.Pressed( "reload" ) ) Angle = Angle > 135 ? Angle - 315 : Angle + 45;
 		IsValidState = hit.IsValid() && !hit.IsPlayer;

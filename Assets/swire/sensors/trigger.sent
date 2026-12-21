@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/trigger.prefab",
   "Title": "Wire Trigger",
-  "Description": "Read Entities and EntCount. Entered and Exited pulse on crossings. Filter 0 selects all, 1 players and 2 nonplayers.",
+  "Description": "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers.",
   "Category": "Wire/Detection",
   "__references": [],
   "__version": 0

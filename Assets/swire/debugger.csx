@@ -5,6 +5,7 @@ public sealed class SWDebugHud : Component
 	public SWDebugger Tool;
 	public Component Focus;
 	public bool Watching;
+	public Component[] ZonePins;
 	Sandbox.UI.Label _inputs, _outputs, _watch;
 	float _next;
 
@@ -65,6 +66,11 @@ public sealed class SWDebugHud : Component
 			Set(_outputs,"");
 			if ( !Watching && !Tool.Active ) { GameObject.Destroy(); return; }
 		}
+		if ( Tool.ShowZones && ZonePins != null )
+		{
+			foreach ( var pin in ZonePins )
+				if ( pin.IsValid() && pin is SWTrigger trigger ) trigger.DrawZone();
+		}
 		_next -= Time.Delta;
 		if ( _next <= 0 && (Focus.IsValid() || Watching) ) Read(0);
 	}
@@ -86,6 +92,7 @@ public sealed class SWDebugHud : Component
 public sealed class SWDebugger : ToolMode
 {
 	[Property, Title( "Show ports while aiming" )] public bool ShowPorts { get; set; } = true;
+	[Property, Title( "Show detection zones" )] public bool ShowZones { get; set; } = true;
 	[Property, Title( "Vertical watch list" )] public bool Vertical { get; set; }
 	public override string Description => "Aim to inspect live ports. Pin up to eight devices to keep watching while building.";
 	public override string PrimaryAction => "Pin to HUD";
@@ -122,6 +129,7 @@ public sealed class SWDebugger : ToolMode
 					if ( SWPorts.For(c) != null ) { target = c; break; }
 		}
 		IsValidState = target.IsValid();
+		if ( ShowZones && target is SWTrigger trigger ) trigger.DrawZone();
 		int action = Input.Pressed("reload") ? 3 : Input.Pressed("attack2") ? 2 : Input.Pressed("attack1") ? 1 : 0;
 		_hud.Aim(ShowPorts || action != 0 ? target : null,action);
 	}
@@ -198,10 +206,12 @@ public sealed class SWDebugger : ToolMode
 		if ( action == 1 && device.IsValid() && _pins.Count < 8 && !_pins.Contains(device) ) _pins.Add(device);
 		if ( action == 2 ) _pins.Remove(device);
 		string watch = "";
+		var zones = new List<Component>();
 		for ( int i=_pins.Count-1; i>=0; i-- )
 		{
 			var pin = _pins[i];
 			if ( !Allowed(pin) ) { _pins.RemoveAt(i); continue; }
+			if ( pin is SWTrigger trigger && trigger.CanPreview( Rpc.Caller ) ) zones.Add( pin );
 			string gap = vertical ? "\n" : "    ";
 			watch = (i+1)+"  "+TitleOf(pin)+gap+Ports(pin,false,vertical)+gap+Ports(pin,true,vertical)+"\n"+watch;
 		}
@@ -213,13 +223,14 @@ public sealed class SWDebugger : ToolMode
 			if ( inputs != "" ) inputs = TitleOf(device)+"\n"+inputs;
 			else outputs = TitleOf(device)+"\n"+outputs;
 		}
-		Reply(device,inputs,outputs,SWText.Clip(watch,3200));
+		Reply(device,inputs,outputs,SWText.Clip(watch,3200),zones.ToArray());
 	}
 	[Rpc.Owner( NetFlags.HostOnly )]
-	public void Reply( Component device, string inputs, string outputs, string watch )
+	public void Reply( Component device, string inputs, string outputs, string watch, Component[] zones )
 	{
 		if ( !_hud.IsValid() ) return;
 		bool visible = Active && ShowPorts && device == _hud.Focus;
+		_hud.ZonePins = zones;
 		_hud.Show(visible ? inputs : "",visible ? outputs : "",watch);
 	}
 }

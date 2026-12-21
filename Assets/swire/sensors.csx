@@ -622,7 +622,67 @@ public sealed class SWTrigger : SWNumber
 	HashSet<GameObject> _hits = new HashSet<GameObject>();
 	float _next;
 	public override string DeviceName => "Trigger";
-	float Extent( float n ) => SWMath.Limit( MathF.Abs( SWMath.Clean( n ) ) * 0.5f, 0.1f, 500f );
+
+	// Sandbox assigns the placer through Ownable. The network object is host-owned.
+	public bool CanPreview( Connection viewer ) => viewer != null && viewer == SpawnOwner();
+	public Vector3 ZoneSize { get; private set; }
+	public Vector3 ZoneOffset { get; private set; }
+	public SWTriggerFilter ZoneFilter { get; private set; }
+	public bool ZoneOwnerOnly { get; private set; }
+
+	static float Extent( float n ) => SWMath.Limit( MathF.Abs( SWMath.Clean( n ) ) * 0.5f, 0.1f, 500f );
+	public static BBox BoundsAt( Transform tx, Vector3 size, Vector3 offset )
+	{
+		var half = new Vector3( Extent( size.x ), Extent( size.y ), Extent( size.z ) );
+		var center = tx.Position + tx.Rotation * offset;
+		return new BBox( center - half, center + half );
+	}
+	public BBox ZoneBounds => BoundsAt( WorldTransform, ZoneSize, ZoneOffset );
+
+	// A debugger watch and the placement tool can both request this box.
+	double _previewFrame = -1;
+	float _nextPreview;
+	bool _sampled;
+	public void DrawZone()
+	{
+		if ( !Active || !CanPreview( Connection.Local ) || _previewFrame == RealTime.NowDouble ) return;
+		_previewFrame = RealTime.NowDouble;
+		if ( !Networking.IsHost && Time.Now >= _nextPreview )
+		{
+			_nextPreview = Time.Now + 0.1f;
+			// Static settings are already available on the client. Only the host evaluates cables.
+			if ( SWCable.At( this, "Size" ).IsValid() || SWCable.At( this, "Offset" ).IsValid() ||
+				SWCable.At( this, "Filter" ).IsValid() || SWCable.At( this, "Owneronly" ).IsValid() )
+				RequestZone();
+			else SetZone( Dimensions, LocalOffset, Filter, SameOwner );
+		}
+		if ( _sampled ) SWZonePreview.Draw( Scene, WorldPosition, ZoneBounds, SignalDisplayName, ZoneFilter, ZoneOwnerOnly, Reading );
+	}
+
+	[Rpc.Host]
+	public void RequestZone()
+	{
+		if ( !Active || !CanPreview( Rpc.Caller ) || !_sampled || Time.Now < _nextPreview ) return;
+		_nextPreview = Time.Now + 0.08f;
+		using ( Rpc.FilterInclude( Rpc.Caller ) )
+			ReceiveZone( ZoneSize, ZoneOffset, ZoneFilter, ZoneOwnerOnly );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void ReceiveZone( Vector3 size, Vector3 offset, SWTriggerFilter filter, bool same )
+	{
+		if ( CanPreview( Connection.Local ) ) SetZone( size, offset, filter, same );
+	}
+
+	void SetZone( Vector3 size, Vector3 offset, SWTriggerFilter filter, bool same )
+	{
+		ZoneSize = size;
+		ZoneOffset = offset;
+		ZoneFilter = filter;
+		ZoneOwnerOnly = same;
+		_sampled = true;
+	}
+
 	void Include( GameObject obj, bool same )
 	{
 		if ( !obj.IsValid() || obj == GameObject.Root || _hits.Contains( obj ) ) return;
@@ -641,14 +701,13 @@ public sealed class SWTrigger : SWNumber
 		if ( _next > 0f ) return _inside.Count;
 		_next = 0.1f;
 		var size = Size != null && Size.Active ? Size.Sample : Dimensions;
-		var half = new Vector3( Extent( size.x ), Extent( size.y ), Extent( size.z ) );
 		var offset = Offset != null && Offset.Active ? Offset.Sample : LocalOffset;
-		var center = WorldPosition + WorldRotation * offset;
 		_hits.Clear();
 		_members.Clear();
 		var filter = Wired( "Filter" ) ? (SWTriggerFilter)Math.Clamp( (int)_filter, 0, 2 ) : Filter;
 		bool same = Wired( "Owneronly" ) ? _owner > 0f : SameOwner;
-		var bounds = new BBox( center - half, center + half );
+		SetZone( size, offset, filter, same );
+		var bounds = ZoneBounds;
 		if ( filter != SWTriggerFilter.NonPlayers )
 			foreach ( var player in Scene.GetAllComponents<Player>() )
 				if ( bounds.Contains( player.WorldPosition ) ) Include( player.GameObject, same );
@@ -674,6 +733,7 @@ public sealed class SWTrigger : SWNumber
 		base.ReleaseOutputs();
 		_lastIn = null;
 		_lastOut = null;
+		_sampled = false;
 		_inside.Clear();
 		_hits.Clear();
 		_members.Clear();
