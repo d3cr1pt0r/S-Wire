@@ -73,11 +73,14 @@ public sealed class SWModel
 		if ( tool is SWPlaceMotor ) return new int[] { 304, 42, 48, 334, 335 };
 		if ( tool is SWPlaceThruster ) return new int[] { 336, 413, 414, 415 };
 		if ( tool is SWPlaceTurret ) return new int[] { 400, 401, 402, 403, 404, 405, 406 };
-		if ( tool is SWPlaceVthruster ) return new int[] { 336, 413, 414, 415 };
+		if ( tool is SWPlaceVthruster ) return new int[] { 336, 413, 414, 415, 303 };
 		if ( tool is SWPlaceRanger ) return new int[] { 300, 304, 302, 328, 430, 433, 334 };
 		if ( tool is SWPlaceTargetFinder ) return new int[] { 310, 430, 334 };
 		return null;
 	}
+
+	// Only the tools filter old selections. SWDevice still resolves chip IDs in saved builds.
+	public static int ThrustHousing( int id ) => id >= 300 && id <= 336 || id >= 413 && id <= 415 ? id : 336;
 
 	public static bool Dedicated( int id ) => id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
 	public static int Select( int id, int preset )
@@ -132,6 +135,7 @@ public sealed class SWModel
 	static Model Body( int id ) => id >= 400 ? Stock(id) : Model.Load( id >= 300 ? equipmentPaths[id-300] + ".vmdl" : "wiremodels/wire_"+id+".vmdl" );
 	public ModelRenderer Case { get; private set; }
 	public Vector3 Dimensions => _size;
+	public Vector3 Outlet { get; private set; }
 	public bool Box { get; private set; }
 	public bool RawPivot => _id >= 400 && _id <= 406;
 	public Vector3 Center => RawPivot ? (Box ? Vector3.Zero : Case.Model.Bounds.Center) : Vector3.Up * (_size.z * 0.5f);
@@ -178,7 +182,7 @@ public sealed class SWModel
 		obj.LocalScale = Vector3.One;
 		return obj;
 	}
-	public void Create( GameObject parent, int id, string custom = "" )
+	public void Create( GameObject parent, int id, string custom = "", bool thruster = false )
 	{
 		_id = id;
 		_size = Size(id);
@@ -186,6 +190,27 @@ public sealed class SWModel
 		var body = Part(Root,"Case").AddComponent<ModelRenderer>();
 		Case = body;
 		var replacement = Custom(custom);
+		if ( thruster && (id >= 300 || replacement != null) )
+		{
+			body.Model = replacement ?? Body( id );
+			Box = replacement != null && ModelPath( custom ) == "box";
+			var path = replacement != null ? ModelPath( custom ) : id >= 400 ? stockPaths[id-400] : equipmentPaths[id-300] + ".vmdl";
+			int nozzle = path == equipmentPaths[36] + ".vmdl" ? 336 : path == stockPaths[13] ? 413 :
+				path == stockPaths[14] ? 414 : path == stockPaths[15] ? 415 : 0;
+			body.LocalRotation = nozzle == 336 || nozzle == 413 || nozzle == 414 ? Rotation.FromPitch( 180 ) :
+				replacement != null ? Rotation.Identity : Fitting( id ) ? Rotation.FromPitch( -90 ) : Rotation.FromYaw( Yaw( id ) );
+			var bounds = body.Model.Bounds;
+			body.LocalScale = Box ? _size / bounds.Size : Vector3.One * (replacement == null ? ModelScale( id ) : 1f);
+			var size = bounds.Size * body.LocalScale;
+			// The only rotations are signed axis permutations.
+			_size = (body.LocalRotation * size).Abs();
+			body.LocalPosition = Center - body.LocalRotation * (bounds.Center * body.LocalScale);
+			// Sandbox makeshift_{small,medium,large} and can effect offsets
+			// relative to their model pivots, translated to the new seat.
+			Outlet = nozzle == 0 ? Vector3.Up * _size.z : body.LocalPosition + Vector3.Up *
+				(nozzle == 336 ? 0.50056f : nozzle == 413 ? 0.7425f : nozzle == 414 ? -2.30262f : 8.112f);
+			return;
+		}
 		if ( replacement != null )
 		{
 			body.Model = replacement;

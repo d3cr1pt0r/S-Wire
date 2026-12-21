@@ -1060,6 +1060,9 @@ public sealed class SWGuide
 			case "SWPlaceThruster":
 				Start( "Push a build in the direction of the mounting surface.", "Mount it on a movable prop. Connect A to a Button and unfreeze the prop. Choose the exhaust and sound in settings." );
 				Tip( "Tune the response", "Force Min ignores weak commands. Force Max caps forward input. Enable Bidirectional for reverse thrust." );
+				Tip( "Mount and swap", "R rotates the preview. Right-click copies settings. Shift + R swaps the housing while keeping the weld. Reverse moves the plume to the base." );
+				Tip( "Presets", "Standard restores 1500 force and silent fire. Fine control uses 150 and plasma. Submarine runs only underwater with bubbles and a machine sound. Presets keep your model and wiring." );
+				Tip( "Water", "Even partial immersion can switch exhaust. Turn off either environment to stop force, exhaust and sound there." );
 				In( "A, Mul", "Signed thrust multiplier. A takes priority over Mul." );
 				In( "Activate, Reverse", "Without A or Mul, thrust follows Activate minus Reverse." );
 				In( "Power", "Extra multiplier from 0 to 4, normally 1." );
@@ -1073,6 +1076,9 @@ public sealed class SWGuide
 				string frame = space == SWThrustSpace.World ? "World axes stay fixed." : space == SWThrustSpace.Local ? "Local axes turn with the mount." : "Local XY turns with the mount and Z stays vertical.";
 				Start( (angled ? "Pitch and Yaw" : "XYZ or Vector") + " exhaust. " + frame + (length ? " Length sets strength." : " Mul sets strength."),
 					(angled ? "Wire Pitch and Yaw to 0" : "Set X to 2 and leave Y and Z at zero") + (length ? "" : " and Mul to 1") + ". Positive force pushes against " + (space == SWThrustSpace.World ? "world X." : "the mount’s forward axis in the selected space.") + " Switching inputs keeps Mul and Entity. Rewire the direction to restart." );
+				Tip( "Rotate before welding", "Click the surface and move the mouse to turn the colored axes. Hold Shift to snap to 45°. Click again to place or press R to cancel. A wall’s X points down at zero rotation." );
+				Tip( "Force and exhaust", "Negative Mul reverses the push while the exhaust keeps its aim. Force Max limits Force × Mul in both directions. Picking up the thruster or its mount pauses thrust." );
+				Tip( "Water and presets", "Standard restores silent fire. Fine control reduces Force to 150. Submarine runs only underwater. Turn off either environment to stop force, sound and exhaust there." );
 				In( "Mul", length ? "Ignored while Use Magnitude takes the transformed exhaust length." : "Signed multiplier, initially zero. Reverse needs Bidirectional. Small values up to the minimum or 0.01 stop thrust." );
 				if ( angled ) In( "Pitch, Yaw", "Degrees. Zero points along X. Pitch 90 points along Y. With Pitch zero, Yaw 90 points up along Z." );
 				else
@@ -1080,7 +1086,7 @@ public sealed class SWGuide
 					In( "X, Y, Z", "Exhaust components. A zero direction stops the thruster." );
 					In( "Vector, Direction", "Supply all three components. Vector takes priority over Direction, then the separate components." );
 				}
-				In( "Entity", "Choose another body to push at the mount." );
+				In( "Entity", "Push an authorized body at the upper face of the thruster. An invalid target stops thrust." );
 				break;
 			case "SWPlaceHoverball":
 				Start( "Hold a height or climb and descend on command.", "Enable HoverMode. Connect ZVelocity to a Dual Input and release the keys to keep the new height. Increase Resistance to reduce bouncing." );

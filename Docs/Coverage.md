@@ -111,7 +111,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `textentry` | Partial | Use is initially disabled. Prompt opens for a nearby owner or a linked driver. Block Input, User, In Use, Text and Entered. Text holds for one second by default. |
 | `textreceiver` | Partial | Same-owner channels or public chat. Sender, prefix, 24 literal or pattern matches, captures and errors. |
 | `textscreen` | Partial | Text Screen accepts a text link or message, up to 128 characters, and a Blank input. |
-| `thruster` | Partial | Signed A, minimum activation threshold, maximum forward input and bidirectional option. Named exhaust and sound choices default to fire and silence. Activate, Reverse, Mul and Power remain available. |
+| `thruster` | Partial | Signed A, threshold, upper input cap, bidirectional and fallback controls. Flush weld, reversing exhaust and independent water settings. [Scale and audiovisual adaptations](Thruster.md). |
 | `trail` | Partial | Trail supports fading, start and end width, lifetime and color. |
 | `trigger` | Partial | World-aligned volume at 10 Hz. Wired owner and type filters, indexed occupant, entity list, entry and exit references and pulses. |
 | `turret` | Partial | All seven guns use the model’s `muzzle` attachment for bullets, tracers, sound and flash. Models without that attachment fall back to the turret origin. As in [Wiremod’s turret](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/entities/gmod_wire_turret.lua#L24-L61), shots follow the turret’s forward axis and emit one flash regardless of pellet count, sound or tracer selection. Cooldown suppresses the entire shot. The selected gun supplies the initial sound. Includes Sandbox tracer styles, spread and last-hit reporting. |
@@ -119,7 +119,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `user` | Partial | Pulse or hold to operate Wire controls. Other Sandbox use actions are excluded. |
 | `value` | Partial | Four independently typed slots alongside eight labeled numbers and string, vector and angle constants. |
 | `vehicle` | Partial | Vehicle Controller uses chassis forces for an empty grounded Sandbox buggy and native commands for an NPC driver. A player keeps control of the seat. |
-| `vthruster` | Partial | Thrust opposite a vector, XYZ or pitch and yaw direction. Local, world and local XY with world Z, optional magnitude scaling and force limits. Shares the Thruster exhaust and sound menus. The two thrusters use a single exhaust choice across water levels. |
+| `vthruster` | Partial | Thrust opposite a vector, XYZ or pitch and yaw direction. Local, world and local XY with world Z, optional magnitude scaling and force limits. Optional two-click rotation, upper force point, held pause and water overrides. [Torque changes and checks](Thruster.md). |
 | `watersensor` | Partial | Water presence and depth at the module position. |
 | `waypoint` | Partial | Independent Beacon Sensor routes with direct linking, auto link, radius 150, arrival pulse and bounded route list. |
 | `weight` | Partial | Weight sets mass on its own body or a marked prop. Nonpositive inputs leave mass unchanged. Disabling restores the earlier override. |

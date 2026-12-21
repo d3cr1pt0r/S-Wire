@@ -292,6 +292,9 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckOriginalEffects( t );
     CheckCameraPorts( t );
     CheckOriginalPhysics( t );
+    CheckThruster( t );
+    CheckVectorMount( t );
+    CheckThrustRestore( t );
     CheckOriginalStorage( t );
     CheckOriginalControls( t );
     CheckFriendInputs( t );

@@ -27,28 +27,47 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual float Depth => 28f;
 	public virtual float Span => 40f;
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
-	public override string PrimaryAction => _updating ? "Update settings" : "Place";
-	public override string SecondaryAction => _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
+	public override string PrimaryAction => _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
+	public override string SecondaryAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
 		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : null;
-	public override string ReloadAction => _linking.IsValid() ? "Cancel or unlink" : CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
+	public override string ReloadAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" : CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
 	public override bool UseSnapGrid => true;
 	[Property, Title( "Spawn angle" ), Range( -180, 180 ), Step( 15 )] public int Angle { get; set; }
 	bool _updating;
 	bool _canCopy;
 	SWLine _ghost = new SWLine();
-	[Property, Hide] public int Housing { get; set; }
+	public bool IsThruster => this is SWPlaceThruster || this is SWPlaceVthruster;
+	int _housing;
+	[Property, Hide] public int Housing
+	{
+		get => _housing;
+		set => _housing = IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
+	}
 	public int ModelId => SWModel.Select( Housing, DefaultHousing );
 	protected string ModelHint => DefaultHousing == 0 ? "" : "   ·   Shift + R apply model";
 	SWModel _preview;
 	int _previewId;
 	GameObject _digit;
 	ModelRenderer[] _bars;
+	public virtual void ThrustPreset( string name ) {}
 	public void BuildSettingsSheet( Sandbox.UI.Panel body )
 	{
 		if ( DefaultHousing != 0 )
 		{
 			var picker = body.AddChild<SWModelPicker>();
 			picker.Bind(this);
+		}
+		if ( IsThruster )
+		{
+			var row = body.AddChild<Sandbox.UI.Panel>();
+			row.StyleSheet.AddInline( ".thrustpreset { pointer-events: all; flex-grow: 1; padding: 5px; font-size: 13px; color: white; background-color: #193952; cursor: pointer; } .thrustpreset:hover { background-color: #26749b; }", "swire/thrustpresets" );
+			foreach ( string name in new string[] { "Standard", "Fine control", "Submarine" } )
+			{
+				var button = row.AddChild<SWThrustPreset>();
+				button.Tool = this;
+				button.Text = name;
+				button.Classes = "thrustpreset";
+			}
 		}
 		// Pass serialized properties to avoid recursively rebuilding this custom sheet.
 		var sheet = body.AddChild<UISheet>();
@@ -79,7 +98,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() || device.Scene != Scene ) return;
 		if ( DefaultHousing == 0 || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
-		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != SWModel.Select( id, DefaultHousing ) ) return;
+		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != (IsThruster ? SWModel.ThrustHousing( id ) : SWModel.Select( id, DefaultHousing )) ) return;
 		if ( !FireToolAction(ToolInput.Primary,true) ) return;
 		if ( device is SWTurret turret && (id != device.BodyId || !string.IsNullOrEmpty(device.CustomModel)) )
 			turret.ShootSound = "";
@@ -98,6 +117,15 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( forward.Length < 0.001f ) forward = Vector3.Forward - normal * normal.x;
 		var rotation = Rotation.LookAt( forward.Normal, normal ) * Rotation.FromYaw( angle );
 		return new Transform( point + normal * 0.05f, rotation );
+	}
+
+	// WireToolObj.GetAngle pitches the normal by 90 degrees, then spins about local up.
+	public static Transform ThrustPose( Vector3 point, Vector3 normal, float angle )
+	{
+		float yaw = MathF.Abs( normal.x ) < 0.001f && MathF.Abs( normal.y ) < 0.001f
+			? 0 : MathF.Atan2( normal.y, normal.x ) * 180f / MathF.PI;
+		float pitch = MathF.Acos( Math.Clamp( normal.z, -1f, 1f ) ) * 180f / MathF.PI;
+		return new Transform( point, Rotation.From( pitch, yaw, 0 ) * Rotation.FromYaw( angle ) );
 	}
 
 	void Corner( GameObject hit, Transform tx, float x, float y )
@@ -130,7 +158,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				ClearPreview();
 				_preview = new SWModel();
 				_previewId = ModelId;
-				_preview.Create(null,_previewId);
+				_preview.Create( null, _previewId, "", IsThruster );
 			}
 			tx = SeatModel( tx, _previewId, _preview.Center, _preview.Dimensions );
 			if ( this is SWPlaceTrigger trigger && trigger.ZonePreview != SWZoneMode.Off )
@@ -239,8 +267,36 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		return true;
 	}
 
+	// This ToolMode belongs to one player's gun. No network object or undo
+	// entry exists until confirmation passes the same host checks as quick placement.
+	SWVectorMount _turn;
+	public override bool AbsorbMouseInput => _turn != null;
+
+	void TurnMount()
+	{
+		var turn = _turn;
+		if ( Input.Pressed("reload") || Input.Pressed("attack2") || !turn.Valid() ||
+			!(this is SWPlaceVthruster nozzle) || !nozzle.RotateBeforeWelding )
+		{
+			_turn = null;
+			ClearPreview();
+			return;
+		}
+		var local = turn.Rotate( Input.AnalogLook.yaw, Input.Down("run") );
+		var world = turn.Frame.WorldTransform.ToWorld( local );
+		var pose = new Transform( world.Position, world.Rotation );
+		IsValidState = (pose.Position - Player.EyeTransform.Position).Length <= ToolTraceDistance;
+		Preview( turn.Target, pose );
+		SWVectorMount.Axes( Scene, pose, nozzle.Axes );
+		if ( !Input.Pressed("attack1") || !IsValidState ) return;
+		_turn = null;
+		ClearPreview();
+		MountRequest( turn.Target, turn.Body, local, Attach && (turn.Body.IsValid() && !IsWorldObject( turn.Target ) || MountToWorld), Settings() );
+	}
+
 	public override void OnControl()
 	{
+		if ( _turn != null ) { TurnMount(); return; }
 		if ( ApplySelectedModel() ) return;
 		var hit = TraceSelect();
 		if ( this is SWPlaceTrigger trigger )
@@ -257,7 +313,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		bool force = Input.Down( "run" );
 		_updating = existing != null && !force;
 		var aim = hit.WorldTransform();
+		if ( _updating && existing is SWVectorThruster jet ) SWVectorMount.Inspect( jet );
 		if ( _updating || _linking.IsValid() ) ClearPreview();
+		else if ( IsThruster ) Preview( obj, ThrustPose( aim.Position, aim.Forward, Angle ) );
 		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, Angle ) );
 
 		if ( Input.Pressed( "attack2" ) && existing != null )
@@ -269,12 +327,27 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		_linking = this is SWPlaceClutch ? existing : null;
 		_pairStart = null;
 		bool world = hit.IsWorld || !obj.GetComponentInParent<Rigidbody>().IsValid();
-		PlaceRequest( obj, hit.LocalTransform, (Angle + 360) % 360, Attach && (!world || MountToWorld), force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink );
+		if ( IsThruster && !_updating )
+		{
+			var body = obj.GetComponentInParent<Rigidbody>();
+			var frame = body.IsValid() ? body.GameObject : obj;
+			if ( this is SWPlaceVthruster nozzle && nozzle.RotateBeforeWelding )
+			{
+				_turn = new SWVectorMount { Target = obj, Body = body, Frame = frame, Degrees = Angle,
+					Contact = frame.WorldTransform.ToLocal( ThrustPose( aim.Position, aim.Forward, 0 ) ) };
+				ShootEffects( hit );
+				return;
+			}
+			var local = frame.WorldTransform.ToLocal( ThrustPose( aim.Position, aim.Forward, Angle ) );
+			MountRequest( obj, body, local, Attach && (!world || MountToWorld), Settings() );
+		}
+		else PlaceRequest( obj, hit.LocalTransform, (Angle + 360) % 360, Attach && (!world || MountToWorld), force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink );
 		ShootEffects( hit );
 	}
 
 	protected override void OnDisabled()
 	{
+		_turn = null;
 		ClearPreview();
 		_linking = null;
 		_pairStart = null;
@@ -382,7 +455,15 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 					case "Number":
 						switch ( pair.Key )
 						{
-							case "Housing": case "Channel": case "MaxCandidates": case "NormalPosition":
+							case "Housing":
+								int housing = value.GetValue<int>();
+								if ( IsThruster && housing != 0 && housing != SWModel.ThrustHousing( housing ) ) return false;
+								break;
+							case "Force": case "ForceMin": case "ForceMax":
+								float number = value.GetValue<float>();
+								if ( !float.IsFinite( number ) || IsThruster && (number < (pair.Key == "Force" ? 1f : -10000f) || number > 10000f) ) return false;
+								break;
+							case "Channel": case "MaxCandidates": case "NormalPosition":
 							case "Poles": case "Throws": case "Signals": case "MaxTargets":
 							case "ButtonCount": case "SwitchCount": case "KnobCount":
 								value.GetValue<int>();
@@ -410,6 +491,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		{
 			case "Effect": return Enum.TryParse<SWMonitorEffect>( name, out var effect ) && Enum.IsDefined( effect ) && effect.ToString() == name;
 			case "Shape": return Enum.TryParse<SWFindShape>( name, out var shape ) && Enum.IsDefined( shape ) && shape.ToString() == name;
+			case "UnderwaterEffect": return Enum.TryParse<SWUnderwaterEffect>( name, out var wet ) && Enum.IsDefined( wet ) && wet.ToString() == name;
 			case "Exhaust": return Enum.TryParse<SWThrustEffect>( name, out var exhaust ) && Enum.IsDefined( exhaust ) && exhaust.ToString() == name;
 			case "ThrustSound": return Enum.TryParse<SWThrustSound>( name, out var sound ) && Enum.IsDefined( sound ) && sound.ToString() == name;
 			case "Axes": return Enum.TryParse<SWThrustSpace>( name, out var axes ) && Enum.IsDefined( axes ) && axes.ToString() == name;
@@ -428,7 +510,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		// Validate the whole edit before a mode setter can disconnect anything.
 		if ( (this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
-			this is SWPlaceTextreceiver || this is SWPlaceValues || this is SWPlaceVthruster || this is SWPlacePlug ||
+			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
 			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceRtScreen) &&
 			!ValidModeSettings( settings ) ) return null;
 		if ( (this is SWPlaceFunction || this is SWPlaceMulti || this is SWPlaceMeasure || this is SWPlaceCalendar ||
@@ -491,9 +573,26 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				joint.LinearFrequency = 0f;
 				joint.Body = body.GameObject;
 				joint.EnableCollision = false;
+				if ( device is SWThrust thrust ) thrust.AttachTo( joint );
 			}
 		}
 		return obj;
+	}
+
+	// Send the complete contact frame. Recomputing yaw on receipt would change
+	// local X and Y when a moving support rolls between the trace and the RPC.
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void MountRequest( GameObject support, Rigidbody body, Transform local, bool attach, string settings )
+	{
+		if ( !IsThruster || !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
+		if ( !support.IsValid() || support.Scene != Scene || !CanTarget( support ) || support.GetComponentInParent<Player>() != null ) return;
+		if ( settings == null || settings.Length > 16384 || body != support.GetComponentInParent<Rigidbody>() ) return;
+		if ( body != null && (!body.IsValid() || !CanTarget( body.GameObject )) ) return;
+		var frame = body.IsValid() ? body.GameObject : support;
+		var pose = frame.WorldTransform.ToWorld( local );
+		if ( !((pose.Position - Player.EyeTransform.Position).Length <= ToolTraceDistance) ||
+			!(MathF.Abs( pose.Forward.Length - 1 ) < 0.001f) || !(MathF.Abs( pose.Up.Length - 1 ) < 0.001f) ) return;
+		Submit( support, new Transform( pose.Position, pose.Rotation ), attach, true, settings, false );
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
@@ -502,13 +601,20 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		// Paired controllers require validation of both attachment points.
 		if ( this is SWPlaceHydraulic || this is SWPlaceMotor ) return;
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || !support.IsValid() || support.Scene != Scene ) return;
+		if ( IsThruster && Player.Network.Owner != Rpc.Caller ) return;
 		if ( !CanTarget( support ) || support.GetComponentInParent<Player>() != null ) return;
 		if ( settings == null || settings.Length > 16384 || angle < 0 || angle >= 360 ) return;
 		var aim = support.WorldTransform.ToWorld( local );
 		if ( !((aim.Position - Player.EyeTransform.Position).Length <= 4096f) || !float.IsFinite( aim.Forward.Length ) ) return;
+		var placement = IsThruster ? ThrustPose( aim.Position, aim.Forward, angle )
+			: Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
+		Submit( support, placement, attach, force, settings, autoLink );
+	}
+
+	void Submit( GameObject support, Transform placement, bool attach, bool force, string settings, bool autoLink )
+	{
 		bool update = !force && Match( support ) != null;
 		if ( !FireToolAction( ToolInput.Primary, update ) ) return;
-		var placement = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
 		var spawn = update ? null : SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, placement );
 		if ( !update && spawn == null ) return;
 		var obj = Build( support, placement, attach, force, settings );
@@ -528,5 +634,77 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			AddUndoObject( obj, Name );
 		}
 		FirePostToolAction( ToolInput.Primary );
+	}
+}
+
+
+public sealed class SWThrustPreset : Sandbox.UI.Label
+{
+	public SWPlacement Tool;
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e ) { Choose(); }
+	public void Choose()
+	{
+		Tool.ThrustPreset( Text );
+		Parent.Parent.Children.OfType<UISheet>().First().Rebuild();
+	}
+}
+
+// A surface frame at zero spin, expressed in the selected body's coordinates.
+public sealed class SWVectorMount
+{
+	public GameObject Target;
+	public GameObject Frame;
+	public Rigidbody Body;
+	public Transform Contact;
+	public float Degrees;
+	bool _snapped;
+	float _shown;
+	public bool Valid() => Target.IsValid() && Frame.IsValid() && Target.GetComponentInParent<Rigidbody>() == Body &&
+		(Body == null ? Frame == Target : Body.IsValid() && Frame == Body.GameObject);
+	public Transform Rotate( float delta, bool snap )
+	{
+		if ( _snapped && !snap ) Degrees = _shown;
+		_snapped = snap;
+		Degrees = (Degrees + delta) % 360;
+		_shown = snap ? MathF.Round( Degrees / 45f ) * 45f : Degrees;
+		var local = Contact;
+		local.Rotation = Contact.Rotation * Rotation.FromYaw( _shown );
+		return local;
+	}
+
+	static void Arrow( Scene scene, Vector3 start, Vector3 direction, Color color, string label )
+	{
+		var end = start + direction;
+		var back = direction.Normal * 3f;
+		var side = Rotation.LookAt( direction ).Left * 1.5f;
+		var overlay = scene.DebugOverlay;
+		overlay.Line( start, end, color, overlay: true );
+		overlay.Line( end, end-back+side, color, overlay: true );
+		overlay.Line( end, end-back-side, color, overlay: true );
+		var text = new TextRendering.Scope( label, color, 14f )
+		{
+			Shadow = new TextRendering.Shadow { Enabled = true, Color = Color.Black, Offset = 1, Size = 3 }
+		};
+		overlay.Text( end+back, text, TextFlag.CenterBottom, overlay: true );
+	}
+	static void Arrows( Scene scene, Vector3 point, Vector3 axis, bool reverse )
+	{
+		var side = Rotation.LookAt( axis ).Left * 4f;
+		Arrow( scene, point+side, axis*39, Color.Cyan, "Exhaust" );
+		Arrow( scene, point-side, axis*(reverse ? 26 : -26), Color.Yellow, "Force" );
+	}
+	public static void Inspect( SWVectorThruster jet )
+	{
+		if ( jet.Running ) Arrows( jet.Scene, jet.WorldTransform.PointToWorld( jet.Outlet ), jet.ExhaustAxis, jet.AppliedForce < 0 );
+	}
+	public static void Axes( Scene scene, Transform pose, SWThrustSpace mode )
+	{
+		Arrow( scene, pose.Position, pose.Forward*18, Color.Red, "X" );
+		Arrow( scene, pose.Position, pose.Rotation.Left*18, Color.Green, "Y" );
+		Arrow( scene, pose.Position, pose.Rotation.Up*18, Color.Blue, "Z" );
+		// Example for X=1, Mul=1. Mixed space can project vertical X to zero.
+		var axis = mode == SWThrustSpace.World ? Vector3.Forward : pose.Forward;
+		if ( mode == SWThrustSpace.LocalXYWorldZ ) axis.z = 0;
+		if ( axis.Length > 0.0001f ) Arrows( scene, pose.Position+pose.Rotation.Up*27, axis.Normal, false );
 	}
 }

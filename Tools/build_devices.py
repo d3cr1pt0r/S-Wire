@@ -57,7 +57,7 @@ DEVICES = [
     ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read Dist and Hit. Choose additional measurements for position, motion, colour, values and identity."),
     ("probe", "SWEntityProbe", "Entity Probe", "Sensors", "Inspect the object under a Ranger. Read mass, frozen state and a vector property."),
     ("water", "SWWater", "Water Sensor", "Sensors", "Detect whether the device is inside water."),
-    ("vthruster", "SWVectorThruster", "Vector Thruster", "Physics", "Choose direction space, exhaust and sound. Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length."),
+    ("vthruster", "SWVectorThruster", "Vector Thruster", "Physics", "Wire Mul and a direction. Positive Mul pushes against the exhaust. Enable Rotate before welding to aim the local axes with the mouse, then click again. Shift snaps to 45°."),
     ("weight", "SWWeight", "Weight", "Physics", "Adjust mass in kilograms on this module or a linked Entity. Positive Weight sets the mass. Zero leaves it unchanged."),
     ("freezer", "SWFreezer", "Freezer", "Physics", "Freeze the module or linked Entity. Disable Collisions changes solid contacts independently. Release to restore both."),
     ("radio", "SWRadio", "Radio", "Data", "Match Channel and Secure for two-way sharing. Each numbered input sends to the same output on the other radios. Secure limits reception to the same owner."),
@@ -181,7 +181,7 @@ DEVICES = [
     ("hoverball", "SWHover", "Hoverball", "Physics", ""),
     ("lamp", "SWLamp", "Lamp", "Outputs", ""),
     ("light", "SWLight", "Light", "Outputs", ""),
-    ("thruster", "SWThruster", "Thruster", "Physics", ""),
+    ("thruster", "SWThruster", "Thruster", "Physics", "Wire A to push into the mounting surface. Choose separate exhaust effects above and below water."),
 ]
 # These are references to installed parent content. Sandbox owns their behavior.
 NATIVE = {
@@ -195,7 +195,7 @@ HELP.update({
     "wheel": "Pick a wheel and click a surface. Right click changes the suspension axis or copies a wheel. Reload reverses. Shift places another. A: Go selects forward, reverse or stop. B: Break and C: SpeedMod are percentages.",
     "light": "Select Glow, Radiant or Directional. Set On and Sprite Size. Use RGB or separate Red, Green and Blue channels from 0 to 255.",
     "lamp": "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Use RGB or separate Red, Green and Blue channels from 0 to 255.",
-    "thruster": "Choose exhaust and sound. Wire A to thrust into the mounting surface. Negative A reverses thrust when Bidirectional is on. Force Min ignores weak inputs. Force Max caps forward input.",
+    "thruster": "Wire A to push into the surface. Negative A reverses with Bidirectional. Choose exhaust above and below water, or disable either environment.",
     "hoverball": "Use ZVelocity to change height or set ZTarget. HoverMode enables lift. Position and Distance report position and height error.",
     "camera": "Select Display on a Camera Monitor, then connect this camera's Video output.",
     "tv": "Connect Display to a Camera's Video output. Wire On to control power.",
@@ -535,6 +535,21 @@ def build_tools():
         if kind:
             if housing(key, category):
                 lines.append(f'\tpublic override int DefaultHousing => {housing(key, category)};')
+            if key == "vthruster":
+                lines.append('\t[Property, Title( "Rotate before welding" )] public bool RotateBeforeWelding { get; set; }')
+            if key in {"thruster", "vthruster"}:
+                lines.extend([
+                    '\tpublic override void ThrustPreset( string name )',
+                    '\t{',
+                    '\t\tForce = name == "Fine control" ? 150f : 1500f;',
+                    '\t\tForceMin = 0f;',
+                    '\t\tForceMax = 10000f;',
+                    '\t\tBidirectional = Underwater = true;',
+                    '\t\tAboveWater = name != "Submarine";',
+                    '\t\tExhaust = name == "Fine control" ? SWThrustEffect.Plasma : SWThrustEffect.Fire;',
+                    '\t\tUnderwaterEffect = AboveWater ? SWUnderwaterEffect.Same : SWUnderwaterEffect.Bubbles;',
+                    '\t\tThrustSound = AboveWater ? SWThrustSound.Off : SWThrustSound.Machine;',
+                    '\t}'])
             if kind == "SWWaypoint":
                 lines.append('\t[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }')
             if kind == "SWTrigger":
@@ -567,6 +582,8 @@ def build_tools():
                     default = ' = "Hello World";'
                 if key == "values" and field in ("Value1", "Value2", "Value3", "Value4"):
                     default = ' = "0";' if field == "Value1" else ' = "";'
+                if key == "thruster" and field in {"Force", "ForceMin", "ForceMax"}:
+                    attrs = attrs.replace("Step(0.01f)", "Step(1)")
                 if key == "beacon" and field in ("OutputDistance", "LocalAxes"):
                     # Older sensors default to world offsets. New placements use Wiremod axes.
                     default = " = true;"

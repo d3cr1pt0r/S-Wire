@@ -6,17 +6,32 @@ public sealed class SWPlaceVthruster : SWPlacement
 {
 	public override string AssetPath => "swire/physics/vthruster.prefab";
 	public override string ToolId => "SWPlaceVthruster";
-	public override string Description => "Choose direction space, exhaust and sound. Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length.";
+	public override string Description => "Wire Mul and a direction. Positive Mul pushes against the exhaust. Enable Rotate before welding to aim the local axes with the mouse, then click again. Shift snaps to 45°.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 336;
+	[Property, Title( "Rotate before welding" )] public bool RotateBeforeWelding { get; set; }
+	public override void ThrustPreset( string name )
+	{
+		Force = name == "Fine control" ? 150f : 1500f;
+		ForceMin = 0f;
+		ForceMax = 10000f;
+		Bidirectional = Underwater = true;
+		AboveWater = name != "Submarine";
+		Exhaust = name == "Fine control" ? SWThrustEffect.Plasma : SWThrustEffect.Fire;
+		UnderwaterEffect = AboveWater ? SWUnderwaterEffect.Same : SWUnderwaterEffect.Bubbles;
+		ThrustSound = AboveWater ? SWThrustSound.Off : SWThrustSound.Machine;
+	}
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, Range(0,10000)] public float Force { get; set; } = 1500f;
-	[Property] public float ForceMax { get; set; } = 10000f;
+	[Property, Range(1,10000), Step(0.01f)] public float Force { get; set; } = 1500f;
+	[Property, Range(-10000,10000), Step(0.01f), Title( "Force Min" )] public float ForceMin { get; set; }
+	[Property, Range(-10000,10000), Step(0.01f), Title( "Force Max" )] public float ForceMax { get; set; } = 10000f;
 	[Property] public bool Bidirectional { get; set; } = true;
 	[Property, Title( "Exhaust effect" )] public SWThrustEffect Exhaust { get; set; } = SWThrustEffect.Fire;
 	[Property, Title( "Thrust sound" )] public SWThrustSound ThrustSound { get; set; } = SWThrustSound.Off;
-	[Property] public float ForceMin { get; set; }
+	[Property, Title( "Works above water" )] public bool AboveWater { get; set; } = true;
+	[Property, Title( "Works underwater" )] public bool Underwater { get; set; } = true;
+	[Property, Title( "Underwater effect" )] public SWUnderwaterEffect UnderwaterEffect { get; set; } = SWUnderwaterEffect.Same;
 	[Property, Title( "Use Pitch and Yaw" )] public bool AngleInputs { get; set; }
 	[Property, Title( "Direction space" )] public SWThrustSpace Axes { get; set; }
 	[Property] public bool UseMagnitude { get; set; }
@@ -80,17 +95,31 @@ public sealed class SWPlaceThruster : SWPlacement
 {
 	public override string AssetPath => "swire/physics/thruster.prefab";
 	public override string ToolId => "SWPlaceThruster";
-	public override string Description => "Choose exhaust and sound. Wire A to thrust into the mounting surface. Negative A reverses thrust when Bidirectional is on. Force Min ignores weak inputs. Force Max caps forward input.";
+	public override string Description => "Wire A to push into the surface. Negative A reverses with Bidirectional. Choose exhaust above and below water, or disable either environment.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 336;
+	public override void ThrustPreset( string name )
+	{
+		Force = name == "Fine control" ? 150f : 1500f;
+		ForceMin = 0f;
+		ForceMax = 10000f;
+		Bidirectional = Underwater = true;
+		AboveWater = name != "Submarine";
+		Exhaust = name == "Fine control" ? SWThrustEffect.Plasma : SWThrustEffect.Fire;
+		UnderwaterEffect = AboveWater ? SWUnderwaterEffect.Same : SWUnderwaterEffect.Bubbles;
+		ThrustSound = AboveWater ? SWThrustSound.Off : SWThrustSound.Machine;
+	}
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, Range(0,10000)] public float Force { get; set; } = 1500f;
-	[Property] public float ForceMax { get; set; } = 10000f;
+	[Property, Range(1,10000), Step(1)] public float Force { get; set; } = 1500f;
+	[Property, Range(-10000,10000), Step(1), Title( "Force Min" )] public float ForceMin { get; set; }
+	[Property, Range(-10000,10000), Step(1), Title( "Force Max" )] public float ForceMax { get; set; } = 10000f;
 	[Property] public bool Bidirectional { get; set; } = true;
 	[Property, Title( "Exhaust effect" )] public SWThrustEffect Exhaust { get; set; } = SWThrustEffect.Fire;
 	[Property, Title( "Thrust sound" )] public SWThrustSound ThrustSound { get; set; } = SWThrustSound.Off;
-	[Property] public float ForceMin { get; set; }
+	[Property, Title( "Works above water" )] public bool AboveWater { get; set; } = true;
+	[Property, Title( "Works underwater" )] public bool Underwater { get; set; } = true;
+	[Property, Title( "Underwater effect" )] public SWUnderwaterEffect UnderwaterEffect { get; set; } = SWUnderwaterEffect.Same;
 	public override string Settings() => WriteConfiguration<SWThruster>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWThruster>();
 }

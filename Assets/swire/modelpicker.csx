@@ -58,10 +58,13 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		{
 			if ( tool.DefaultHousing >= 300 ) Tab(bar,"Suggested", -1, 1);
 			Tab(bar,"Devices",300,336);
-			Tab(bar,"Packages",1,24);
-			Tab(bar,"Boards",25,48);
-			Tab(bar,"E2",49,66);
-			Tab(bar,"Other",67,71);
+			if ( !tool.IsThruster )
+			{
+				Tab(bar,"Packages",1,24);
+				Tab(bar,"Boards",25,48);
+				Tab(bar,"E2",49,66);
+				Tab(bar,"Other",67,71);
+			}
 		}
 		else if ( tool.DefaultHousing >= 250 ) Tab(bar,"Dynamic",250,256);
 		else
@@ -109,7 +112,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		if ( last > 0 ) { Page(id,last); return; }
 		if ( _tool is SWPlaceTurret turret && id != _tool.ModelId ) turret.ShootSound = "";
 		_tool.Housing = id;
-		SelectModel(id);
+		SelectModel(_tool.ModelId);
 	}
 
 	void SelectModel( int id )
@@ -173,7 +176,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 				for ( int j=0; j<ids.Count; j++ )
 				{
 					var model = new SWModel();
-					model.Create(null,ids[j]);
+					model.Create( null, ids[j], "", _tool.IsThruster );
 					var size = SWModel.Size(ids[j]);
 					float scale = 8.5f/MathF.Max(size.x,MathF.Max(size.y,size.z));
 					model.Root.LocalScale = Vector3.One*scale;

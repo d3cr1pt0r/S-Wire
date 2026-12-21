@@ -96,8 +96,8 @@ Compared the primary and additional categories of every mapped tool against the 
 | `weight` | Changed | Weight input and output. Nonpositive values leave the last positive setting intact. Restores the previous override on disable. | [OriginalPhysics](../Tests/original.csx#L214) |
 | `buoyancy` | Changed | Percent is a ratio clamped to −10 through 10. Normal lift at 1. Play confirmed sinking and extra lift. Uses gravity-scaled adjustment on top of native water simulation. | [Water](../Tests/original.csx#L469) |
 | `balloondeployer` | Changed | Force 500 and length 64. Tested tether and weld modes. Native balloon lift uses a different force scale. | [World](../Tests/world.csx#L2) |
-| `thruster` | Adapted | Signed thrust, threshold, effects and audio choices. Verify underwater changes and subjective sound level. | [PickerControls](../Tests/parity.csx#L156) |
-| `vthruster` | Adapted | Direction, local and world frames, pitch, yaw, magnitude and named exhaust and sound controls. Check the full force and effect matrix in water. | [PickerControls](../Tests/parity.csx#L156) |
+| `thruster` | Adapted | Signed thrust, upper load, partial immersion and reversing exhaust. [Results and remaining checks](Thruster.md). | [PickerControls](../Tests/parity.csx#L156) |
+| `vthruster` | Adapted | Quick or staged rotation, upper load, local, mixed and world frames, angle control, held pause and water overrides. [Results and remaining checks](Thruster.md). | [PickerControls](../Tests/parity.csx#L156) |
 | `hoverball` | Adapted | Target height and hover control use Sandbox physics. Check loaded altitude stability and remote prediction. | [WorkshopControls](../Tests/parity.csx#L1) |
 | `wheel` | Changed | Sandbox placement, native suspension and steering, A, B and C controls, axle friction, force limit and collision settings. | [Wheel](../Tests/wheel.csx#L1) |
 | `spawner` | Changed | Newest-first Props, oldest-first Undo, specific removal, effects and cooldown. Copies a prop model and tint with a local cap. Scripts and constraints are excluded. | [World](../Tests/world.csx#L2) |

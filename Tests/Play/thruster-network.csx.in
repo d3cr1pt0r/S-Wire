@@ -1,0 +1,47 @@
+// Inject with STEP 0 on the host. Join a client, inject 1 to inspect both peers,
+// 2 to remove both running jets, then 3 to check cleanup.
+if ( Game.IsPlaying && Game.ActiveScene.IsValid() )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		int step = STEP;
+		var scene = Game.ActiveScene;
+		if ( step == 0 && Networking.IsHost )
+		{
+			var eye = Player.FindForConnection( Connection.Local ).EyeTransform;
+			var power = GameObject.Clone( "swire/inputs/value.prefab" ).GetComponent<SWValue>();
+			power.WorldPosition = eye.Position+eye.Forward*165;
+			power.GetComponent<Rigidbody>().MotionEnabled = false;
+			power.Value = -1;
+			power.GameObject.NetworkSpawn( true, null );
+			foreach ( var id in new string[] { "thruster", "vthruster" } )
+			{
+				var jet = GameObject.Clone( "swire/physics/"+id+".prefab" ).GetComponent<SWThrust>();
+				jet.WorldTransform = SWPlacement.ThrustPose( eye.Position+eye.Forward*110+eye.Rotation.Left*(id=="thruster"?32:-32), Vector3.Up, 45 );
+				jet.Body.MotionEnabled = false;
+				jet.ThrustSound = SWThrustSound.Thruster;
+				if ( jet is SWVectorThruster vector )
+				{
+					vector.Axes = SWThrustSpace.World;
+					vector.Housing = 413;
+					vector.Z = 1;
+				}
+				SWCable.Connect( power, "Out", jet, id=="thruster" ? "A" : "Mul" );
+				jet.GameObject.NetworkSpawn( true, null );
+			}
+		}
+		int count = 0;
+		foreach ( var d in scene.GetAllComponents<SWThrust>() )
+		{
+			count++;
+			if ( step == 2 && Networking.IsHost ) d.GameObject.Destroy();
+			if ( step != 1 ) continue;
+			var fx = d.GetComponentsInChildren<ParticleEffect>().ToList();
+			float height = d is SWThruster ? 0f : 35.9482f;
+			var point = d.WorldTransform.PointToWorld( Vector3.Up*height );
+			bool ok = d.Running && d.AppliedForce == -75000 && fx.Count == 1 && (fx[0].WorldPosition-point).Length < 0.002f && d.LoopPlaying;
+			Log.Info( "JetNet "+d.DeviceName+" pass "+ok+" load "+d.AppliedForce+" effects "+fx.Count+" loop "+d.LoopPlaying );
+		}
+		Log.Info( "JetNet stage "+step+" host "+Networking.IsHost+" devices "+count+" plumes "+scene.GetAllComponents<ParticleEffect>().Count(x=>x.GameObject.Name=="Wire exhaust") );
+	}
+}

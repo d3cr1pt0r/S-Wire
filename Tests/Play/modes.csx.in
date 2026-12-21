@@ -22,11 +22,22 @@ if ( Game.IsPlaying && Networking.IsHost )
 			var selected = gun.GetCurrentMode() as SWPlacement;
 			if ( selected == place ) { // CONFIGURE
 				Log.Info( "PortPlay spawn " + place.Settings() ); }
-			if ( selected is SWPlaceValue v ) { v.Value = level; v.Caption = "Source " + up; }
-			if ( selected is SWPlaceScreen screen && right != 0 ) screen.TwoRows = false;
+			// Leave persistent tool preferences alone when creating fixture sources.
+			var valueTool = selected as SWPlaceValue;
+			var screenTool = selected as SWPlaceScreen;
+			float oldValue = valueTool?.Value ?? 0f;
+			string oldCaption = valueTool?.Caption ?? "";
+			bool oldRows = screenTool?.TwoRows ?? false;
+			if ( valueTool != null ) { valueTool.Value = level; valueTool.Caption = "Source " + up; }
+			if ( screenTool != null && right != 0 ) screenTool.TwoRows = false;
 			var pos = aim.Position + aim.Forward * 95 + aim.Rotation.Right * right + Vector3.Up * up;
 			var tx = new Transform( pos, Rotation.LookAt( -aim.Forward ) );
-			selected.PlaceRequest( map, map.WorldTransform.ToLocal( tx ), 0, true, true, selected.Settings(), false );
+			try { selected.PlaceRequest( map, map.WorldTransform.ToLocal( tx ), 0, true, true, selected.Settings(), false ); }
+			finally
+			{
+				if ( valueTool != null ) { valueTool.Value = oldValue; valueTool.Caption = oldCaption; }
+				if ( screenTool != null ) screenTool.TwoRows = oldRows;
+			}
 		}
 		void Link( SWDevice target, string input, SWDevice source, string output = "Out", bool bent = false )
 		{

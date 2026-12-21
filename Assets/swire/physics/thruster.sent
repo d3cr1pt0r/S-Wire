@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/physics/thruster.prefab",
   "Title": "Wire Thruster",
-  "Description": "",
+  "Description": "Wire A to push into the mounting surface. Choose separate exhaust effects above and below water.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

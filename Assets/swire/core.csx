@@ -53,7 +53,7 @@ public class SWDevice : Component
 		}
 		if ( _body != null ) _body.Destroy();
 		_body = new SWModel();
-		_body.Create( GameObject, id, CustomModel );
+		_body.Create( GameObject, id, CustomModel, this is SWThrust );
 		var size = _body.Dimensions;
 		var box = GetComponent<BoxCollider>(true);
 		box.Scale = size;
@@ -61,6 +61,7 @@ public class SWDevice : Component
 		OnHousingChanged( box );
 		AnimateBody( _body, 1f );
 	}
+	protected Vector3 HousingOutlet => _body.Outlet;
 	protected virtual void OnHousingChanged( BoxCollider box ) {}
 	protected virtual void AnimateBody( SWModel model, float dt ) {}
 	// Enumeration only builds the cache. Devices that retire ports reconcile

@@ -207,7 +207,7 @@ void CheckPickerControls( SWChecks t )
 				for ( int j=0; j<4; j++ ) scene.GameTick(0.02);
 				t.Check( jet.Running && jet.Exhaust == scalar.Exhaust && jet.ThrustSound == scalar.ThrustSound, "update running thruster " + i );
 				var fx = jet.GetComponentInChildren<ParticleEffect>(true);
-				t.Check( fx.IsValid() == (i!=4) && (i==4 || jet.GetComponentsInChildren<ParticleEffect>(true).Any(x=>x.ParticleCount>0)), "thruster particles " + i + " " + jet.EffectPath );
+				t.Check( fx.IsValid() == (i!=4) && (i==4 || jet.GetComponentsInChildren<ParticleEffect>(true).Any(x=>x.ParticleCount>0)), "thruster particles " + i + " " + jet.ActiveEffect );
 				if ( i!=4 )
 				{
 					t.Check( GameResource.Load<SoundEvent>(jet.LoopPath) != null, "thruster sound " + jet.LoopPath );
@@ -215,7 +215,7 @@ void CheckPickerControls( SWChecks t )
 					t.Check( handle.IsValid(), "thruster playback " + i );
 					if ( handle.IsValid() ) handle.Stop();
 				}
-				else t.Check( jet.LoopPath == "" && jet.EffectPath == "", "silent and invisible selection" );
+				else t.Check( jet.LoopPath == "" && jet.ActiveEffect == SWThrustEffect.Off, "silent and invisible selection" );
 			}
 			jet.ForceMin = 2f;
 			scene.GameTick(0.04);

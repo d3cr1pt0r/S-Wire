@@ -1,90 +1,177 @@
-public enum SWThrustEffect { Thruster, Fire, Smoke, Sparks, Off }
-public enum SWThrustSound { Thruster, Rocket, [Title( "Buggy engine" )] Engine, [Title( "Physics gun" )] Physgun, Off }
+public enum SWThrustSound
+{
+	Thruster, Rocket, [Title( "Buggy engine" )] Engine, [Title( "Physics gun" )] Physgun, Off,
+	Steam, Zap, Beam, Elevator, Energy, Ring, Resonance, Dropship, Machine
+}
 public enum SWThrustSpace { Local, World, [Title( "Local XY with world Z" )] LocalXYWorldZ }
 
 public class SWThrust : SWDevice
 {
 	[RequireComponent] public Rigidbody Body { get; set; }
-	[Property, ClientEditable, Range(0,10000)] public float Force { get; set; } = 1500f;
-	[Property, ClientEditable] public float ForceMax { get; set; } = 10000f;
+	[Property, ClientEditable, Range(1,10000), Step(0.01f)] public float Force { get; set; } = 1500f;
+	[Property, ClientEditable, Range(-10000,10000), Step(0.01f), Title( "Force Min" )] public float ForceMin { get; set; }
+	[Property, ClientEditable, Range(-10000,10000), Step(0.01f), Title( "Force Max" )] public float ForceMax { get; set; } = 10000f;
 	[Property, ClientEditable] public bool Bidirectional { get; set; } = true;
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable, Title( "Exhaust effect" )] public SWThrustEffect Exhaust { get; set; } = SWThrustEffect.Fire;
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable, Title( "Thrust sound" )] public SWThrustSound ThrustSound { get; set; } = SWThrustSound.Off;
+	[Property, ClientEditable, Title( "Works above water" )] public bool AboveWater { get; set; } = true;
+	[Property, ClientEditable, Title( "Works underwater" )] public bool Underwater { get; set; } = true;
+	[Property, ClientEditable, Title( "Underwater effect" )] public SWUnderwaterEffect UnderwaterEffect { get; set; } = SWUnderwaterEffect.Same;
 	[Sync( SyncFlags.FromHost )] public bool Running { get; set; }
-	public float AppliedForce { get; set; }
+	[Sync( SyncFlags.FromHost )] public SWThrustEffect ActiveEffect { get; private set; }
+	[Sync( SyncFlags.FromHost )] public float AppliedForce { get; set; }
+	public float EffectiveInput { get; set; }
+	public Vector3 ForcePoint { get; private set; }
+	public Vector3 Outlet { get; private set; }
+	BoxCollider _box;
+	[Property, Hide] public FixedJoint Weld { get; set; }
+	[Property, Hide] public GameObject WeldBody { get; set; }
+	[Sync( SyncFlags.FromHost )] public bool Welded { get; private set; }
 
-	public string EffectPath
+	public void AttachTo( FixedJoint joint )
 	{
-		get
+		Weld = joint;
+		WeldBody = joint.Body;
+		Welded = true;
+		UpdateContacts();
+	}
+	bool _suppressed;
+	void UpdateContacts()
+	{
+		if ( (!Welded && !_suppressed) || !Body.IsValid() || !Body.PhysicsBody.IsValid() ) return;
+		foreach ( var shape in Body.PhysicsBody.Shapes )
+			if ( shape.EnableSolidCollisions == Welded ) shape.EnableSolidCollisions = !Welded;
+		_suppressed = Welded;
+	}
+	protected override void OnHousingChanged( BoxCollider box )
+	{
+		_box = box;
+		Outlet = HousingOutlet == Vector3.Zero ? box.Center + Vector3.Up * box.Scale.z * 0.5f : HousingOutlet;
+		UpdateContacts();
+	}
+	protected override void OnStart()
+	{
+		// Old saves have only the joint and Support. Never infer a weld from Support alone.
+		if ( Networking.IsHost && Support.IsValid() && !Welded )
 		{
-			switch ( Exhaust )
-			{
-				case SWThrustEffect.Thruster: return "entities/thruster/fx_thruster.prefab";
-				case SWThrustEffect.Fire: return "particles/fire.prefab";
-				case SWThrustEffect.Smoke: return "particles/smoke.prefab";
-				case SWThrustEffect.Sparks: return "particles/sparks_light.prefab";
-				default: return "";
-			}
+			var body = Support.GetComponentInParent<Rigidbody>();
+			var joint = GetComponent<FixedJoint>();
+			if ( joint.IsValid() && body.IsValid() && joint.Body == body.GameObject ) AttachTo( joint );
 		}
 	}
+	protected override void OnFixedUpdate()
+	{
+		if ( Networking.IsHost && Welded )
+		{
+			if ( !WeldBody.IsValid() ) { GameObject.Destroy(); return; }
+			if ( !Weld.IsValid() || Weld.Body != WeldBody )
+			{
+				Welded = false;
+				WeldBody = null;
+				Weld = null;
+			}
+		}
+		// A scale change can recreate the shape without replacing the component.
+		UpdateContacts();
+		base.OnFixedUpdate();
+	}
+
+	bool InWater( Vector3 point )
+	{
+		float depth;
+		return SWWater.Sample( Scene, point, out depth );
+	}
+	bool Wet()
+	{
+		var tx = WorldTransform;
+		if ( InWater( tx.PointToWorld( _box.Center ) ) ) return true;
+		var half = _box.Scale * 0.5f;
+		for ( int i=0; i<8; i++ )
+		{
+			var corner = half * new Vector3( (i&1)==0 ? -1 : 1, (i&2)==0 ? -1 : 1, (i&4)==0 ? -1 : 1 );
+			if ( InWater( tx.PointToWorld( _box.Center + corner ) ) ) return true;
+		}
+		return false;
+	}
+	protected bool Drive( Rigidbody target, Vector3 axis, float force, bool vector )
+	{
+		if ( force == 0 || !float.IsFinite( force ) || !target.IsValid() || target.IsProxy || !_box.IsValid() ) return false;
+		if ( !AboveWater && !Underwater ) return false;
+		var wetEffect = UnderwaterEffect == SWUnderwaterEffect.Same ? Exhaust : (SWThrustEffect)(int)UnderwaterEffect;
+		bool wet = (AboveWater != Underwater || wetEffect != Exhaust) && Wet();
+		if ( wet ? !Underwater : !AboveWater ) return false;
+		ActiveEffect = wet ? wetEffect : Exhaust;
+		var offset = vector ? Body.MassCenter : Vector3.Zero;
+		offset.z = _box.Center.z + _box.Scale.z * 0.5f;
+		ForcePoint = WorldTransform.PointToWorld( offset );
+		AppliedForce = force;
+		target.ApplyForceAt( ForcePoint, -axis * force );
+		return true;
+	}
+
 	public string LoopPath
 	{
 		get
 		{
 			switch ( ThrustSound )
 			{
-				case SWThrustSound.Thruster: return "entities/thruster/sounds/thruster_loop_default.sound";
-				case SWThrustSound.Rocket: return "weapons/rpg/sounds/rocket_loop.sound";
-				case SWThrustSound.Engine: return "sounds/vehicles/buggy/engine_idle.sound";
-				case SWThrustSound.Physgun: return "weapons/physgun/sounds/physgun.active.loop.sound";
+				case SWThrustSound.Steam: case SWThrustSound.Thruster: return "entities/thruster/sounds/thruster_loop_default.sound";
+				case SWThrustSound.Dropship: case SWThrustSound.Rocket: return "weapons/rpg/sounds/rocket_loop.sound";
+				case SWThrustSound.Elevator: case SWThrustSound.Machine: case SWThrustSound.Engine: return "sounds/vehicles/buggy/engine_idle.sound";
+				case SWThrustSound.Zap: case SWThrustSound.Beam: case SWThrustSound.Energy:
+				case SWThrustSound.Ring: case SWThrustSound.Resonance: case SWThrustSound.Physgun: return "weapons/physgun/sounds/physgun.active.loop.sound";
 				default: return "";
 			}
 		}
 	}
-
-	GameObject _fx;
+	static readonly float[] PitchScale = new float[] { 1, 1, 1, 1, 1, 1.4f, 1.9f, 1.25f, 0.65f, 0.6f, 0.85f, 1.55f, 0.55f, 1.6f };
+	SWPlume _fx;
 	SoundHandle _loop;
-	string _lastEffect, _lastSound;
+	public bool LoopPlaying => _loop.IsValid() && _loop.IsPlaying;
+	float _retry;
+	SWThrustSound _sound = SWThrustSound.Off;
 	void Quiet()
 	{
-		if ( _fx.IsValid() ) _fx.Destroy();
+		if ( _fx != null ) _fx.Destroy();
+		_fx = null;
 		if ( _loop.IsValid() ) _loop.Stop();
-		_lastEffect = _lastSound = null;
+		_loop = null;
+		_sound = SWThrustSound.Off;
 	}
+	protected override void ReleaseOutputs() { Running = false; AppliedForce = EffectiveInput = 0f; }
 	protected override void OnDisabled() { Quiet(); base.OnDisabled(); }
 	protected override void OnUpdate()
 	{
 		if ( !Running || !Scene.Camera.IsValid() )
 		{
-			if ( _lastEffect != null ) Quiet();
+			if ( _fx != null || _sound != SWThrustSound.Off ) Quiet();
 			return;
 		}
-		if ( _lastEffect != EffectPath )
+		var vector = this as SWVectorThruster;
+		bool reverse = vector == null && AppliedForce < 0;
+		var axis = vector == null ? (reverse ? WorldRotation.Down : WorldRotation.Up) : vector.ExhaustAxis;
+		var outlet = reverse ? _box.Center - Vector3.Up * _box.Scale.z * 0.5f : Outlet;
+		if ( _fx != null && _fx.Kind != ActiveEffect ) { _fx.Destroy(); _fx = null; }
+		if ( ActiveEffect != SWThrustEffect.Off )
 		{
-			if ( _fx.IsValid() ) _fx.Destroy();
-			_lastEffect = EffectPath;
-			if ( _lastEffect != "" )
-			{
-				_fx = Sandbox.GameObject.Clone(_lastEffect, WorldTransform);
-				if ( _fx.IsValid() )
-				{
-					_fx.NetworkMode = NetworkMode.Never;
-					_fx.Parent = GameObject;
-					// The stock smoke and spark emitters stop after a short burst.
-					foreach ( var emitter in _fx.GetComponents<ParticleSphereEmitter>(true) ) emitter.Loop = true;
-					foreach ( var emitter in _fx.GetComponents<ParticleConeEmitter>(true) ) emitter.Loop = true;
-				}
-			}
+			if ( _fx == null ) _fx = new SWPlume( GameObject, ActiveEffect );
+			_fx.Update( outlet, axis, HousingRenderer.IsValid() ? HousingRenderer.Tint : Color.White, AppliedForce );
 		}
-		if ( this is SWVectorThruster vector && _fx.IsValid() && vector.ExhaustAxis.Length > 0 )
-			_fx.WorldRotation = Rotation.FromToRotation( Vector3.Up, vector.ExhaustAxis );
-		if ( _lastSound != LoopPath )
+		// Some stock "loop" events end after one sample. Restart only a
+		// finished handle, and rate-limit retries if a sound cannot load.
+		_retry -= Time.Delta;
+		if ( _sound != ThrustSound || _sound != SWThrustSound.Off && _retry <= 0f && !LoopPlaying )
 		{
 			if ( _loop.IsValid() ) _loop.Stop();
-			_lastSound = LoopPath;
-			if ( _lastSound != "" ) _loop = Sound.Play(_lastSound,WorldPosition);
+			_sound = ThrustSound;
+			_retry = 0.1f;
+			if ( LoopPath != "" )
+			{
+				_loop = Sound.Play( LoopPath, WorldPosition );
+				if ( _loop.IsValid() ) _loop.Pitch = PitchScale[(int)_sound];
+			}
 		}
 		if ( _loop.IsValid() ) _loop.Position = WorldPosition;
 	}
@@ -92,7 +179,6 @@ public class SWThrust : SWDevice
 
 public sealed class SWThruster : SWThrust
 {
-	[Property, ClientEditable] public float ForceMin { get; set; }
 	public override string DeviceName => "Thruster";
 	float _a, _mul, _forward, _reverse, _power = 1;
 	protected override void Step( float dt )
@@ -101,9 +187,9 @@ public sealed class SWThruster : SWThrust
 		// Wiremod treats the minimum as a dead zone, including in reverse.
 		float level = MathF.Abs(input) > MathF.Max(0.01f,ForceMin) && (Bidirectional || input > 0)
 			? MathF.Min(input,ForceMax) : 0f;
-		Running = level != 0 && Body.IsValid() && !Body.IsProxy;
-		AppliedForce = Running ? SWMath.Limit(Force*level*50f*_power,-1e9f,1e9f) : 0f;
-		if ( Running ) Body.ApplyForceAt(WorldPosition, WorldRotation.Down * AppliedForce);
+		EffectiveInput = level;
+		Running = Drive( Body, WorldRotation.Up, SWMath.Limit( Force*level*50f*_power, -1e9f, 1e9f ), false );
+		if ( !Running ) AppliedForce = 0f;
 	}
 	protected override void DefinePorts( SWPorts p )
 	{
@@ -111,14 +197,13 @@ public sealed class SWThruster : SWThrust
 		if ( p.Number("Mul") ) _mul = p.Value;
 		if ( p.Number("Activate") ) _forward = p.Value;
 		if ( p.Number("Reverse") ) _reverse = p.Value;
-		if ( p.Number("Power") ) _power = SWMath.Limit(p.Value,0,4);
+		if ( p.Number("Power") ) _power = p.Releasing ? 1f : SWMath.Limit(p.Value,0,4);
 	}
 }
 
 [Icon( "open_with" ), Title( "Wire Vector Thruster" )]
 public sealed class SWVectorThruster : SWThrust
 {
-	[Property, ClientEditable] public float ForceMin { get; set; }
 	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
 	bool _angleInputs;
 	[Sync( SyncFlags.FromHost )]
@@ -136,7 +221,7 @@ public sealed class SWVectorThruster : SWThrust
 			if ( old != null )
 			{
 				Running = false;
-				AppliedForce = 0;
+				AppliedForce = EffectiveInput = 0f;
 				InputsChanged( old );
 			}
 		}
@@ -163,15 +248,21 @@ public sealed class SWVectorThruster : SWThrust
 	public float Y { get; set; }
 	public float Z { get; set; }
 	public float Mul { get; set; }
-	public override string DeviceName => "Thruster";
+	public override string DeviceName => "Vector Thruster";
 
-	protected override void Step( float dt ) => Running = Thrust();
+	protected override void Step( float dt )
+	{
+		Running = Thrust();
+		if ( !Running ) AppliedForce = 0f;
+	}
 	bool Thrust()
 	{
-		AppliedForce = 0f;
-		if ( Mul == 0f && !UseMagnitude ) return false;
-		var body = Entity == null ? Body : ControlledBody( Entity );
-		if ( !body.IsValid() || body.IsProxy ) return false;
+		EffectiveInput = 0f;
+		if ( Mul == 0f && !UseMagnitude || !Body.IsValid() || Body.IsProxy ) return false;
+		bool redirected = Wired( "Entity" ) || Entity != null;
+		if ( redirected && !Entity.IsValid() ) return false;
+		var body = redirected ? ControlledBody( Entity ) : Body;
+		if ( !body.IsValid() || !body.Active || body.IsProxy ) return false;
 		var source = _vector ?? Direction;
 		var axis = source == null ? new Vector3( X, Y, Z ) : SWVectorSource.Read( source );
 		if ( AngleInputs )
@@ -185,12 +276,12 @@ public sealed class SWVectorThruster : SWThrust
 		if ( WorldZ ) thrust.z = -axis.z;
 		float mul = UseMagnitude ? thrust.Length : Mul;
 		if ( !Bidirectional && mul < 0 || !UseMagnitude && MathF.Abs(mul) <= MathF.Max(0.01f,ForceMin) || thrust.Length < 0.0001f ) return false;
-		var max = MathF.Abs(ForceMax);
-		AppliedForce = SWMath.Limit(Force*mul,-max,max)*50f;
-		if ( AppliedForce == 0 ) return false;
+		EffectiveInput = mul;
+		if ( Player.IsHeld( GameObject.Root ) || WeldBody.IsValid() && Player.IsHeld( WeldBody.Root ) ||
+			redirected && Player.IsHeld( body.GameObject.Root ) ) return false;
+		var max = MathF.Abs( ForceMax );
 		ExhaustAxis = -thrust.Normal;
-		body.ApplyForceAt( WorldPosition, -ExhaustAxis * AppliedForce );
-		return true;
+		return Drive( body, ExhaustAxis, SWMath.Limit( Force*mul, -max, max )*50f, true );
 	}
 
 	protected override void DefinePorts( SWPorts p )

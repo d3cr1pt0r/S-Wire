@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/physics/vthruster.prefab",
   "Title": "Wire Vector Thruster",
-  "Description": "Choose direction space, exhaust and sound. Set a vector, XYZ or pitch and yaw. Mul sets signed force. Use Magnitude scales force with vector length.",
+  "Description": "Wire Mul and a direction. Positive Mul pushes against the exhaust. Enable Rotate before welding to aim the local axes with the mouse, then click again. Shift snaps to 45°.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

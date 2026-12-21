@@ -1,0 +1,139 @@
+// Inject once after starting an isolated swire_testing host. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection( Connection.Local );
+		var inventory = player.GetComponent<PlayerInventory>();
+		inventory.SetToolMode( "SWPlaceVthruster" );
+		var gun = inventory.GetWeapon<Toolgun>();
+		var tool = gun.GetMode<SWPlaceVthruster>();
+		var aim = player.EyeTransform;
+		var wall = new GameObject( true, "Thruster test wall" );
+		wall.WorldPosition = aim.Position + aim.Forward*112 + aim.Rotation.Left*13;
+		wall.WorldRotation = Rotation.LookAt( aim.Forward ) * Rotation.FromYaw( 20 );
+		wall.AddComponent<BoxCollider>().Scale = new Vector3( 8, 128, 128 );
+		var body = wall.AddComponent<Rigidbody>();
+		body.MotionEnabled = false;
+		body.Gravity = false;
+		body.MassOverride = 100;
+		wall.NetworkSpawn( true, null );
+		var local = Vector3.Zero;
+		var axis = Vector3.Zero;
+		int failures = 0, tick = 0;
+		void Expect( bool pass, string label )
+		{
+			if ( pass ) return;
+			failures++;
+			Log.Warning( "MountPlay failed "+label );
+		}
+		void Click( string input )
+		{
+			bool rotate = tool.RotateBeforeWelding;
+			bool attach = tool.Attach;
+			int angle = tool.Angle;
+			try
+			{
+				tool.RotateBeforeWelding = true;
+				tool.Attach = true;
+				tool.Angle = 0;
+				Input.SetAction( input, true );
+				tool.OnControl();
+			}
+			finally
+			{
+				Input.SetAction( input, false );
+				tool.RotateBeforeWelding = rotate;
+				tool.Attach = attach;
+				tool.Angle = angle;
+			}
+		}
+		var original = tool.RotateBeforeWelding;
+		var carry = player.GetComponent<PlayerCarry>();
+		scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			tick++;
+			if ( tick == 30 || tick == 44 || tick == 65 )
+			{
+				var hit = tool.TraceSelect();
+				Expect( hit.GameObject == wall, "selected support" );
+				if ( hit.GameObject != wall ) return;
+				local = wall.WorldTransform.PointToLocal( hit.WorldPosition() );
+				axis = wall.WorldRotation.Inverse * Vector3.Down;
+				tool.RotateBeforeWelding = true;
+				Click( "attack1" );
+				Expect( tool.AbsorbMouseInput && !scene.GetAllComponents<SWVectorThruster>().Any(), "preview only" );
+			}
+			if ( tick == 35 )
+			{
+				Click( "reload" );
+				Expect( !tool.AbsorbMouseInput, "reload" );
+			}
+			if ( tick == 50 )
+			{
+				tool.RotateBeforeWelding = original;
+				inventory.SetToolMode( "SWWiringTool" );
+				Expect( !tool.AbsorbMouseInput, "holster" );
+			}
+			if ( tick == 54 ) inventory.SetToolMode( tool.ToolId );
+			if ( tick == 71 )
+			{
+				wall.WorldPosition += Vector3.Up*100;
+				wall.WorldRotation *= Rotation.FromRoll( 25 );
+			}
+			if ( tick == 78 )
+			{
+				Click( "attack1" );
+				tool.RotateBeforeWelding = original;
+				var jet = scene.GetAllComponents<SWVectorThruster>().FirstOrDefault();
+				Expect( jet.IsValid() && jet.Weld.Body == wall && (jet.Weld.LocalFrame2.Position-local).Length < 0.001f, "moving weld" );
+				if ( !jet.IsValid() ) return;
+				Expect( (jet.WorldPosition-wall.WorldTransform.PointToWorld(local)).Length < 0.001f &&
+					jet.WorldRotation.Forward.Dot(wall.WorldRotation*axis)>0.999f, "moving contact frame" );
+				jet.Body.Gravity = false;
+				jet.Force = 30;
+				jet.AngleInputs = false;
+				jet.Axes = SWThrustSpace.Local;
+				jet.ForceMin = 0f;
+				jet.ForceMax = 10000f;
+				jet.AboveWater = true;
+				var source = new GameObject().AddComponent<SWValue>();
+				SWCable.Connect( source, "Out", jet, "Mul" );
+				SWCable.Connect( source, "Out", jet, "X" );
+			}
+			if ( tick == 95 ) body.MotionEnabled = true;
+			if ( tick == 145 )
+			{
+				var jet = scene.GetAllComponents<SWVectorThruster>().FirstOrDefault();
+				if ( jet.IsValid() )
+				{
+					float gap = (jet.WorldPosition-wall.WorldTransform.PointToWorld(local)).Length;
+					Log.Info( "MountPlay load "+jet.AppliedForce+" mul "+jet.Mul+" gap "+gap+" velocity "+body.Velocity+" spin "+body.AngularVelocity );
+					Expect( gap<0.05f && body.Velocity.Dot(jet.WorldRotation.Forward)<0, "welded drive" );
+				}
+				body.MassOverride = 10;
+				wall.WorldPosition = aim.Position + aim.Forward*86;
+				body.Velocity = Vector3.Zero;
+			}
+			if ( tick == 154 ) Expect( carry.TryPickup( body ), "pickup" );
+			if ( tick == 164 )
+			{
+				var jet = scene.GetAllComponents<SWVectorThruster>().First();
+				Expect( Player.IsHeld(wall) && !jet.Running && jet.AppliedForce == 0, "held" );
+				carry.Drop();
+			}
+			if ( tick == 178 )
+			{
+				var jet = scene.GetAllComponents<SWVectorThruster>().First();
+				Expect( !Player.IsHeld(wall) && jet.Running && jet.AppliedForce > 0, "released" );
+				wall.Destroy();
+			}
+			if ( tick == 194 )
+			{
+				Expect( !scene.GetAllComponents<SWVectorThruster>().Any(), "support cleanup" );
+				Log.Info( "MountPlay failures "+failures );
+			}
+		}, "MountPlay", "Vector" );
+	}
+}

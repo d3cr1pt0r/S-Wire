@@ -97,7 +97,11 @@ public static class SWTipText
 		if ( target is SWFreezer freezer ) return freezer.Freezing ? "Frozen" : "Unfrozen";
 		if ( target is SWWater water ) return water.Out.Value > 0 ? "Submerged" : "Above Water";
 		if ( target is SWWheel wheel ) return wheel.TipValues();
-		if ( target is SWThrust thrust ) return "Force multiplier = " + N(thrust.Force) + "\nForce applied = " + N(thrust.AppliedForce);
+		if ( target is SWVectorThruster jet ) return (jet.Axes == SWThrustSpace.World ? "World" : jet.WorldZ ? "Local XY with world Z" : "Local") +
+			(jet.AngleInputs ? " · Pitch and Yaw" : " · Vector") + (jet.UseMagnitude ? "\nMagnitude = " : "\nMul = ") +
+			N(jet.EffectiveInput) + "   Force applied = " + N(jet.AppliedForce);
+		if ( target is SWThrust thrust ) return "Force multiplier = " + N(thrust.Force) + "   Input = " + N(thrust.EffectiveInput) +
+			"\nForce applied = " + N(thrust.AppliedForce);
 		if ( target is SWHover hover ) return "Speed = " + N(hover.Speed) + "   Resistance = " + N(hover.Resistance) +
 			"\nStrength = " + N(hover.Strength) + "\nDistance to target Z = " + N(hover.TargetZ - hover.WorldPosition.z);
 		if ( target is SWHydraulic ram ) return ram.DeviceName + " length = " + N(ram.Reading) +
