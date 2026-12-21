@@ -373,8 +373,9 @@ void CheckExpression2Editor( SWChecks t, Scene scene, SW2Chip chip )
 	ui.Code.Text = "unfinished";
 	ui.Edit(chip,chip.SourceCode,chip.Revision);
 	t.Check(ui.Active.Code=="unfinished","E2 reopen retains unsaved edits");
+	var entry = ui.Code;
 	panel.Descendants.OfType<SW2Action>().First(x=>x.Text=="Close   Esc").Activate();
-	t.Check(!ui.Visible,"E2 editor closes");
+	t.Check(!ui.Visible && !entry.IsValid(),"E2 Close removes the code field immediately");
 }
 
 void CheckExpression2Tool( SWChecks t )
@@ -412,9 +413,13 @@ void CheckExpression2Tool( SWChecks t )
 				Input.EscapePressed = true;
 				ui.Tick(0.02f);
 				t.Check(ui.Visible && Input.EscapePressed, "unfocused E2 leaves Escape for the foreground UI");
-				ui.Shortcut(ui.Code,"escape",false);
+				var entry = ui.Code;
+				ui.Shortcut(entry,"escape",false);
 				t.Check(!ui.Visible && !tool.AbsorbMouseInput && !Input.EscapePressed,
 					"E2 consumes an Escape routed to its own entry");
+				// Check before the next scene tick. Destroying only the window
+				// left the field alive to receive a queued Escape after close.
+				t.Check(!entry.IsValid(),"E2 Escape removes its keyboard target immediately");
 			}
 			finally { Input.EscapePressed = previousEscape; }
 			for ( int i=0; i<16; i++ ) scene.GameTick(0.02);
@@ -474,6 +479,18 @@ void CheckExpression2Tool( SWChecks t )
 			chip.Upload(SW2Chip.Example);
 			scene.GameTick(0.02);
 			t.Check(!listener.IsValid(),"E2 releases event listener");
+
+			// Death holsters the toolgun before removing the player. There is
+			// no Escape event and no more editor ticks to sync the last edit.
+			gun.SetToolMode("SWPlaceExpression2");
+			ui.Open(tool);
+			ui.Shortcut(ui.Code,"f",true);
+			var fields = ui.Code.Ancestors.First(x=>x.HasClass("sw2")).Descendants.OfType<SW2Entry>().ToArray();
+			ui.Code.Text = "// unsaved at death";
+			obj.Enabled = false;
+			t.Check(!ui.Visible && !tool.AbsorbMouseInput && fields.All(x=>!x.IsValid()),
+				"E2 holster immediately removes every keyboard target");
+			t.Check(ui.Active.Code=="// unsaved at death" && ui.Active.Dirty,"E2 holster captures the last edit");
 		}
 	}
 	finally { scene.Destroy(); }

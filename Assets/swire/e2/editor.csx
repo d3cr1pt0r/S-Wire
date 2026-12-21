@@ -11,9 +11,10 @@ public sealed class SW2Entry : Sandbox.UI.TextEntry
 	public SW2Editor Owner;
 	protected override void OnEscape( Sandbox.UI.PanelEvent e )
 	{
-		if ( Owner == null || !Owner.Visible || SpawnMenuHost.IsOpen ) { base.OnEscape(e); return; }
+		if ( Owner == null || SpawnMenuHost.IsOpen ) { base.OnEscape(e); return; }
 		e.StopPropagation();
-		Owner.Escape();
+		// Tick can consume the same press before this queued event arrives.
+		if ( Input.EscapePressed ) Owner.Escape();
 	}
 	public override void OnButtonTyped( Sandbox.UI.ButtonEvent e )
 	{
@@ -201,9 +202,9 @@ public sealed class SW2Editor : SW2Documents
 	}
 	void Release()
 	{
-		foreach ( var entry in new SW2Entry[] { Code,_find,_replace,_name,_query,_filter } )
-			if ( entry.IsValid() ) entry.Blur();
-		if ( _root.IsValid() ) _root.Blur();
+		// Blur queues a focus change. Detach the editor subtree now, before
+		// its ScreenPanel goes away, so a focused entry can't keep the keys.
+		if ( _root.IsValid() ) _root.Delete(true);
 		if ( _window.IsValid() ) _window.Destroy();
 		_window = null;
 		if ( _tool.IsValid() ) _tool.Closed();

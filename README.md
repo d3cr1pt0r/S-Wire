@@ -332,7 +332,10 @@ The `--against` check compares file paths and scans script declarations without 
 
 For a release check, start a fresh Sandbox host with both addons and join from a second client. Try holding a button, using a driver input, submitting text and editing E2. Give the joining player a light limit of one. Place a light with each tool in turn and check that the second placement is refused, undo frees the slot and an update leaves the count unchanged. Check focus and Escape with another addon's text field open over E2.
 
-The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. Open the editor, click the toolbar to move focus away from the code field, press Escape and check that movement and the spawn menu work. Then aim the Wiring Tool at a Wire Screen to check the input list.
+The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. Aim the Wiring Tool at a Wire Screen to check the input list. Check E2 keyboard focus in Play.
+
+- Press Escape with the caret in the code field. Without clicking, hold W to walk, then Q to open the spawn menu. Repeat from Library search, Reference search and the toolbar. With Find or autocomplete open, the first Escape should dismiss only that panel and the second should close E2.
+- Leave an unsaved edit in E2 and have the other player kill you. E2 should close on death. Wait for automatic respawn, then try W and Q without clicking. Reopen E2 and check that the edit survived. Repeat with Find focused and press Space to respawn.
 
 The file check verifies generated assets, placement tools, metadata IDs, internal references, script class names and the guide's catalog. The optional editor check writes a temporary script under `Assets`, reads its result from `logs/sbox-dev.log` and removes the script. It uses isolated scenes. It selects every placement tool, clones every prefab, advances the simulation, tests connections and device behavior, compiles and binds every E2 example, and exercises wired projects and editor actions. A Sandbox player and toolgun exercise simulated input actions against real scene traces. Wait for content compilation to finish before running it. If the editor has stale prefab paths, reopen the project and run it again.
 
