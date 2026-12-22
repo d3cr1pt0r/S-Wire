@@ -205,6 +205,38 @@ void OnTick()
 }
 ```
 
+## Finding attached entities
+
+Weld the chip to a prop and use this program to inspect the mount. The **Mount** field shows the prop. Removing the weld with the Sandbox Weld tool clears the field unless the chip has another weld.
+
+```csharp
+Entity Mount;
+[Output] float Welds;
+[Output] float Parts;
+
+void OnTick()
+{
+    Mount = entity().isWeldedTo();
+    Welds = entity().hasConstraints("Weld");
+    Parts = entity().getConnectedEntities("Weld").count();
+}
+```
+
+With only the chip and its prop, expect one weld and two parts. A loose chip has zero welds and one part.
+
+| Query | What it returns |
+|---|---|
+| `parent()`, `children()` | The immediate parent or direct children. A weld leaves these relationships unchanged. The scene root, hidden helpers and constraint anchors are excluded. |
+| `isConstrained()`, `hasConstraints()` | Whether any direct joint exists, or how many there are. The count accepts a type such as `"Axis"`. |
+| `isWeldedTo(2)`, `isConstrainedTo("Axis", 1)` | The second welded neighbour or first hinged neighbour. Constraint indices start at 1. Omit the index for the first match. A missing match gives an invalid entity. |
+| `isConstrainedTo(other)` | S&Wire's existing numeric check for a direct joint between two entities. |
+| `getConstraints()` | The physical group reachable through joints, excluding the starting entity. |
+| `getConnectedEntities()` | The starting entity and its group through physical joints, parenting and Wire cables in either direction. Each entity appears once. |
+
+Pass up to 11 case-insensitive filter strings or one Array of strings. Use `"Constraints"`, `"Parented"`, `"Wires"`, or joint types such as `"Weld"`, `"Axis"`, `"Ballsocket"`, `"Slider"`, `"Wheel"`, `"Rope"` and `"Elastic"`. For example, `entity().getConnectedEntities("All", "-Wires", "-Axis")` skips cables and hinges. Another permitted route can still reach the same entity. Results use the usual 128-entry Array limit and cost ops as the search visits connections. Use `GetEntity(0)` to read the first array entry.
+
+The reference is [Wiremod 7d8a345, core/constraint.lua](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/entities/gmod_wire_expression2/core/constraint.lua). S&Wire uses s&box joint types and returns entities in discovery order. A frozen map mount has no joint. Finding an entity grants no permission to edit it. `constraintBreak` can remove only the calling chip's own joint.
+
 ## Execution and world access
 
 - The host validates each upload and binds it before retiring the working program. It generates Breen from fixed templates, validated operators and numeric offsets. Player identifiers, literals and source text stay in host data.

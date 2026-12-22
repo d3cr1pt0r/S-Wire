@@ -42,7 +42,7 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 
 | With a placement tool | Action |
 | --- | --- |
-| Left-click | Place or update a device. By default chips stay on walls and floors and attach to props. Turn off **Attach to world** for loose placement on the map, or **Attach to surface** for loose placement everywhere. Plugs start loose. |
+| Left-click | Place or update a device. **Weld** attaches devices to props. **Allow Weld to World** also fixes them to map surfaces such as walls and floors. Turn off **Weld** to place loose devices everywhere. Plugs start loose. |
 | Right-click | Copy settings. On tools that support direct linking, select a device and then its target. **Shift + right-click** copies settings on those tools. |
 | R | Rotate the next placement by 45 degrees. While linking, cancel selection. Aim at a linkable controller outside selection mode to clear links. |
 | Shift + R | Apply the selected model to a matching device without changing its settings or wiring. |
@@ -59,6 +59,8 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 | Alt + left-click | Select all inputs up to the limit. On the source, connect matching names or a single compatible output automatically. |
 
 Open **How it works** in Q to preview the current settings or in the inspector to see the placed device. Changing a mode keeps wires whose direction, internal name and type still match, including their bends. Removing or retyping an output disconnects every receiver. Switching back brings back the socket empty. See the [mode inventory](Docs/ModePortEvidence.md) for individual layouts.
+
+To detach a device from a prop, equip the Sandbox **Weld** tool, aim at the device and press **R**. Aiming at the prop removes all its welds. The devices keep their wires. A world mount freezes the device, so use the physics gun to unfreeze it.
 
 Each input takes one source. Choosing a new compatible source replaces the previous connection. One output can feed many inputs. The Wiring Tool settings control cable color and width. Turn off **Scroll to cycle ports** to leave the wheel available to other tools. You can also disable **Shift + F switches tools** in the Wiring Tool and Debugging Tool settings. Cables and their loose ends are drawn in the world. S&Wire supplies its own ports and signal delivery. Older Pips connections need to be rewired. Sandbox’s own tools and built-in devices retain their native features.
 

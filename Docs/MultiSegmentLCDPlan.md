@@ -52,7 +52,7 @@ void OnInput(string name)
 |---|---|---|
 | Housing | Small TV, `monitor01b.mdl` | Native **Small monitor** with three knobs by default. Separate thumbnail picker for modules, flat panels, monitors and control panels. |
 | Layout | Empty Group, bounds −256 to +256 on both axes, zoom 5, Polygon selected | Offer **Elevator** on first use with a one-click **Blank** option. New blank documents use the reference bounds. Fit to the available canvas on first open. |
-| Mounting | Create flat off, surface ghost, weld unless walking, world weld preference, solid physics | **Upright** or **Flat to surface**. Default upright for a monitor, flush for flat modules. Keep S&Wire Attach to surface and Attach to world. Preview the actual contact plane and orientation. |
+| Mounting | Create flat off, surface ghost, weld unless walking, world weld preference, solid physics | **Upright** or **Flat to surface**. Default upright for a monitor, flush for flat modules. Keep S&Wire **Weld** and **Allow Weld to World**. Preview the actual contact plane and orientation. |
 | Face and segment colors | Background RGBA (148, 178, 15, 255), foreground (45, 91, 45, 255) | Two color pickers with alpha, reset to **Classic green**. A group can override the foreground. |
 | Interactive | On where supported | Enable **Use controls** only for a housing with widgets. List its exact ports before placement. |
 | Bit order | XOR mask 0, range 0–255 | **Low bit first**, **High bit first** (7) and **Custom XOR**. Show the resulting addresses. |

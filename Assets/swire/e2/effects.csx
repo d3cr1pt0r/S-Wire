@@ -73,7 +73,7 @@ public sealed class SW2Effects
 			if ( npc.IsValid() && npc.Animation!=null ) npc.Animation.ClearLookTarget();
 		}
 		_looks.Clear();
-		foreach ( var joint in _joints ) if ( joint.IsValid() ) joint.Destroy();
+		foreach ( var joint in _joints ) if ( joint.IsValid() ) RemoveJoint(joint);
 		_joints.Clear();
 		ClearObjects( true );
 		ClearObjects( false );
@@ -124,12 +124,6 @@ public sealed class SW2Effects
 			_moves[obj] = b.V;
 			return SW2Math.B(true);
 		}
-		if ( op == "isconstrained" || op == "hasconstraints" || op == "isconstrainedto" )
-		{
-			foreach ( var link in obj.GetComponents<Joint>() )
-				if ( link.IsValid() && (op != "isconstrainedto" || link.Body == b.Object) ) return SW2Math.B(true);
-			return SW2Math.B(false);
-		}
 		if ( b.Kind == "e" ) return SW2Math.B( JointAction( op,obj,b.Object,vm ) );
 		if ( op == "setcolor" || op == "setalpha" || op == "propdraw" )
 		{
@@ -169,6 +163,17 @@ public sealed class SW2Effects
 		}
 		return SW2Math.B(true);
 	}
+	// Only the chip's own transient welds use a disposable child. Older
+	// hotloaded joints may still be on the physical object itself.
+	bool WeldHost( Joint joint ) => joint is FixedJoint && joint.GameObject.Tags.Has("constraint") &&
+		!joint.GameObject.GetComponent<Rigidbody>().IsValid();
+
+	void RemoveJoint( Joint joint )
+	{
+		if ( WeldHost(joint) ) joint.GameObject.Destroy();
+		else joint.Destroy();
+	}
+
 	bool JointAction( string op, GameObject a, GameObject b, SW2Runtime vm )
 	{
 		if ( a == b || !World.Writable(b) || !a.GetComponent<Rigidbody>().IsValid() || !b.GetComponent<Rigidbody>().IsValid() ) return false;
@@ -176,8 +181,9 @@ public sealed class SW2Effects
 		{
 			var joint = _joints[i];
 			if ( !joint.IsValid() ) { _joints.RemoveAt(i); continue; }
-			if ( joint.GameObject != a || joint.Body != b ) continue;
-			if ( op == "constraintbreak" ) { joint.Destroy(); _joints.RemoveAt(i); }
+			var first = WeldHost(joint) ? joint.GameObject.Parent : joint.GameObject;
+			if ( !(first == a && joint.Body == b || first == b && joint.Body == a) ) continue;
+			if ( op == "constraintbreak" ) { RemoveJoint(joint); _joints.RemoveAt(i); }
 			return true;
 		}
 		if ( vm.Stopping || op == "constraintbreak" || _joints.Count >= SWLimits.Get("constraints") || Chip.CreateDelay > 0f ) return false;
@@ -191,7 +197,16 @@ public sealed class SW2Effects
 			spring.MaxLength = (a.WorldPosition-b.WorldPosition).Length;
 			link = spring;
 		}
-		else link = a.AddComponent<FixedJoint>();
+		else
+		{
+			// Sandbox Weld reload destroys the object hosting the joint.
+			var anchor = new GameObject( true, "E2 weld" );
+			anchor.Parent = a;
+			anchor.LocalTransform = new Transform( Vector3.Zero, Rotation.Identity );
+			anchor.Flags = GameObjectFlags.NotSaved;
+			anchor.Tags.Add( "constraint" );
+			link = anchor.AddComponent<FixedJoint>();
+		}
 		_joints.Add(link);
 		link.Flags |= ComponentFlags.NotSaved;
 		link.Attachment = Joint.AttachmentMode.LocalFrames;
@@ -323,7 +338,7 @@ public sealed class SW2Effects
 			case "holomodel": if ( ModelPath(b.S) != "" ) render.Model = Model.Load(ModelPath(b.S)); break;
 			case "holoparent":
 				var parent = b.Kind=="e" ? b.Object : (b.N>=1 && b.N<=32 ? _holo[(int)b.N-1] : null);
-				if ( World.Writable(parent) && parent.Root != obj.Root && parent.Parent == null ) obj.Parent = parent;
+				if ( World.Writable(parent) && parent.Root != obj.Root && (parent.Parent == null || parent.Parent == parent.Scene) ) obj.Parent = parent;
 				break;
 			case "holounparent": obj.Parent = null; break;
 		}

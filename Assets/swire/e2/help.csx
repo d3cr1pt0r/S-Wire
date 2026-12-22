@@ -469,7 +469,7 @@ public sealed class SW2Help
 	getModelScale|Returns world scale along the X axis.
 	parent|Returns the parent entity.
 	children|Lists direct child entities.
-	getConnectedEntities|Lists bodies attached by joints on this entity.
+	getConnectedEntities|Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges.
 	bones|Lists up to 128 bone objects from the skinned model.
 	boneCount|Returns the skinned model's bone count.
 	bone|Returns the bone object at a zero-based index.
@@ -616,8 +616,12 @@ public sealed class SW2Help
 	axis|Creates a hinge joint between two eligible bodies.
 	ballsocket|Creates a ball joint between two eligible bodies.
 	rope|Connects two eligible bodies with a distance joint.
-	hasConstraints isConstrained|Checks for joints on the entity.
-	isConstrainedTo|Checks for a joint between the two entities.
+	hasConstraints|Counts direct constraints, optionally by type such as Weld or Axis.
+	isConstrained|Returns 1 if the entity has any direct constraints.
+	isWeldedTo|Returns the first welded neighbour or the one at a given index, starting at 1.
+	getConstraints|Lists the entire group joined by physical constraints, excluding this entity.
+	isConstrainedTo|Returns a directly connected entity. Filter by constraint type or choose an index starting at 1.
+	isConstrainedTo:ee|Returns 1 if a joint connects these two entities directly.
 	constraintBreak|Removes the chip-managed joint between the two entities.
 
 	Spawn

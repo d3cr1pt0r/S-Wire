@@ -34,7 +34,7 @@ void CheckIntelliSense( SWChecks t, SW2Reference reference )
 	t.Check(vec.Overloads.Count==7 && vec.Overloads.Any(x=>x.Args=="q") && vec.Overloads.Any(x=>x.Args=="nnn"),"E2 vec across groups");
 	var names = new HashSet<string>();
 	foreach ( var sig in api.Entries.Values ) names.Add(sig.Name.ToLower());
-	t.Check(names.Count==925 && api.Entries.Count==1690,"E2 call inventory");
+	t.Check(names.Count==927 && api.Entries.Count==1710,"E2 call inventory");
 	var complete = E2Choices(reference,body+"|");
 	var seen = new HashSet<SW2Signature>();
 	var offered = new HashSet<string>();

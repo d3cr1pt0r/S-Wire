@@ -7,13 +7,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual string AssetPath => "swire/examples/demo.prefab";
 	bool _attach;
 	bool _configured;
-	[Property, Title( "Attach to surface" )] public bool Attach
+	[Property, Title( "Weld" ), Description( "Weld the device to the prop you click. Turn off to place it loose." )] public bool Attach
 	{
 		get => _configured ? _attach : !(this is SWPlacePlug || this is SWPlaceDataplug);
 		set { _configured = true; _attach = value; }
 	}
 	// Use a fresh cookie so the former opt-in default cannot leave every tool loose.
-	[Property, Title( "Attach to world" )] public bool MountToWorld { get; set; } = true;
+	[Property, Title( "Allow Weld to World" ), EnabledIf( "Attach", true ), Description( "Keep devices fixed on map surfaces such as walls and floors." )] public bool MountToWorld { get; set; } = true;
 	public virtual string ToolId => "SWPlacement";
 	public virtual bool IsGate => false;
 	public virtual int GateIndex { get; set; }
@@ -574,18 +574,32 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			}
 			else
 			{
-				var joint = obj.AddComponent<FixedJoint>();
-				joint.Attachment = Joint.AttachmentMode.LocalFrames;
-				joint.LocalFrame1 = new Transform( Vector3.Zero, Rotation.Identity );
-				joint.LocalFrame2 = Joint.GetBodyLocalFrame( body.GameObject, obj.WorldTransform );
-				joint.AngularFrequency = 0f;
-				joint.LinearFrequency = 0f;
-				joint.Body = body.GameObject;
-				joint.EnableCollision = false;
+				var frame = Joint.GetBodyLocalFrame( body.GameObject, obj.WorldTransform );
+				var joint = CreatePlacementWeld( obj, body.GameObject, new Transform( Vector3.Zero, Rotation.Identity ), frame );
 				if ( device is SWThrust thrust ) thrust.AttachTo( joint );
 			}
 		}
 		return obj;
+	}
+
+	// WeldTool removes the entire object which owns a FixedJoint. Keep the
+	// joint disposable while the device root owns its physics and cables.
+	public static FixedJoint CreatePlacementWeld( GameObject obj, GameObject support, Transform first, Transform second )
+	{
+		var host = new GameObject( false, "Wire placement weld" );
+		host.Parent = obj;
+		host.LocalTransform = new Transform( Vector3.Zero, Rotation.Identity );
+		host.Tags.Add( "constraint" );
+		var joint = host.AddComponent<FixedJoint>();
+		joint.Attachment = Joint.AttachmentMode.LocalFrames;
+		joint.LocalFrame1 = first;
+		joint.LocalFrame2 = second;
+		joint.AngularFrequency = 0f;
+		joint.LinearFrequency = 0f;
+		joint.Body = support;
+		joint.EnableCollision = false;
+		host.Enabled = true;
+		return joint;
 	}
 
 	// Send the complete contact frame. Recomputing yaw on receipt would change

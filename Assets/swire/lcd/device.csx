@@ -204,6 +204,7 @@ public sealed class SWMultiSegmentLcd : SWMemoryEndpoint
 	int _drawn;
 	protected override void OnStart()
 	{
+		base.OnStart();
 		if ( Networking.IsHost && Plan==null )
 			Install(Design==""?SWGlass.Preset("Elevator").Save():Design,Revision,CaseKey,ScaleFactor,Upright,Interactive);
 	}

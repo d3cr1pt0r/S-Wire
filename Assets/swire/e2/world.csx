@@ -88,6 +88,9 @@ public sealed class SW2World : SW2Host
 			return SW2Value.Zero( sig.Result );
 		}
 		string op = sig.Name.ToLower();
+		if ( sig.Group == "Entity" && (op == "parent" || op == "children" || op == "getconnectedentities") ||
+			sig.Group == "Physics" && (op == "hasconstraints" || op == "isconstrained" || op == "isconstrainedto" || op == "isweldedto" || op == "getconstraints") )
+			return new SW2Connections().Run( sig,args,vm,Chip.Scene );
 		switch ( sig.Group )
 		{
 			case "Player":
@@ -226,15 +229,6 @@ public sealed class SW2World : SW2Host
 				if ( op == "ammocount" ) return N(weapon.Ammo1);
 				if ( op == "clip1size" ) return N(weapon.ClipMaxSize);
 				return N(op == "clip1" ? weapon.Clip1 : weapon.Clip2);
-			case "children": case "getconnectedentities":
-				var connected = SW2Value.Zero("r");
-				if ( op == "children" )
-				{
-					foreach ( var child in obj.Children ) if ( !connected.Items.Store(connected.Items.Keys.Count.ToString(),E(child),true) ) break;
-				}
-				else foreach ( var joint in obj.GetComponents<Joint>() )
-					if ( joint.Body.IsValid() && !connected.Items.Store(connected.Items.Keys.Count.ToString(),E(joint.Body),true) ) break;
-				return connected;
 			case "bonecount": case "bone": case "bones": case "getbonename":
 				var skinned = obj.GetComponentInChildren<SkinnedModelRenderer>();
 				if ( !skinned.IsValid() || skinned.Model == null ) return SW2Value.Zero(sig.Result);
@@ -261,7 +255,6 @@ public sealed class SW2World : SW2Host
 			case "getclass": case "typename": return S( ClassName(obj) );
 			case "model": return S( ModelName(obj) );
 			case "steamid": case "steamid64": return S( isPlayer && p.Network.Owner != null ? p.Network.Owner.SteamId.ToString() : "" );
-			case "parent": return E( obj.Parent );
 			case "pos": return V( pos );
 			case "eye": case "shootpos": return V( eye.Position );
 			case "eyeanglesvehicle": case "eyeangles": return Angle( eye.Rotation );

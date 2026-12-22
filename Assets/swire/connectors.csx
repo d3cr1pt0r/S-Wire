@@ -42,7 +42,7 @@ public class SWConnector : SWMemory
 			return;
 		}
 		var body = GetComponent<Rigidbody>();
-		if ( !body.IsValid() || body.IsProxy || !body.MotionEnabled || GetComponent<FixedJoint>().IsValid() ) return;
+		if ( !body.IsValid() || body.IsProxy || !body.MotionEnabled || GetComponentInChildren<FixedJoint>().IsValid() ) return;
 		var goal = Peer.Seat;
 		if ( Seated && (goal - WorldPosition).Length > PullDistance )
 		{

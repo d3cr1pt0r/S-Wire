@@ -1,10 +1,10 @@
 # Expression 2 API reference
 
-The [chip language](Expression2.md) exposes 925 names with 1690 registered signatures and 23 host events. Call names are case insensitive. Use the exact spelling for static qualifiers such as `Math` and `MathF`, and for event names. A receiver can be written as the first argument, so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base charge in [weighted ops](Expression2.md#execution-and-world-access) in addition to executing the call instruction. Some operations also charge by work done.
+The [chip language](Expression2.md) exposes 927 names with 1710 registered signatures and 23 host events. Call names are case insensitive. Use the exact spelling for static qualifiers such as `Math` and `MathF`, and for event names. A receiver can be written as the first argument, so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base charge in [weighted ops](Expression2.md#execution-and-world-access) in addition to executing the call instruction. Some operations also charge by work done.
 
 ## Wiremod comparison
 
-The [comparison](Expression2-Wiremod.csv) covers 1677 distinct literal keys in a [Wiremod help](https://github.com/wiremod/wire/blob/master/lua/wire/client/e2descriptions.lua) snapshot. 1016 match the name and argument tags, 209 share only a name, and 452 have no entry under that name.
+The [comparison](Expression2-Wiremod.csv) covers 1677 distinct literal keys in a [Wiremod help](https://github.com/wiremod/wire/blob/master/lua/wire/client/e2descriptions.lua) snapshot. 1025 match the name and argument tags, 203 share only a name, and 449 have no entry under that name.
 
 Matching ignores case and treats the receiver as the first argument. It maps the upstream vector2, vector4, wirelink and ranger tags to the local equivalents. Variadic and unmapped tags cannot match a fixed signature. This comparison checks neither return values nor behavior. It excludes dynamically generated help and functions absent from the source snapshot. The in-game API list includes additional C# spellings and overloads.
 
@@ -671,7 +671,19 @@ Declare these at file scope. The host calls them. You can omit all parameters by
 | `getClass(Entity)` | string | 8 | Returns the Sandbox class used by entity searches. |
 | `getColor(Entity)` | Vector3 | 8 | Returns the renderer's RGB tint from 0 to 255. |
 | `getColor4(Entity)` | Vector4 | 8 | Returns the renderer's RGBA tint from 0 to 255. |
-| `getConnectedEntities(Entity)` | Array | 512 | Lists bodies attached by joints on this entity. |
+| `getConnectedEntities(Entity)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, Array)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string, string, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string, string, string, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string, string, string, string, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string, string, string, string, string, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
+| `getConnectedEntities(Entity, string, string, string, string, string, string, string, string, string, string, string)` | Array | 512 | Lists this entity and its connected group. Filter with Weld, Constraints, Parented or Wires. Use All and -Axis to skip hinges. |
 | `getForwardSpeed(Entity)` | float | 32 | Returns velocity along the forward axis. |
 | `getModelScale(Entity)` | float | 8 | Returns world scale along the X axis. |
 | `getName(Entity)` | string | 8 | Returns the player's display name or the object's name. |
@@ -1152,9 +1164,17 @@ Declare these at file scope. The host calls them. You can omit all parameters by
 | `axis(Entity, Entity)` | float | 960 | Creates a hinge joint between two eligible bodies. |
 | `ballsocket(Entity, Entity)` | float | 960 | Creates a ball joint between two eligible bodies. |
 | `constraintBreak(Entity, Entity)` | float | 240 | Removes the chip-managed joint between the two entities. |
-| `hasConstraints(Entity)` | float | 8 | Checks for joints on the entity. |
-| `isConstrained(Entity)` | float | 8 | Checks for joints on the entity. |
-| `isConstrainedTo(Entity, Entity)` | float | 240 | Checks for a joint between the two entities. |
+| `getConstraints(Entity)` | Array | 160 | Lists the entire group joined by physical constraints, excluding this entity. |
+| `hasConstraints(Entity)` | float | 8 | Counts direct constraints, optionally by type such as Weld or Axis. |
+| `hasConstraints(Entity, string)` | float | 40 | Counts direct constraints, optionally by type such as Weld or Axis. |
+| `isConstrained(Entity)` | float | 8 | Returns 1 if the entity has any direct constraints. |
+| `isConstrainedTo(Entity)` | Entity | 40 | Returns a directly connected entity. Filter by constraint type or choose an index starting at 1. |
+| `isConstrainedTo(Entity, Entity)` | float | 240 | Returns 1 if a joint connects these two entities directly. |
+| `isConstrainedTo(Entity, float)` | Entity | 40 | Returns a directly connected entity. Filter by constraint type or choose an index starting at 1. |
+| `isConstrainedTo(Entity, string)` | Entity | 40 | Returns a directly connected entity. Filter by constraint type or choose an index starting at 1. |
+| `isConstrainedTo(Entity, string, float)` | Entity | 40 | Returns a directly connected entity. Filter by constraint type or choose an index starting at 1. |
+| `isWeldedTo(Entity)` | Entity | 40 | Returns the first welded neighbour or the one at a given index, starting at 1. |
+| `isWeldedTo(Entity, float)` | Entity | 40 | Returns the first welded neighbour or the one at a given index, starting at 1. |
 | `propDrag(Entity, float)` | float | 160 | Sets linear damping between 0 and 100. |
 | `propDraw(Entity, float)` | float | 160 | Shows the model for nonzero values. Use 0 to hide it. |
 | `propFreeze(Entity, float)` | float | 160 | Disables body motion for nonzero values. Use 0 to unfreeze. |

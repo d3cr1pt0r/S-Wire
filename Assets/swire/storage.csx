@@ -135,6 +135,7 @@ public sealed class SWDupeDrive : SWArray
 	}
 	protected override void OnStart()
 	{
+		base.OnStart();
 		for ( int i = 0; i < Saved.Count && i < Limit; i++ ) Cells[i] = Saved[i];
 		Used = Math.Min( Limit, Saved.Count );
 	}
@@ -463,7 +464,7 @@ public sealed class SWDiskLock : SWNumber
 			if ( !disk.Active || disk.Dock.IsValid() || (disk.WorldPosition - WorldPosition).Length > 16f ) continue;
 			var body = disk.GetComponent<Rigidbody>();
 			if ( !body.IsValid() || !body.MotionEnabled || body.IsProxy || !CanChange( disk.GameObject ) ) continue;
-			if ( disk.GetComponent<FixedJoint>().IsValid() ) continue;
+			if ( disk.GetComponentInChildren<FixedJoint>().IsValid() ) continue;
 			disk.WorldRotation = WorldRotation;
 			disk.WorldPosition = WorldPosition;
 			_joint = disk.GameObject.AddComponent<FixedJoint>(false);

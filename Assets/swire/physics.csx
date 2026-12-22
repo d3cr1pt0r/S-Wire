@@ -53,11 +53,12 @@ public class SWThrust : SWDevice
 	}
 	protected override void OnStart()
 	{
+		base.OnStart();
 		// Old saves have only the joint and Support. Never infer a weld from Support alone.
 		if ( Networking.IsHost && Support.IsValid() && !Welded )
 		{
 			var body = Support.GetComponentInParent<Rigidbody>();
-			var joint = GetComponent<FixedJoint>();
+			var joint = GetComponentInChildren<FixedJoint>();
 			if ( joint.IsValid() && body.IsValid() && joint.Body == body.GameObject ) AttachTo( joint );
 		}
 	}

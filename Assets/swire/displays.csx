@@ -111,6 +111,7 @@ public class SWRaster : SWCanvas
 
 	protected override void OnStart()
 	{
+		base.OnStart();
 		if ( Networking.IsHost ) Fill( 0 );
 	}
 
@@ -637,6 +638,7 @@ public sealed class SWDigital : SWMemoryEndpoint
 
 	protected override void OnStart()
 	{
+		base.OnStart();
 		Tiles.OnChanged += change => { _needsPaint=true; _baseChanged=true; };
 	}
 

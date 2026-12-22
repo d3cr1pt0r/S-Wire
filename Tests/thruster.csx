@@ -1,5 +1,6 @@
 void CheckThruster( SWChecks t )
 {
+	CheckPlacementUnweld( t );
 	var scene = new Scene();
 	try
 	{
@@ -19,7 +20,7 @@ void CheckThruster( SWChecks t )
 			var ghost = scene.GetAllComponents<ModelRenderer>().First();
 			t.Check( ghost.WorldRotation.Up.Dot( normal ) < -0.999f, "bell faces out in preview" );
 			var d = tool.Build( wall, tx, true, true, tool.Settings() ).GetComponent<SWThruster>();
-			var joint = d.GetComponent<FixedJoint>();
+			var joint = d.GetComponentInChildren<FixedJoint>();
 			t.Check( joint.Body == wall && joint.LocalFrame1.Position.Length < 0.001f && (joint.LocalFrame2.Position-local).Length < 0.001f, "joint frames at hit" );
 			t.Check( (d.WorldPosition-point).Length < 0.001f && d.WorldRotation.Forward.z < -0.999f, "flush wall mount points down" );
 			var a = new GameObject().AddComponent<SWValue>();
@@ -305,7 +306,7 @@ void CheckVectorMount( SWChecks t )
 				if ( i == 0 ) { referenceVelocity = support.Velocity; referenceSpin = support.AngularVelocity; }
 				else t.Check( support.Velocity.x < 0 && support.AngularVelocity.Length > 0.001f &&
 					(support.Velocity-referenceVelocity).Length < 0.02f && (support.AngularVelocity-referenceSpin).Length < 0.01f, "welded upper reference" );
-				jet.Weld.Destroy();
+				jet.Weld.GameObject.Destroy();
 				Tick();
 				t.Check( !jet.Welded && jet.Body.PhysicsBody.Shapes.First().EnableSolidCollisions, "unweld restores contacts" );
 				plate.Destroy();
@@ -385,6 +386,17 @@ void CheckThrustRestore( SWChecks t )
 				t.Check( jet.Running && wall.IsValid() && duplicate.GetComponentInChildren<Rigidbody>().IsValid(), "remove only copied jet" );
 				duplicate.Destroy();
 				obj.BreakFromPrefab();
+				// Recreate the old root-owned mount before serializing.
+				var legacy = obj.AddComponent<FixedJoint>( false );
+				legacy.Attachment = Joint.AttachmentMode.LocalFrames;
+				legacy.LocalFrame1 = jet.Weld.LocalFrame1;
+				legacy.LocalFrame2 = jet.Weld.LocalFrame2;
+				legacy.AngularFrequency = 0f;
+				legacy.LinearFrequency = 0f;
+				legacy.Body = wall;
+				legacy.EnableCollision = false;
+				jet.Weld.GameObject.Destroy();
+				legacy.Enabled = true;
 				var old = Json.ParseToJsonObject( root.Serialize().ToJsonString() );
 				foreach ( var child in old["Children"].AsArray() )
 				{
@@ -401,6 +413,8 @@ void CheckThrustRestore( SWChecks t )
 				restored.Deserialize( old );
 				Tick();
 				var loaded = restored.GetComponentInChildren<SWThrust>();
+				t.Check( !loaded.GetComponent<FixedJoint>().IsValid() && loaded.Weld.IsValid() &&
+					loaded.Weld.GameObject.Parent == loaded.GameObject, "legacy weld moved off device " + pin );
 				t.Check( loaded.Welded && loaded.Weld.Body == loaded.Support && loaded.BodyId == 54 && loaded.Wired(pin) &&
 					loaded.Running && loaded.AboveWater && loaded.Underwater && loaded.UnderwaterEffect == SWUnderwaterEffect.Same, "legacy settings and wires "+pin );
 				t.Check( (loaded.WorldPosition-pose.Position).Length < 0.03f && loaded.WorldRotation.Forward.Dot(pose.Forward)>0.999f, "saved pose "+pin );
@@ -410,6 +424,75 @@ void CheckThrustRestore( SWChecks t )
 				t.Check( !loaded.IsValid(), "restored support cleanup "+pin );
 				restored.Destroy();
 			}
+		}
+	}
+	finally { scene.Destroy(); }
+}
+
+// Sandbox Weld reload destroys the joint's GameObject, not just its component.
+void CheckPlacementUnweld( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var obj = new GameObject();
+			var gun = obj.AddComponent<Toolgun>();
+			gun.CreateToolComponents();
+			var avatar = GameObject.Clone( "prefabs/engine/player.prefab" );
+			var player = avatar.GetComponent<Player>();
+			player.Controller.EyeAngles = new Angles( 0f, 0f, 0f );
+			new GameObject().AddComponent<CameraComponent>();
+			scene.GameTick( 0.02 );
+			obj.Parent = avatar;
+			avatar.NetworkSpawn( true, Connection.Local );
+			var aim = player.EyeTransform;
+			var plate = new GameObject();
+			plate.WorldPosition = aim.Position + aim.Forward * 100f;
+			plate.AddComponent<BoxCollider>().Scale = new Vector3( 8, 160, 160 );
+			plate.AddComponent<Rigidbody>().MotionEnabled = false;
+			var tool = gun.GetMode<SWPlaceThruster>();
+			var settings = new GameObject().AddComponent<ScreenPanel>().GetPanel();
+			tool.BuildSettingsSheet( settings );
+			var labels = settings.Descendants.OfType<Sandbox.UI.Label>().ToList();
+			var world = labels.FirstOrDefault( x => x.Text == "Allow Weld to World" );
+			t.Check( labels.Any( x => x.Text == "Weld" ) && world != null, "Wiremod weld labels" );
+			if ( world != null )
+			{
+				var row = world.Parent as UISheetRow;
+				tool.Attach = false;
+				row.Tick();
+				t.Check( row.HasClass( "disabled" ), "world weld disabled when loose" );
+				tool.Attach = true;
+				row.Tick();
+				t.Check( !row.HasClass( "disabled" ) && tool.MountToWorld, "world weld preference retained" );
+			}
+			var pose = SWPlacement.ThrustPose( plate.WorldPosition - aim.Forward * 4f + Vector3.Left * 40f, -aim.Forward, 0 );
+			var jet = tool.Build( plate, pose, true, true, tool.Settings() ).GetComponent<SWThruster>();
+			var gateTool = gun.GetMode<SWPlaceGate>();
+			var gatePose = pose;
+			gatePose.Position -= Vector3.Left * 80f;
+			var gate = gateTool.Build( plate, gatePose, true, true, gateTool.Settings() ).GetComponent<SWGate>();
+			var gateWeld = gate.GetComponentInChildren<FixedJoint>();
+			t.Check( gateWeld.IsValid() && gateWeld.Body == plate, "gate shares the same prop" );
+			var value = new GameObject().AddComponent<SWValue>();
+			var gateCable = SWCable.Connect( value, "Out", gate, "A" );
+			var cable = SWCable.Connect( value, "Out", jet, "A" );
+			scene.GameTick( 0.02 );
+			t.Check( jet.Welded && jet.Weld.IsValid() && jet.Weld.GameObject.Parent == jet.GameObject, "thruster starts welded on a separate host" );
+			gun.SetToolMode( "weld" );
+			SWPress( gun.GetMode<WeldTool>(), "reload" );
+			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
+			t.Check( gate.IsValid() && !gateWeld.IsValid() && gateCable.IsValid() && SWCable.At( gate, "A" ) == gateCable, "Weld reload detaches gate with wire" );
+			t.Check( plate.IsValid() && jet.IsValid() && !jet.Welded && !jet.Weld.IsValid(), "Weld reload on prop detaches thruster" );
+			t.Check( jet.IsValid() && jet.Body.PhysicsBody.Shapes.First().EnableSolidCollisions, "reload restores contacts" );
+			value.Out.Emit( value, 1f );
+			scene.GameTick( 0.02 );
+			t.Check( jet.IsValid() && cable.IsValid() && SWCable.At( jet, "A" ) == cable && jet.EffectiveInput == 1f, "reload preserves live thruster wire" );
+			plate.Destroy();
+			scene.GameTick( 0.02 );
+			t.Check( jet.IsValid(), "detached thruster outlives support" );
 		}
 	}
 	finally { scene.Destroy(); }

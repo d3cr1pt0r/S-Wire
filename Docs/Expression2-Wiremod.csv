@@ -534,8 +534,8 @@ getColor(xeo:),argument match,getColor(EgpObject)
 getColor4(e:),argument match,getColor4(Entity)
 getColor4(xeo:),argument match,getColor4(EgpObject)
 getConnectedEntities(e:...),name only,
-getConnectedEntities(e:r),name only,
-getConstraints(e:),absent,
+getConnectedEntities(e:r),argument match,"getConnectedEntities(Entity, Array)"
+getConstraints(e:),argument match,getConstraints(Entity)
 getDamageType(xdm:),absent,
 getEditData(e:),absent,
 getEditProperty(e:s),absent,
@@ -614,7 +614,7 @@ gmatch(s:sn),absent,
 gravity(),argument match,gravity()
 hardQuota(),argument match,hardQuota()
 hasConstraints(e:),argument match,hasConstraints(Entity)
-hasConstraints(e:s),name only,
+hasConstraints(e:s),argument match,"hasConstraints(Entity, string)"
 hasFlexes(e:),absent,
 hasInput(xwl:s),argument match,"hasInput(Wirelink, string)"
 hasOutput(xwl:s),argument match,"hasOutput(Wirelink, string)"
@@ -785,10 +785,10 @@ isAlive(e:),argument match,isAlive(Entity)
 isAsleep(e:),argument match,isAsleep(Entity)
 isBot(e:),absent,
 isConstrained(e:),argument match,isConstrained(Entity)
-isConstrainedTo(e:),name only,
-isConstrainedTo(e:n),name only,
-isConstrainedTo(e:s),name only,
-isConstrainedTo(e:sn),name only,
+isConstrainedTo(e:),argument match,isConstrainedTo(Entity)
+isConstrainedTo(e:n),argument match,"isConstrainedTo(Entity, float)"
+isConstrainedTo(e:s),argument match,"isConstrainedTo(Entity, string)"
+isConstrainedTo(e:sn),argument match,"isConstrainedTo(Entity, string, float)"
 isCrouch(e:),argument match,isCrouch(Entity)
 isDedicated(),argument match,isDedicated()
 isEditable(e:),absent,
@@ -822,8 +822,8 @@ isValidPhysics(e:),argument match,isValidPhysics(Entity)
 isVehicle(e:),argument match,isVehicle(Entity)
 isVisible(xeo:),argument match,isVisible(EgpObject)
 isWeapon(e:),argument match,isWeapon(Entity)
-isWeldedTo(e:),absent,
-isWeldedTo(e:n),absent,
+isWeldedTo(e:),argument match,isWeldedTo(Entity)
+isWeldedTo(e:n),argument match,"isWeldedTo(Entity, float)"
 isWorld(e:),argument match,isWorld(Entity)
 isinf(n),argument match,isinf(float)
 isnan(n),argument match,isnan(float)

@@ -44,6 +44,13 @@ public sealed class SWLine
 	}
 }
 
+// Incoming cables live on their receiver. Keep the reverse links on the
+// source for host queries, including reference outputs without an SWOutput.
+public sealed class SWCableOutputs : Component
+{
+	public HashSet<SWCable> Cables = new HashSet<SWCable>();
+}
+
 [Title( "Wire Cable" ), Icon( "cable" )]
 public sealed class SWCable : Component
 {
@@ -61,6 +68,19 @@ public sealed class SWCable : Component
 	[Property, Hide] public float Width { get; set; } = 0.45f;
 	[Property, Hide] public List<GameObject> Anchors { get; set; } = new List<GameObject>();
 	[Property, Hide] public List<Vector3> Offsets { get; set; } = new List<Vector3>();
+
+	SWCableOutputs _outgoing;
+	void IndexSource()
+	{
+		_outgoing = Source.GameObject.GetComponent<SWCableOutputs>( true );
+		if ( !_outgoing.IsValid() )
+		{
+			_outgoing = Source.GameObject.AddComponent<SWCableOutputs>( false );
+			_outgoing.Flags |= ComponentFlags.NotNetworked | ComponentFlags.NotSaved | ComponentFlags.NotCloned | ComponentFlags.Hidden;
+			_outgoing.Enabled = true;
+		}
+		_outgoing.Cables.Add(this);
+	}
 
 	SWPin _input;
 	SWDevice _channel;
@@ -209,6 +229,7 @@ public sealed class SWCable : Component
 		var output = SWPorts.Find( Source, Output, true );
 		if ( pin == null || !pin.Compatible( output, Source ) ) return;
 		_input = pin;
+		IndexSource();
 		if ( Target is SWDevice device ) device.WireChanged( pin.Name, true );
 		// Numbered finder outputs drive a normal flag or a Beacon Sensor by channel.
 		if ( output.Reference || pin.BeaconInput && output.Slot > 0 && Source is SWFinder )
@@ -293,6 +314,8 @@ public sealed class SWCable : Component
 			if ( refresh && owner.IsValid() && owner.Network.Active ) owner.Network.Refresh();
 			return;
 		}
+		// Rebuild the local index for cables that survived a script hotload.
+		if ( _input != null && !_outgoing.IsValid() ) IndexSource();
 		if ( _input == null )
 		{
 			Bind();
@@ -354,6 +377,12 @@ public sealed class SWCable : Component
 
 	void Detach()
 	{
+		if ( _outgoing.IsValid() )
+		{
+			_outgoing.Cables.Remove(this);
+			if ( _outgoing.Cables.Count == 0 ) _outgoing.Destroy();
+		}
+		_outgoing = null;
 		if ( _output != null ) _output.Connections.Remove( this );
 		if ( _input != null && Target.IsValid() )
 		{

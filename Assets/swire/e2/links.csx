@@ -33,10 +33,12 @@ public sealed class SW2Links
 		if ( op == "iooutputentities" )
 		{
 			var connected = SW2Value.Zero("r");
-			foreach ( var wire in Chip.Scene.GetAllComponents<SWCable>() )
+			var outputs = Chip.GetComponent<SWCableOutputs>();
+			if ( !outputs.IsValid() ) return connected;
+			foreach ( var wire in outputs.Cables )
 			{
 				if ( !vm.Charge(2) ) break;
-				if ( wire.Source==Chip && wire.Output==a.S && wire.Target.IsValid() )
+				if ( wire.IsValid() && wire.Active && wire.Source==Chip && wire.Output==a.S && wire.Target.IsValid() )
 					connected.Items.Store(connected.Items.Keys.Count.ToString(),SW2Value.Entity(wire.Target.GameObject),true);
 			}
 			return connected;

@@ -203,7 +203,7 @@ void CheckHydraulicTool( SWChecks t )
 			t.Check( tool.Stage == 0 && ram.IsValid() && listener.Before == 1 && listener.After == 1, "third click places hydraulic" );
 			if ( !ram.IsValid() ) return;
 			t.Check( ram.First.GameObject.Parent == a && ram.Second.GameObject.Parent == b &&
-				ram.GetComponent<FixedJoint>().Body == support && !ram.GetComponent<SpringJoint>().IsValid(), "three independent objects" );
+				ram.GetComponentInChildren<FixedJoint>().Body == support && !ram.GetComponent<SpringJoint>().IsValid(), "three independent objects" );
 			t.Near( ram.First.LocalPosition.x, -4f, "first local hit position" );
 			t.Near( ram.Second.LocalPosition.x, -4f, "second local hit position" );
 			var line = ram.First.GetComponent<LineRenderer>();

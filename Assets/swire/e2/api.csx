@@ -36,7 +36,7 @@ public sealed class SW2Event
 
 public sealed class SW2Api
 {
-	const int Version = 17;
+	const int Version = 18;
 	int _version;
 	static readonly List<SW2Api> Libraries = new List<SW2Api>();
 	public Dictionary<string, SW2Signature> Entries = new Dictionary<string, SW2Signature>();
@@ -446,6 +446,13 @@ public sealed class SW2Api
 		Add( "findClipToRegion", "vv", "n", "Find", 32 );
 		Add( "isNPC isWeapon isRagdoll isCrouch inNoclip frags deaths ping velGroundSpeed getForwardSpeed getSideSpeed getUpSpeed surfaceArea boneCount", "e", "n", "Entity", 4 );
 		Add( "children getConnectedEntities weapons bones", "e", "r", "Entity", 64 );
+		Add( "getConnectedEntities", "er", "r", "Entity", 64 );
+		string filters = "e";
+		for ( int i=1; i<12; i++ )
+		{
+			filters += "s";
+			Add( "getConnectedEntities", filters, "r", "Entity", 64 );
+		}
 		Add( "getClass", "e", "s", "Entity" );
 		Add( "getBoneName", "en", "s", "Entity" );
 		Add( "bone", "en", "e", "Entity" );
@@ -490,6 +497,12 @@ public sealed class SW2Api
 		Add( "applyOffsetForce", "evv", "n", "Physics", 20 );
 		Add( "weld axis ballsocket rope", "ee", "n", "Physics", 120 );
 		Add( "hasConstraints isConstrained", "e", "n", "Physics" );
+		Add( "hasConstraints", "es", "n", "Physics", 5 );
+		Add( "isWeldedTo isConstrainedTo", "e", "e", "Physics", 5 );
+		Add( "isWeldedTo isConstrainedTo", "en", "e", "Physics", 5 );
+		Add( "isConstrainedTo", "es", "e", "Physics", 5 );
+		Add( "isConstrainedTo", "esn", "e", "Physics", 5 );
+		Add( "getConstraints", "e", "r", "Physics", 20 );
 		Add( "constraintBreak isConstrainedTo", "ee", "n", "Physics", 30 );
 		Add( "propSpawn", "svan", "e", "Spawn", 300 );
 		Add( "propDelete", "e", "n", "Spawn", 60 );

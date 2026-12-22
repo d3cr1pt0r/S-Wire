@@ -324,7 +324,7 @@ void CheckTools( SWChecks t )
 			SWPress( placer, "attack1" );
 			var placed = scene.GetAllComponents<SWGate>().FirstOrDefault( x => x != gate );
 			t.Check( placed != null && placed.Operation == SWBinaryOp.Multiply, "tool places configured gate" );
-			t.Check( placed != null && placed.GetComponent<FixedJoint>().Body == gps.GameObject, "attached to prop" );
+			t.Check( placed != null && placed.GetComponentInChildren<FixedJoint>().Body == gps.GameObject, "attached to prop" );
 			t.Check( placed != null && placed.WorldRotation.Up.Dot( aim.Forward ) < -0.99f, "flush with aimed face" );
 			placer.Operation = SWBinaryOp.Subtract;
 			SWPress( placer, "attack2" );

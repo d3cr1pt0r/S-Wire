@@ -154,6 +154,7 @@ void CheckExpression2( SWChecks t )
 	finally { scene.Destroy(); }
 	CheckExpression2Tool(t);
 	CheckExpression2API(t);
+	CheckE2Connections(t);
 }
 
 void CheckExpression2HoloRemoval( SWChecks t, Scene scene )

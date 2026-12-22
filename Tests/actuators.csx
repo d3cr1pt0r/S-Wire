@@ -32,7 +32,7 @@ void CheckActuators( SWChecks t )
 				var obj = tool.Build(support,Transform.Zero,true,true,tool.Settings());
 				var turret = obj.GetComponent<SWTurret>();
 				var expected = obj.WorldPosition;
-				t.Check( obj.GetComponent<FixedJoint>().Body == support, "turret attached to base" );
+				t.Check( obj.GetComponentInChildren<FixedJoint>().Body == support, "turret attached to base" );
 				scene.GameTick(0.02);
 				t.Check( (expected-obj.WorldPosition).Length < 0.01f, "weld keeps turret placement" );
 				t.Check( turret.BodyId == i+400 && !SWModel.Stock(turret.BodyId).IsError, "selected gun " + i );
@@ -263,7 +263,7 @@ void CheckMotorPlacement( SWChecks t )
 			t.Check( tool.Stage == 0 && motor.IsValid() && listener.Before == 2 && listener.After == 1, "motor three-click placement" );
 			if ( !motor.IsValid() ) return;
 			t.Check( motor.Connected && motor.First.GameObject.Parent == rotor && motor.Second.GameObject.Parent == support &&
-				motor.GetComponent<FixedJoint>().Body == plate && !motor.GetComponent<HingeJoint>().IsValid(), "independent motor controller" );
+				motor.GetComponentInChildren<FixedJoint>().Body == plate && !motor.GetComponent<HingeJoint>().IsValid(), "independent motor controller" );
 			t.Check( motor.Link == axle, "placing controller preserves original hinge" );
 			wheel.MotionEnabled = true;
 			wheel.Network.Refresh( wheel );

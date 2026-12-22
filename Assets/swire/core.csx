@@ -335,6 +335,25 @@ public class SWDevice : Component
 	Component _adapter;
 	protected virtual Component CreateAdapter() => null;
 
+	protected override void OnStart()
+	{
+		// Upgrade only the original rigid placement weld. Devices may also
+		// own working joints, and loose placements retain a Support reference.
+		if ( !Networking.IsHost || !Support.IsValid() ) return;
+		var body = Support.GetComponentInParent<Rigidbody>();
+		if ( !body.IsValid() ) return;
+		foreach ( var old in GetComponents<FixedJoint>() )
+		{
+			if ( old.Body != body.GameObject || old.Attachment != Joint.AttachmentMode.LocalFrames ||
+				old.EnableCollision || old.AngularFrequency != 0f || old.LinearFrequency != 0f ) continue;
+			var joint = SWPlacement.CreatePlacementWeld( GameObject, old.Body, old.LocalFrame1, old.LocalFrame2 );
+			old.Destroy();
+			if ( this is SWThrust thrust ) thrust.AttachTo( joint );
+			if ( GameObject.Network.Active ) GameObject.Network.Refresh();
+			break;
+		}
+	}
+
 	// World tools can query the renderer immediately after cloning, before the first tick.
 	protected override void OnEnabled()
 	{
