@@ -85,6 +85,14 @@ void CheckExpression2Examples( SWChecks t )
 				if ( name=="Battery gauge" ) t.Check(glass.Read(0)==23,"three bars and battery case");
 			}
 
+			var scope = new GameObject().AddComponent<SWScope>();
+			t.Check(chip.Upload(docs.Template("Figure eight")),"scope example upload");
+			SWCable.Connect(scope,"Memory",chip,"Screen");
+			ExampleSteps(t,scene,chip,12,"draw figure eight");
+			t.Check(scope.Read(2)==255 && scope.Read(3)==120 && scope.Read(4)==24,"scope amber beam");
+			t.Near(scope.Read(6),0.04f,"scope example interval");
+			t.Check(scope.X>0 && scope.Y>0 && scope.Frame.Length>=4,"scope example samples both axes");
+
 			var lcd = new GameObject().AddComponent<SWLcd>();
 			t.Check(chip.Upload(docs.Template("Pocket ticker")),"ticker upload");
 			SWCable.Connect(lcd,"Memory",chip,"Sign");

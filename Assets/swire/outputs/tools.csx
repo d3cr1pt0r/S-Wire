@@ -119,16 +119,18 @@ public sealed class SWPlaceScope : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/scope.prefab";
 	public override string ToolId => "SWPlaceScope";
-	public override string Description => "Sweep Y across the display or disable Sweep to plot X and Y. Hold pauses sampling.";
+	public override string Description => "Plot X and Y or enable Sweep to watch Y over time. Pause freezes the trace.";
 	public override float Depth => ScreenFit().Size.x;
 	public override float Span => ScreenFit().Size.y;
-	public override int DefaultHousing => 502;
+	public override int DefaultHousing => 523;
+	[Property, Title( "Interactive (if available)" )] public bool Interactive { get; set; } = true;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
-	[Property] public bool Sweep { get; set; } = true;
+	[Property, Title("Create flat to surface")] public bool CreateFlat { get; set; }
+	[Property] public Color Ink { get; set; } = new Color(0,200f/255f,0);
+	[Property] public bool Sweep { get; set; }
 	[Property] public float FullScale { get; set; } = 1f;
-	[Property] public float SampleSeconds { get; set; } = 0.05f;
-	[Property, Range(2,200)] public int Length { get; set; } = 60;
+	[Property] public float SampleSeconds { get; set; } = 0.08f;
+	[Property, Range(1,200)] public int Length { get; set; } = 50;
 	public override string Settings() => WriteConfiguration<SWScope>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWScope>();
 }

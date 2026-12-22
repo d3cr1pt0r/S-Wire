@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/outputs/scope.prefab",
   "Title": "Wire Oscilloscope",
-  "Description": "Sweep Y across the display or disable Sweep to plot X and Y. Hold pauses sampling.",
+  "Description": "Plot X and Y or enable Sweep to watch Y over time. Pause freezes the trace.",
   "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0

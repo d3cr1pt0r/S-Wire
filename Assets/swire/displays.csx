@@ -106,63 +106,6 @@ public class SWCanvas : SWDevice
 	}
 }
 
-// 32 x 16 retained pixels. Each character stores a 4-bit intensity.
-// Only changed frames are sent, with at most ten updates per second.
-public class SWRaster : SWCanvas
-{
-	[Property, ClientEditable] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
-	protected override int TextureWidth => 16;
-	protected override int TextureHeight => 32;
-	protected override Color Tint => Ink;
-
-	char[] _pixels = new char[512];
-	bool _dirty;
-	float _next;
-
-	protected override void OnStart()
-	{
-		base.OnStart();
-		if ( Networking.IsHost ) Fill( 0 );
-	}
-
-	protected void Plot( int x, int y, int value )
-	{
-		if ( x < 0 || x >= 32 || y < 0 || y >= 16 ) return;
-		int i = y * 32 + x;
-		char level = (char)(65 + Math.Clamp( value, 0, 15 ));
-		if ( _pixels[i] == level ) return;
-		_pixels[i] = level;
-		_dirty = true;
-	}
-
-	protected void Fill( int value )
-	{
-		for ( int i = 0; i < 512; i++ ) _pixels[i] = (char)(65 + Math.Clamp( value, 0, 15 ));
-		_dirty = true;
-	}
-
-	protected override void Step( float dt )
-	{
-		_next -= dt;
-		if ( _next > 0f || !_dirty ) return;
-		_next = 0.1f;
-		Submit( new string( _pixels ) );
-		_dirty = false;
-	}
-
-	protected override void Paint( Bitmap bitmap, string previous )
-	{
-		if ( Frame.Length != 512 ) return;
-		for ( int i = 0; i < 512; i++ )
-		{
-			if ( previous != null && previous[i] == Frame[i] ) continue;
-			float v = (((int)Frame[i] - 65) & 15) / 15f;
-			// The top face of the case maps U bottom-to-top and V left-to-right.
-			bitmap.SetPixel( 15 - i / 32, i % 32, new Color( v, v, v ) );
-		}
-	}
-}
-
 public enum SWDigitalAspect
 {
 	[Title( "Match resolution" )] MatchResolution,
@@ -739,59 +682,165 @@ public sealed class SWDigital : SWMemoryEndpoint
 }
 
 [Icon( "show_chart" ), Title( "Wire Oscilloscope" )]
-public sealed class SWScope : SWRaster
+public sealed class SWScope : SWLcdPanel
 {
+	[Property, Hide] public ModelRenderer Lens { get; set; }
+	[Property, ClientEditable, Title("Create flat to surface")] public bool CreateFlat { get; set; }
+	[Sync(SyncFlags.FromHost), Property, ClientEditable, Title("Interactive (if available)")]
+	public override bool Interactive { get; set; } = true;
+	[Property, ClientEditable] public Color Ink { get; set; } = new Color(0,200f/255f,0);
+	[Sync(SyncFlags.FromHost)]
+	[Property, ClientEditable] public bool Sweep { get; set; }
+	[Property, ClientEditable] public float FullScale { get; set; } = 1f;
+	[Property, ClientEditable] public float SampleSeconds { get; set; } = 0.08f;
+	[Property, ClientEditable, Range(1,200)] public int Length { get; set; } = 50;
+	[Sync(SyncFlags.FromHost)] public Color LineColour { get; private set; }
+	[Sync(SyncFlags.FromHost)] public string Frame { get; private set; } = "";
+	[Sync(SyncFlags.FromHost)] public int Capacity { get; private set; } = 50;
+	public override string DeviceName => "Scope";
 	public float X { get; set; }
 	public float Y { get; set; }
+	public float Pause { get; set; }
 	public float Hold { get; set; }
-	[Property, ClientEditable] public bool Sweep { get; set; } = true;
-	[Property, ClientEditable] public float FullScale { get; set; } = 1f;
-	[Property, ClientEditable] public float SampleSeconds { get; set; } = 0.05f;
-	[Property, ClientEditable, Range(2,200)] public int Length { get; set; } = 60;
-	[Sync( SyncFlags.FromHost )] public Color LineColour { get; set; }
-	protected override Color Tint => LineColour;
 	Vector3 _rgb;
+	int _channels;
 	int _length;
-	List<Vector2> _history = new List<Vector2>();
-	public void Clear() { Fill(0); _history.Clear(); }
-	public override string DeviceName => "Scope";
-	float _next;
-	protected override void Step( float dt )
+	float _interval, _next;
+	int SampleLimit => Math.Clamp(_length==0 ? (Length==0 ? 50 : Length) : _length,1,SWLimits.Get("scope_samples"));
+	float Interval => _interval>0 ? _interval : SampleSeconds>0 ? SampleSeconds : 0.08f;
+
+	public override float Read( float address )
 	{
-		LineColour = new Color(Wired("R") ? _rgb.x : Ink.r,Wired("G") ? _rgb.y : Ink.g,Wired("B") ? _rgb.z : Ink.b);
-		_next -= dt;
-		if ( _next <= 0f && Hold <= 0f )
+		if ( !(address>=0 && address<7) ) return 0;
+		switch ( (int)address )
 		{
-			_next = SWMath.Limit(SampleSeconds,dt,60);
-			float scale = MathF.Max(0.0001f,FullScale);
-			int length = Math.Clamp(Wired("Length") ? _length : Length,2,SWLimits.Get("scope_samples"));
-			_history.Add(new Vector2(SWMath.Limit(X/scale,-1,1),SWMath.Limit(Y/scale,-1,1)));
-			while ( _history.Count > length ) _history.RemoveAt(0);
-			Fill(0);
-			int lastX=0,lastY=0;
-			for ( int i=0; i<_history.Count; i++ )
-			{
-				int x = Sweep ? 31*i/(length-1) : (int)(15.5f+15.5f*_history[i].x);
-				int y = (int)(7.5f-7.5f*_history[i].y);
-				int steps = i==0 ? 1 : Math.Max(1,Math.Max(Math.Abs(x-lastX),Math.Abs(y-lastY)));
-				for ( int j=1; j<=steps; j++ ) Plot(lastX+(x-lastX)*j/steps,lastY+(y-lastY)*j/steps,15);
-				lastX=x; lastY=y;
-			}
+			case 0: return X;
+			case 1: return Y;
+			case 2: return _rgb.x;
+			case 3: return _rgb.y;
+			case 4: return _rgb.z;
+			case 5: return SampleLimit;
+			default: return Interval;
 		}
-		base.Step( dt );
+	}
+	public override bool WriteCell( float address, float value )
+	{
+		if ( !(address>=0 && address<7) || !float.IsFinite(value) ) return false;
+		switch ( (int)address )
+		{
+			case 0: X=value; break;
+			case 1: Y=value; break;
+			case 2: _rgb.x=Math.Clamp(value,0f,255f); _channels|=1; break;
+			case 3: _rgb.y=Math.Clamp(value,0f,255f); _channels|=2; break;
+			case 4: _rgb.z=Math.Clamp(value,0f,255f); _channels|=4; break;
+			case 5: _length=value==0 ? 50 : (int)Math.Clamp(value,1f,200f); break;
+			case 6: _interval=value>0 ? value : 0.08f; break;
+		}
+		return true;
 	}
 
+	// Encode two 12-bit coordinates per sample, avoiding control characters.
+	// Keep raw X so changing Sweep can redisplay the same history.
+	List<Vector2> _history=new List<Vector2>();
+	char Encode( float v ) => (char)(256+(int)MathF.Round((v+1)*2047));
+	bool _swept;
+	public void Clear()
+	{
+		_history.Clear();
+		Frame="";
+	}
+	protected override void Step( float dt )
+	{
+		base.Step(dt);
+		StepControls();
+		var ink=_channels!=0 ? new Color(_rgb.x/255f,_rgb.y/255f,_rgb.z/255f) : Ink;
+		LineColour=ink.r==0 && ink.g==0 && ink.b==0 ? new Color(0,200f/255f,0) : ink;
+		int limit=SampleLimit;
+		bool changed=Capacity!=limit || _swept!=Sweep;
+		_next-=dt;
+		if ( _next<=0 && Pause==0 && Hold==0 )
+		{
+			_next=Interval;
+			float scale=MathF.Max(0.0001f,FullScale);
+			_history.Add(new Vector2(SWMath.Limit(X/scale,-1,1),SWMath.Limit(Y/scale,-1,1)));
+			changed=true;
+		}
+		if ( !changed ) return;
+		Capacity=limit;
+		_swept=Sweep;
+		while ( _history.Count>limit ) _history.RemoveAt(0);
+		var data=new char[2*_history.Count];
+		for ( int i=0;i<_history.Count;i++ )
+		{
+			data[2*i]=Encode(Sweep ? 2f*i/Math.Max(1,limit-1)-1 : _history[i].x);
+			data[2*i+1]=Encode(_history[i].y);
+		}
+		Frame=new string(data);
+	}
+
+	SWDisplayTexture _nodes=new SWDisplayTexture();
+	string _last;
+	protected override void OnUpdate()
+	{
+		PanelTick();
+		if ( !Lens.IsValid() || Frame==null ) return;
+		Lens.Attributes.Set("TraceColor",new Vector3(LineColour.r,LineColour.g,LineColour.b));
+		Lens.Attributes.Set("Capacity",(float)Capacity);
+		Lens.Attributes.Set("SweepMode",Sweep ? 1f : 0f);
+		if ( Frame==_last ) return;
+		var bitmap=_nodes.Get(Lens,200,1,true);
+		int count=Math.Min(200,Frame.Length/2);
+		for ( int i=0;i<count;i++ )
+		{
+			int x=Frame[2*i]-256,y=Frame[2*i+1]-256;
+			bitmap.SetPixel(i,0,new Color((x/16)/255f,(y/16)/255f,((x%16)*16+y%16)/255f));
+		}
+		_nodes.Upload();
+		Lens.Attributes.Set("SampleCount",(float)count);
+		_last=Frame;
+	}
+	protected override void OnDisabled()
+	{
+		_nodes.Release();
+		_last=null;
+		CloseControls();
+		base.OnDisabled();
+	}
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		if ( p.Number("Length") ) _length = (int)p.Value;
-		if ( p.Number("R") ) _rgb.x = SWMath.Limit(p.Value/255f,0,1);
-		if ( p.Number("G") ) _rgb.y = SWMath.Limit(p.Value/255f,0,1);
-		if ( p.Number("B") ) _rgb.z = SWMath.Limit(p.Value/255f,0,1);
-		if ( p.Number( "X" ) ) X = p.Value;
-		if ( p.Number( "Y" ) ) Y = p.Value;
-		if ( p.Number( "Hold" ) ) Hold = p.Value;
-		if ( p.Pulse( "Clear" ) ) Clear();
+		base.DefinePorts(p);
+		if ( p.Number("X") && p.Changed ) X=p.Value;
+		if ( p.Number("Y") && p.Changed ) Y=p.Value;
+		if ( p.Number("R") && (p.Changed || p.Releasing) )
+		{
+			WriteCell(2,p.Value);
+			if ( p.Releasing ) _channels&=~1;
+		}
+		if ( p.Number("G") && (p.Changed || p.Releasing) )
+		{
+			WriteCell(3,p.Value);
+			if ( p.Releasing ) _channels&=~2;
+		}
+		if ( p.Number("B") && (p.Changed || p.Releasing) )
+		{
+			WriteCell(4,p.Value);
+			if ( p.Releasing ) _channels&=~4;
+		}
+		if ( p.Number("Length") )
+		{
+			if ( p.Releasing ) _length=0;
+			else if ( p.Changed ) WriteCell(5,p.Value);
+		}
+		if ( p.Number("Update Frequency") )
+		{
+			if ( p.Releasing ) _interval=0;
+			else if ( p.Changed ) WriteCell(6,p.Value);
+		}
+		if ( p.Number("Pause") ) Pause=p.Value;
+		if ( p.Number("Hold") ) Hold=p.Value;
+		if ( p.Pulse("Clear") ) Clear();
+		p.Reference("Memory");
+		ControlPorts(p);
 	}
 }
 
@@ -819,8 +868,6 @@ public sealed class SWLcd : SWLcdPanel
 	int _columns, _rows;
 	bool _refresh, _changed;
 	public override string DeviceName => "LCD";
-	SWLcdCase _case;
-	public override SWLcdCase Body => _case ?? base.Body;
 	bool _flat;
 	public void ResizeCase()
 	{
@@ -840,14 +887,7 @@ public sealed class SWLcd : SWLcdPanel
 				Lens.Tint=Color.White;
 			}
 		}
-		var next=SWScreenFit.Body(BodyId);
-		if ( next!=_case )
-		{
-			var old=_case==null ? null : BeforePortEdit();
-			if ( Networking.IsHost && _case!=null ) Unlock();
-			_case=next;
-			if ( Networking.IsHost ) ReconcileControls(old);
-		}
+		RefreshPanel();
 		_flat=CreateFlat;
 		FitScreen(SWScreenFit.Fixed(BodyId));
 		var box=GetComponent<BoxCollider>(true);

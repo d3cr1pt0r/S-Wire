@@ -353,6 +353,29 @@ void OnInterval()
 }
 void OnStop() { StopSong(); }
 ", " array clamp hasinput interval isvalid oninput oninterval onstart onstop ontick ontimer pow readarray readoutput rising stopsong timer writearray writecell " ) );
+		items.Add( new SW2Example( "Pixels and text", "Figure eight", @"// Screen <- Oscilloscope.Memory. Leave Sweep off and Full Scale at 1.
+// Watch the amber trace draw a loop. Try 3 instead of 2 on the Y axis.
+[Input] Wirelink Screen;
+[Local] float Phase;
+
+void OnInput()
+{
+    if (!Screen.IsValid()) return;
+    // Cells 2 to 4 set red, green and blue. Keep two seconds of points.
+    Screen[2] = 255;
+    Screen[3] = 120;
+    Screen[4] = 24;
+    Screen[5] = 50;    // sample count
+    Screen[6] = 0.04f; // seconds per sample
+}
+void OnTick()
+{
+    if (!Screen.IsValid()) return;
+    Phase = (Phase + TickInterval()) % 2;
+    Screen[0] = 0.82f * Math.Cos(Phase * Math.PI);      // X
+    Screen[1] = 0.82f * Math.Sin(Phase * Math.PI * 2f); // Y
+}
+", " isvalid math.cos math.sin oninput ontick tickinterval " ) );
 		items.Add( new SW2Example( "Pixels and text", "Pocket ticker", @"// Sign <- Character LCD.Memory. Watch the greeting scroll on row one.
 // Optional Message <- Text Entry.Text and Submit <- Text Entry.Entered.
 // Turn off Disable Use on Text Entry. Submit once to keep the message.

@@ -1,8 +1,20 @@
-// Shared control surface for the two LCD types. Storage and drawing stay independent.
+// Shared control surface for LCDs and oscilloscopes. Storage and drawing stay independent.
 public class SWLcdPanel : SWMemoryEndpoint
 {
 	public virtual bool Interactive { get; set; } = true;
-	public virtual SWLcdCase Body => SWScreenFit.Body(SWScreenFit.Monitor);
+	SWLcdCase _case;
+	public virtual SWLcdCase Body => _case ?? SWScreenFit.Body(SWScreenFit.Monitor);
+	public void RefreshPanel()
+	{
+		var next=SWScreenFit.Body(BodyId);
+		if ( next!=_case )
+		{
+			var old=_case==null ? null : BeforePortEdit();
+			if ( Networking.IsHost && _case!=null ) Unlock();
+			_case=next;
+			if ( Networking.IsHost ) ReconcileControls(old);
+		}
+	}
 	[Sync(SyncFlags.FromHost)] public override NetDictionary<string,int> RetiredOutputs { get; set; } = new NetDictionary<string,int>();
 	[Sync(SyncFlags.FromHost)] public NetDictionary<string,float> Values { get; set; } = new NetDictionary<string,float>();
 	[Sync(SyncFlags.FromHost)] public Player User { get; private set; }

@@ -140,7 +140,7 @@ public sealed class SWLimits
 		Add( "egp_objects", "EGP objects", 128, 1, 128 );
 		Add( "egp_vertices", "EGP polygon vertices", 64, 3, 64 );
 		Add( "digital_bytes", "Digital screen raw bytes per second", 524288, 1024, 524288, "Refill rate for the raw frame buffer. A full frame can still be sent after waiting.", 1024 );
-		Add( "scope_samples", "Oscilloscope samples", 200, 2, 200 );
+		Add( "scope_samples", "Oscilloscope samples", 100, 1, 200 );
 
 		_group = "Devices";
 		Add( "explosive_ms", "Explosive delay (ms)", 200, 200, 10000 );

@@ -171,8 +171,10 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 		var tabs=picker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tab")).ToList();
 		bool resized=tool.DefaultHousing==SWScreenFit.Auto;
 		bool character=tool is SWPlaceLcd;
+		bool controls=character || tool is SWPlaceScope;
+		if ( tool is SWPlaceScope scopeTool ) scopeTool.CreateFlat=true;
 		if ( tool is SWPlaceLcd lcdTool ) lcdTool.CreateFlat=true;
-		t.Check(tabs.Count==(resized?1:character?6:4),name+" screen families");
+		t.Check(tabs.Count==(resized?1:controls?6:4),name+" screen families");
 		var obj=tool.Build(new GameObject(),tx,false,true,tool.Settings());
 		t.Check(obj.IsValid(),name+" initial build");
 		if ( !obj.IsValid() ) continue;
@@ -194,7 +196,7 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 				t.Check(tile.Preview.IsValid() && tool.ModelId==id,check+" pick");
 				t.Check(tool.Build(obj,tx,false,false,tool.Settings())==obj && device.BodyId==id,check+" apply");
 				var spec=SWScreenFit.Body(id);
-				if ( character )
+				if ( controls )
 				{
 					SWCheckGuide(t,tool.ToolId,tool,device.Pins());
 					SWCheckGuide(t,tool.ToolId,device,device.Pins());
@@ -243,7 +245,7 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 				t.Check(tool.ModelId==id,check+" copied");
 			}
 		}
-		t.Check(count==(resized?4:character?34:22),name+" complete model list");
+		t.Check(count==(resized?4:controls?34:22),name+" complete model list");
 		t.Check(tool.Build(obj,tx,false,false,"{\"Housing\":42}")==null && device.BodyId==(resized?519:522),name+" reject chip");
 		obj.Destroy();
 	}
@@ -259,8 +261,33 @@ void CheckScopeEdges( SWChecks t )
 		{
 			var scope=GameObject.Clone("swire/outputs/scope.prefab").GetComponent<SWScope>();
 			scope.GetComponent<Rigidbody>().MotionEnabled=false;
-			scope.Housing=504;
 			scope.RefreshBody();
+			t.Check(scope.BodyId==523 && scope.Body.Knobs==3 && scope.Interactive && !scope.Sweep && !scope.CreateFlat,"scope monitor defaults");
+			t.Near(scope.Read(5),50,"scope length");
+			t.Near(scope.Read(6),0.08f,"scope interval");
+			t.Check(!scope.WriteCell(-1,1) && !scope.WriteCell(7,1),"scope invalid addresses");
+			for ( int i=0;i<7;i++ )
+			{
+				float value=i==6?0.12f:i+2;
+				t.Check(scope.WriteCell(i+0.5f,value),"scope write "+i);
+				t.Near(scope.Read(i),value,"scope read "+i);
+			}
+			scope.WriteCell(2,300);
+			t.Near(scope.Read(2),255,"scope red clamp");
+			for ( int i=2;i<=6;i++ ) scope.WriteCell(i,0);
+			t.Near(scope.Read(5),50,"scope reset length");
+			t.Near(scope.Read(6),0.08f,"scope reset interval");
+			var screen=new GameObject().AddComponent<SWScreen>();
+			var reader=new GameObject().AddComponent<SWReadPort>();
+			var knob=SWCable.Connect(scope,"Knob1",screen,"A");
+			var link=SWCable.Connect(scope,"Memory",reader,"Memory");
+			scope.Housing=524;
+			scope.RefreshBody();
+			t.Check(knob.IsValid() && scope.Body.Buttons==4,"scope shared knob remains connected");
+			scope.Housing=504;
+			scope.WriteCell(5,4);
+			scope.RefreshBody();
+			t.Check(SWCable.At(screen,"A")==null && link.IsValid(),"scope removes obsolete knob and preserves memory");
 			scope.Sweep=false;
 			scope.Y=1;
 			scope.X=-1;
@@ -276,13 +303,41 @@ void CheckScopeEdges( SWChecks t )
 			using ( var image=new Bitmap(256,256) )
 			{
 				camera.RenderToBitmap(image,false);
-				t.Check(image.GetPixel(0,0).g>0.8f && image.GetPixel(255,0).g<0.1f &&
+				t.Check(image.GetPixel(0,0).g>0.5f && image.GetPixel(255,0).g<0.1f &&
 					image.GetPixel(0,255).g<0.1f,"scope first sample does not repeat on opposite edges");
+				t.Check(image.GetPixel(128,128).r>0.3f && image.GetPixel(64,40).g>0.15f,"scope axes and quarter grid");
 				scope.X=1;
 				scope.Y=-1;
 				for ( int i=0;i<12;i++ ) scene.GameTick(0.02);
 				camera.RenderToBitmap(image,false);
-				t.Check(image.GetPixel(255,255).g>0.8f,"scope reaches last sample inside frame");
+				t.Check(image.GetPixel(255,255).g>0.8f && image.GetPixel(90,90).g<0.15f,"scope reaches last sample without a diagonal");
+				scope.Pause=-1;
+				var frozen=scope.Frame;
+				for ( int i=0;i<10;i++ ) scene.GameTick(0.02);
+				t.Check(scope.Frame==frozen,"negative pause");
+				scope.Clear();
+				scope.Pause=0;
+				scope.Hold=-1;
+				for ( int i=0;i<10;i++ ) scene.GameTick(0.02);
+				t.Check(scope.Frame=="","clear while held");
+				scope.Hold=0;
+				scope.WriteCell(5,1);
+				for ( int i=0;i<10;i++ ) scene.GameTick(0.02);
+				t.Check(scope.Frame.Length==2,"scope single sample");
+				scope.Sweep=true;
+				scope.Y=0.25f;
+				scope.WriteCell(5,4);
+				for ( int i=0;i<24;i++ ) scene.GameTick(0.02);
+				camera.RenderToBitmap(image,false);
+				t.Check(image.GetPixel(230,96).g>0.8f && image.GetPixel(230,96).g>image.GetPixel(25,96).g,"scope sweep fades toward older samples");
+				var source=new GameObject().AddComponent<SWValue>();
+				source.Value=0.16f;
+				SWCable.Connect(source,"Out",scope,"Update Frequency");
+				for ( int i=0;i<5;i++ ) scene.GameTick(0.02);
+				t.Near(scope.Read(6),0.16f,"scope wired interval");
+				SWCable.Unlink(scope,"Update Frequency");
+				for ( int i=0;i<5;i++ ) scene.GameTick(0.02);
+				t.Near(scope.Read(6),0.08f,"scope interval restored");
 			}
 		}
 	}

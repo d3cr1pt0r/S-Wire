@@ -66,7 +66,7 @@ public class SWModelPicker : Sandbox.UI.Panel
 				SelectModel(id);
 				return;
 			}
-			if ( tool is SWPlaceLcd )
+			if ( tool is SWPlaceLcd || tool is SWPlaceScope )
 			{
 				Tab(bar,"Controls",523,529);
 				Tab(bar,"Modules",530,534);

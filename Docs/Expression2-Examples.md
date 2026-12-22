@@ -28,6 +28,7 @@ Use **Port Inspector** for the named inputs and outputs on any S&Wire device, in
 | Device output | Project |
 | --- | --- |
 | Multi-segment LCD.Memory | [Elevator](#elevator), [LCD stopwatch](#lcd-stopwatch), [Battery gauge](#battery-gauge), [RGB scanner](#rgb-scanner) |
+| Oscilloscope.Memory | [Figure eight](#figure-eight) |
 | Character LCD.Memory | [Pocket ticker](#pocket-ticker), [Parcel scale](#parcel-scale) |
 | Console Screen.Memory | [Console meter](#console-meter), [Player directory](#player-directory) |
 | Digital Screen.Memory | [Pixel sweep](#pixel-sweep), [RGB noise](#rgb-noise), [Pixel Painter](#pixel-painter), [Pixel garden](#pixel-garden), [EGP monitor](#egp-monitor) |
@@ -426,6 +427,33 @@ void OnStop() { StopSong(); }
 ```
 
 ## Pixels and text
+
+### Figure eight
+
+```csharp
+// Screen <- Oscilloscope.Memory. Leave Sweep off and Full Scale at 1.
+// Watch the amber trace draw a loop. Try 3 instead of 2 on the Y axis.
+[Input] Wirelink Screen;
+[Local] float Phase;
+
+void OnInput()
+{
+    if (!Screen.IsValid()) return;
+    // Cells 2 to 4 set red, green and blue. Keep two seconds of points.
+    Screen[2] = 255;
+    Screen[3] = 120;
+    Screen[4] = 24;
+    Screen[5] = 50;    // sample count
+    Screen[6] = 0.04f; // seconds per sample
+}
+void OnTick()
+{
+    if (!Screen.IsValid()) return;
+    Phase = (Phase + TickInterval()) % 2;
+    Screen[0] = 0.82f * Math.Cos(Phase * Math.PI);      // X
+    Screen[1] = 0.82f * Math.Sin(Phase * Math.PI * 2f); // Y
+}
+```
 
 ### Pocket ticker
 

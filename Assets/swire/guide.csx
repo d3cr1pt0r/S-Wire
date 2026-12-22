@@ -1264,12 +1264,14 @@ public sealed class SWGuide
 				In( "Blank", "Raise to hide the text without erasing it." );
 				break;
 			case "SWPlaceScope":
-				Start( "Watch a signal change over time, or draw a path with two signals.", "Connect Y to a Clock set to Sine. Match Full Scale to the largest value you expect. Disable Sweep to draw with X and Y instead." );
-				Tip( "Screen model", "The full trace fills the glass. Choose a square model for equal distances along X and Y in XY mode." );
-				In( "X, Y", "Horizontal and vertical coordinates. Sweep replaces X with time. Values outside ±Full Scale stop at the edge." );
-				In( "Length", "Number of samples to keep. Multiply by Sample Seconds for the approximate time span." );
-				In( "R, G, B", "Trace color channels from 0 to 255." );
-				In( "Hold, Clear", "Hold pauses sampling. Pulse Clear to erase the history." );
+				Start( "Plot a path with X and Y, or follow a signal over time.", "Enable Sweep and connect Y to Wave on the Oscillator E2 example. The default 50 samples at 0.08 seconds show about four seconds. For XY mode, turn Sweep off and connect the Figure eight example to Memory." );
+				Tip( "Placement", "Stand the monitor upright or choose Create flat to surface for a wall. A square screen gives X and Y equal spacing. Changing models removes wires to missing controls." );
+				In( "X, Y", "X moves right and Y moves up. The edges are ±Full Scale. In XY mode a jump of one Full Scale or more lifts the pen. Sweep replaces X with time." );
+				In( "Length", "Keep at least one sample, up to the server limit (normally 100). Zero restores 50." );
+				In( "Update Frequency", "Seconds between samples. A positive value overrides Sample Seconds. Zero or less restores 0.08 seconds." );
+				In( "R, G, B", "Override Ink with channels from 0 to 255. All zero brings back the green beam." );
+				In( "Pause, Hold, Clear", "Any nonzero Pause or Hold freezes sampling. Pulse Clear to erase the trace, even while paused." );
+				Memory( "Read or write X at 0, Y at 1, red at 2, green at 3, blue at 4, Length at 5 and seconds between samples at 6." );
 				break;
 			case "SWPlaceIndicator":
 				Start( "Show a number as a color between two endpoints.", "With the Wiring Tool select A here, then Pressed on a Button. Press Use on the button to change the light from red to green." );
@@ -2374,12 +2376,12 @@ public sealed class SWGuide
 		var guide = new SWGuide();
 		guide.Tools( id, subject );
 		guide.Displays( id );
-		if ( id=="SWPlaceLcd" )
+		if ( id=="SWPlaceLcd" || id=="SWPlaceScope" )
 		{
-			var lcd=subject as SWLcd;
-			var tool=subject as SWPlaceLcd;
+			var lcd=subject as SWLcdPanel;
+			var tool=subject as SWPlacement;
 			var body=lcd!=null ? lcd.Body : SWScreenFit.Body(tool!=null ? tool.ModelId : SWScreenFit.Monitor);
-			bool enabled=lcd!=null ? lcd.Interactive : tool==null || tool.Interactive;
+			bool enabled=lcd!=null ? lcd.Interactive : tool is SWPlaceLcd character ? character.Interactive : !(tool is SWPlaceScope scope) || scope.Interactive;
 			if ( body.Buttons+body.Knobs==0 ) guide.Tip("Controls","This housing has no controls. Choose a model under Controls to add them.");
 			else guide.Tip("Controls",enabled ? "Press Use to open this panel. Only one player can adjust it at a time." : "Interaction is disabled. Control outputs stay connected. Enable Interactive to use them again.");
 			if ( body.Buttons>0 ) guide.Out(guide.Series(body.Key=="keypad"?"":"Button",body.Buttons),"Hold a key for 1. Release it or close the controls for 0.");

@@ -67,7 +67,7 @@ DEVICES = [
     ("expression2", "SW2Chip", "Expression 2", "Computing", "Right-click to open the editor. Choose an example or type a program, then place the chip or upload changes."),
     ("digital", "SWDigital", "Digital Screen", "Outputs", "Set resolution, aspect ratio and screen scale. Pulse Clk at PixelX and PixelY to plot PixelG, or enable RGB for color."),
     ("graphics", "SWGraphics", "Graphics Screen", "Outputs", "Try Dial in Expression 2. Connect Display to EGP or a Wirelink input to Wirelink. Press Use to send the player through User."),
-    ("scope", "SWScope", "Oscilloscope", "Outputs", "Sweep Y across the display or disable Sweep to plot X and Y. Hold pauses sampling."),
+    ("scope", "SWScope", "Oscilloscope", "Outputs", "Plot X and Y or enable Sweep to watch Y over time. Pause freezes the trace."),
     ("multisegmentlcd", "SWMultiSegmentLcd", "Multi-segment LCD", "Outputs", "Right-click to design and test a layout. Connect a Write Port or E2 to Memory. Each bit lights a segment."),
     ("lcd", "SWLcd", "Character LCD", "Outputs", "Write text with Char and pulse Clk to display it. Use Memory for scrolling, colors and the cursor. Press Use on supported models for controls."),
     ("write_port", "SWWritePort", "Write Port", "Memory", "Supply Address and Data and pulse Clk to write into a linked memory. Out confirms success."),
@@ -381,12 +381,12 @@ def seven_segment(go):
 
 # Screen defaults match SWScreenFit.Preset. Keep the existing child IDs for saved builds.
 SCREENS = {"SWConsole": 500, "SWDigital": 500, "SWGraphics": 505, "SWTextScreen": 505,
-           "SWScope": 502, "SWLcd": 523, "SWScreen": 502, "SWRenderScreen": 505,
+           "SWScope": 523, "SWLcd": 523, "SWScreen": 502, "SWRenderScreen": 505,
            "SWTablet": 500, "SWInteractiveProp": 502}
 
 
 def screen_geometry(kind):
-    key = "monitor" if kind == "SWLcd" else "big" if SCREENS[kind] == 505 else "wide"
+    key = "monitor" if SCREENS[kind] == 523 else "big" if SCREENS[kind] == 505 else "wide"
     source = (OUT / "lcd/cases.csx").read_text()
     record = next(line for line in source.splitlines() if f'new SWLcdCase("{key}",' in line)
     w, h, depth, width, height, z = [float(v.rstrip("f")) for v in record.split(", ")[3:9]]
@@ -425,7 +425,7 @@ def screen_module(go, key, kind, name, color, config):
         if kind in ("SWConsole", "SWDigital"):
             config["Case"] = body
         # Clamp the outermost pixels so the opposite edge never repeats.
-        material = "swire/outputs/graphics.vmat" if kind == "SWGraphics" else "swire/outputs/digital_screen.vmat"
+        material = {"SWGraphics": "swire/outputs/graphics.vmat", "SWScope": "swire/outputs/scope.vmat"}.get(kind, "swire/outputs/digital_screen.vmat")
         if kind in ("SWConsole", "SWLcd"):
             area = area[::-1]
         config["Lens"] = box(go, "Lens", f"0,0,{z-0.005:g}", (*area, 0.01), "1,1,1,1", material)
@@ -652,7 +652,7 @@ def build_tools():
                 enum = kind + "Model"
                 lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',
                               '\t{', f'\t\tget => ({enum})ModelId;', '\t\tset => Housing = (int)value;', '\t}'])
-            if key == "lcd":
+            if key in {"lcd", "scope"}:
                 lines.append('\t[Property, Title( "Interactive (if available)" )] public bool Interactive { get; set; } = true;')
             for attrs, tp, field, default in settings(kind):
                 if key == "indicator":

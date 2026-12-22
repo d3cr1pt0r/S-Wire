@@ -21,8 +21,7 @@ public sealed class SWScreenFit
 		if ( d is SWRenderScreen ) return Large;
 		if ( d is SWScreen || d is SWInteractiveProp ) return Landscape;
 		if ( d is SWTextScreen || d is SWGraphics ) return Large;
-		if ( d is SWLcd ) return Monitor;
-		if ( d is SWScope ) return Landscape;
+		if ( d is SWLcd || d is SWScope ) return Monitor;
 		return 0;
 	}
 
@@ -107,9 +106,9 @@ public sealed class SWScreenFit
 					// Older prefabs used a wrapping sampler. Keep an existing live texture copy.
 					var lens=part.GetComponent<ModelRenderer>(true);
 					bool graphics=device is SWGraphics;
-					string shader=graphics ? "shaders/swire_graphics.shader" : "shaders/swire_digital.shader";
+					string shader=device is SWScope ? "shaders/swire_scope.shader" : graphics ? "shaders/swire_graphics.shader" : "shaders/swire_digital.shader";
 					if ( lens.IsValid() && lens.MaterialOverride?.ShaderName!=shader )
-						lens.MaterialOverride=Material.Load(graphics ? "swire/outputs/graphics.vmat" : "swire/outputs/digital_screen.vmat");
+						lens.MaterialOverride=Material.Load(device is SWScope ? "swire/outputs/scope.vmat" : graphics ? "swire/outputs/graphics.vmat" : "swire/outputs/digital_screen.vmat");
 				}
 				var area=part.Name=="Glass"?Opening:Face;
 				if ( (device is SWConsole || device is SWLcd) && part.Name=="Lens" ) area=new Vector2(area.y,area.x);

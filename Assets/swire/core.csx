@@ -57,6 +57,7 @@ public class SWDevice : Component
 		if ( SWScreenFit.Known(DefaultHousing) )
 		{
 			if ( this is SWLcd lcd ) lcd.ResizeCase();
+			else if ( this is SWScope scope ) { scope.RefreshPanel(); FitScreen(SWScreenFit.Fixed(BodyId)); }
 			else if ( this is SWConsole console ) console.ResizeCase();
 			else if ( this is SWDigital digital ) digital.ResizeCase();
 			else if ( this is SWTablet tablet ) tablet.ResizeCase();

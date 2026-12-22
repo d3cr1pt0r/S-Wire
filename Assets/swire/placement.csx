@@ -261,7 +261,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_preview.PreviewButton(button.Caption,Color.White);
 			else if ( this is SWPlaceDynamicButton variable )
 				_preview.PreviewButton(variable.Caption,variable.OffColor);
-			if ( this is SWPlaceLcd character && !character.CreateFlat || this is SWPlaceGraphics screen && !screen.CreateFlat )
+			if ( this is SWPlaceLcd character && !character.CreateFlat || this is SWPlaceGraphics screen && !screen.CreateFlat || this is SWPlaceScope scope && !scope.CreateFlat )
 				tx = SWPlacement.UprightScreen( tx, ScreenFit().Size.x );
 			_preview.Root.WorldTransform = tx;
 			if ( SWScreenFit.Known(_previewId) ) _preview.Root.LocalScale=ScreenFit().Scale;
@@ -844,8 +844,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			ApplyConfiguration( device, settings );
 			if ( device is SWDisk optical ) SWPlaceCdDisk.Seat( optical, tx, settings );
 			device.RefreshBody();
-			if ( device is SWGraphics screen && !screen.CreateFlat )
-				obj.WorldTransform = SWPlacement.UprightScreen( tx, screen.ScreenFace.Size.x );
+			if ( device is SWGraphics screen && !screen.CreateFlat || device is SWScope scope && !scope.CreateFlat )
+				obj.WorldTransform = SWPlacement.UprightScreen( tx, device.ScreenFace.Size.x );
 			if ( device is SWDisk placed ) placed.Paint();
 			if ( device is SWDiskLock ) obj.WorldTransform = SeatModel( tx, SWDiskLock.Spindle, Vector3.Zero, Vector3.Zero );
 			if ( device.BodyId >= 400 && device.BodyId <= 406 )

@@ -82,6 +82,8 @@ public static class SWTipText
 		if ( target is SWDiskLock dock ) return dock.Summary();
 		if ( target is SWDisk disk ) return disk.Summary();
 		if ( target is SWMultiSegmentLcd glass ) return glass.Summary();
+		if ( target is SWScope scope && scope.User.IsValid() && scope.User.Network.Owner!=null )
+			return "In use by "+scope.User.Network.Owner.DisplayName;
 		if ( target is SWLcd lcd )
 		{
 			string usage=lcd.User.IsValid() && lcd.User.Network.Owner!=null ? " · In use by "+lcd.User.Network.Owner.DisplayName : "";
