@@ -4,7 +4,6 @@
 
 - Ground every S&Wire component implementation, review and acceptance test in the original [Garry’s Mod Wiremod](https://github.com/wiremod/wire). It is the source of truth for behavior, defaults and player workflows.
 - Preserve intentional S&Wire differences, including the Expression chip, screen settings and user-requested changes. Adapt controls and assets to s&box while keeping the underlying behavior. Give players named choices or pickers for predefined options.
-- Use the s&box Workshop Wiremod variant (item `3856907985`) only as a secondary reference. Its behavior and parameter list do not define S&Wire requirements. Resolve conflicts in favor of the original Wiremod unless S&Wire deliberately differs.
 
 ## Component implementation and verification
 
