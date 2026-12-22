@@ -39,11 +39,12 @@ void CheckStorage( SWChecks t )
 			disk.WorldPosition = Vector3.Up * 90f;
 			var head = new GameObject().AddComponent<SWDiskHead>();
 			head.Range = 100f;
+			head.WorldPosition = Vector3.Left * 13f;
 			head.Write = 1f;
 			head.Value = 9f;
 			t.Near( head.Evaluate( 0.02f ), 9f, "optical read back" );
 			head.Write = 0f;
-			head.WorldPosition = Vector3.Right * 3f;
+			head.WorldPosition = Vector3.Right * 19f;
 			t.Near( head.Evaluate( 0.02f ), 0f, "another track" );
 			var plug = new GameObject().AddComponent<SWPlug>();
 			var socket = new GameObject().AddComponent<SWSocketDevice>();

@@ -1,0 +1,6 @@
+Layer0
+{
+ shader "standard.vfx"
+ TextureColor "wiremodels/optical/venompapa_wirecd_wirecd5.png"
+
+}

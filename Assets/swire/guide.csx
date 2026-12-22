@@ -268,9 +268,12 @@ public sealed class SWGuide
 				Cell( "Overlapping ranges", "Reads use the first connected match. Writes go to every matching device. The initial ranges all include address 0." );
 				break;
 			case "SWPlaceCdDisk":
-				Start( "Store numbers on a disk that you can physically move between readers.", "Put the disk in an Optical Disk Lock. Aim an Optical Head at its face and rotate the disk to move between sectors." );
-				Memory( "Addresses 0–1023 cover 16 tracks of 64 sectors. Use track × 64 + local sector." );
-				Cell( "Find a sector", "Track 1 and local sector 2 share address 66. A write to cell 66 changes what an Optical Head reads at that spot." );
+				Start( "Carry stored numbers between readers.", "Leave Weld off. Slide the disk into a lock and aim a head at the recording ring. The center is open." );
+				Tip( "Density", "Smaller block spacing fits more tracks. Inner radius skips whole tracks without changing the physical hole. Check the first track in the preview." );
+				Tip( "Keep your data", "Left-click a disk to update its finish and layout. A new layout can hide old sectors or change their addresses. Restore the original settings to reach them again." );
+				Tip( "Make a copy", "Right-click a disk for settings only, or a physics prop to use its model and finish. Size applies to new disks. Use the Duplicator for data, up to 4,096 nonzero slots." );
+				Memory( "Each sector holds 512 numbers. Use the head’s Address plus an offset from 0 to 511. Empty slots read zero." );
+				Cell( "Find a sector", "On a default Medium disk, track 3 and local sector 9 start at slot 11264. Set AddrRead to that number to see slot zero on Out." );
 				break;
 			case "SWPlaceCdLock":
 				Start( "Hold an Optical Disk in place under a reader.", "Bring a disk close to the lock and watch Locked. Release it with Disable. There is a short delay before the lock can catch it again." );
@@ -284,9 +287,9 @@ public sealed class SWGuide
 				In( "Write, Value", "Hold Write high to store Value in each sector the beam touches." );
 				In( "Range", "Maximum distance the beam can reach." );
 				Out( "Data, Out", "The number read at the spot. A miss normally keeps the last reading." );
-				Out( "Track, LocalSector", "Track from 0 to 15 and position around it from 0 to 63." );
-				Out( "Sector, Address", "Both give the disk address from 0 to 1023." );
-				Out( "Stack", "Always 0 on this single-layer disk." );
+				Out( "Track, LocalSector", "Track counts outward. Larger tracks contain more sectors." );
+				Out( "Sector, Address", "Sector counts across the disk. Address is the first slot of that sector, 512 times Sector." );
+				Out( "Stack", "Layer along the disk axis, starting at zero." );
 				break;
 		}
 	}

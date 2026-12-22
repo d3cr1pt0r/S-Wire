@@ -1,0 +1,112 @@
+// Run once in a fresh single-player swire_testing host. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection(Connection.Local);
+		var inventory = player.GetComponent<PlayerInventory>();
+		inventory.SetToolMode("SWPlaceCdDisk");
+		var gun = inventory.GetWeapon<Toolgun>();
+		var tool = gun.GetMode<SWPlaceCdDisk>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		var aim = player.EyeTransform;
+		int failures = 0;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning("DiskPlay failed "+description);
+		}
+		Log.Info("DiskPlay preferences weld "+tool.Attach+" "+tool.Settings());
+		// Isolate authored settings from the user's saved tool preferences.
+		var spec = new GameObject().AddComponent<SWPlaceCdDisk>();
+		var center = aim.Position + Vector3.Up*340;
+		SWDisk Place( int id, int skin, Vector3 pos, Vector3 normal, bool weld )
+		{
+			spec.Housing = id;
+			spec.Finish = skin;
+			var contact = new Transform( pos, Rotation.LookAt(normal) );
+			tool.PlaceRequest( map, map.WorldTransform.ToLocal(contact), 0, weld, true, spec.Settings(), false );
+			var disk = scene.GetAllComponents<SWDisk>().Last();
+			Expect( disk.BodyId == id && disk.Finish == skin, "selected size and finish" );
+			Expect( disk.GetComponent<Rigidbody>().MotionEnabled != weld, "motion" );
+			Expect( (disk.WorldPosition + normal*disk.Shape.Model.Bounds.Mins.z - pos - normal*0.05f).Length < 0.01f, "face seating" );
+			return disk;
+		}
+		for ( int i=0; i<4; i++ )
+		{
+			var pos = center + Vector3.Forward*400 + Vector3.Left*(240*i);
+			Place(440+i,i,pos,Vector3.Up,true);
+			Place(440+i,i,pos+Vector3.Up*170,Vector3.Forward,true);
+		}
+		var loose = Place(441,0,aim.Position+aim.Forward*125,Vector3.Up,false);
+		loose.GetComponent<Rigidbody>().Gravity = false;
+		loose.WriteCell(11264,-2.5f);
+		loose.WriteCell(11775,3.75f);
+		spec.Housing = 443;
+		spec.Finish = 4;
+		tool.PlaceRequest(loose.GameObject,Transform.Zero,0,true,false,spec.Settings(),false);
+		Expect( loose.BodyId == 441 && loose.Finish == 4 && loose.Read(11264) == -2.5f, "update" );
+		spec.Copy(loose);
+		Expect( spec.ModelId == 441 && spec.Finish == 4 && !spec.Settings().Contains("Saved"), "copy settings" );
+		var basis = loose.WorldTransform;
+		var dupe = DuplicationData.CreateFromObjects( new GameObject[] { loose.GameObject }, basis );
+		var spawner = new DuplicatorSpawner( dupe, null );
+		Player.RunUndo(Connection.Local);
+		for ( int i=0; i<9; i++ )
+		{
+			var at = center + Vector3.Forward*(80*(1-i/3)) + Vector3.Right*(80*(i%3-1));
+			Place(441,i,at,Vector3.Up,true);
+		}
+		foreach ( int side in new int[] { 1, -1 } )
+		{
+			var cam = new GameObject().AddComponent<CameraComponent>();
+			cam.IsMainCamera = false;
+			cam.Orthographic = true;
+			cam.OrthographicHeight = 250;
+			cam.ZNear = 1;
+			cam.ZFar = 240;
+			cam.WorldPosition = center + Vector3.Up*side*180;
+			cam.WorldRotation = Rotation.LookAt( Vector3.Down*side, Vector3.Forward );
+			Log.Info("DiskPlay camera "+side+" "+cam.GameObject.Id);
+		}
+		// Roll an upright disk on a fixed test platform, away from the gallery.
+		var platform = new GameObject();
+		platform.WorldPosition = center + Vector3.Right*420;
+		platform.AddComponent<BoxCollider>().Scale = new Vector3(300,300,8);
+		var roll = Place(440,1,platform.WorldPosition + Vector3.Up*25,Vector3.Left,false);
+		roll.WriteCell(0,23);
+		var start = roll.WorldPosition;
+		var rb = roll.GetComponent<Rigidbody>();
+		rb.AngularVelocity = Vector3.Left*3;
+		rb.Velocity = Vector3.Forward*60;
+		var tab = new GameObject().AddComponent<ScreenPanel>().GetPanel().AddChild<SWTab>();
+		tab.Inspect(roll.GameObject);
+		var finish = tab.Descendants.OfType<SWModelTile>().First(t => t.ModelId == 6);
+		finish.Choose();
+		Expect( roll.Finish == 5 && roll.Read(0) == 23, "inspector finish" );
+		tab.Delete(true);
+		int step = 0;
+		float next = Time.Now + 0.5f;
+		IDisposable hook = null;
+		hook = scene.AddHook(GameObjectSystem.Stage.StartUpdate,0,()=>{
+			if ( Time.Now < next ) return;
+			next = Time.Now+0.5f;
+			step++;
+			if ( step == 1 )
+			{
+				Expect(!loose.IsValid(),"undo");
+				spawner.Spawn( basis, player );
+				return;
+			}
+			hook.Dispose();
+			var delta = roll.WorldPosition-start;
+			Log.Info("DiskPlay rolling delta "+delta);
+			Expect( delta.x > 10 && MathF.Abs(delta.z) < 3 && roll.Read(0) == 23, "rolling disk" );
+			var copy = scene.GetAllComponents<SWDisk>().FirstOrDefault(d => (d.WorldPosition-basis.Position).Length < 2);
+			Expect( copy.IsValid() && copy.Finish == 4 && copy.Read(11264) == -2.5f && copy.Read(11775) == 3.75f, "paste after undo" );
+			Log.Info("DiskPlay failures "+failures+" disks "+scene.GetAllComponents<SWDisk>().Count());
+		}, "DiskPlay", "OpticalDisk" );
+	}
+}

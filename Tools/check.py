@@ -66,6 +66,15 @@ def check_model_sources():
     if len(cases) != 34 or len(keys) != 34 or cases != set(lcd.glob("*.vmdl")):
         raise ValueError("Check LCD housing keys and resources")
     models.update(cases)
+    optical = folder / "optical"
+    disks = {optical / f"{size}.vmdl" for size in ("small", "medium", "large", "huge")}
+    if disks != set(optical.glob("*.vmdl")):
+        raise ValueError("Check optical disk housings")
+    for disk in disks:
+        finishes = re.findall(r'to = "wiremodels/optical/venompapa_wirecd_(\w+).vmat"', disk.read_text())
+        if finishes != ["wirecd", "wirecd_blank", "wirecd_blank2"] + [f"wirecd{i}" for i in range(2, 8)]:
+            raise ValueError(f"Check Wiremod skin order in {disk}")
+    models.update(disks)
     sources = set(models)
     sources.update({WIRE / "gates/segment.vmdl", WIRE / "gates/segment.obj"})
     for model in models:
@@ -309,6 +318,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckLiveOptions( t );
     CheckDiskLock( t );
     CheckOptical( t );
+    CheckOpticalDisk( t );
     CheckOriginalSound( t );
     CheckOriginalEffects( t );
     CheckCameraPorts( t );

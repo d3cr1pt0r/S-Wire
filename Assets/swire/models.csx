@@ -47,6 +47,7 @@ public sealed class SWModel
 
 	public static int[] Choices( SWPlacement tool )
 	{
+		if ( tool is SWPlaceCdDisk ) return new int[] { 440, 441, 442, 443 };
 		if ( tool is SWPlaceAdvanced ) return new int[] { 313, 305, 306, 426, 334 };
 		if ( tool is SWPlaceButton ) return new int[] { 427, 428 };
 		if ( tool is SWPlaceDualInput ) return new int[] { 313, 305, 306, 426, 334 };
@@ -82,13 +83,14 @@ public sealed class SWModel
 	// Only the tools filter old selections. SWDevice still resolves chip IDs in saved builds.
 	public static int ThrustHousing( int id ) => id >= 300 && id <= 336 || id >= 413 && id <= 415 ? id : 336;
 
-	public static bool Dedicated( int id ) => id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
+	public static bool Dedicated( int id ) => id == SWDiskShape.Medium || id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
 	public static int Select( int id, int preset )
 	{
 		if ( preset == 0 ) return 0;
 		if ( id == 0 ) return preset;
 		if ( preset==SWScreenFit.Auto ) return SWScreenFit.Design(id);
 		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto ? id : preset;
+		if ( preset == SWDiskShape.Medium ) return SWDiskShape.Known(id) ? id : preset;
 		if ( preset == 400 ) return id >= 400 && id <= 406 ? id : preset;
 		if ( preset == 411 || preset == 424 ) return id == preset+1 ? id : preset;
 		if ( preset == 416 || preset == 421 ) return id >= 416 && id <= 423 ? id : preset;
@@ -102,6 +104,7 @@ public sealed class SWModel
 	{
 		// These two optional models are supplied by Wiremod Port. Standalone games
 		// use the S&Wire seven-segment mesh in two different sizes.
+		if ( SWDiskShape.Known(id) ) return SWDiskShape.Stock(id);
 		if ( SWScreenFit.Known(id) ) return Model.Load(SWScreenFit.Body(id).Path);
 		if ( LocalSegment(id) ) return Model.Load("swire/gates/segment.vmdl");
 		var model = Model.Load( stockPaths[id-400] );
@@ -110,6 +113,7 @@ public sealed class SWModel
 	}
 	public static string Name( int id )
 	{
+		if ( SWDiskShape.Known(id) ) return SWDiskShape.Name(id);
 		if ( id == SWScreenFit.Auto ) return "Flat panel";
 		if ( SWScreenFit.Known(id) ) return SWScreenFit.Body(id).Title;
 		if ( id >= 400 && id < 400 + stockNames.Length ) return stockNames[id-400];
@@ -142,7 +146,7 @@ public sealed class SWModel
 	public Vector3 Dimensions => _size;
 	public Vector3 Outlet { get; private set; }
 	public bool Box { get; private set; }
-	public bool RawPivot => _id >= 400 && _id <= 406;
+	public bool RawPivot => SWDiskShape.Known(_id) || _id >= 400 && _id <= 406;
 	public Vector3 Center => RawPivot ? (Box ? Vector3.Zero : Case.Model.Bounds.Center) : Vector3.Up * (_size.z * 0.5f);
 	Vector3 _scale = Vector3.One;
 
@@ -196,6 +200,12 @@ public sealed class SWModel
 		var body = Part(Root,"Case").AddComponent<ModelRenderer>();
 		Case = body;
 		var replacement = Custom(custom);
+		if ( SWDiskShape.Known(id) )
+		{
+			body.Model = replacement ?? Body(id);
+			_size = body.Model.Bounds.Size;
+			return;
+		}
 		if ( thruster && (id >= 300 || replacement != null) )
 		{
 			body.Model = replacement ?? Body( id );

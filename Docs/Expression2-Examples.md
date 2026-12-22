@@ -942,12 +942,11 @@ void OnTick()
 ### Disk sector
 
 ```csharp
-// Disk <- Optical Disk.Memory. Track 0..15 and Sector 0..63.
-// Track, Sector and Data <- Value.Out. Write <- Button.Pressed.
-// Track 1 and sector 2 overwrite cell 66. Seat it in an Optical Disk Lock
-// and aim an Optical Head at the same sector to compare.
+// Disk <- Optical Disk.Memory. Sector <- Optical Head.Sector or Value.Out.
+// Data <- Value.Out. Write <- Button.Pressed. Use a default Medium disk.
+// Set Sector to 22 for track 3, local sector 9. Press Write to record Data.
+// Each sector starts at 512 times its number. Readback follows the first slot.
 [Input] Wirelink Disk;
-[Input] int Track;
 [Input] int Sector;
 [Input] float Data;
 [Input] float Write;
@@ -955,7 +954,7 @@ void OnTick()
 [Output] float Written;
 void OnTick()
 {
-    int address = 64*(int)Clamp(Track,0,15) + (int)Clamp(Sector,0,63);
+    int address = 512*(int)Clamp(Sector,0,171);
     if (Rising("Write")) Written = Disk.WriteCell(address, Data);
     Readback = Disk[address];
 }

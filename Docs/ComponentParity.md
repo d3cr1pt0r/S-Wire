@@ -82,8 +82,8 @@ Compared the primary and additional categories of every mapped tool against the 
 | `hdd` | Changed | Data output and owner-scoped persistent flash storage. Size limits differ. Host restart and remote access remain unverified. | [Storage](../Tests/storage.csx#L2) |
 | `dhdd` | Changed | Writable by default including address zero. Numeric snapshots and write protection. Size and serialization differ from GMod. | [OriginalStorage](../Tests/original.csx#L162) |
 | `rom` | Changed | Upstream uses the dupe drive entity. Local ROM accepts arrays, addressed writes and Clear under AllowWrite. Prefill and capacity are bounded. | [OriginalStorage](../Tests/original.csx#L162) |
-| `cd_disk` | Changed | Added Optical Disk Lock. Tested physical capture, joint release, two-second cooldown and cleanup. Disk uses a fixed local layout. | [DiskLock](../Tests/original.csx#L392) |
-| `cd_ray` | Changed | Range 64, hold on miss and global and local sector reporting. One stack of 16 tracks with 64 sectors each. | [Optical](../Tests/original.csx#L365) |
+| `cd_disk` | Changed | Four sizes, nine finishes, movable rings, layout-dependent sparse blocks and duplication. S&Wire adds direct numeric and Memory ports. [Stage 1 evidence](OpticalDisk.md). | [Disk](../Tests/disk.csx), [DiskLock](../Tests/original.csx#L392) |
+| `cd_ray` | Changed | Range 64, hold on miss and variable track, sector, stack and address reporting. The scalar head reads and writes slot zero. Buffered head work is pending. | [Optical](../Tests/original.csx#L365) |
 | `motor` | Checked | Local Play held the wheel through physics-gun release before and after controller placement. Editor checks covered reversal and zero drive. Native torque units differ. | [Motor checks and limits](Motor.md) |
 | `hydraulic` | Checked | Tested elastic and pull-only motion, guided travel and link cleanup. Play measured loaded travel, reversal and removal. | [Hydraulics](../Tests/hydraulic.csx#L261) |
 | `clutch` | Adapted | Pairs, marked bodies and single hinges use Sandbox joint friction. Verify heavy loads and repeated relinking. | [Mechanics](../Tests/mechanics.csx#L38) |

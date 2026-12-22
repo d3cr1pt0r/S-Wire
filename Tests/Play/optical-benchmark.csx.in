@@ -1,0 +1,42 @@
+// Run with Play stopped. Includes Breen calls and isolated scene ticking.
+if ( !Game.IsPlaying )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var tool = new GameObject().AddComponent<SWPlaceCdDisk>();
+			tool.Housing = 443;
+			tool.Spacing = 1;
+			var floor = new GameObject();
+			floor.Tags.Add("world");
+			var disks = new List<SWDisk>();
+			for ( int i=0; i<20; i++ )
+			{
+				var go = tool.Build(floor,new Transform(Vector3.Forward*250*i),true,true,tool.Settings());
+				disks.Add(go.GetComponent<SWDisk>());
+			}
+			for ( int i=0; i<5; i++ ) scene.GameTick(0.02);
+			foreach ( bool active in new bool[] { false, true } )
+			{
+				double start = RealTime.NowDouble;
+				for ( int i=0; i<100; i++ )
+				{
+					if ( active ) foreach ( var disk in disks )
+					{
+						int slot = i*512;
+						disk.WriteCell(slot,-i-0.5f);
+						disk.AddrRead = slot;
+					}
+					scene.GameTick(0.02);
+				}
+				double ms = (RealTime.NowDouble-start)*10;
+				var first = disks[0];
+				Log.Info("DiskBench 20 Huge active "+active+" ms per tick "+ms+" blocks "+first.Contents.BlockCount+
+					" slots "+first.Contents.Used+" encoded "+first.Contents.Saved.Length+" root JSON "+first.GameObject.Serialize().ToJsonString().Length);
+			}
+		}
+	}
+	finally { scene.Destroy(); }
+}

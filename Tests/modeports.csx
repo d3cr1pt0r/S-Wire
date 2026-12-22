@@ -555,7 +555,7 @@ void CheckOperationModes( SWChecks t )
 				var g = SWCable.Connect( zero, "Out", d, "G" );
 				d.WorldPosition = Vector3.Left * 500;
 				var disk = GameObject.Clone( "swire/memory/cd_disk.prefab" );
-				disk.WorldPosition = d.WorldPosition + Vector3.Up * 60;
+				disk.WorldPosition = d.WorldPosition + Vector3.Up * 60 + Vector3.Left * 13;
 				disk.GetComponent<Rigidbody>().MotionEnabled = false;
 				d.Fire = -1;
 				t.Near( d.Evaluate( 0.1f ), 1, "Colorer hit" );

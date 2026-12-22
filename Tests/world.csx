@@ -10,7 +10,7 @@ void CheckWorld( SWChecks t )
 			camera.WorldPosition = new Vector3( -200f, 0f, 35f );
 			var disk = GameObject.Clone( "swire/memory/cd_disk.prefab" );
 			disk.GetComponent<Rigidbody>().MotionEnabled = false;
-			disk.WorldPosition = Vector3.Up * 50f;
+			disk.WorldPosition = Vector3.Up * 50f + Vector3.Left * 13f;
 			var color = new GameObject().AddComponent<SWColorer>();
 			color.OutputColour = true;
 			color.Fire = 1f;

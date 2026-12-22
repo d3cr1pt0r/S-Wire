@@ -475,6 +475,12 @@ public sealed class SWLimits
 			foreach ( var device in obj.GetComponentsInChildren<SWDevice>( true ) )
 			{
 				if ( !batch.Add( device ) ) continue;
+				if ( configured && device is SWDisk disk && !disk.ValidCopy() )
+				{
+					if ( player != null && disk.GameObject.Network.Active )
+						using ( Rpc.FilterInclude( player ) ) disk.RejectCopy();
+					return false;
+				}
 				if ( configured && device is SWMultiSegmentLcd lcd && !lcd.ValidDesign() ) return false;
 				if ( device is SWGraphics )
 				{

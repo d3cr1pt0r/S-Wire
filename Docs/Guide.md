@@ -42,10 +42,10 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 
 | With a placement tool | Action |
 | --- | --- |
-| Left-click | Place or update a device. **Weld** attaches devices to props. **Allow Weld to World** also fixes them to map surfaces such as walls and floors. Turn off **Weld** to place loose devices everywhere. Plugs start loose. |
+| Left-click | Place or update a device. **Weld** attaches devices to props. **Allow Weld to World** also fixes them to map surfaces such as walls and floors. Turn off **Weld** to place loose devices everywhere. Plugs and Optical Disks start loose unless a saved Weld preference overrides the default. |
 | Right-click | Copy settings. On tools that support direct linking, select a device and then its target. **Shift + right-click** copies settings on those tools. |
 | R | Rotate the next placement by 45 degrees. While linking, cancel selection. Aim at a linkable controller outside selection mode to clear links. |
-| Shift + R | Apply the selected model to a matching device without changing its settings or wiring. |
+| Shift + R | Apply the selected model to a matching device without changing its settings or wiring. Optical Disk size applies only to new placements. |
 | Shift + left-click | Place another chip even when aiming at a matching chip. |
 
 | With the Wiring Tool | Action |
@@ -292,8 +292,18 @@ Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for R
 - Extended Bus accepts eight banks. Write the start and inclusive end of bank 1 to registers 0 and 1, continuing through 14 and 15 for bank 8. Register 16 sets the base address, initially 32. For example, with bank 8 spanning 64 through 67, address 99 reads cell 3 of that bank.
 - Array Gate uses one-based addresses. Pulse `Append` to add `Value`. `Count` reports the number of cells in use and `Found` gives the first match. Connect Dupe Drive’s `Data` to `Array`, then pulse `Store` to refresh the snapshot. `AllowWrite` defaults to 1.
 - Flash Drives with the same owner and **Drive ID** share data in the scene. The host saves changed cells to its game data folder about once a second and on disable. IDs range from 0 to 31. Each drive exposes up to 8,192 cells. Unowned drives are temporary.
-- Bring a loose Optical Disk within 16 units of an Optical Disk Lock. Read `Locked` and `DiskEntity` to check seating. Raise `Disable` to release it. The lock waits two seconds before capturing again. Aim an Optical Head at an Optical Disk. The hit selects one of 16 tracks and 64 sectors per track. Raise `Write` to store `Value`. Lower it to read the cell as the disk moves.
 - Live RAM, latched values, counters, display contents and program variables are transient. Configuration, ROM source, expression code and wiring are authored properties. The test suite checks prefab cloning and isolation. Saving and pasting player-built dupes in multiplayer still needs verification.
+
+### Optical Disk
+
+1. Choose **Memory → Optical Disk**, pick a size and finish, and leave **Weld** off. Check saved settings if the disk stays fixed. Right-click a physics prop to use its mounted model and finish. Pick a disk size to return to the standard shapes.
+2. Place the disk loose and move it within 16 units of an Optical Disk Lock. Check `Locked` and `DiskEntity`. Raise `Disable` to release it. The lock waits two seconds before capturing again.
+3. Aim an Optical Head at the ring. Raise `Write` to store `Value` in the first slot of the sector. Lower it to read. A default Medium disk has tracks 2–7 available, 172 sectors and one stack. On track 3, local sector 9, the head reports sector 22 and address 11264.
+4. To reach the other 511 slots, add an offset to the head's `Address`. Wire that number to the disk's `AddrRead` and read `Out`, or connect an E2 Wirelink input to `Memory`. See [Disk sector](Expression2-Examples.md#disk-sector). At addresses above 16,777,216, numeric wires can round adjacent slots to the same address. Sector starts stay exact.
+
+Smaller **Block spacing** fits more tracks and can create several layers. **Inner radius** skips whole tracks, starting at the radius divided by spacing and rounded down. It leaves the physical hole unchanged. The preview and world tip show usable capacity. If no tracks remain, reduce spacing or inner radius.
+
+Left-click an existing disk to change settings while keeping its model, contents and cables. A layout change can hide sectors or move their addresses. Restore the original settings to reach the same numbers again. Right-click a disk to copy settings only. Use Sandbox’s Duplicator for an independent copy including data. Each disk can carry up to 4,096 nonzero numbers through duplication. Clear unwanted slots with zero before copying larger disks. The old 16-by-64 address layout has been removed.
 
 ### Data transfer
 

@@ -197,13 +197,120 @@ public sealed class SWPlaceCdDisk : SWPlacement
 {
 	public override string AssetPath => "swire/memory/cd_disk.prefab";
 	public override string ToolId => "SWPlaceCdDisk";
-	public override string Description => "Stores 16 tracks with 64 angular sectors each. Aim an Optical Head at the face to read or write a sector.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 38;
+	public override string Description => "Place loose to use a lock. Right-click a disk to copy settings or a physics prop to sample its shape. Size applies to new disks.";
+	public override float Depth => Shape == null ? 0f : Shape.Model.Bounds.Size.x;
+	public override float Span => Shape == null ? 0f : Shape.Model.Bounds.Size.y;
+	public override int DefaultHousing => 441;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	public override string Settings() => WriteConfiguration<SWDisk>();
+	[Property, Title("Block spacing"), Range(1,16), Step(1)] public int Spacing { get; set; } = 4;
+	[Property, Title("Inner radius"), Range(1,48), Step(1)] public float InnerRadius { get; set; } = 10f;
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDisk>();
+
+	// Placement behavior from Tools/templates/cd_disktool.csx.in
+	[Property, Hide] public int Finish { get; set; }
+	[Property, Hide] public string SamplePath { get; set; } = "";
+	[Property, Hide] public string SampleGroup { get; set; } = "";
+
+	public override string Settings()
+	{
+		var data = Json.ParseToJsonObject( WriteConfiguration<SWDisk>() );
+		data["Housing"] = ModelId;
+		data["Finish"] = Finish;
+		data["SamplePath"] = SamplePath;
+		data["SampleGroup"] = SampleGroup;
+		return data.ToJsonString();
+	}
+	public override void Copy( SWDevice device )
+	{
+		if ( !(device is SWDisk disk) ) return;
+		base.Copy( device );
+		Housing = disk.BodyId;
+		Finish = disk.Finish;
+		Spacing = Math.Clamp( disk.Spacing, 1, 16 );
+		InnerRadius = Math.Clamp( disk.InnerRadius, 1f, 48f );
+		SamplePath = disk.CustomModel;
+		SampleGroup = disk.PropFinish;
+	}
+	public bool Sample( Prop prop )
+	{
+		if ( !prop.IsValid() || prop.Model == null || !prop.GetComponent<Rigidbody>().IsValid() ) return false;
+		string group = prop.MaterialGroup ?? "";
+		string path = prop.Model.ResourcePath;
+		if ( SWDiskShape.Sample( path, group ) == null ) return false;
+		SamplePath = path;
+		SampleGroup = group;
+		return true;
+	}
+
+	SWDiskShape _shape;
+	SWDiskLayout _layout;
+	int _id;
+	string _path, _group;
+	public SWDiskShape Shape
+	{
+		get
+		{
+			if ( _id != ModelId || _path != SamplePath || _group != SampleGroup )
+			{
+				_id = ModelId;
+				_path = SamplePath;
+				_group = SampleGroup;
+				_shape = _path == "" ? new SWDiskShape(_id) : SWDiskShape.Sample( _path, _group );
+				_layout = null;
+			}
+			return _shape;
+		}
+	}
+	public SWDiskLayout Geometry
+	{
+		get
+		{
+			var shape = Shape;
+			if ( shape == null ) return null;
+			if ( _layout == null || _layout.Spacing != Spacing || _layout.Radius != InnerRadius )
+				_layout = new SWDiskLayout( shape.Bounds, Spacing, InnerRadius );
+			return _layout;
+		}
+	}
+
+	// Only the tool's schema can enter ApplyConfiguration. Imported layouts
+	// use the separate, wider Setup limits in SWDisk.ValidCopy.
+	public static bool Validate( string settings )
+	{
+		try
+		{
+			var data = Json.ParseToJsonObject( settings );
+			if ( data.Count != 7 ) return false;
+			int spacing = data["Spacing"].GetValue<int>();
+			float radius = data["InnerRadius"].GetValue<float>();
+			int finish = data["Finish"].GetValue<int>();
+			string path = data["SamplePath"].GetValue<string>();
+			string group = data["SampleGroup"].GetValue<string>();
+			return SWDiskShape.Known(data["Housing"].GetValue<int>()) && data["Caption"].GetValue<string>() != null &&
+				spacing >= 1 && spacing <= 16 && radius >= 1 && radius <= 48 && finish >= 0 && finish <= 8 &&
+				(path == "" ? group == "" : SWDiskShape.Sample( path, group ) != null);
+		}
+		catch ( Exception ) { return false; }
+	}
+
+	public static GameObject UpdateDisk( SWDisk disk, string settings )
+	{
+		var data = Json.ParseToJsonObject( settings );
+		disk.Spacing = data["Spacing"].GetValue<int>();
+		disk.InnerRadius = data["InnerRadius"].GetValue<float>();
+		disk.Finish = data["Finish"].GetValue<int>();
+		disk.Caption = data["Caption"].GetValue<string>();
+		disk.Paint();
+		return disk.GameObject;
+	}
+	public static void Seat( SWDisk disk, Transform tx, string settings )
+	{
+		var data = Json.ParseToJsonObject( settings );
+		disk.Finish = data["Finish"].GetValue<int>();
+		disk.CustomModel = data["SamplePath"].GetValue<string>();
+		disk.PropFinish = data["SampleGroup"].GetValue<string>();
+		disk.WorldPosition = tx.Position - tx.Rotation.Up * disk.Shape.Model.Bounds.Mins.z;
+	}
 }
 
 [HiddenToolMode]

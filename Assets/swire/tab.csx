@@ -193,8 +193,14 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		TitleRow( obj.Name );
 		var device = SWDevice.AtHit( obj );
 		_body.AddChild<SWHelp>().Bind( id, device );
+		if ( device is SWDisk disk )
+		{
+			var inventory = Local();
+			var gun = inventory.IsValid() ? inventory.GetWeapon<Toolgun>() : null;
+			_body.AddChild<SWDiskPicker>().Setup( gun.IsValid() ? gun.GetMode<SWPlaceCdDisk>() : null, disk );
+		}
 		var inspector = _body.AddChild<GameObjectInspector>();
-		_housingInspector = device != null && (device.TracksInputChanges || device.TracksOutputChanges) ? inspector : null;
+		_housingInspector = device != null && (device is SWDisk || device.TracksInputChanges || device.TracksOutputChanges) ? inspector : null;
 		return true;
 	}
 

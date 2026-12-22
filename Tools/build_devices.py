@@ -1,5 +1,6 @@
 """Rebuild S&Wire spawn entries and prefab sources with stable component IDs."""
 import json
+import math
 import re
 from pathlib import Path
 import sys
@@ -83,7 +84,7 @@ DEVICES = [
     ("dhdd", "SWDupeDrive", "Dupe Drive", "Memory", "Capture an Array into saved device storage. Pulse Store to take another snapshot. Wire zero to AllowWrite to lock it."),
     ("hdd", "SWDrive", "Flash Drive", "Memory", "Address a host data file scoped to the creator and drive ID. Drive capacity is measured in cells."),
     ("extbus", "SWExtendedBus", "Extended Bus", "Memory", "Configure eight inclusive address ranges through registers 0 to 15. User data starts at register 32 by default."),
-    ("cd_disk", "SWDisk", "Optical Disk", "Memory", "Stores 16 tracks with 64 angular sectors each. Aim an Optical Head at the face to read or write a sector."),
+    ("cd_disk", "SWDisk", "Optical Disk", "Memory", "Place loose to use a lock. Right-click a disk to copy settings or a physics prop to sample its shape. Size applies to new disks."),
     ("cd_lock", "SWDiskLock", "Optical Disk Lock", "Memory", "Bring a loose Optical Disk within 16 units to seat it. Raise Disable to release. Locked and DiskEntity report the attached disk."),
     ("cd_ray", "SWDiskHead", "Optical Head", "Memory", "Read or write the disk sector under the ray. Moving or rotating the disk changes the address."),
     # end storage
@@ -304,7 +305,7 @@ def housing(key, category):
         317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
         326: "pixel", 328: "indicator", 332: "plug dataplug", 333: "socket datasocket",
         334: "emarker marker_list damage_detector exit_point weight", 335: "spawner teleporter hologrid",
-        336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle cam",
+        441: "cd_disk", 336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle cam",
         3: "timer clock delay", 5: "vector text", 43: "gate function range multi if measure vector_gate units",
     }
     for model, keys in defaults.items():
@@ -486,9 +487,19 @@ def save(key, root, width=20, depth=14):
         depth, width, height = screen_geometry(kind)[2]
     if key == "demo":
         height = 0.64
-    if key != "decoder":
+    if key == "cd_disk":
+        # Medium at its native pivot. The disk refits the same hulls on a size change.
+        for i in range(32):
+            points = []
+            for j in (i, i+1):
+                a = j * math.tau / 32
+                for z in (1.474599, 2.799153):
+                    for r in (6.1634, 35.0705):
+                        points.append(f"{r*math.cos(a):.6f},{r*math.sin(a):.6f},{z:.6f}")
+            add(root, "Sandbox.HullCollider", suffix=f"/{i}", Type="Points", Points=points)
+    elif key != "decoder":
         add(root, "Sandbox.BoxCollider", Center=f"0,0,{height/2:g}", Scale=f"{depth},{width},{height:g}")
-    add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride={"turret": 10, "hoverball": 1, "vthruster": 3}.get(key, 4))
+    add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride={"cd_disk": 14, "turret": 10, "hoverball": 1, "vthruster": 3}.get(key, 4))
     root["__variables"] = []
     write(key + ".prefab", dict(RootObject=root, ResourceVersion=2, ShowInMenu=False,
                                 DontBreakAsTemplate=False, __references=[], __version=2))
@@ -581,6 +592,8 @@ def build_tools():
         span = "14f" if kind == "SWKeypad" else "18f" if kind == "SWLever" else "20f"
         if kind == "SWDecoder":
             span = "12f"
+        if kind == "SWDisk":
+            depth, span = "Shape == null ? 0f : Shape.Model.Bounds.Size.x", "Shape == null ? 0f : Shape.Model.Bounds.Size.y"
         if kind in SCREENS:
             depth, span = "ScreenFit().Size.x", "ScreenFit().Size.y"
         icon = {"SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
@@ -678,9 +691,10 @@ def build_tools():
                           for derived, (base, _) in imports.items() if base == kind]
             guard = " || ".join(exclusions) + " ? null : " if exclusions else ""
             lookup = "GetComponentInParent" if kind in {"SWHydraulic", "SWMotor"} else "GetComponent"
-            lines.extend([f'\tpublic override string Settings() => WriteConfiguration<{kind}>();',
-                          f'\tpublic override SWDevice Match( GameObject obj ) => {guard}obj.{lookup}<{kind}>();'])
-            if kind in {"SWHydraulic", "SWMotor"}:
+            if kind != "SWDisk":
+                lines.append(f'\tpublic override string Settings() => WriteConfiguration<{kind}>();')
+            lines.append(f'\tpublic override SWDevice Match( GameObject obj ) => {guard}obj.{lookup}<{kind}>();')
+            if kind in {"SWHydraulic", "SWMotor", "SWDisk"}:
                 # Keep the original mounted script path when older Workshop copies are present.
                 body = Path(__file__).parent / f"templates/{key}tool.csx.in"
                 lines.extend(["", f"\t// Placement behavior from Tools/templates/{key}tool.csx.in", *body.read_text().splitlines()])

@@ -336,35 +336,6 @@ public sealed class SWExtendedBus : SWMemory
 	}
 }
 
-[Icon( "memory" ), Title( "Wire Optical Disk" )]
-public sealed class SWDisk : SWMemoryEndpoint
-{
-	public override string DeviceName => "Optical Disk";
-	public SWDiskLock Dock { get; set; }
-
-	float[] _data = new float[1024];
-	public int AddressAt( Vector3 point )
-	{
-		var local = WorldTransform.PointToLocal( point );
-		float angle = MathF.Atan2( local.y, local.x ) / (MathF.PI * 2f);
-		int track = Math.Clamp( (int)(new Vector3( local.x, local.y, 0f ).Length * 16f / 7f), 0, 15 );
-		return track * 64 + (int)((angle + 1f) * 64f) % 64;
-	}
-	public override float Read( float address ) => address >= 0f && address < 1024f ? _data[(int)address] : 0f;
-	public override bool WriteCell( float address, float value )
-	{
-		if ( !(address >= 0f && address < 1024f) ) return false;
-		_data[(int)address] = SWMath.Clean( value );
-		return true;
-	}
-
-	protected override void DefinePorts( SWPorts p )
-	{
-		base.DefinePorts( p );
-		p.Reference( "Memory" );
-	}
-}
-
 [Icon( "memory" ), Title( "Wire Optical Head" )]
 public sealed class SWDiskHead : SWNumber
 {
@@ -390,16 +361,16 @@ public sealed class SWDiskHead : SWNumber
 		var hit = TraceUp( Wired("Range") ? _range : Range );
 		var disk = hit.GameObject.IsValid() ? hit.GameObject.GetComponentInParent<SWDisk>() : null;
 		int n = disk.IsValid() ? disk.AddressAt( hit.EndPosition ) : -1;
+		// The scalar head uses slot zero until its command buffer is added.
+		int key = n < 0 ? 0 : disk.Geometry.Block( n );
+		Send( Address, Math.Max(0,n) );
+		Send( Track, SWDiskLayout.TrackOf(key) );
+		Send( Sector, Math.Max(0,n) / SWDiskLayout.Stride );
+		Send( _localSector, SWDiskLayout.LocalOf(key) );
+		Send( _stack, SWDiskLayout.StackOf(key) );
 		if ( n < 0 && !DefaultZero ) return Data.Value;
-		// One stack and one numeric cell per sector in the S&Wire disk.
-		n = Math.Max(0, n);
-		Send( Address, n );
-		Send( Track, n / 64 );
-		Send( Sector, n );
-		Send( _localSector, n % 64 );
-		Send( _stack, 0f );
-		if ( disk.IsValid() && Write > 0f && disk.AcceptsWriteFrom( this ) ) disk.WriteCell( n, Value );
-		float data = disk.IsValid() && Read > 0f ? disk.Read( n ) : 0f;
+		if ( n >= 0 && Write > 0f && disk.AcceptsWriteFrom( this ) ) disk.WriteCell( n, Value );
+		float data = n >= 0 && Read > 0f ? disk.Read( n ) : 0f;
 		Send( Data, data );
 		return data;
 	}

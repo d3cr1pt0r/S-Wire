@@ -372,11 +372,11 @@ void CheckBreen( SWChecks t )
 			t.Check(chip.Upload(docs.Template("Disk sector")),"disk upload");
 			SWCable.Connect(disk,"Memory",chip,"Disk");
 			SWCable.Connect(value,"Out",chip,"Data");
-			SWCable.Connect(value,"Out",chip,"Track");
+			SWCable.Connect(value,"Out",chip,"Sector");
 			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
 			SWCable.Connect(value,"Out",chip,"Write");
 			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
-			t.Near(disk.Read(12*64),12,"disk write by track");
+			t.Near(disk.Read(12*512),12,"disk write by sector");
 			var peer=new GameObject().AddComponent<SW2Chip>();
 			t.Check(chip.Upload(docs.Template("Chip mailbox")) && peer.Upload(docs.Template("Chip mailbox")),"mailbox upload");
 			SWCable.Connect(peer,"Wirelink",chip,"Peer");

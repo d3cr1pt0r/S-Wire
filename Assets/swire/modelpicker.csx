@@ -19,8 +19,8 @@ public sealed class SWModelTile : Sandbox.UI.Panel
 
 public class SWModelPicker : Sandbox.UI.Panel
 {
-	Sandbox.UI.Panel _grid;
-	Sandbox.UI.Label _title;
+	protected Sandbox.UI.Panel _grid;
+	protected Sandbox.UI.Label _title;
 	SWPlacement _tool;
 	int[] _choices;
 	int _selected;
@@ -128,9 +128,10 @@ public class SWModelPicker : Sandbox.UI.Panel
 		if ( id != 335 ) ids.Add(335);
 	}
 
+	protected virtual bool Bound => _tool.IsValid();
 	public void Pick( int id, int last )
 	{
-		if ( !_tool.IsValid() ) return;
+		if ( !Bound ) return;
 		if ( last > 0 ) { Page(id,last); return; }
 		ApplyModel(id);
 		SelectModel(CurrentId());
@@ -163,13 +164,13 @@ public class SWModelPicker : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
-		if ( !_tool.IsValid() ) return;
+		if ( !Bound ) return;
 		int id = CurrentId();
 		if ( id != _selected ) SelectModel(id);
 	}
 	// Render once per page, then crop before UI scaling so each tile
 	// samples only its own model at every HUD scale.
-	void Page( int first, int last )
+	protected void Page( int first, int last )
 	{
 		if ( _first == first ) return;
 		_first = first;

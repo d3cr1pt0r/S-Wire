@@ -16,10 +16,11 @@ assets = Path(__file__).resolve().parents[1] / 'Assets'
 out = assets / 'wiremodels'
 out.mkdir(exist_ok=True)
 lcd = sys.argv[1] == '--lcd'
-if lcd:
+optical = sys.argv[1] == '--optical'
+if lcd or optical:
     checkout = Path(sys.argv[2])
     files = {p.relative_to(checkout).as_posix().lower(): p for p in checkout.rglob('*') if p.is_file()}
-    out = out / 'lcd'
+    out = out / ('optical' if optical else 'lcd')
     out.mkdir(exist_ok=True)
 else:
     archive = ZipFile(sys.argv[1])
@@ -27,7 +28,7 @@ else:
 
 
 def get(path):
-    return files[path].read_bytes() if lcd else archive.read(files[path])
+    return files[path].read_bytes() if lcd or optical else archive.read(files[path])
 
 
 def string(data, offset):
@@ -160,7 +161,7 @@ def texture(dirs, mat):
     return stem
 
 
-def mesh(name, parts, origin):
+def mesh(name, parts, origin, skins=()):
     lines = []
     remaps = []
     start = 1
@@ -179,6 +180,9 @@ def mesh(name, parts, origin):
     data = '\n'.join(lines)+'\n'
     obj = 'mesh_'+hashlib.sha256(data.encode()).hexdigest()[:16]+'.obj'
     write(obj,data)
+    groups = ''.join(',\n    { _class = "MaterialGroup" name = "finish'+str(i)+'" remaps = [ { from = "'+
+                     resource(skins[0]+'.vmat')+'" to = "'+resource(mat+'.vmat')+'" } ] }'
+                     for i, mat in enumerate(skins) if i)
     write(name+'.vmdl',header+'''
 {
  rootNode = {
@@ -187,7 +191,7 @@ def mesh(name, parts, origin):
    { _class = "MaterialGroupList" children = [
     { _class = "DefaultMaterialGroup" remaps = [
      '''+',\n     '.join(remaps)+'''
-    ] use_global_default = false }
+    ] use_global_default = false }'''+groups+'''
    ] },
    { _class = "RenderMeshList" children = [
     { _class = "RenderMeshFile" filename = "'''+resource(obj)+'''" import_scale = 1.0 }
@@ -225,6 +229,11 @@ def convert(i, name):
     if moving:
         mesh('cap_'+str(i),moving,origin)
     return [hi-lo for lo,hi in bounds]
+
+if optical:
+    from optical_models import build
+    build(get, geometry, texture, mesh)
+    sys.exit()
 
 if lcd:
     from lcd_models import build
