@@ -82,9 +82,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			}
 		}
 		// Pass serialized properties to avoid recursively rebuilding this custom sheet.
+		if ( this is SWPlaceMotor ) body = body.AddChild<SWMotorSettings>().Bind( this );
 		var sheet = body.AddChild<UISheet>();
 		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
 		sheet.Rebuild();
+		if ( body is SWMotorSettings motorSettings ) motorSettings.Refresh();
 	}
 	protected void ClearPreview()
 	{
@@ -485,7 +487,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	// Script tools can read the serialized settings but cannot inspect CLR
 	// property types. Use the same keys and JSON shapes as WriteConfiguration.
-	bool ValidModeSettings( string settings )
+	protected bool ValidModeSettings( string settings )
 	{
 		try
 		{
@@ -499,6 +501,14 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				{
 					case "True": case "False": value.GetValue<bool>(); break;
 					case "Number":
+						if ( this is SWPlaceMotor )
+						{
+							float setting = value.GetValue<float>();
+							if ( !float.IsFinite( setting ) || setting < 0f ) return false;
+							if ( pair.Key == "RPM" && setting > 120 || pair.Key == "Torque" && setting > 10000 ||
+								pair.Key == "Friction" && setting > SWMotor.MaxFriction || pair.Key == "ForceLimit" && setting > 50000 ||
+								pair.Key == "PositionOffset" && setting > 512 ) return false;
+						}
 						switch ( pair.Key )
 						{
 							case "Housing":
@@ -541,6 +551,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		switch ( key )
 		{
+			case "DriveMode": return Enum.TryParse<SWMotorMode>( name, out var drive ) && Enum.IsDefined( drive ) && drive.ToString() == name;
 			case "Effect": return Enum.TryParse<SWMonitorEffect>( name, out var effect ) && Enum.IsDefined( effect ) && effect.ToString() == name;
 			case "Shape": return Enum.TryParse<SWFindShape>( name, out var shape ) && Enum.IsDefined( shape ) && shape.ToString() == name;
 			case "UnderwaterEffect": return Enum.TryParse<SWUnderwaterEffect>( name, out var wet ) && Enum.IsDefined( wet ) && wet.ToString() == name;
@@ -563,7 +574,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
 		// Validate the whole edit before a mode setter can disconnect anything.
-		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
+		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceMotor || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
 			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceRtScreen) &&

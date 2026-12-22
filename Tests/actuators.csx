@@ -125,14 +125,17 @@ void CheckActuators( SWChecks t )
 			var motorTool = gun.GetMode<SWPlaceMotor>();
 			var motor = motorTool.Build(support,new Transform(Vector3.Left*200f,Rotation.Identity),false,true,motorTool.Settings()).GetComponent<SWMotor>();
 			motor.GetComponent<Rigidbody>().MotionEnabled = false;
+			motor.DriveMode = SWMotorMode.Torque;
+			motor.Friction = 1f;
+			motor.Torque = 500f;
 			var rotor = RamProp(Vector3.Up*15f,true);
 			t.Check( motor.Join(rotor,support,Vector3.Zero,Vector3.Up,null), "remote motor joins prop and base" );
 			drive.Value = 0.5f;
 			SWCable.Connect(drive,"Out",motor,"Mul");
 			for ( int i=0; i<30; i++ ) scene.GameTick(0.02);
 			var hinge = motor.Link as HingeJoint;
-			t.Check( hinge.Motor == HingeJoint.MotorMode.Disabled && motor.Connected, "passive axle with separate drive" );
-			t.Near(hinge.Friction,10,"default motor friction");
+			t.Check( hinge.Motor == HingeJoint.MotorMode.TargetVelocity && hinge.TargetVelocity == 0 && motor.Connected, "braked axle with separate drive" );
+			t.Near(hinge.MaxTorque,200,"default motor friction");
 			t.Check(MathF.Abs(rotor.GetComponent<Rigidbody>().AngularVelocity.z)>0.1f,"separate motor spins rotor");
 			var spin = rotor.GetComponent<Rigidbody>().AngularVelocity.z;
 			drive.Value = -1;
@@ -140,7 +143,7 @@ void CheckActuators( SWChecks t )
 			t.Check( motor.Link == hinge && spin * rotor.GetComponent<Rigidbody>().AngularVelocity.z < 0, "negative drive reverses on same axle" );
 			drive.Value = 0;
 			for ( int i=0; i<3; i++ ) scene.GameTick(0.02);
-			t.Check( motor.Link == hinge && hinge.Motor == HingeJoint.MotorMode.Disabled && motor.Connected, "zero releases drive and retains axle" );
+			t.Check( motor.Link == hinge && hinge.TargetVelocity == 0 && hinge.MaxTorque == 200 && motor.Connected, "zero releases drive and retains friction" );
 			t.Check(motor.Rebuild(null) && motor.Link != hinge,"controller rebuilds hinge");
 			var pivot = motor.First;
 			scene.GameTick( 0.02 );
@@ -175,7 +178,8 @@ void CheckMotorPlacement( SWChecks t )
 {
 	var scene = new Scene();
 	SWPlaceMotor tool = null;
-	float savedOffset = 0f, savedLimit = 0f, savedTorque = 0f;
+	float savedOffset = 0f, savedLimit = 0f, savedTorque = 0f, savedRPM = 0f, savedFriction = 0f;
+	SWMotorMode savedMode = SWMotorMode.Torque;
 	try
 	{
 		using ( scene.Push() )
@@ -197,9 +201,14 @@ void CheckMotorPlacement( SWChecks t )
 			savedOffset = tool.PositionOffset;
 			savedLimit = tool.ForceLimit;
 			savedTorque = tool.Torque;
+			savedRPM = tool.RPM;
+			savedFriction = tool.Friction;
+			savedMode = tool.DriveMode;
 			var aim = player.EyeTransform;
 			var listener = new GameObject().AddComponent<SWTestSpawnListener>();
 			tool.PositionOffset = 6f;
+			tool.DriveMode = SWMotorMode.Torque;
+			tool.Friction = 10000f;
 			tool.ForceLimit = 0f;
 			var rotor = new GameObject();
 			rotor.WorldPosition = aim.Position + aim.Forward * 100f;
@@ -236,8 +245,11 @@ void CheckMotorPlacement( SWChecks t )
 			t.Check( axle.IsValid() && picked.WorldTransform().Forward.Dot( baseHit.WorldTransform().Forward ) < -0.999f,
 				"selected wheel face opposes base normal" );
 			t.Near( (picked.WorldPosition() - baseHit.WorldPosition()).Dot( baseHit.WorldTransform().Forward ), 6f, "motor axial gap" );
+			t.Near( axle.MaxTorque, 2000000f, "pending axle accepts maximum friction" );
 			tool.PositionOffset = savedOffset;
 			tool.ForceLimit = savedLimit;
+			tool.DriveMode = savedMode;
+			tool.Friction = savedFriction;
 			gun.SetToolMode( "SWPlaceEmarker" );
 			var mounted = rotor.WorldPosition;
 			t.Check( mounted.x < picked.WorldPosition().x, "hub stays outside the base" );
@@ -248,6 +260,8 @@ void CheckMotorPlacement( SWChecks t )
 			t.Check( (rotor.WorldPosition - mounted).Length < 0.1f, "unpowered axle holds before controller" );
 			gun.SetToolMode( "SWPlaceMotor" );
 			tool.ForceLimit = 0f;
+			tool.DriveMode = SWMotorMode.Torque;
+			tool.Friction = 10000f;
 			t.Check( tool.Stage == 2 && axle.IsValid(), "returning to Motor resumes controller placement" );
 			wheel.MotionEnabled = false;
 			wheel.Network.Refresh( wheel );
@@ -265,6 +279,7 @@ void CheckMotorPlacement( SWChecks t )
 			t.Check( motor.Connected && motor.First.GameObject.Parent == rotor && motor.Second.GameObject.Parent == support &&
 				motor.GetComponentInChildren<FixedJoint>().Body == plate && !motor.GetComponent<HingeJoint>().IsValid(), "independent motor controller" );
 			t.Check( motor.Link == axle, "placing controller preserves original hinge" );
+			t.Near( motor.EffectiveFriction, 10000f, "controller accepts maximum friction" );
 			wheel.MotionEnabled = true;
 			wheel.Network.Refresh( wheel );
 			wheel.Velocity = Vector3.Down * 80f;
@@ -274,14 +289,21 @@ void CheckMotorPlacement( SWChecks t )
 			t.Near( motor.First.WorldRotation.Up.Dot( aim.Forward ), -1f, "motor mounted along base normal" );
 			var wire = SWCable.Connect( new GameObject().AddComponent<SWValue>(), "Out", motor, "Mul" );
 			var old = motor.Link;
+			tool.DriveMode = SWMotorMode.ConstantSpeed;
+			tool.RPM = 42f;
 			tool.Torque = 750f;
 			tool.ForceLimit = 200f;
 			SWPress( tool, "attack1" );
 			scene.GameTick( 0.02 );
 			t.Check( motor.Connected && old != motor.Link && SWCable.At( motor, "Mul" ) == wire, "motor update preserves wires" );
 			t.Near( motor.Link.BreakForce, 200f, "motor update force limit" );
+			tool.DriveMode = SWMotorMode.Torque;
+			tool.RPM = 1f;
 			tool.Torque = 1f;
+			tool.Friction = 1f;
 			SWPress( tool, "attack2" );
+			t.Near( tool.Friction, 10000f, "copy preserves hidden friction" );
+			t.Check( tool.DriveMode == SWMotorMode.ConstantSpeed && tool.RPM == 42f, "copy motor drive mode and RPM" );
 			t.Near( tool.Torque, 750f, "copy motor settings" );
 			SWPress( tool, "reload" );
 			scene.GameTick( 0.02 );
@@ -290,6 +312,9 @@ void CheckMotorPlacement( SWChecks t )
 			// Copying the controller also restores its test offset onto the tool.
 			tool.PositionOffset = savedOffset;
 			tool.Torque = savedTorque;
+			tool.DriveMode = savedMode;
+			tool.RPM = savedRPM;
+			tool.Friction = savedFriction;
 			tool.ForceLimit = savedLimit;
 			gun.SetToolMode( "SWPlaceEmarker" );
 			var link = gun.GetMode<SWPlaceEmarker>();
@@ -318,6 +343,9 @@ void CheckMotorPlacement( SWChecks t )
 			tool.PositionOffset = savedOffset;
 			tool.ForceLimit = savedLimit;
 			tool.Torque = savedTorque;
+			tool.DriveMode = savedMode;
+			tool.RPM = savedRPM;
+			tool.Friction = savedFriction;
 		}
 		scene.Destroy();
 	}

@@ -117,8 +117,13 @@ public static class SWTipText
 				(servo.Locked ? "Locked" : servo.Moving ? "Seeking" : "Free") + "   Torque = " + N(servo.Torque) +
 				"\nDrive = " + N(servo.Drive) + "   SpeedMod = " + N(servo.SpeedMod) + "%";
 		}
-		if ( target is SWMotor motor ) return "Torque = " + N(motor.Torque) + "\nForce limit = " + N(motor.ForceLimit) +
-			"\nHinge friction = " + N(motor.Friction);
+		if ( target is SWMotor motor )
+		{
+			string motorStatus = motor.DriveMode == SWMotorMode.ConstantSpeed
+				? "Constant Speed · Target = " + N(motor.TargetRPM) + " RPM\nMax torque = " + N(motor.TorqueLimit)
+				: "Torque = " + N(motor.EffectiveTorque) + "   Mul = " + N(motor.Mul) + "\nHinge friction = " + N(motor.EffectiveFriction);
+			return motorStatus + "\nForce limit = " + N(motor.Wired("Strength") ? motor.Strength : motor.ForceLimit);
+		}
 		if ( target is SWClutch clutch ) return "Pairs = " + clutch.PairCount + "   Friction = " + N(clutch.Friction);
 		if ( target is SWLatchJoint latch ) return latch.Welded.Value > 0 ? "Welded" : "Deactivated";
 		if ( target is SWPod pod ) return pod.ActiveOutput.Value > 0 ? "Occupied" : "Unoccupied";

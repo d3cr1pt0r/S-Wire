@@ -1,0 +1,66 @@
+// Load once during single-player swire_testing Play. Stop Play before unloading.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var eye = Player.FindForConnection( Connection.Local ).EyeTransform;
+		var axis = eye.Forward.WithZ( 0 ).Normal;
+		var center = eye.Position + axis * 90f;
+		var rotor = new GameObject();
+		rotor.WorldPosition = center;
+		rotor.WorldRotation = Rotation.LookAt( axis ) * Rotation.FromYaw( 90f );
+		rotor.AddComponent<ModelRenderer>().Model = Model.Load( "models/citizen_props/wheel01.vmdl" );
+		rotor.AddComponent<ModelCollider>().Model = rotor.GetComponent<ModelRenderer>().Model;
+		var body = rotor.AddComponent<Rigidbody>();
+		body.MassOverride = 100f;
+		body.Gravity = false;
+		rotor.NetworkSpawn( true, null );
+		var support = new GameObject();
+		support.WorldPosition = center + axis * 15f;
+		support.AddComponent<BoxCollider>().Scale = Vector3.One * 8f;
+		support.AddComponent<Rigidbody>().MotionEnabled = false;
+		support.NetworkSpawn( true, null );
+		var motor = GameObject.Clone( "swire/mechanics/motor.prefab" ).GetComponent<SWMotor>();
+		motor.WorldPosition = center + eye.Right * 40f;
+		motor.GetComponent<Rigidbody>().MotionEnabled = false;
+		motor.DriveMode = SWMotorMode.ConstantSpeed;
+		motor.Torque = 5000f;
+		motor.Friction = 10000f;
+		motor.GameObject.NetworkSpawn( true, null );
+		var drive = new GameObject().AddComponent<SWValue>();
+		drive.Value = 1f;
+		drive.GameObject.NetworkSpawn( true, null );
+		SWCable.Connect( drive, "Out", motor, "Mul" );
+		motor.Join( rotor, support, center, axis, Connection.Local );
+		int step = 0, failures = 0;
+		float next = Time.Now + 1f;
+		IDisposable hook = null;
+		hook = scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			if ( Time.Now < next ) return;
+			next = Time.Now + 0.75f;
+			float rpm = body.AngularVelocity.Dot( axis ) * 30f / MathF.PI;
+			float expected = step == 0 ? 60f : step == 1 ? -30f : step == 3 || step == 4 ? 60f : 0f;
+			if ( !motor.Connected || MathF.Abs(rpm - expected) > 0.5f ) failures++;
+			Log.Info( "MotorPlay step " + step + " target " + expected + " actual " + rpm );
+			switch ( step++ )
+			{
+				case 0: drive.Value = -0.5f; break;
+				case 1: drive.Value = 0f; break;
+				case 2: drive.Value = 1f; break;
+				case 3:
+					drive.Value = 0f;
+					motor.Torque = 0f;
+					motor.Friction = 0f;
+					motor.DriveMode = SWMotorMode.Torque;
+					break;
+				case 4: motor.Friction = 10000f; break;
+				default:
+					hook.Dispose();
+					Log.Info( "MotorPlay failures " + failures );
+					break;
+			}
+		}, "MotorPlay", "Motor" );
+	}
+}

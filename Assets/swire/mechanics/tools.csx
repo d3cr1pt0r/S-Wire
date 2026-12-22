@@ -41,14 +41,16 @@ public sealed class SWPlaceMotor : SWPlacement
 {
 	public override string AssetPath => "swire/mechanics/motor.prefab";
 	public override string ToolId => "SWPlaceMotor";
-	public override string Description => "Click the wheel hub, then the base to attach the axle. Place the controller separately. Mul sets signed torque. Zero lets the wheel coast.";
+	public override string Description => "Click the hub, then the base, then place the controller. Choose Torque or Constant Speed. Wire Mul to 1 to run or −1 to reverse.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 309;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Title( "Drive mode" )] public SWMotorMode DriveMode { get; set; }
+	[Property, Range( 0, 120 ), Title( "RPM" )] public float RPM { get; set; } = 60f;
 	[Property, Range( 0, 10000 )] public float Torque { get; set; } = 500f;
 	[Property, Range( 0, 50000 )] public float ForceLimit { get; set; }
-	[Property, Range( 0, 100 )] public float Friction { get; set; } = 1f;
+	[Property, Range( 0, 10000 ), Title( "Friction" )] public float Friction { get; set; } = 1f;
 	[Property, Range( 0, 512 )] public float PositionOffset { get; set; } = 2f;
 	[Property, Title( "No collide" )] public bool DisableCollision { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWMotor>();
@@ -150,7 +152,7 @@ public sealed class SWPlaceMotor : SWPlacement
 		{
 			_second = hit;
 			_waiting = true;
-			MountAxle( _first, hit, PositionOffset, Friction, ForceLimit, DisableCollision );
+			MountAxle( _first, hit, PositionOffset, DriveMode == SWMotorMode.Torque ? Friction : 0f, ForceLimit, DisableCollision );
 		}
 		else
 		{
@@ -273,7 +275,7 @@ public sealed class SWPlaceMotor : SWPlacement
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	public void UpdateController( SelectionPoint hit, string settings )
 	{
-		if ( !Allowed( hit, ToolTraceDistance ) || settings == null || settings.Length > 16384 ) return;
+		if ( !Allowed( hit, ToolTraceDistance ) || settings == null || settings.Length > 16384 || !ValidModeSettings( settings ) ) return;
 		var motor = Match( hit.GameObject ) as SWMotor;
 		if ( !motor.IsValid() || !CanTarget( motor.GameObject ) ) return;
 		if ( motor.Paired && (!motor.Connected || !CanTarget( motor.First.GameObject.Parent ) || !CanTarget( motor.Second.GameObject.Parent )) ) return;

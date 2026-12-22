@@ -200,7 +200,9 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 			var gun = inventory.IsValid() ? inventory.GetWeapon<Toolgun>() : null;
 			_body.AddChild<SWDiskPicker>().Setup( gun.IsValid() ? gun.GetMode<SWPlaceCdDisk>() : null, disk );
 		}
-		var inspector = _body.AddChild<GameObjectInspector>();
+		var host = _body;
+		if ( device is SWMotor ) host = _body.AddChild<SWMotorSettings>().Bind( device );
+		var inspector = host.AddChild<GameObjectInspector>();
 		_housingInspector = device != null && (device is SWDisk || device is SWDiskHead || device.TracksInputChanges || device.TracksOutputChanges) ? inspector : null;
 		return true;
 	}
@@ -216,6 +218,64 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 	}
 	.sandbox-light .swtab .swdetails { background-color: #e7eef4; color: #142a40; }
 	""";
+}
+
+// Keep Sandbox’s native property bindings, including the inspector's host edit path.
+// UISheet defaults to buttons for two options and script properties cannot use ShowIf.
+public sealed class SWMotorSettings : Sandbox.UI.Panel
+{
+	Component _subject;
+	EnumControl _mode;
+	UISheetRow _rpm, _friction;
+	Sandbox.UI.Label _torque;
+	int _shown = -1;
+
+	public SWMotorSettings Bind( Component subject )
+	{
+		_subject = subject;
+		StyleSheet.AddInline( "SWMotorSettings { flex-direction: column; width: 100%; }", "swire/motorsettings" );
+		return this;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		Refresh();
+	}
+
+	public void Refresh()
+	{
+		if ( !_subject.IsValid() ) return;
+		// The inspector creates the sheet after selection and can replace its rows.
+		if ( !_mode.IsValid() )
+		{
+			bool paired = _subject is SWMotor motor && motor.Paired;
+			foreach ( var row in Descendants.OfType<UISheetRow>().ToList() )
+			{
+				var label = row.Children.OfType<Sandbox.UI.Label>().FirstOrDefault();
+				if ( label == null ) continue;
+				switch ( label.Text )
+				{
+					case "Drive mode": _mode = row.Descendants.OfType<EnumControl>().FirstOrDefault(); break;
+					case "RPM": _rpm = row; break;
+					case "Friction": _friction = row; break;
+					case "Torque": _torque = label; break;
+					case "Show laser": case "Reach": row.SetClass( "hidden", paired ); break;
+					case "Position Offset": row.SetClass( "hidden", _subject is SWMotor ); break;
+				}
+			}
+			if ( !_mode.IsValid() ) return;
+			_mode.ButtonGroupOptionCount = 0;
+			_shown = -1;
+		}
+		int current = SWGuide.OperationIndex( _subject );
+		if ( current == _shown ) return;
+		_shown = current;
+		bool speed = current == (int)SWMotorMode.ConstantSpeed;
+		if ( _rpm.IsValid() ) _rpm.SetClass( "hidden", !speed );
+		if ( _friction.IsValid() ) _friction.SetClass( "hidden", speed );
+		if ( _torque.IsValid() ) _torque.Text = speed ? "Max torque" : "Torque";
+	}
 }
 
 public sealed class SWHelpAction : Sandbox.UI.Panel

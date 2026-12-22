@@ -106,7 +106,7 @@ DEVICES = [
     # mechanics
     ("latch_joint", "SWLatchJoint", "Constraint Latch", "Mechanics", "Hold Activate to weld to a marked or traced prop. Lower Activate to release."),
     ("grabber", "SWGrabber", "Grabber", "Mechanics", "Hold Grab to lock the first prop in front of this chip. Release to drop it."),
-    ("motor", "SWMotor", "Motor", "Mechanics", "Click the wheel hub, then the base to attach the axle. Place the controller separately. Mul sets signed torque. Zero lets the wheel coast."),
+    ("motor", "SWMotor", "Motor", "Mechanics", "Click the hub, then the base, then place the controller. Choose Torque or Constant Speed. Wire Mul to 1 to run or −1 to reverse."),
     ("servo", "SWServo", "Servo", "Mechanics", "Use the Servo tool to select a pivot on a prop, then its base. Wire A: Angle on the rotating prop."),
     ("clutch", "SWClutch", "Clutch", "Mechanics", "Right-click the controller and two props to pair them. R on a prop removes its pairs. Friction controls resistance."),
     ("hydraulic", "SWHydraulic", "Hydraulic", "Mechanics", "Click two attachment points, then place the controller. Right-click a prop to find the opposite point. R cancels or removes. Drive Length, In or Out."),

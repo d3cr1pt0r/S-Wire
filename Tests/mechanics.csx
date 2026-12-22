@@ -29,15 +29,205 @@ void CheckMotorRotation( SWChecks t )
 			drive.Touch( 0f, 0.5f, true );
 			for ( int i = 0; i < 70; i++ ) scene.GameTick( 0.02 );
 			t.Check( spin * body.AngularVelocity.Dot( Vector3.Left ) < 0f, "reverse motor spin " + body.AngularVelocity );
+			motor.DriveMode = SWMotorMode.ConstantSpeed;
+			for ( int i = 0; i < 30; i++ ) scene.GameTick( 0.02 );
+			t.Check( MathF.Abs(body.AngularVelocity.Dot(Vector3.Left) + 2f*MathF.PI) < 0.05f, "marker mount keeps reverse sign at 60 RPM " + body.AngularVelocity );
 		}
 	}
 	finally { scene.Destroy(); }
 }
 
 
+void CheckMotorMenu( SWChecks t, SWPlaceMotor tool, SWMotor motor )
+{
+	var panel = new GameObject().AddComponent<ScreenPanel>().GetPanel();
+	var tab = panel.AddChild<SWTab>();
+	tab.Present( tool );
+	tab.Descendants.OfType<UISheet>().First().Rebuild();
+	var preview = tab.Descendants.OfType<SWMotorSettings>().First();
+	var inspector = panel.AddChild<SWMotorSettings>().Bind( motor );
+	var sheet = inspector.AddChild<UISheet>();
+	sheet.PropertyFilter = UISheet.PropertiesAndButtons;
+	sheet.Target = motor;
+	sheet.Rebuild();
+	foreach ( var menu in new SWMotorSettings[] { preview, inspector } )
+	{
+		bool placing = menu == preview;
+		void CheckRows( bool speed )
+		{
+			menu.Tick();
+			var names = menu.Descendants.OfType<UISheetRow>().Where( x => !x.HasClass("hidden") )
+				.Select( x => x.Children.OfType<Sandbox.UI.Label>().FirstOrDefault()?.Text ).ToList();
+			t.Check( names.Contains("RPM") == speed && names.Contains("Friction") != speed &&
+				names.Contains( speed ? "Max torque" : "Torque" ) && names.Contains("Force Limit") &&
+				names.Contains("Position Offset") == placing && !names.Contains("Show laser") && !names.Contains("Reach"),
+				"Motor visible settings " + string.Join( ",", names ) );
+		}
+		void Choose( SWMotorMode mode )
+		{
+			var drop = menu.Descendants.OfType<EnumControl>().First().Descendants.OfType<DropDown>().First();
+			drop.Value = mode.ToString();
+			drop.ValueChanged.Invoke( mode.ToString() );
+			t.Check( (placing ? tool.DriveMode : motor.DriveMode) == mode &&
+				(placing ? motor.DriveMode : tool.DriveMode) == SWMotorMode.Torque, "Motor dropdown edits only its own subject" );
+		}
+		CheckRows( false );
+		var friction = menu.Descendants.OfType<UISheetRow>().First( row =>
+			row.Children.OfType<Sandbox.UI.Label>().Any( label => label.Text == "Friction" ) );
+		var slider = friction.Descendants.OfType<Sandbox.UI.SliderControl>().First();
+		t.Check( slider.Min == 0 && slider.Max == 10000 && slider.ShowTextEntry && slider.Step <= 0.1f,
+			"Motor supports precise entry over the full friction range" );
+		Choose( SWMotorMode.ConstantSpeed );
+		CheckRows( true );
+		menu.Descendants.OfType<UISheet>().First().Rebuild();
+		CheckRows( true );
+		Choose( SWMotorMode.Torque );
+		CheckRows( false );
+	}
+	panel.Delete( true );
+}
+
+void CheckMotorDrive( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var tool = new GameObject().AddComponent<SWPlaceMotor>();
+			var support = RamProp( Vector3.Zero, false );
+			var obj = tool.Build( support, new Transform( Vector3.Left * 200f, Rotation.Identity ), false, true, tool.Settings() );
+			var motor = obj.GetComponent<SWMotor>();
+			motor.GetComponent<Rigidbody>().MotionEnabled = false;
+			t.Check( motor.DriveMode == SWMotorMode.Torque && motor.RPM == 60 && motor.Friction == 1 &&
+				motor.Torque == 500 && motor.Mul == 0, "Motor defaults to unpowered Torque" );
+			var rotor = RamProp( Vector3.Up * 15f, true );
+			var body = rotor.GetComponent<Rigidbody>();
+			t.Check( motor.Join( rotor, support, Vector3.Zero, Vector3.Up, null ), "mount speed test rotor" );
+			var hinge = motor.Link as HingeJoint;
+			tool.RPM = motor.RPM = 42f;
+			tool.Friction = motor.Friction = 4f;
+			CheckMotorMenu( t, tool, motor );
+			t.Check( tool.RPM == 42 && motor.RPM == 42 && tool.Friction == 4 && motor.Friction == 4, "Motor menu preserves inactive settings" );
+			tool.Friction = motor.Friction = 1f;
+			var connected = new GameObject().AddComponent<SWIndicator>();
+			var angle = new GameObject().AddComponent<SWIndicator>();
+			var stateWire = SWCable.Connect( motor, "Out", connected, "A" );
+			var angleWire = SWCable.Connect( motor, "Angle", angle, "A" );
+			var panel = new GameObject().AddComponent<ScreenPanel>().GetPanel();
+			var preview = panel.AddChild<SWHelp>();
+			var live = panel.AddChild<SWHelp>();
+			preview.Bind( tool.ToolId, tool, "Inputs" );
+			live.Bind( tool.ToolId, motor, "Inputs" );
+			string common = "Target/Entity,Strength,Range,NoCollide,Mul,Torque,";
+			CheckModeGuide( t, tool, motor, preview, live, common+"Friction", "Out,Angle", "Torque", "reverse" );
+			var drive = new GameObject().AddComponent<SWValue>();
+			var power = new GameObject().AddComponent<SWValue>();
+			var setting = new GameObject().AddComponent<SWValue>();
+			drive.Value = setting.Value = 0f;
+			power.Value = 500f;
+			var wire = SWCable.Connect( drive, "Out", motor, "Mul" );
+			var torque = SWCable.Connect( power, "Out", motor, "Torque" );
+			var friction = SWCable.Connect( setting, "Out", motor, "Friction" );
+			var revision = motor.InputRevision("Friction");
+			void StepMotor( int count )
+			{
+				for ( int i=0; i<count; i++ ) scene.GameTick( 0.02 );
+			}
+			StepMotor( 10 );
+			body.AngularVelocity = Vector3.Up * 4f;
+			StepMotor( 25 );
+			t.Check( MathF.Abs(body.AngularVelocity.z - 4f) < 0.01f && hinge.Motor == HingeJoint.MotorMode.Disabled, "zero friction coasts" );
+			setting.Value = 1;
+			StepMotor( 25 );
+			t.Check( body.AngularVelocity.z > 2f && body.AngularVelocity.z < 3.5f, "light friction slows rotor" );
+			setting.Value = 10;
+			StepMotor( 25 );
+			t.Check( MathF.Abs(body.AngularVelocity.z) < 0.01f && SWTipText.Body(motor).Contains("friction = 10"), "wired friction stops rotor and updates tip" );
+			drive.Value = 1;
+			power.Value = 2;
+			StepMotor( 10 );
+			t.Check( MathF.Abs(body.AngularVelocity.z) < 0.01f, "friction can hold against a weak drive" );
+			setting.Value = 10001f;
+			power.Value = 500f;
+			StepMotor( 10 );
+			t.Check( motor.EffectiveFriction == 10000 && hinge.MaxTorque == 2000000f && MathF.Abs(body.AngularVelocity.z) < 0.01f,
+				"wired friction caps at 10000 and holds against default torque" );
+			setting.Value = 0.25f;
+			drive.Value = 0;
+			StepMotor( 5 );
+			t.Near( hinge.MaxTorque, 50f, "fractional wired friction" );
+			setting.Value = -1f;
+			StepMotor( 5 );
+			t.Check( hinge.Motor == HingeJoint.MotorMode.Disabled, "negative wired friction coasts" );
+			power.Value = 2;
+			drive.Value = 1;
+			setting.Value = 10;
+			StepMotor( 5 );
+			tool.DriveMode = SWMotorMode.ConstantSpeed;
+			tool.RPM = 30;
+			tool.Friction = 10001;
+			t.Check( tool.Build( obj, Transform.Zero, false, false, tool.Settings() ) == null &&
+				SWCable.At( motor, "Friction" ) == friction, "invalid friction retains wires" );
+			tool.Friction = 1;
+			string bad = tool.Settings().Replace( "ConstantSpeed", "InvalidMode" );
+			t.Check( tool.Build( obj, Transform.Zero, false, false, bad ) == null && SWCable.At( motor, "Friction" ) == friction, "invalid mode retains wires" );
+			tool.Build( obj, Transform.Zero, false, false, tool.Settings() );
+			CheckModeGuide( t, tool, motor, preview, live, common+"RPM", "Out,Angle", "Constant Speed", "60 RPM" );
+			t.Check( motor.RPM == 30 && motor.Mul == 1 && SWCable.At(motor,"Mul") == wire && SWCable.At(motor,"Torque") == torque &&
+				!motor.Wired("Friction") && motor.InputRevision("Friction") == revision + 1, "speed keeps drive and torque, retires friction" );
+			StepMotor( 10 );
+			t.Check( body.AngularVelocity.z > 0.1f && body.AngularVelocity.z < 1.5f, "low torque limits acceleration" );
+			power.Value = 500;
+			StepMotor( 20 );
+			t.Check( MathF.Abs(body.AngularVelocity.z - MathF.PI) < 0.02f, "30 RPM in positive torque direction " + body.AngularVelocity.z );
+			setting.Value = 60;
+			SWCable.Connect( setting, "Out", motor, "RPM" );
+			for ( int i=0; i<30; i++ )
+			{
+				body.ApplyTorque( Vector3.Down * 5000f );
+				scene.GameTick( 0.02 );
+			}
+			t.Check( MathF.Abs(body.AngularVelocity.z - 2f*MathF.PI) < 0.05f && SWTipText.Body(motor).Contains("60 RPM"),
+				"wired 60 RPM against load " + body.AngularVelocity.z );
+			drive.Value = -0.5f;
+			StepMotor( 20 );
+			t.Check( MathF.Abs(body.AngularVelocity.z + MathF.PI) < 0.02f, "half reverse" );
+			drive.Value = 3f;
+			StepMotor( 20 );
+			t.Check( MathF.Abs(body.AngularVelocity.z - 4f*MathF.PI) < 0.02f, "speed cap" );
+			power.Value = 0f;
+			StepMotor( 5 );
+			drive.Value = 0f;
+			StepMotor( 10 );
+			t.Check( body.AngularVelocity.z > 12f && hinge.Motor == HingeJoint.MotorMode.Disabled, "zero torque releases speed drive" );
+			power.Value = 500;
+			StepMotor( 10 );
+			t.Check( MathF.Abs(body.AngularVelocity.z) < 0.01f && motor.Connected, "zero speed brakes" );
+			SWCable.Unlink( motor, "RPM" );
+			drive.Value = 1f;
+			StepMotor( 10 );
+			t.Check( MathF.Abs(body.AngularVelocity.z - MathF.PI) < 0.02f, "unplug RPM restores saved setting" );
+			SWCable.Connect( setting, "Out", motor, "RPM" );
+			tool.DriveMode = SWMotorMode.Torque;
+			motor.DriveMode = SWMotorMode.Torque;
+			CheckModeGuide( t, tool, motor, preview, live, common+"Friction", "Out,Angle", "Torque", "reverse" );
+			t.Check( SWCable.At(connected,"A") == stateWire && SWCable.At(angle,"A") == angleWire && connected.A == 1 &&
+				angle.A == motor.Angle.Value, "Motor outputs stay wired through mode changes" );
+			t.Check( !motor.Wired("RPM") && !motor.Wired("Friction") && motor.EffectiveFriction == 1 && motor.Link == hinge, "return leaves retired wires disconnected" );
+			motor.DriveMode = SWMotorMode.ConstantSpeed;
+			StepMotor( 10 );
+			motor.Enabled = false;
+			t.Check( hinge.Motor == HingeJoint.MotorMode.Disabled && motor.Out.Value == 0, "disabling controller releases native drive" );
+		}
+	}
+	finally { scene.Destroy(); }
+}
+
 void CheckMechanics( SWChecks t )
 {
 	CheckMotorRotation( t );
+	CheckMotorDrive( t );
 	CheckHydraulics( t );
 	var scene = new Scene();
 	try
@@ -147,6 +337,7 @@ void CheckMechanics( SWChecks t )
 			var motor = GameObject.Clone( "swire/mechanics/motor.prefab" ).GetComponent<SWMotor>();
 			motor.Target = marker;
 			motor.Mul = -1f;
+			motor.Friction = 0f;
 			motor.Evaluate( 0.02f );
 			t.Check( (motor.Link as HingeJoint).Motor == HingeJoint.MotorMode.Disabled, "legacy motor uses direct torque" );
 			motor.Enabled = false;

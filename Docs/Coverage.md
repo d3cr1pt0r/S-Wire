@@ -90,7 +90,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `light` | Partial | Point light with RGB, switching, brightness and range. Placement starts black and off. |
 | `locator` | Partial | Locator exposes position and the three components of world velocity. |
 | `materializer` | Partial | Materializer applies one of four preset surfaces or clears the model’s material override. |
-| `motor` | Partial | Select a rotor, base and controller. Signed Mul scales torque and reverses the drive. Zero releases the drive. Set offset, friction, collision and break force. |
+| `motor` | Partial | Select a rotor, base and controller. Signed Mul scales torque by default. A torque-limited brake supplies hinge friction. [Constant Speed](Motor.md) targets RPM relative to the base. |
 | `nailer` | Partial | Fastener creates a weld, hinge or ball joint to a marked or traced prop and can release it again. |
 | `numpad` | Partial | Wiremod number pad with 16 clickable and wired keys, active key outlines, toggle and configurable values. Older keypad-style Numpads switch to the number pad on load. |
 | `oscilloscope` | Partial | Sweep and XY modes, full scale, sample period, hold and clear. RGB channels and history length are wire inputs. |

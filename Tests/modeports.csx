@@ -1340,6 +1340,7 @@ void CheckModeSaves( SWChecks t )
 				pair.Destroy();
 				scene.GameTick( 0.02 );
 			}
+			Save( tools.AddComponent<SWPlaceMotor>(), "RPM", false, "{\"DriveMode\":\"ConstantSpeed\",\"RPM\":45}", "{\"DriveMode\":\"Torque\"}" );
 			Save( tools.AddComponent<SWPlaceClock>(), "SlopeRaiseTime", false, "{\"Wave\":\"Saw\"}", "{\"Wave\":\"Pulse\"}" );
 			Save( tools.AddComponent<SWPlaceLatch>(), "While", false, "{\"Mode\":\"ToggleWhile\"}", "{\"Mode\":\"Toggle\"}" );
 			Save( tools.AddComponent<SWPlaceFunction>(), "A", false, "{\"Operation\":\"Sqrt\"}", "{\"Operation\":\"Pi\"}" );

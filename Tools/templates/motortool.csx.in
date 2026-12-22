@@ -93,7 +93,7 @@
 		{
 			_second = hit;
 			_waiting = true;
-			MountAxle( _first, hit, PositionOffset, Friction, ForceLimit, DisableCollision );
+			MountAxle( _first, hit, PositionOffset, DriveMode == SWMotorMode.Torque ? Friction : 0f, ForceLimit, DisableCollision );
 		}
 		else
 		{
@@ -216,7 +216,7 @@
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	public void UpdateController( SelectionPoint hit, string settings )
 	{
-		if ( !Allowed( hit, ToolTraceDistance ) || settings == null || settings.Length > 16384 ) return;
+		if ( !Allowed( hit, ToolTraceDistance ) || settings == null || settings.Length > 16384 || !ValidModeSettings( settings ) ) return;
 		var motor = Match( hit.GameObject ) as SWMotor;
 		if ( !motor.IsValid() || !CanTarget( motor.GameObject ) ) return;
 		if ( motor.Paired && (!motor.Connected || !CanTarget( motor.First.GameObject.Parent ) || !CanTarget( motor.Second.GameObject.Parent )) ) return;

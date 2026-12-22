@@ -210,7 +210,7 @@ public sealed class SWMotorEnd : Component
 			hinge.LocalFrame2 = Joint.GetBodyLocalFrame( support, frame );
 			hinge.Body = b.GameObject;
 			hinge.EnableCollision = !noCollide;
-			hinge.Friction = SWMath.Limit( friction, 0, 100 ) * 10f;
+			SWMotor.SetDrive( hinge, 0f, SWMath.Limit( friction, 0, SWMotor.MaxFriction ) );
 			hinge.BreakForce = SWMath.Limit( limit, 0, 50000 );
 			mounted = b.GameObject.NetworkSpawn( true, null ) && a.GameObject.NetworkSpawn( true, null );
 			return mounted ? a : null;
@@ -226,13 +226,32 @@ public sealed class SWMotorEnd : Component
 	}
 }
 
+public enum SWMotorMode { Torque, [Title( "Constant Speed" )] ConstantSpeed }
+
 [Icon( "rotate_right" ), Title( "Wire Motor" )]
 public sealed class SWMotor : SWConstraint
 {
 	public override string DeviceName => "Motor";
+	public const int MaxFriction = 10000;
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
+	SWMotorMode _mode;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Drive mode" )] public SWMotorMode DriveMode
+	{
+		get => _mode;
+		set
+		{
+			if ( _mode == value || !Enum.IsDefined( value ) ) return;
+			var previous = BeforePortEdit();
+			_mode = value;
+			if ( previous != null ) InputsChanged( previous );
+		}
+	}
+	protected override int Layout => (int)DriveMode;
+	[Property, ClientEditable, Range( 0, 120 ), Title( "RPM" )] public float RPM { get; set; } = 60f;
 	[Property, ClientEditable, Range( 0, 10000 )] public float Torque { get; set; } = 500f;
 	[Property, ClientEditable, Range( 0, 50000 )] public float ForceLimit { get; set; }
-	[Property, ClientEditable, Range( 0, 100 )] public float Friction { get; set; } = 1f;
+	[Property, ClientEditable, Range( 0, 10000 ), Title( "Friction" )] public float Friction { get; set; } = 1f;
 	[Property, ClientEditable, Range( 0, 512 )] public float PositionOffset { get; set; } = 2f;
 	[Property, ClientEditable, Title( "No collide" )] public bool DisableCollision { get; set; } = true;
 	[Property, Hide] public SWMotorEnd First { get; set; }
@@ -252,8 +271,13 @@ public sealed class SWMotor : SWConstraint
 		}
 	}
 	protected override bool LaserEnabled => !Paired && base.LaserEnabled;
-	float _torque, _friction;
+	const float TorqueScale = 200f;
+	float _torque, _friction, _rpm;
 	public float Mul { get; set; }
+	public float EffectiveTorque => SWMath.Clean( Wired("Torque") ? _torque : Torque );
+	public float EffectiveFriction => SWMath.Limit( SWMath.Clean( Wired("Friction") ? _friction : Friction ), 0f, MaxFriction );
+	public float TargetRPM => SWMath.Limit( SWMath.Clean( Mul * (Wired("RPM") ? _rpm : RPM) ), -120f, 120f );
+	public float TorqueLimit => SWMath.Limit( EffectiveTorque, 0f, 10000f );
 	public SWOutput Angle { get; set; } = new SWOutput();
 
 	void RemoveEnds()
@@ -300,8 +324,20 @@ public sealed class SWMotor : SWConstraint
 	{
 		hinge.EnableCollision = Wired("NoCollide") ? NoCollide <= 0 : !DisableCollision;
 		hinge.BreakForce = SWMath.Limit( Wired("Strength") ? Strength : ForceLimit, 0, 50000 );
-		hinge.Friction = SWMath.Limit( Wired("Friction") ? _friction : Friction, 0, 100 ) * 10f;
-		hinge.Motor = HingeJoint.MotorMode.Disabled;
+		// TargetVelocity is body 2 relative to body 1. Paired mounts put the rotor first.
+		if ( DriveMode == SWMotorMode.ConstantSpeed )
+			SetDrive( hinge, TargetRPM * (Paired ? -6f : 6f), TorqueLimit );
+		else
+			SetDrive( hinge, 0f, EffectiveFriction );
+	}
+
+	// A torque-limited zero target resists rotation even when the axle is unpowered.
+	public static void SetDrive( HingeJoint hinge, float degreesPerSecond, float limit )
+	{
+		hinge.Friction = 0f;
+		hinge.MaxTorque = limit * TorqueScale;
+		hinge.TargetVelocity = degreesPerSecond;
+		hinge.Motor = limit > 0f ? HingeJoint.MotorMode.TargetVelocity : HingeJoint.MotorMode.Disabled;
 	}
 
 	public override float Evaluate( float dt )
@@ -317,13 +353,13 @@ public sealed class SWMotor : SWConstraint
 		Configure( hinge );
 		// Wiremod uses a passive axis plus signed torque on the driven body.
 		// Preserve the existing conversion to Sandbox torque units.
-		float drive = SWMath.Clean( Mul * (Wired( "Torque" ) ? _torque : Torque) );
+		float drive = DriveMode == SWMotorMode.Torque ? SWMath.Clean( Mul * EffectiveTorque ) : 0f;
 		if ( drive != 0f )
 		{
 			var rotor = Paired ? First.GetComponentInParent<Rigidbody>() : hinge.Body.GetComponentInParent<Rigidbody>();
 			var axis = Paired ? Second.WorldRotation.Up : WorldRotation.Up;
 			if ( rotor.IsValid() && rotor.MotionEnabled && !rotor.IsProxy )
-				rotor.ApplyTorque( axis * SWMath.Limit( drive * 200f, -1e9f, 1e9f ) );
+				rotor.ApplyTorque( axis * SWMath.Limit( drive * TorqueScale, -1e9f, 1e9f ) );
 		}
 		Send( Angle, hinge.Angle );
 		return 1f;
@@ -331,7 +367,11 @@ public sealed class SWMotor : SWConstraint
 	protected override void ReleaseOutputs()
 	{
 		if ( !Paired ) base.ReleaseOutputs();
-		else if ( Connected ) (Link as HingeJoint).Motor = HingeJoint.MotorMode.Disabled;
+		else
+		{
+			if ( Link.IsValid() && Link is HingeJoint hinge ) SetDrive( hinge, 0f, 0f );
+			Send( Out, 0f );
+		}
 		Send(Angle,0);
 	}
 	protected override void OnDestroy()
@@ -344,7 +384,8 @@ public sealed class SWMotor : SWConstraint
 		base.DefinePorts(p);
 		if ( p.Number("Mul") ) Mul = p.Value;
 		if ( p.Number("Torque") ) _torque = p.Value;
-		if ( p.Number("Friction") ) _friction = p.Value;
+		if ( (p.Releasing || DriveMode == SWMotorMode.Torque) && p.Number("Friction") ) _friction = p.Value;
+		if ( (p.Releasing || DriveMode == SWMotorMode.ConstantSpeed) && p.Number("RPM") ) _rpm = p.Value;
 		p.Output("Angle",Angle);
 	}
 }

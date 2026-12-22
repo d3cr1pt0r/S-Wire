@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/mechanics/motor.prefab",
   "Title": "Wire Motor",
-  "Description": "Click the wheel hub, then the base to attach the axle. Place the controller separately. Mul sets signed torque. Zero lets the wheel coast.",
+  "Description": "Click the hub, then the base, then place the controller. Choose Torque or Constant Speed. Wire Mul to 1 to run or −1 to reverse.",
   "Category": "Wire/Physics/Force",
   "__references": [],
   "__version": 0

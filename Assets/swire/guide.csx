@@ -992,10 +992,22 @@ public sealed class SWGuide
 				Out( "Out", "Signed drive command after braking and reversal. Use a Speedometer for actual speed." );
 				break;
 			case "SWPlaceMotor":
-				Start( "Spin a prop around an axle while the controller sits elsewhere.", "Click the wheel hub, click the base and then place the controller. Unfreeze the wheel. Try Mul at 1, then −1 to reverse." );
-				In( "Mul", "Signed drive multiplier. Zero lets the wheel coast." );
-				In( "Torque", "Base turning force before Mul." );
-				In( "Friction", "Resistance to rotation, including while coasting." );
+				if ( OperationIndex( subject ) == (int)SWMotorMode.ConstantSpeed )
+				{
+					Start( "Constant Speed turns a prop at a chosen RPM relative to its base.", "Click the hub, the base and then a spot for the controller. Unfreeze the prop. Set 60 RPM and wire a Button to Mul for one turn per second while held." );
+					In( "Mul", "Multiply RPM by this signal. Try 0.5 for half speed or −1 to reverse. Zero or disconnect brakes to a stop." );
+					In( "RPM", "Override the saved revolutions per minute. Final speed is limited to 120 RPM in either direction." );
+					In( "Torque", "Override Max torque, the limit on turning and braking force. Increase it if the load slows the axle. Zero lets it coast." );
+					Tip( "Changing mode", "Switching to Torque disconnects RPM. Shared wires stay connected." );
+				}
+				else
+				{
+					Start( "Torque spins a prop with a chosen turning force.", "Click the hub, the base and then a spot for the controller. Unfreeze the prop. Try Mul at 1, then −1 to reverse." );
+					In( "Mul", "Multiply Torque by this signal. Zero or disconnect cuts power and leaves friction active." );
+					In( "Torque", "Base turning force before Mul. A heavier load accelerates more slowly." );
+					In( "Friction", "Resist rotation even with power off (0–10,000, default 1). Use 0 to coast. Type a small value for light drag or raise it to brake a heavy wheel. Too much can stall the motor." );
+					Tip( "Changing mode", "Switching to Constant Speed disconnects Friction. Shared wires stay connected." );
+				}
 				Joint();
 				Out( "Angle", "Current hinge angle." );
 				Out( "Out", "1 when the axle is connected, even while stationary." );
@@ -2343,6 +2355,8 @@ public sealed class SWGuide
 
 	public static int OperationIndex( Component subject )
 	{
+		if ( subject is SWPlaceMotor motorTool ) return (int)motorTool.DriveMode;
+		if ( subject is SWMotor motor ) return (int)motor.DriveMode;
 		if ( subject is SWPlaceLatch latchTool ) return (int)latchTool.Mode;
 		if ( subject is SWLatch latch ) return (int)latch.Mode;
 		if ( subject is SWPlaceClock preview ) return (int)preview.Wave;
