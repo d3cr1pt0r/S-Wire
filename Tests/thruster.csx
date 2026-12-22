@@ -481,10 +481,13 @@ void CheckPlacementUnweld( SWChecks t )
 			var cable = SWCable.Connect( value, "Out", jet, "A" );
 			scene.GameTick( 0.02 );
 			t.Check( jet.Welded && jet.Weld.IsValid() && jet.Weld.GameObject.Parent == jet.GameObject, "thruster starts welded on a separate host" );
+			var gateBody = gate.GetComponent<Rigidbody>();
+			t.Check( !gateBody.PhysicsBody.Shapes.First().EnableSolidCollisions, "prop-mounted gate ignores other bodies" );
 			gun.SetToolMode( "weld" );
 			SWPress( gun.GetMode<WeldTool>(), "reload" );
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
 			t.Check( gate.IsValid() && !gateWeld.IsValid() && gateCable.IsValid() && SWCable.At( gate, "A" ) == gateCable, "Weld reload detaches gate with wire" );
+			t.Check( gateBody.IsValid() && gateBody.PhysicsBody.Shapes.First().EnableSolidCollisions, "reload restores gate contacts" );
 			t.Check( plate.IsValid() && jet.IsValid() && !jet.Welded && !jet.Weld.IsValid(), "Weld reload on prop detaches thruster" );
 			t.Check( jet.IsValid() && jet.Body.PhysicsBody.Shapes.First().EnableSolidCollisions, "reload restores contacts" );
 			value.Out.Emit( value, 1f );
@@ -492,7 +495,7 @@ void CheckPlacementUnweld( SWChecks t )
 			t.Check( jet.IsValid() && cable.IsValid() && SWCable.At( jet, "A" ) == cable && jet.EffectiveInput == 1f, "reload preserves live thruster wire" );
 			plate.Destroy();
 			scene.GameTick( 0.02 );
-			t.Check( jet.IsValid(), "detached thruster outlives support" );
+			t.Check( jet.IsValid() && gate.IsValid() && gateCable.IsValid(), "detached devices and wires outlive support" );
 		}
 	}
 	finally { scene.Destroy(); }

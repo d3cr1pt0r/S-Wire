@@ -93,6 +93,7 @@ public sealed class SWRestriction : Component
 	}
 }
 
+// Retain the saved component name for both world and prop placement welds.
 // Keep tool traces active. The joint child owns one contact restriction, so
 // unwelding releases it without cancelling a Freezer on the same device.
 public sealed class SWWorldWeldContacts : Component
@@ -100,11 +101,15 @@ public sealed class SWWorldWeldContacts : Component
 	SWRestriction _contacts;
 	FixedJoint _joint;
 	Rigidbody _body;
+	GameObject _prop;
 
 	protected override void OnEnabled()
 	{
 		_joint = GetComponent<FixedJoint>();
 		_body = GetComponentInParent<Rigidbody>();
+		if ( Networking.IsHost && _joint.IsValid() && _joint.Body.IsValid() &&
+			_joint.Body.GetComponent<Rigidbody>().IsValid() && !ToolMode.IsWorldObject(_joint.Body) )
+			_prop = _joint.Body;
 		UpdateContacts();
 	}
 
@@ -113,8 +118,18 @@ public sealed class SWWorldWeldContacts : Component
 	void UpdateContacts()
 	{
 		if ( !_joint.IsValid() || !_joint.Active || _joint.IsBroken )
+		{
 			Release();
-		else if ( !_contacts.IsValid() )
+			return;
+		}
+		// WireLib.Weld requests DeleteOnRemove for the attached device.
+		// Sandbox can leave the joint active against the world if its prop goes away.
+		if ( Networking.IsHost && _prop != null && !_prop.IsValid() && _body.IsValid() && GameObject.Parent == _body.GameObject )
+		{
+			_body.GameObject.Destroy();
+			return;
+		}
+		if ( !_contacts.IsValid() )
 			_contacts = SWRestriction.Update( null, _body, SWRestrictionKind.Collisions );
 		else
 			_contacts.SuppressContacts(); // Housing and scale changes can replace shapes.

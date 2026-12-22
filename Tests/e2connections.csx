@@ -35,6 +35,9 @@ void CheckE2Connections( SWChecks t )
 			SW2Value Num( float value ) => SW2Value.Number(value);
 			SW2Value Ent( GameObject value ) => SW2Value.Entity(value);
 			bool Contains( SW2Value array, GameObject target ) => array.Items.Values.Any(x=>x.Object==target);
+			bool Solid( GameObject target ) => target.GetComponent<Rigidbody>().PhysicsBody.Shapes.First().EnableSolidCollisions;
+			// Wiremod 7d8a345, tool_loader.lua:102 and server/wirelib.lua:949-955.
+			t.Check( !Solid(obj) && Solid(plate) && Query(obj,"isFrozen").N == 0, "prop weld suppresses only chip contacts" );
 			t.Check( Query(obj,"parent").Object == null && Query(obj,"children").Items.Values.Count == 0, "E2 hides scene, rendering and weld helpers" );
 			t.Check( Query(obj,"isWeldedTo").Object == plate && Query(plate,"isWeldedTo",Num(1)).Object == obj, "E2 placement weld both ways" );
 			t.Check( Query(obj,"hasConstraints").N == 1 && Query(plate,"isConstrained").N == 1 &&
@@ -69,6 +72,7 @@ void CheckE2Connections( SWChecks t )
 			SWCable.Unlink(chip,"A");
 			obj.GetComponentInChildren<FixedJoint>().GameObject.Destroy();
 			Tick();
+			t.Check( Solid(obj) && Solid(plate), "unwelding restores chip contacts" );
 			t.Check( Query(obj,"getConnectedEntities").Items.Values.Count == 1 && Query(obj,"isConstrained").N == 0 &&
 				Query(plate,"hasConstraints").N == 1 && Query(plate,"isConstrainedTo",Ent(obj)).N == 0, "E2 unlink and unweld clear both directions" );
 			t.Check( chip.Machine.Error == "", "E2 relationship calls "+chip.Machine.Error );
@@ -86,6 +90,7 @@ void CheckE2Connections( SWChecks t )
 			var loose = Place(500,false);
 			var prop = Prop();
 			var onProp = tool.Build(prop,Transform.Zero,true,true,tool.Settings());
+			var looseOnProp = tool.Build(prop,new Transform(Vector3.Up*200,Rotation.Identity),false,true,tool.Settings());
 			tool.MountToWorld = true;
 			Tick();
 			t.Check( Query(ground,"isFrozen").N == 0 && Query(ground,"hasConstraints",Text("Weld")).N == 1 &&
@@ -97,7 +102,16 @@ void CheckE2Connections( SWChecks t )
 			t.Check( Query(frozen,"isFrozen").N == 1 && Query(frozen,"isConstrained").N == 0 &&
 				Query(loose,"isFrozen").N == 0 && Query(loose,"isConstrained").N == 0, "E2 frozen versus loose placement" );
 			t.Check( Query(onProp,"isWeldedTo").Object == prop && Query(prop,"isValid").N == 1 &&
-				Query(prop,"isWorld").N == 0, "E2 prop weld unaffected by world opt-out" );
+				Query(prop,"isWorld").N == 0 && !Solid(onProp) && Solid(prop), "E2 prop weld unaffected by world opt-out" );
+			t.Check( Solid(looseOnProp) && Query(looseOnProp,"hasConstraints").N == 0 &&
+				Query(looseOnProp,"isFrozen").N == 0, "Weld off leaves a loose solid chip on a prop" );
+			var older = tool.Build(prop,new Transform(Vector3.Up*100,Rotation.Identity),true,true,tool.Settings());
+			older.GetComponentInChildren<SWWorldWeldContacts>().Destroy();
+			Tick();
+			t.Check( !Solid(older) && Query(older,"isWeldedTo").Object == prop, "old placement child gains contact suppression on load" );
+			prop.Destroy();
+			Tick();
+			t.Check( !onProp.IsValid() && !older.IsValid() && looseOnProp.IsValid(), "prop removal only removes still-welded chips" );
 			t.Check( Query(ground,"constraintBreak",Ent(floor)).N == 0, "E2 cannot break a placement weld to world" );
 			var weld = ground.GetComponentInChildren<FixedJoint>();
 			if ( weld.IsValid() ) weld.GameObject.Destroy();
@@ -148,6 +162,7 @@ void CheckE2Connections( SWChecks t )
 			Tick();
 			t.Check( Query(other,"isWeldedTo").Object == plate && Query(plate,"children").Items.Values.Count == 0,
 				"E2 own weld returns real body and hides anchor" );
+			t.Check( Solid(plate) && Solid(other), "E2-created weld keeps both props solid" );
 			t.Check( Query(other,"constraintBreak",Ent(plate)).N == 1, "E2 releases own weld from reverse end" );
 			Tick();
 			t.Check( other.IsValid() && plate.IsValid() && Query(other,"hasConstraints").N == 0 &&

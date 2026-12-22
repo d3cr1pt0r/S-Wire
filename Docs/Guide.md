@@ -60,7 +60,9 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 
 Open **How it works** in Q to preview the current settings or in the inspector to see the placed device. Changing a mode keeps wires whose direction, internal name and type still match, including their bends. Removing or retyping an output disconnects every receiver. Switching back brings back the socket empty. See the [mode inventory](ModePortEvidence.md) for individual layouts.
 
-To remove a weld to a prop or the map, equip the Sandbox **Weld** tool, aim at the device and press **R**. Aiming at a prop removes all its welds. Devices keep their wires. Use the physics gun to release a frozen device.
+**Allow Weld to World** has no effect on props. A device placed with **Weld** on moves with the prop. Other objects can pass through the device, but you can still target it with tools. Removing the prop also removes devices still welded to it.
+
+To keep a device, remove its weld first. Equip the Sandbox **Weld** tool, aim at the device and press **R**. Aiming at a prop removes all its welds. Detached devices regain solid collisions and keep their wires. Use the physics gun to release a frozen device.
 
 Each input takes one source. Choosing a new compatible source replaces the previous connection. One output can feed many inputs. The Wiring Tool settings control cable color and width. Turn off **Scroll to cycle ports** to leave the wheel available to other tools. You can also disable **Shift + F switches tools** in the Wiring Tool and Debugging Tool settings. Cables and their loose ends are drawn in the world. S&Wire supplies its own ports and signal delivery. Older Pips connections need to be rewired. Sandbox’s own tools and built-in devices retain their native features.
 

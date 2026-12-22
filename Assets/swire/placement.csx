@@ -633,7 +633,6 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				var frame = Joint.GetBodyLocalFrame( target, obj.WorldTransform );
 				var joint = CreatePlacementWeld( obj, target, new Transform( Vector3.Zero, Rotation.Identity ), frame );
 				if ( device is SWThrust thrust ) thrust.AttachTo( joint );
-				else if ( world ) joint.GameObject.AddComponent<SWWorldWeldContacts>();
 			}
 		}
 		return obj;
@@ -641,9 +640,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	// WeldTool removes the entire object which owns a FixedJoint. Keep the
 	// joint disposable while the device root owns its physics and cables.
+	public const string WeldHostName = "Wire placement weld";
 	public static FixedJoint CreatePlacementWeld( GameObject obj, GameObject support, Transform first, Transform second )
 	{
-		var host = new GameObject( false, "Wire placement weld" );
+		var host = new GameObject( false, WeldHostName );
 		host.Parent = obj;
 		host.LocalTransform = new Transform( Vector3.Zero, Rotation.Identity );
 		host.Tags.Add( "constraint" );
@@ -655,6 +655,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		joint.LinearFrequency = 0f;
 		joint.Body = support;
 		joint.EnableCollision = false;
+		// WireLib.Weld disables contacts with third bodies too. Thrusters
+		// already manage their contacts through their replicated weld state.
+		if ( !obj.GetComponent<SWThrust>(true).IsValid() ) host.AddComponent<SWWorldWeldContacts>();
 		host.Enabled = true;
 		return joint;
 	}

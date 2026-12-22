@@ -346,6 +346,20 @@ public class SWDevice : Component
 		if ( !Networking.IsHost || !Support.IsValid() ) return;
 		var body = Support.GetComponentInParent<Rigidbody>();
 		if ( !body.IsValid() ) return;
+		// Earlier prop mounts already have a disposable joint child but lack
+		// the contact restriction. Leave Sandbox and E2 welds alone.
+		if ( !(this is SWThrust) )
+		{
+			foreach ( var child in GameObject.Children )
+			{
+				if ( child.Name != SWPlacement.WeldHostName || !child.Tags.Has("constraint") ) continue;
+				var weld = child.GetComponent<FixedJoint>(true);
+				if ( !weld.IsValid() || weld.Body != body.GameObject || child.GetComponent<SWWorldWeldContacts>(true).IsValid() ) continue;
+				child.AddComponent<SWWorldWeldContacts>();
+				if ( GameObject.Network.Active ) GameObject.Network.Refresh();
+				break;
+			}
+		}
 		foreach ( var old in GetComponents<FixedJoint>() )
 		{
 			if ( old.Body != body.GameObject || old.Attachment != Joint.AttachmentMode.LocalFrames ||

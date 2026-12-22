@@ -1,0 +1,78 @@
+// Fresh single-player swire_testing host. Wiremod 7d8a345, WireLib.Weld.
+// Drop a third body on the chip before and after releasing its placement weld.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection(Connection.Local);
+		var inventory = player.GetComponent<PlayerInventory>();
+		inventory.SetToolMode("SWPlaceExpression2");
+		var tool = inventory.GetWeapon<Toolgun>().GetMode<SWPlaceExpression2>();
+		var plate = new GameObject(true, "Prop weld test plate");
+		plate.WorldPosition = player.EyeTransform.Position + Vector3.Up*100;
+		plate.AddComponent<BoxCollider>().Scale = new Vector3(80,80,8);
+		plate.AddComponent<Rigidbody>().MotionEnabled = false;
+		plate.NetworkSpawn(true,null);
+		var top = plate.WorldPosition + Vector3.Up*4;
+		var local = new Transform(Vector3.Up*4,Rotation.LookAt(Vector3.Up));
+		string code = "Entity Mount; float Welds; float Parts; void OnTick(){ Mount=entity().isWeldedTo(); " +
+			"Welds=entity().hasConstraints(\"Weld\"); Parts=entity().getConnectedEntities(\"Weld\").count(); }";
+		tool.PlaceProgram(plate,local,0,true,false,tool.Settings(),code);
+		var chip = scene.GetAllComponents<SW2Chip>().Single();
+		var body = chip.GetComponent<Rigidbody>();
+		float Read( string key ) => chip.Machine.Fields[chip.Machine.Find(key)].N;
+		var box = chip.GetComponent<BoxCollider>();
+		var center = chip.WorldTransform.PointToWorld(box.Center);
+		var above = center + Vector3.Up*40;
+		int failures = 0;
+		void Expect( bool pass, string label )
+		{
+			if ( pass ) return;
+			failures++;
+			Log.Warning("PropWeldPlay failed " + label);
+		}
+		GameObject Drop()
+		{
+			var obj = new GameObject(true,"Prop weld test weight");
+			obj.WorldPosition = above;
+			obj.AddComponent<BoxCollider>().Scale = Vector3.One*4;
+			obj.AddComponent<Rigidbody>();
+			return obj;
+		}
+		float next = Time.Now + 0.4f;
+		int step = 0;
+		GameObject weight = null;
+		IDisposable hook = null;
+		hook = scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			if ( Time.Now < next ) return;
+			next = Time.Now + 1;
+			step++;
+			if ( step == 1 )
+			{
+				Expect( body.MotionEnabled && Read("Welds")==1 && Read("Parts")==2 &&
+					chip.Machine.Fields[chip.Machine.Find("Mount")].Object == plate, "E2 sees the prop" );
+				Expect( scene.Trace.FromTo(above,center).Run().GameObject == chip.GameObject, "chip still targetable" );
+				weight = Drop();
+			}
+			else if ( step == 2 )
+			{
+				Expect( MathF.Abs(weight.WorldPosition.z-top.z-2)<0.25f, "weight reaches plate through chip" );
+				weight.Destroy();
+				chip.GetComponentInChildren<FixedJoint>().GameObject.Destroy();
+				body.MotionEnabled = false; // Keep the control at exactly the same height.
+				weight = Drop();
+			}
+			else
+			{
+				hook.Dispose();
+				Expect( Read("Welds")==0 && Read("Parts")==1 && chip.Problem=="", "live E2 after release" );
+				Expect( MathF.Abs(weight.WorldPosition.z-center.z-box.Scale.z*0.5f-2)<0.25f, "chip now supports weight" );
+				weight.Destroy();
+				plate.Destroy();
+				Log.Info("PropWeldPlay failures " + failures);
+			}
+		}, "PropWeldPlay", "Expression2" );
+	}
+}
