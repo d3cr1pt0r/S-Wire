@@ -36,12 +36,16 @@ public sealed class SWDiskLayout
 		return stack * Sectors + _prefix[track] + local;
 	}
 
-	public int AddressAt( Vector3 point )
+	public int AddressAt( Vector3 point ) => AddressAt( point, out _, out _, out _ );
+	public int AddressAt( Vector3 point, out float angle, out float radius, out float height )
 	{
 		double r = Math.Sqrt( point.x * point.x + point.y * point.y );
 		double a = (Pi + Math.Atan2( point.x, point.y )) % (2 * Pi);
+		angle = (float)a;
+		radius = (float)r;
+		height = point.z - StartHeight;
 		int track = (int)(r / Spacing);
-		int stack = Stacks == 1 ? 0 : (int)Math.Floor( (point.z - StartHeight) / Spacing );
+		int stack = Stacks == 1 ? 0 : (int)Math.Floor( height / Spacing );
 		int sector = Sector( stack, track, (int)Math.Floor( a * track ) );
 		return sector < 0 ? -1 : sector * Stride;
 	}
@@ -99,23 +103,33 @@ public sealed class SWDiskContents : Component
 		block[slot] = value;
 		return true;
 	}
-	public Dictionary<int,float> CopyBlock( int key )
+	// Reuse the two independently owned dictionaries during continuous transfers.
+	public Dictionary<int,float> CopyBlock( int key, Dictionary<int,float> buffer = null )
 	{
-		return _blocks.TryGetValue( key, out var block ) ? new Dictionary<int,float>( block ) : new Dictionary<int,float>();
+		if ( buffer == null ) buffer = new Dictionary<int,float>();
+		buffer.Clear();
+		if ( _blocks.TryGetValue( key, out var block ) )
+			foreach ( var pair in block ) buffer[pair.Key] = pair.Value;
+		return buffer;
 	}
 	public bool Replace( int key, Dictionary<int,float> source )
 	{
 		if ( !Networking.IsHost || Invalid || key < 0 || source == null || source.Count > SWDiskLayout.Stride ) return false;
-		var block = new Dictionary<int,float>();
+		foreach ( var pair in source )
+			if ( pair.Key < 0 || pair.Key >= SWDiskLayout.Stride || !float.IsFinite(pair.Value) ) return false;
+		if ( _blocks.TryGetValue( key, out var block ) )
+		{
+			Used -= block.Count;
+			block.Clear();
+		}
 		foreach ( var pair in source )
 		{
-			if ( pair.Key < 0 || pair.Key >= SWDiskLayout.Stride || !float.IsFinite(pair.Value) ) return false;
-			if ( pair.Value != 0 ) block[pair.Key] = pair.Value;
+			if ( pair.Value == 0 ) continue;
+			if ( block == null ) _blocks[key] = block = new Dictionary<int,float>();
+			block[pair.Key] = pair.Value;
+			Used++;
 		}
-		if ( _blocks.TryGetValue( key, out var old ) ) Used -= old.Count;
-		if ( block.Count == 0 ) _blocks.Remove( key );
-		else _blocks[key] = block;
-		Used += block.Count;
+		if ( block != null && block.Count == 0 ) _blocks.Remove( key );
 		return true;
 	}
 

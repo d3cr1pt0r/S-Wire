@@ -1,0 +1,168 @@
+// Inject once during fresh single-player swire_testing Play. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection(Connection.Local);
+		var inv = player.GetComponent<PlayerInventory>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		int failures = 0;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning("HeadPlay failed "+description);
+		}
+		inv.SetToolMode("SWPlaceCdRay");
+		var gun = inv.GetWeapon<Toolgun>();
+		var tool = gun.GetMode<SWPlaceCdRay>();
+		var spec = new GameObject().AddComponent<SWPlaceCdRay>();
+		var center = player.EyeTransform.Position + Vector3.Up*350;
+		Transform Aim( Vector3 p, Vector3 normal ) => map.WorldTransform.ToLocal(new Transform(p,Rotation.LookAt(normal)));
+		var support = new GameObject();
+		support.WorldPosition = center;
+		support.AddComponent<BoxCollider>().Scale = new Vector3(40,40,4);
+		var drive = support.AddComponent<Rigidbody>();
+		drive.Gravity = false;
+		Ownable.Set(support,Connection.Local);
+		support.NetworkSpawn(true,null);
+		tool.PlaceLockRequest(support,new Transform(Vector3.Up*2,Rotation.LookAt(Vector3.Up)),0,true);
+		var first = scene.GetAllComponents<SWDiskLock>().Last();
+		first.GetComponent<Rigidbody>().Gravity = false;
+		tool.PlaceLockRequest(map,Aim(center+Vector3.Left*200,Vector3.Up),0,true);
+		var second = scene.GetAllComponents<SWDiskLock>().Last();
+		var disk = GameObject.Clone("swire/memory/cd_disk.prefab").GetComponent<SWDisk>();
+		disk.WorldPosition = first.WorldPosition+Vector3.Up*12;
+		var body = disk.GetComponent<Rigidbody>();
+		body.Gravity = false;
+		Ownable.Set(disk.GameObject,Connection.Local);
+		disk.GameObject.NetworkSpawn(true,null);
+		Vector3 Spot( SWDiskLock dock, float y ) => dock.WorldTransform.PointToWorld(new Vector3(0,y,35));
+		SWDiskHead Place( Vector3 pos )
+		{
+			tool.PlaceRequest(map,Aim(pos,Vector3.Down),0,true,true,spec.Settings(),false);
+			return scene.GetAllComponents<SWDiskHead>().Last();
+		}
+		var writer = Place(Spot(first,13));
+		var reader = Place(Spot(first,-13));
+		var other = Place(Spot(second,13));
+		var signal = new GameObject().AddComponent<SWValue>();
+		signal.Value = 42;
+		var pulse = new GameObject().AddComponent<SWButton>();
+		SWCable.Connect(signal,"Out",writer,"Value");
+		SWCable.Connect(pulse,"Out",writer,"Write");
+		var chip = new GameObject().AddComponent<SW2Chip>();
+		chip.WorldPosition = center+Vector3.Right*100;
+		Ownable.Set(chip.GameObject,Connection.Local);
+		Expect(chip.Upload(new SW2Documents().Template("Disk sector")),"upload "+chip.Problem);
+		var target = new GameObject().AddComponent<SWValue>();
+		target.Value = 22;
+		var data = new GameObject().AddComponent<SWValue>();
+		data.Value = -3.25f;
+		var start = new GameObject().AddComponent<SWButton>();
+		SWCable.Connect(reader,"Memory",chip,"Head");
+		SWCable.Connect(target,"Out",chip,"Sector");
+		SWCable.Connect(data,"Out",chip,"Data");
+		SWCable.Connect(start,"Out",chip,"Write");
+		int step = 0, frames = 0, ticks = 0, skipped = 0, previous = -1;
+		float next = 0, elapsed = 0;
+		IDisposable hook = null;
+		hook = scene.AddHook(GameObjectSystem.Stage.FinishFixedUpdate,0,()=>{
+			if ( ++frames < 10 ) return;
+			if ( next == 0 ) { next = Time.Now+1; return; }
+			if ( step == 5 || step == 6 )
+			{
+				ticks++;
+				elapsed += Time.Delta;
+				int sector = (int)reader.LocalSector.Value;
+				if ( previous >= 0 )
+				{
+					int diff = Math.Abs(previous-sector);
+					skipped += Math.Max(0,Math.Min(diff,19-diff)-1);
+				}
+				previous = sector;
+				drive.AngularVelocity = Vector3.Up*(step==5 ? 2 : 32);
+			}
+			if ( Time.Now < next ) return;
+			next = Time.Now+.35f;
+			step++;
+			Log.Info("HeadPlay "+step+" disk "+disk.Read(11264)+","+disk.Read(11265)+" reader "+reader.Summary()+" ready "+reader.Read(8));
+			if ( step == 1 )
+			{
+				Expect(disk.Dock==first && writer.Sector.Value==22 && writer.Indicator==Color.White && disk.Contents.Used==0,"seated idle");
+				pulse.SetState(1);
+			}
+			if ( step == 2 )
+			{
+				Expect(writer.Indicator==Color.Blue && disk.Read(11264)==42 && reader.Read(512)==0,"wire write 42");
+				pulse.SetState(0);
+				writer.WorldPosition = Spot(first,55);
+				reader.WorldPosition = Spot(first,13);
+				reader.WriteCell(1,1);
+				reader.WriteCell(9,1);
+				reader.WriteCell(8,1);
+			}
+			if ( step == 3 )
+			{
+				Expect(writer.Read(32)==0 && reader.Data.Value==42 && reader.Indicator==Color.Red && reader.Summary().Contains("11264"),"independent read and tip");
+				reader.WorldPosition = Spot(first,21);
+			}
+			if ( step == 4 )
+			{
+				Expect(reader.Track.Value==5 && reader.Data.Value==0,"untouched track");
+				reader.WorldPosition = Spot(first,-13);
+				reader.WriteCell(8,0);
+				reader.WriteCell(1,0);
+				start.SetState(1);
+			}
+			if ( step == 5 )
+			{
+				Expect(reader.Read(8)==1 && disk.Contents.Used==1,"E2 waiting "+chip.Problem);
+				start.SetState(0);
+				next = Time.Now+3.6f;
+			}
+			if ( step == 6 )
+			{
+				Expect(disk.Dock==first && disk.Read(11264)==42 && disk.Read(11265)==-3.25f && disk.Contents.Used==2,"targeted write "+chip.Problem);
+				Log.Info("HeadPlay slow ticks "+ticks+" seconds "+elapsed+" skipped "+skipped+" spin "+reader.Read(21));
+				ticks = skipped = 0;
+				elapsed = 0;
+				previous = -1;
+				reader.WorldPosition = Spot(first,-13);
+				next = Time.Now+1;
+			}
+			if ( step == 7 )
+			{
+				Log.Info("HeadPlay fast ticks "+ticks+" seconds "+elapsed+" skipped "+skipped+" spin "+reader.Read(21));
+				Expect(disk.Dock==first && skipped>0 && reader.Track.Value==3,"fast sampling");
+				drive.AngularVelocity = Vector3.Zero;
+				new SWPorts().Deliver(first,SWPorts.Find(first,"Disable",false),1,true,null);
+			}
+			if ( step == 8 )
+			{
+				Expect(!disk.Dock.IsValid(),"release");
+				body.AngularVelocity = body.Velocity = Vector3.Zero;
+				disk.WorldPosition = second.WorldPosition+Vector3.Up*10;
+				other.WriteCell(1,1);
+				other.WriteCell(9,1);
+				other.WriteCell(8,1);
+				next = Time.Now+1;
+			}
+			if ( step != 9 ) return;
+			hook.Dispose();
+			Expect(disk.Dock==second && other.Read(512)==42 && other.Read(513)==-3.25f && other.Data.Value==42,"second seat "+other.Summary());
+			// Leave white, red and blue heads visible together with no pending writes.
+			var white = Place(Spot(second,0));
+			var blue = Place(Spot(second,-13));
+			blue.WriteCell(0,1);
+			var cam = new GameObject().AddComponent<CameraComponent>();
+			cam.IsMainCamera = false;
+			cam.WorldPosition = second.WorldPosition+Vector3.Up*35-second.WorldRotation.Forward*66;
+			cam.WorldRotation = Rotation.LookAt(second.WorldPosition+Vector3.Up*18-cam.WorldPosition,Vector3.Up);
+			cam.ZNear = 1;
+			cam.ZFar = 160;
+			Log.Info("HeadPlay camera "+cam.GameObject.Id+" failures "+failures);
+		},"HeadPlay","OpticalHead");
+	}
+}

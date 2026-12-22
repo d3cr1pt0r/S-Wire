@@ -33,7 +33,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `button` | Partial | Moving hold and toggle controls, configurable levels, Pressed, Entity and EntID. Sandbox buttons still provide Pressed. |
 | `cam` | Partial | Owner and seat views, FOV, distance, direction, parent-relative position, trace, filters and a viewer-local infrared effect. |
 | `cd_disk` | Partial | [Variable tracks and stacks](OpticalDisk.md), 512 numeric slots per sector, four ring models and nine finishes. [Lock seating and release](OpticalDiskLock.md) tested in Play. Current package client visuals remain open. |
-| `cd_ray` | Partial | Optical Head places a lock on right-click and reads or writes slot zero under its ray. Reports stack, global and local sectors. Range starts at 64. The block buffer and registers remain pending. |
+| `cd_ray` | Partial | [Optical Head](OpticalDiskHead.md) places locks and transfers 512-slot blocks via wires, Memory and E2. Position, waits, ownership and moving sectors tested. See the report for client asset and manual checks. |
 | `characterlcd` | Partial | Configurable 1–56 columns and 1–16 rows. Addressed characters, cursor, colors and horizontal scrolling. |
 | `clutch` | Partial | Select object pairs directly, use an Advanced Marker list or brake a single hinge. |
 | `colorer` | Partial | Colorer reads RGBA from an aimed surface or tints it from four numeric channels or a vector. |

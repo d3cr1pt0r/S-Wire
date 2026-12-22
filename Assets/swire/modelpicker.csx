@@ -22,7 +22,7 @@ public class SWModelPicker : Sandbox.UI.Panel
 	protected Sandbox.UI.Panel _grid;
 	protected Sandbox.UI.Label _title;
 	SWPlacement _tool;
-	int[] _choices;
+	protected int[] _choices;
 	int _selected;
 	int _first;
 	int _last;
@@ -75,7 +75,7 @@ public class SWModelPicker : Sandbox.UI.Panel
 		}
 		_choices = SWModel.Choices( tool );
 		if ( _choices != null ) Tab( bar, tool is SWPlaceTurret ? "Gun" : "Models", -2, 1 );
-		if ( SWModel.Dedicated( tool.DefaultHousing ) ) { Page(-2,1); SelectModel(id); return; }
+		if ( tool is SWPlaceCdRay || SWModel.Dedicated( tool.DefaultHousing ) ) { Page(-2,1); SelectModel(id); return; }
 		if ( tool.DefaultHousing < 100 || tool.DefaultHousing >= 300 )
 		{
 			if ( tool.DefaultHousing >= 300 ) Tab(bar,"Suggested", -1, 1);
@@ -183,7 +183,7 @@ public class SWModelPicker : Sandbox.UI.Panel
 		if ( first == -2 )
 		{
 			ids.AddRange( _choices );
-			if ( !ids.Contains(_tool.DefaultHousing) ) ids.Add( _tool.DefaultHousing );
+			if ( _tool.IsValid() && !ids.Contains(_tool.DefaultHousing) ) ids.Add( _tool.DefaultHousing );
 		}
 		else if ( first == -1 ) Suggested( ids );
 		else for ( int i=first; i<=last; i++ )
@@ -225,7 +225,7 @@ public class SWModelPicker : Sandbox.UI.Panel
 	protected virtual void PreviewModel( int id, Vector3 center )
 	{
 		var model = new SWModel();
-		model.Create( null, id, "", _tool.IsThruster );
+		model.Create( null, id, "", _tool.IsValid() && _tool.IsThruster );
 		PositionModel(model.Root,SWModel.Size(id),model.Center,center);
 	}
 	protected void PositionModel( GameObject obj, Vector3 size, Vector3 pivot, Vector3 center )
@@ -280,4 +280,21 @@ public class SWModelPicker : Sandbox.UI.Panel
 		.thumb, label { pointer-events: none; }
 	}
 	""";
+}
+
+public sealed class SWDiskHeadPicker : SWModelPicker
+{
+	SWDiskHead _head;
+	public void Inspect( SWDiskHead head )
+	{
+		_head = head;
+		BuildGrid( null );
+		_choices = SWDiskHead.Models;
+		Page( -2, 1 );
+		SelectModel( CurrentId() );
+	}
+	protected override bool Bound => _head.IsValid();
+	protected override int CurrentId() => _head.BodyId;
+	protected override string ModelName( int id ) => SWModel.Name(id);
+	protected override void ApplyModel( int id ) => _head.SelectHousing(id);
 }

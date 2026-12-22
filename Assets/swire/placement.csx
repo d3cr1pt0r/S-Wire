@@ -49,7 +49,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	[Property, Hide] public int Housing
 	{
 		get => DefaultHousing==SWScreenFit.Auto && _housing!=0 ? SWScreenFit.Design(_housing) : _housing;
-		set => _housing = IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
+		set => _housing = this is SWPlaceCdRay && !SWDiskHead.Models.Contains(value) ? 0 :
+			IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
 	}
 	public int ModelId => SWModel.Select( Housing, DefaultHousing );
 	protected string ModelHint => DefaultHousing == 0 || this is SWPlaceCdDisk || this is SWPlaceCdLock ? "" : "   ·   Shift + R apply model";
@@ -110,6 +111,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() || device.Scene != Scene ) return;
 		if ( device is SWDisk || device is SWDiskLock || DefaultHousing == 0 || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
 		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != (IsThruster ? SWModel.ThrustHousing( id ) : SWModel.Select( id, DefaultHousing )) ) return;
+		if ( device is SWDiskHead && !SWDiskHead.Models.Contains(id) ) return;
 		if ( !FireToolAction(ToolInput.Primary,true) ) return;
 		if ( device is SWTurret turret && (id != device.BodyId || !string.IsNullOrEmpty(device.CustomModel)) )
 			turret.ShootSound = "";
@@ -504,7 +506,12 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 							case "Housing":
 								int housing = value.GetValue<int>();
 								if ( SWScreenFit.Known(DefaultHousing) && housing!=0 && SWModel.Select(housing,DefaultHousing)!=housing ) return false;
+								if ( this is SWPlaceCdRay && housing != 0 && !SWDiskHead.Models.Contains(housing) ) return false;
 								if ( IsThruster && housing != 0 && housing != SWModel.ThrustHousing( housing ) ) return false;
+								break;
+							case "Range":
+								float range = value.GetValue<float>();
+								if ( !float.IsFinite(range) || this is SWPlaceCdRay && (range < 1 || range > 512) ) return false;
 								break;
 							case "Force": case "ForceMin": case "ForceMax":
 								float number = value.GetValue<float>();
@@ -555,7 +562,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
 		// Validate the whole edit before a mode setter can disconnect anything.
-		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
+		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
 			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceRtScreen) &&

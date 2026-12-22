@@ -340,8 +340,8 @@ public sealed class SWPlaceCdRay : SWPlacement
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public float Range { get; set; } = 64f;
-	[Property] public bool DefaultZero { get; set; }
+	[Property, Range(1,512), Step(0.01f)] public float Range { get; set; } = 64f;
+	[Property, Title("Default Zero")] public bool DefaultZero { get; set; }
 	public override string Settings() => WriteConfiguration<SWDiskHead>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDiskHead>();
 }

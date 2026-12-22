@@ -337,50 +337,173 @@ public sealed class SWExtendedBus : SWMemory
 }
 
 [Icon( "memory" ), Title( "Wire Optical Head" )]
-public sealed class SWDiskHead : SWNumber
+public sealed class SWDiskHead : SWMemoryEndpoint
 {
+	public override string DeviceName => "Optical Head";
+	public static readonly int[] Models = new int[] { 300, 304, 302, 328 };
+
+	[Rpc.Host]
+	public void SelectHousing( int id )
+	{
+		if ( !Networking.IsHost || !Active || Rpc.Caller == null || !OwnableExtensions.HasAccess(GameObject, Rpc.Caller) ||
+			GetComponentInParent<Player>().IsValid() || !Models.Contains(id) ) return;
+		Housing = id;
+		CustomModel = "";
+		RefreshBody();
+	}
+
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
+	[Property, ClientEditable, Range(1,512), Step(0.01f)] public float Range { get; set; } = 64f;
+	[Property, ClientEditable, Title("Default Zero")] public bool DefaultZero { get; set; }
+	[Sync( SyncFlags.FromHost )] public Color Indicator { get; private set; } = Color.White;
 	protected override bool LaserEnabled => ShowLaser;
-
-	public override string DeviceName => "Optical Head";
-	public float Read { get; set; } = 1f;
-	public float Write { get; set; }
-	public float Value { get; set; }
-	[Property, ClientEditable] public float Range { get; set; } = 64f;
-	[Property, ClientEditable] public bool DefaultZero { get; set; }
+	protected override Color LaserColor => Indicator;
+	// Housings are bottom aligned. The Mini LED's model pivot is above its base.
+	protected override Vector3 BeamOrigin => HousingRenderer.IsValid() ? HousingRenderer.WorldPosition : WorldPosition;
 	float _range;
-	SWOutput _localSector = new SWOutput(), _stack = new SWOutput();
+	public float Reach => Wired("Range") ? _range : SWMath.Limit( SWMath.Clean(Range), 1, 512 );
+
+	public SWOutput LocalSector { get; set; } = new SWOutput();
+	public SWOutput Stack { get; set; } = new SWOutput();
 	public SWOutput Sector { get; set; } = new SWOutput();
 	public SWOutput Track { get; set; } = new SWOutput();
 	public SWOutput Address { get; set; } = new SWOutput();
 	public SWOutput Data { get; set; } = new SWOutput();
 
+	// Only the host accesses the registers and buffer. The disk owns its own copy.
+	const int Size = SWDiskLayout.Stride;
+	readonly float[] _command = new float[Size];
+	readonly Dictionary<int,float> _buffer = new Dictionary<int,float>();
+	bool _hit;
+	public override float Read( float address )
+	{
+		if ( !Networking.IsHost || !(address >= 0 && address < 2*Size) ) return 0;
+		int cell = (int)address;
+		if ( cell < Size ) return _command[cell];
+		return _buffer.TryGetValue( cell-Size, out var value ) ? value : 0;
+	}
+
+	public override bool WriteCell( float address, float value )
+	{
+		if ( !Networking.IsHost || !Active || !(address >= 0 && address < 2*Size) || !float.IsFinite(value) ) return false;
+		int cell = (int)address;
+		if ( cell < Size )
+		{
+			_command[cell] = value;
+			if ( cell == 8 && value != 0 ) Sample();
+		}
+		else if ( value == 0 ) _buffer.Remove( cell-Size );
+		else _buffer[cell-Size] = value;
+		return true;
+	}
+
+	void WireInput( int cell, float value )
+	{
+		if ( !WriteCell( cell, value ) ) return;
+		_command[8] = 1;
+		_command[9] = 1;
+	}
+
+	void Transfer( SWDisk disk, int key )
+	{
+		if ( _command[8] == 0 || (_command[0] == 0 && _command[1] == 0) ) return;
+		if ( _command[10] != 0 && _command[11] != _command[7] ) return;
+		if ( _command[12] != 0 && (_command[13] != _command[3] || _command[14] != _command[4]) ) return;
+		if ( _command[0] != 0 )
+		{
+			if ( !disk.AcceptsWriteFrom(this) || !disk.Contents.Replace(key,_buffer) ) return;
+		}
+		else
+		{
+			if ( disk.Contents.Invalid ) return;
+			disk.Contents.CopyBlock( key, _buffer );
+		}
+		if ( _command[9] == 0 ) _command[8] = 0;
+	}
+
+	// Both a fixed step and an immediate Ready command take a fresh sample.
+	// No disk reference survives a sample and writable telemetry cannot select a block.
+	void Sample()
+	{
+		bool active = _command[0] != 0 || _command[1] != 0;
+		Indicator = !active ? Color.White : _command[0] == 1 ? Color.Blue : Color.Red;
+		_hit = false;
+		for ( int i = 2; i <= 7; i++ ) _command[i] = 0;
+		for ( int i = 21; i <= 32; i++ ) _command[i] = 0;
+		float length = Reach;
+		if ( length == 0 ) { AimHit(WorldPosition); return; }
+		var origin = BeamOrigin;
+		var hit = Scene.Trace.FromTo( origin, origin + WorldRotation.Up * length )
+			.IgnoreGameObjectHierarchy( GameObject ).Run();
+		AimHit( hit.EndPosition );
+		if ( !hit.Hit || !hit.GameObject.IsValid() ) return;
+		var disk = hit.GameObject.GetComponentInParent<SWDisk>();
+		if ( !disk.IsValid() || !disk.Active ) return;
+		var layout = disk.Geometry;
+		_command[25] = layout.Spacing;
+		_command[26] = layout.Sectors;
+		_command[27] = layout.Tracks;
+		_command[28] = layout.First;
+		_command[29] = Size;
+		_command[30] = layout.Sectors * Size;
+		_command[31] = layout.Sectors * layout.Stacks;
+		_command[32] = EntityNumber( disk.GameObject );
+
+		var point = disk.WorldTransform.PointToLocal( hit.EndPosition );
+		int address = layout.AddressAt( point, out var angle, out var radius, out var height );
+		if ( address < 0 ) return;
+		_hit = true;
+		int key = layout.Block( address );
+		_command[2] = address / Size;
+		_command[3] = SWDiskLayout.LocalOf( key );
+		_command[4] = SWDiskLayout.TrackOf( key );
+		_command[5] = SWDiskLayout.StackOf( key );
+		_command[6] = address;
+		_command[7] = address % (layout.Sectors * Size);
+		var body = disk.GetComponent<Rigidbody>();
+		if ( body.IsValid() ) _command[21] = (disk.WorldRotation.Inverse * body.AngularVelocity).z * (180f / MathF.PI);
+		_command[22] = angle;
+		_command[23] = radius;
+		_command[24] = height;
+		Transfer( disk, key );
+	}
+
 	public override float Evaluate( float dt )
 	{
-		var hit = TraceUp( Wired("Range") ? _range : Range );
-		var disk = hit.GameObject.IsValid() ? hit.GameObject.GetComponentInParent<SWDisk>() : null;
-		int n = disk.IsValid() ? disk.AddressAt( hit.EndPosition ) : -1;
-		// The scalar head uses slot zero until its command buffer is added.
-		int key = n < 0 ? 0 : disk.Geometry.Block( n );
-		Send( Address, Math.Max(0,n) );
-		Send( Track, SWDiskLayout.TrackOf(key) );
-		Send( Sector, Math.Max(0,n) / SWDiskLayout.Stride );
-		Send( _localSector, SWDiskLayout.LocalOf(key) );
-		Send( _stack, SWDiskLayout.StackOf(key) );
-		if ( n < 0 && !DefaultZero ) return Data.Value;
-		if ( n >= 0 && Write > 0f && disk.AcceptsWriteFrom( this ) ) disk.WriteCell( n, Value );
-		float data = n >= 0 && Read > 0f ? disk.Read( n ) : 0f;
+		if ( !Networking.IsHost || !Active ) return 0;
+		Sample();
+		Send( Sector, _command[2] );
+		Send( LocalSector, _command[3] );
+		Send( Track, _command[4] );
+		Send( Stack, _command[5] );
+		Send( Address, _command[6] );
+		float data = !_hit && DefaultZero ? 0 : Read(Size);
 		Send( Data, data );
 		return data;
+	}
+
+	protected override void OnFixedUpdate()
+	{
+		base.OnFixedUpdate();
+		if ( HousingRenderer.IsValid() && HousingRenderer.Tint != Indicator ) HousingRenderer.Tint = Indicator;
+	}
+
+	public string Summary()
+	{
+		string mode = _command[0] != 0 ? "Write" : _command[1] != 0 ? "Read" : "Idle";
+		string text = mode + (_command[8] != 0 && _command[9] == 0 ? " · waiting" : "") + "   Data " + SWMath.Format(Data.Value);
+		if ( !_hit ) return text + (_command[32] == 0 ? "\nAim at an Optical Disk within " + SWMath.Format(Reach) + " units." : "\nAim between the inner radius and the outer rim.");
+		return text + "\nTrack " + _command[4] + "   Local sector " + _command[3] + "   Stack " + _command[5] +
+			"\nSector " + _command[2] + "   Address " + (int)_command[6] + "\n" + _command[26] + " sectors per stack   " + _command[31] + " blocks total";
 	}
 
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
 		Send( Sector, 0f );
-		Send( _localSector, 0f );
-		Send( _stack, 0f );
+		Send( LocalSector, 0f );
+		Send( Stack, 0f );
 		Send( Track, 0f );
 		Send( Address, 0f );
 		Send( Data, 0f );
@@ -388,17 +511,19 @@ public sealed class SWDiskHead : SWNumber
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		if ( p.Number( "Read" ) ) Read = p.Value;
-		if ( p.Number( "Write" ) ) Write = p.Value;
-		if ( p.Number( "Value" ) ) Value = p.Value;
-		if ( p.Number( "Range" ) ) _range = p.Value;
-		p.Output( "LocalSector", _localSector );
-		p.Output( "Stack", _stack );
+		// Out always mirrors Data. The inherited AddrRead selector does not apply.
+		p.Output( "Out", Out );
+		if ( p.Number( "Read" ) && p.Changed ) WireInput( 1, p.Value );
+		if ( p.Number( "Write" ) && p.Changed ) WireInput( 0, p.Value );
+		if ( p.Number( "Value" ) && p.Changed ) WireInput( Size, p.Value );
+		if ( p.Number( "Range" ) ) _range = SWMath.Limit( SWMath.Clean(p.Value), 0, 32000 );
+		p.Output( "LocalSector", LocalSector );
+		p.Output( "Stack", Stack );
 		p.Output( "Sector", Sector );
 		p.Output( "Track", Track );
 		p.Output( "Address", Address );
 		p.Output( "Data", Data );
+		p.Reference( "Memory" );
 	}
 }
 

@@ -40,10 +40,12 @@ void CheckStorage( SWChecks t )
 			var head = new GameObject().AddComponent<SWDiskHead>();
 			head.Range = 100f;
 			head.WorldPosition = Vector3.Left * 13f;
-			head.Write = 1f;
-			head.Value = 9f;
-			t.Near( head.Evaluate( 0.02f ), 9f, "optical read back" );
-			head.Write = 0f;
+			SWSendLevel( head, "Write", 1f );
+			SWSendLevel( head, "Value", 9f );
+			t.Near( head.Evaluate( 0.02f ), 9f, "optical buffer" );
+			t.Near( disk.Read(11264), 9, "optical disk write" );
+			SWSendLevel( head, "Write", 0f );
+			SWSendLevel( head, "Read", 1f );
 			head.WorldPosition = Vector3.Right * 19f;
 			t.Near( head.Evaluate( 0.02f ), 0f, "another track" );
 			var plug = new GameObject().AddComponent<SWPlug>();

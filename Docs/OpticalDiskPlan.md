@@ -1,13 +1,13 @@
 # Optical Disk, Disk Lock and Optical Head
 
-22 December 2026 · Implementation in progress · Starting revision `5aba70127ab4087d779021ee349684450ca8231a`
+22 December 2026 · Stages 1–3 implemented · Manual and client visual checks open · Starting revision `5aba70127ab4087d779021ee349684450ca8231a`
 
-## Handoff after stage 2
+## Handoff after stage 3
 
 - **Stage 1 implemented.** Four disk sizes, nine finishes, movable ring collision, placement and settings, sparse 512-slot blocks and duplication are in place. See [disk geometry and placement](../Assets/swire/disk.csx), [layout and storage](../Assets/swire/disklayout.csx) and [the verification report](OpticalDisk.md#verification). The editor suite passed 65,516 assertions. Scripted single-host Play passed with 19 disks.
 - **Stage 2 implemented.** The original spindle model, both placement routes, host capture, paired signals, release and cleanup are in place. [Stage 2 verification](OpticalDiskLock.md) covers 65,557 editor assertions, single-host Play and a second local client. The local disk profile now has Weld off.
-- **Still open.** The late-joining client received the lock state but mounted an older Workshop copy missing the optical meshes. Retest visuals on a clean current package. Physical placement, pickup, live preview, contact audio, the oversize paste notice and Garry’s Mod comparison also remain open.
-- **Resume at [stage 3 — Optical Head](#3-optical-head).** Preserve right-click lock placement on surfaces and settings copy on heads. The head already uses the new sector mapping. Its buffer, registers, controls and beam still need work. The E2 example uses disk Memory until the head has its own Memory port.
+- **Stage 3 implemented.** [Head verification and differences](OpticalDiskHead.md) covers the four housings, host tracing, full block transfers, command cells and [E2 example](Expression2-Examples.md#disk-sector). The suite passed 65,653 assertions. Scripted Play recovered both values after moving the disk to another lock. The staged package passed local optical checks. Both peers passed the state and permission checks.
+- **Still open.** The additional client mounted the older Workshop item without the Medium and spindle meshes. Recheck client visuals with a current package. Physical placement, pickup, live preview, contact audio, the oversize paste notice and Garry’s Mod comparison remain open. No publication was performed.
 
 **Player goal.** Place a recognizable, removable optical disk on a spindle. Aim a head at the recording surface, write a number, move to another track, then return and read it back. Move the disk to a second reader and recover the same data. An E2 controller should also be able to transfer a whole block when a requested sector passes the head.
 
@@ -29,7 +29,7 @@ Keep all three Memory menu entries, tool IDs, prefab paths, existing server cont
 
 ## 1. Optical Disk
 
-**Stage 1 checkpoint.** [Implementation, evidence and open checks](OpticalDisk.md). The following gap describes the pre-implementation baseline. Stage 3 remains pending.
+**Stage 1 checkpoint.** [Implementation, evidence and open checks](OpticalDisk.md). The following gap describes the pre-implementation baseline.
 
 **Original gap.** [Tool defaults](../Assets/swire/memory/tools.csx) and [model names](../Assets/swire/models.csx) identify housing 38 as RAM for both disk and lock. The [disk prefab](../Assets/swire/memory/cd_disk.prefab) starts with a rectangular box. [SWDisk](../Assets/swire/storage.csx) clamps radius to 16 tracks within seven units, assigns 64 sectors per track and stores 1,024 floats. The center is readable. There is no density, hole, stack geometry or disk-specific data copy. Upstream the disk itself has no ordinary Wire ports.
 
@@ -69,7 +69,9 @@ Derive geometry once per setup from source-space bounds. Call spacing `p`. Track
 
 ## 3. Optical Head
 
-**Current gap.** The default Beam Caster (302) already exists. Offer Wiremod’s four named choices of Range Sensor, Siren, Beam Caster and Mini LED. [SWDiskHead](../Assets/swire/storage.csx) starts with Read on. Stage 1 updated its stack, sector and linear address reporting. It transfers only slot zero and lacks the head’s memory interface. [Shared tracing](../Assets/swire/core.csx) caps length at 8,192 and draws a fixed orange-red line.
+**Stage 3 checkpoint.** [Implementation, evidence and open checks](OpticalDiskHead.md).
+
+**Original baseline.** The default Beam Caster (302) already exists. Offer Wiremod’s four named choices of Range Sensor, Siren, Beam Caster and Mini LED. [SWDiskHead](../Assets/swire/storage.csx) starts with Read on. Stage 1 updated its stack, sector and linear address reporting. It transfers only slot zero and lacks the head’s memory interface. [Shared tracing](../Assets/swire/core.csx) caps length at 8,192 and draws a fixed orange-red line.
 
 ### Trace and signals
 

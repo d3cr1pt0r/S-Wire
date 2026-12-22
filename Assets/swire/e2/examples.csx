@@ -790,23 +790,54 @@ void OnTick()
     B = Mapped ? Bus[first + 1] : 0;
 }
 ", " hasinput oninput ontick onuse writecell " ) );
-		items.Add( new SW2Example( "Memory and buses", "Disk sector", @"// Disk <- Optical Disk.Memory. Sector <- Optical Head.Sector or Value.Out.
-// Data <- Value.Out. Write <- Button.Pressed. Use a default Medium disk.
-// Set Sector to 22 for track 3, local sector 9. Press Write to record Data.
-// Each sector starts at 512 times its number. Readback follows the first slot.
-[Input] Wirelink Disk;
+		items.Add( new SW2Example( "Memory and buses", "Disk sector", @"// Head <- Optical Head.Memory. Leave the head's numeric inputs unwired.
+// Sector <- Value.Out (22). Data <- another Value.Out. Write <- Button.Out.
+// Aim at track 3 on a default Medium disk and tap Write. Turn the disk slowly
+// until local sector 9 passes. Keep the same disk seated until Written is 1.
+// Read the block first so only the second number changes. Cell 512 is the
+// first number, 513 the second. Sector starts count by 512 within one stack.
+[Input] Wirelink Head;
 [Input] int Sector;
 [Input] float Data;
 [Input] float Write;
-[Output] float Readback;
 [Output] float Written;
+[Output] float First;
+int phase;
+float pending;
+void OnInput(string name)
+{
+    if (name != ""Write"" || !Rising(name)) return;
+    Written = 0;
+    phase = 0;
+    if (!Head.WriteCell(8, 0)) return; // Cancel any previous job.
+    if (Sector < 0 || Sector >= Head[26]) return; // Sectors per stack.
+    pending = Data;
+    Head[9] = 0;  // One transfer per request.
+    Head[12] = 0; // Ignore the track and local sector filter.
+    Head[10] = 1; // Wait for the address in cell 11.
+    Head[11] = Sector * 512;
+    Head[0] = 0;  // Write off.
+    Head[1] = 1;  // Read on.
+    if (Head.WriteCell(8, 1)) phase = 1;
+}
 void OnTick()
 {
-    int address = 512*(int)Clamp(Sector,0,171);
-    if (Rising(""Write"")) Written = Disk.WriteCell(address, Data);
-    Readback = Disk[address];
+    if (phase == 0 || !Head.IsValid() || Head[8] != 0) return;
+    if (phase == 1)
+    {
+        First = Head[512];
+        Head[513] = pending;
+        Head[1] = 0;
+        Head[0] = 1; // Write back at the same address.
+        if (Head.WriteCell(8, 1)) phase = 2;
+        return;
+    }
+    Head[0] = 0;
+    Head[10] = 0;
+    Written = 1;
+    phase = 0;
 }
-", " clamp ontick rising writecell " ) );
+", " isvalid oninput ontick rising writecell " ) );
 		items.Add( new SW2Example( "Memory and buses", "Signal recorder", @"// Log <- Data Rate.Memory. Data Rate.Source <- RAM.Memory. Set Smooth to 0.
 // Screen.A <- Rate. Optional EGP chart's Signal <- Rate.
 // Use the chip to switch from one read to eight reads every 200 ms.

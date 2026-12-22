@@ -366,6 +366,7 @@ void CheckOriginalSound( SWChecks t )
 
 void CheckOptical( SWChecks t )
 {
+	CheckDiskHead( t );
 	var scene = new Scene();
 	try
 	{

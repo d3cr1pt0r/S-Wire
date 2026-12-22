@@ -283,15 +283,21 @@ public sealed class SWGuide
 				Out( "DiskEntity", "The seated disk for an Entity input. Empty when unlocked." );
 				break;
 			case "SWPlaceCdRay":
-				Start( "Read or write the spot under the beam on an Optical Disk.", "Aim at the disk face within 64 units. Rotate the disk to change sectors or move the head across it to change tracks. Enable Default Zero to clear readings on a miss." );
+				Start( "Save and load a block of 512 numbers on an Optical Disk.", "Aim at the recording ring within 64 units. Watch Track and Sector while idle. Set Value to 42, pulse Write, then enable Read on another head over the same spot." );
 				Tip( "Place a Disk Lock", "Hold right-click on a surface to preview a lock, then release to place it with this tool’s Weld settings. Right-click a head to copy its settings." );
-				In( "Read", "Starts on. Keep positive to read after any write." );
-				In( "Write, Value", "Hold Write high to store Value in each sector the beam touches." );
-				In( "Range", "Maximum distance the beam can reach." );
-				Out( "Data, Out", "The number read at the spot. A miss normally keeps the last reading." );
-				Out( "Track, LocalSector", "Track counts outward. Larger tracks contain more sectors." );
-				Out( "Sector, Address", "Sector counts across the disk. Address is the first slot of that sector, 512 times Sector." );
+				Tip( "Check the light", "White means idle. Write at 1 turns the head blue. All other active settings turn it red. Show laser only hides or shows the beam. All four models work alike." );
+				In( "Read", "Starts off. Any nonzero value loads all 512 slots under the beam, including empty slots." );
+				In( "Write", "Starts off. Any nonzero value takes priority over Read and replaces every block you pass with the whole buffer. Pulse briefly to avoid erasing nearby sectors." );
+				In( "Value", "Changes the first number in the buffer. Changing Read, Write or Value switches back to continuous transfers." );
+				In( "Range", "Set 1–512 units in the tool. A cable overrides this up to 32,000. Zero stops the beam. The first object blocks it." );
+				Out( "Data, Out", "Both show the first number in the buffer, even after a miss. Default Zero shows zero on a miss and keeps the buffer intact." );
+				Out( "Track, LocalSector", "Track counts outward. LocalSector counts around that track. A larger track holds more sectors." );
+				Out( "Sector, Address", "Sector counts across the disk. Address is 512 times Sector. On a miss all position outputs fall to zero." );
 				Out( "Stack", "Layer along the disk axis, starting at zero." );
+				Link( "Use the Disk sector E2 example. Leave Read, Write and Value unwired while using commands. Cells 0–511 hold commands and readings. Cells 512–1023 hold one block." );
+				Cell( "Start a job", "Set 0 for Write or 1 for Read to a nonzero value. Set 9 to zero for one transfer or 1 to repeat. Write 1 to cell 8 to start. A single job clears 8 on success. Write 0 to cancel." );
+				Cell( "Choose a spot", "Cells 2–7 give Sector, LocalSector, Track, Stack, Address and the address within this stack. Set 10 to 1 to wait for the in-stack address in 11. Set 12 to 1 to wait for local sector 13 and track 14. Both filters must match when enabled." );
+				Cell( "Check the disk", "Cells 21–24 give spin in degrees per second, angle in radians, radius and height. Cells 25–32 give spacing, sectors per stack, track count, first track, slots per block, slots per stack, total blocks and disk ID. Check 32 for a disk even when Sector is zero." );
 				break;
 		}
 	}

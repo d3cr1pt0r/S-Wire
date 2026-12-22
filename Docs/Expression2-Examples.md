@@ -35,7 +35,7 @@ Use **Port Inspector** for the named inputs and outputs on any S&Wire device, in
 | Dupe Drive.Memory, Data Plug.Memory, Data Socket.Memory | [Cartridge jukebox](#cartridge-jukebox) |
 | RAM.Memory, ROM.Memory | [RAM history](#ram-history), [ROM lookup](#rom-lookup) |
 | Data Store.Memory, Array Gate.Memory | [Store vector](#store-vector), [Array sequence](#array-sequence) |
-| Flash Drive.Memory, Optical Disk.Memory | [Flash preset](#flash-preset), [Disk sector](#disk-sector) |
+| Flash Drive.Memory, Optical Head.Memory | [Flash preset](#flash-preset), [Disk sector](#disk-sector) |
 | Address Bus.Memory, Extended Bus.Memory | [Bus monitor](#bus-monitor), [Extended Bus setup](#extended-bus-setup) |
 | Data Port.Memory, Data Rate.Memory | [Port bridge](#port-bridge), [Signal recorder](#signal-recorder) |
 | Radio.Memory, Data Transferer.Memory | [Radio scoreboard](#radio-scoreboard), [Beam courier](#beam-courier) |
@@ -942,21 +942,52 @@ void OnTick()
 ### Disk sector
 
 ```csharp
-// Disk <- Optical Disk.Memory. Sector <- Optical Head.Sector or Value.Out.
-// Data <- Value.Out. Write <- Button.Pressed. Use a default Medium disk.
-// Set Sector to 22 for track 3, local sector 9. Press Write to record Data.
-// Each sector starts at 512 times its number. Readback follows the first slot.
-[Input] Wirelink Disk;
+// Head <- Optical Head.Memory. Leave the head's numeric inputs unwired.
+// Sector <- Value.Out (22). Data <- another Value.Out. Write <- Button.Out.
+// Aim at track 3 on a default Medium disk and tap Write. Turn the disk slowly
+// until local sector 9 passes. Keep the same disk seated until Written is 1.
+// Read the block first so only the second number changes. Cell 512 is the
+// first number, 513 the second. Sector starts count by 512 within one stack.
+[Input] Wirelink Head;
 [Input] int Sector;
 [Input] float Data;
 [Input] float Write;
-[Output] float Readback;
 [Output] float Written;
+[Output] float First;
+int phase;
+float pending;
+void OnInput(string name)
+{
+    if (name != "Write" || !Rising(name)) return;
+    Written = 0;
+    phase = 0;
+    if (!Head.WriteCell(8, 0)) return; // Cancel any previous job.
+    if (Sector < 0 || Sector >= Head[26]) return; // Sectors per stack.
+    pending = Data;
+    Head[9] = 0;  // One transfer per request.
+    Head[12] = 0; // Ignore the track and local sector filter.
+    Head[10] = 1; // Wait for the address in cell 11.
+    Head[11] = Sector * 512;
+    Head[0] = 0;  // Write off.
+    Head[1] = 1;  // Read on.
+    if (Head.WriteCell(8, 1)) phase = 1;
+}
 void OnTick()
 {
-    int address = 512*(int)Clamp(Sector,0,171);
-    if (Rising("Write")) Written = Disk.WriteCell(address, Data);
-    Readback = Disk[address];
+    if (phase == 0 || !Head.IsValid() || Head[8] != 0) return;
+    if (phase == 1)
+    {
+        First = Head[512];
+        Head[513] = pending;
+        Head[1] = 0;
+        Head[0] = 1; // Write back at the same address.
+        if (Head.WriteCell(8, 1)) phase = 2;
+        return;
+    }
+    Head[0] = 0;
+    Head[10] = 0;
+    Written = 1;
+    phase = 0;
 }
 ```
 

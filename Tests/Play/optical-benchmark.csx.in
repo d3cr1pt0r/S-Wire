@@ -11,29 +11,40 @@ if ( !Game.IsPlaying )
 			tool.Spacing = 1;
 			var floor = new GameObject();
 			floor.Tags.Add("world");
+			var heads = new List<SWDiskHead>();
 			var disks = new List<SWDisk>();
 			for ( int i=0; i<20; i++ )
 			{
 				var go = tool.Build(floor,new Transform(Vector3.Forward*250*i),true,true,tool.Settings());
 				disks.Add(go.GetComponent<SWDisk>());
+				var head = GameObject.Clone("swire/memory/cd_ray.prefab").GetComponent<SWDiskHead>();
+				head.GetComponent<Rigidbody>().MotionEnabled = false;
+				head.WorldPosition = go.WorldPosition + Vector3.Left*80.5f - Vector3.Up*30;
+				heads.Add(head);
 			}
 			for ( int i=0; i<5; i++ ) scene.GameTick(0.02);
 			foreach ( bool active in new bool[] { false, true } )
 			{
+				foreach ( var head in heads )
+				{
+					head.WriteCell(0,active?1:0);
+					head.WriteCell(9,1);
+					head.WriteCell(8,active?1:0);
+				}
 				double start = RealTime.NowDouble;
 				for ( int i=0; i<100; i++ )
 				{
-					if ( active ) foreach ( var disk in disks )
+					if ( active ) for ( int j=0; j<heads.Count; j++ )
 					{
-						int slot = i*512;
-						disk.WriteCell(slot,-i-0.5f);
-						disk.AddrRead = slot;
+						var head = heads[j];
+						head.WorldPosition = disks[j].WorldPosition + Rotation.FromYaw(i*2)*Vector3.Left*80.5f - Vector3.Up*30;
+						head.WriteCell(512,-i-0.5f);
 					}
 					scene.GameTick(0.02);
 				}
 				double ms = (RealTime.NowDouble-start)*10;
 				var first = disks[0];
-				Log.Info("DiskBench 20 Huge active "+active+" ms per tick "+ms+" blocks "+first.Contents.BlockCount+
+				Log.Info("HeadBench 20 Huge active "+active+" ms per tick "+ms+" blocks "+first.Contents.BlockCount+
 					" slots "+first.Contents.Used+" encoded "+first.Contents.Saved.Length+" root JSON "+first.GameObject.Serialize().ToJsonString().Length);
 			}
 		}

@@ -47,6 +47,7 @@ public sealed class SWModel
 
 	public static int[] Choices( SWPlacement tool )
 	{
+		if ( tool is SWPlaceCdRay ) return SWDiskHead.Models;
 		if ( tool is SWPlaceCdLock ) return new int[] { SWDiskLock.Spindle };
 		if ( tool is SWPlaceCdDisk ) return new int[] { 440, 441, 442, 443 };
 		if ( tool is SWPlaceAdvanced ) return new int[] { 313, 305, 306, 426, 334 };

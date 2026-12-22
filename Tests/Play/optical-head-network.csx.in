@@ -1,0 +1,66 @@
+// Fresh swire_testing host, Prop Protection on. Inject STEP 0, join a non-admin
+// local client, then inject steps 1–8 at least three seconds apart. Restore the setting.
+if ( Game.IsPlaying && Game.ActiveScene.IsValid() )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		int step = STEP;
+		var scene = Game.ActiveScene;
+		bool host = Networking.IsHost;
+		if ( step == 0 && host && !scene.GetAllComponents<SWDiskHead>().Any() )
+		{
+			var center = Player.FindForConnection(Connection.Local).EyeTransform.Position + Vector3.Up*300;
+			GameObject Spawn( string name, Vector3 pos, bool fixedBody )
+			{
+				var obj = GameObject.Clone("swire/memory/cd_"+name+".prefab");
+				obj.WorldPosition = pos;
+				obj.GetComponent<Rigidbody>().Gravity = false;
+				obj.GetComponent<Rigidbody>().MotionEnabled = !fixedBody;
+				Ownable.Set(obj,Connection.Local);
+				obj.NetworkSpawn(true,null);
+				return obj;
+			}
+			Spawn("lock",center,true);
+			Spawn("disk",center+Vector3.Up*12,false);
+			var emitter = Spawn("ray",center+Vector3.Left*13+Vector3.Up*40,true).GetComponent<SWDiskHead>();
+			emitter.WorldRotation = Rotation.FromPitch(180);
+			emitter.WriteCell(0,1);
+			emitter.WriteCell(512,73);
+			emitter.WriteCell(9,1);
+			emitter.WriteCell(8,1);
+		}
+		var head = scene.GetAllComponents<SWDiskHead>().FirstOrDefault();
+		var disk = scene.GetAllComponents<SWDisk>().FirstOrDefault();
+		var dock = scene.GetAllComponents<SWDiskLock>().FirstOrDefault();
+		if ( step > 0 && head.IsValid() )
+		{
+			var color = step<=4 ? Color.Blue : step==5 ? Color.Red : Color.White;
+			bool ok = head.BodyId==302 && head.Indicator==color && head.GetComponentInChildren<ModelRenderer>().Tint==color &&
+				(step==6 ? head.BeamOffset==Vector3.Zero : step==7 ? head.BeamOffset.Length>63 : MathF.Abs(head.BeamOffset.Length-37.2f)<.1f);
+			if ( step<7 ) ok = ok && head.Reading==(step<=2 ? 73 : 81) && disk.IsValid() && dock.Reading==1;
+			else ok = ok && !disk.IsValid() && dock.Reading==0;
+			if ( host && step<7 ) ok = ok && disk.Read(11264)==(step<=3 ? 73 : 81) && (step!=3 || head.Read(8)==1);
+			if ( !host ) ok = ok && head.Read(512)==0 && !head.WriteCell(512,-8);
+			Log.Info("HeadNet step "+step+" host "+host+" pass "+ok+" reading "+head.Reading+" beam "+head.BeamOffset+" color "+head.Indicator);
+			if ( step==1 )
+			{
+				Log.Info("HeadNet models "+!disk.GetComponentInChildren<ModelRenderer>().Model.IsError+" mount "+FileSystem.Mounted.GetFullPath("swire/memory/cd_disk.prefab_c"));
+				if ( !host ) head.SelectHousing(328);
+			}
+			if ( host && step==2 )
+			{
+				Ownable.Set(head.GameObject,Connection.All.First(c=>!c.IsHost));
+				head.WriteCell(9,0);
+				head.WriteCell(512,81);
+				head.WriteCell(8,1);
+				Log.Info("HeadNet denied "+(head.Read(8)==1 && disk.Read(11264)==73));
+			}
+			if ( host && step==3 ) Ownable.Set(head.GameObject,Connection.Local);
+			if ( host && step==4 ) { head.WriteCell(0,0); head.WriteCell(1,1); head.WriteCell(8,1); }
+			if ( host && step==5 ) { head.WriteCell(1,0); head.ShowLaser=false; }
+			if ( host && step==6 ) { head.ShowLaser=true; disk.GameObject.Destroy(); }
+			if ( host && step==7 ) head.GameObject.Destroy();
+		}
+		else if ( step>0 ) Log.Info("HeadNet step "+step+" host "+host+" pass "+(step==8 && !scene.GetAllComponents<LineRenderer>().Any(l=>l.GameObject.Name=="Wire cable")));
+	}
+}

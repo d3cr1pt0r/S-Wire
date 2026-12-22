@@ -280,6 +280,7 @@ public class SWDevice : Component
 	}
 
 	protected virtual float AimRange => -1f;
+	protected virtual Color LaserColor => new Color( 1f, 0.12f, 0.035f );
 	protected virtual bool LaserEnabled => false;
 	protected virtual Vector3 BeamOrigin => WorldPosition;
 	[Sync( SyncFlags.FromHost )] public Vector3 BeamOffset { get; private set; }
@@ -304,7 +305,7 @@ public class SWDevice : Component
 			return;
 		}
 		if ( _laser == null ) _laser = new SWLine();
-		_laser.Draw( BeamOrigin, WorldTransform.PointToWorld( BeamOffset ), null, null, new Color( 1f, 0.12f, 0.035f ), 0.14f );
+		_laser.Draw( BeamOrigin, WorldTransform.PointToWorld( BeamOffset ), null, null, LaserColor, 0.14f );
 	}
 
 	public SceneTraceResult TraceUp( float length )
