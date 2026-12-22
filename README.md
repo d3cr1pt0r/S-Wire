@@ -1,4 +1,8 @@
-# S&Wire components
+# S&Wire
+
+S&Wire is a work-in-progress port of Garry’s Mod Wiremod for Sandbox in s&box. Wire sensors, logic gates, motors and displays together to build automated contraptions, or program custom behavior with the in-game Expression 2 editor.
+
+## Available components
 
 | Category | Components |
 | --- | --- |
