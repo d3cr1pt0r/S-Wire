@@ -129,7 +129,7 @@ void OnInterval()
         Report += "" = "" + Device.ReadOutput(port);
 }
 ", " count getstring hasoutput inputs inputtype interval ishispeed isvalid max oninput oninterval onstart onuse outputs outputtype readoutput scan " ) );
-		items[items.Count-1].Search += @" |value|switch|key input|advanced input|gate|function|multi gate|range|if|router|seven segment|latch|counter|ram|read port|rom|address bus|timer|clock|delay|screen|indicator|rgb pixel|vector|vector gate|vector measure|gps|gyroscope|speedometer|locator|waypoint|trigger|beacon sensor|ranger|entity probe|water sensor|vector thruster|weight|freezer|radio|text gate|text screen|expression 2|digital screen|graphics screen|oscilloscope|character lcd|write port|data store|data transferer|satellite dish|data rate|data port|relay|unit converter|sound emitter|array gate|dupe drive|flash drive|extended bus|optical disk|optical disk lock|optical head|plug|socket|two-way radio|data plug|data socket|entity marker|advanced marker|target finder|damage detector|friends list|server info|constraint latch|grabber|motor|servo|clutch|hydraulic|fastener|forcer|buoyancy|gimbal|teleporter|button|dynamic button|lever|graphics tablet|interactive panel|keypad|numpad|numpad output|user|text entry|keyboard|text receiver|pod controller|eye pod|exit point|vehicle controller|camera controller|balloon deployer|prop spawner|colorer|materializer|painter|trail|console screen|display switcher|hud indicator|pointer receiver|holo grid|holo emitter|fx emitter|signal pop|timed pop|spark light|dual input|value bank|signal bridge|egp emitter|egp hud|rt camera|rt screen|detonator|explosive|simple explosive|igniter|turret|calendar|quadratic formula|grid ram|write only memory|angle gate|entity gate|hoverball|lamp|light|thruster|wheel|";
+		items[items.Count-1].Search += @" |value|switch|key input|advanced input|gate|function|multi gate|range|if|router|seven segment|latch|counter|ram|read port|rom|address bus|timer|clock|delay|screen|indicator|rgb pixel|vector|vector gate|vector measure|gps|gyroscope|speedometer|locator|waypoint|trigger|beacon sensor|ranger|entity probe|water sensor|vector thruster|weight|freezer|radio|text gate|text screen|expression 2|digital screen|graphics screen|oscilloscope|multi-segment lcd|character lcd|write port|data store|data transferer|satellite dish|data rate|data port|relay|unit converter|sound emitter|array gate|dupe drive|flash drive|extended bus|optical disk|optical disk lock|optical head|plug|socket|two-way radio|data plug|data socket|entity marker|advanced marker|target finder|damage detector|friends list|server info|constraint latch|grabber|motor|servo|clutch|hydraulic|fastener|forcer|buoyancy|gimbal|teleporter|button|dynamic button|lever|graphics tablet|interactive panel|keypad|numpad|numpad output|user|text entry|keyboard|text receiver|pod controller|eye pod|exit point|vehicle controller|camera controller|balloon deployer|prop spawner|colorer|materializer|painter|trail|console screen|display switcher|hud indicator|pointer receiver|holo grid|holo emitter|fx emitter|signal pop|timed pop|spark light|dual input|value bank|signal bridge|egp emitter|egp hud|rt camera|rt screen|detonator|explosive|simple explosive|igniter|turret|calendar|quadratic formula|grid ram|write only memory|angle gate|entity gate|hoverball|lamp|light|thruster|wheel|";
 		items.Add( new SW2Example( "Wirelink tools", "Reaction Lights", @"// Use this chip to arm a round. Wait for green, then press the Button.
 // Tools > Wirelink on Button and Indicator. Leave Indicator.A free.
 // Key <- Button.Wirelink. Light <- Indicator.Wirelink.
@@ -568,6 +568,79 @@ void OnTick()
     Work = Ops();
 }
 ", " floor isvalid min minquota onstart ontick onuse ops perf randint writepixels " ) );
+		items.Add( new SW2Example( "Multi-segment LCD", "Elevator", @"// Pick Elevator and Low bit first. Screen <- Multi-segment LCD.Memory.
+// Direction <- Value.Out. Try 1 for up, -1 for down and 0 to stop.
+[Input] Wirelink Screen;
+[Input] float Direction;
+
+void OnInput(string name)
+{
+    if (!Screen.IsValid()) return;
+    Screen[0] = 102; // B + C + F + G light the digit 4.
+    Screen[1] = Direction > 0 ? 1 : (Direction < 0 ? 2 : 0);
+}
+", " isvalid oninput " ) );
+		items.Add( new SW2Example( "Multi-segment LCD", "LCD stopwatch", @"// Pick Clock and Low bit first. Screen <- Multi-segment LCD.Memory.
+// Shows session minutes and seconds. Each digit takes one cell.
+// Masks are the sums of lit bars A through G (1, 2, 4, 8, 16, 32, 64).
+[Input] Wirelink Screen;
+
+float Digit(float n)
+{
+    if (n == 0) return 63;
+    if (n == 1) return 6;
+    if (n == 2) return 91;
+    if (n == 3) return 79;
+    if (n == 4) return 102;
+    if (n == 5) return 109;
+    if (n == 6) return 125;
+    if (n == 7) return 7;
+    if (n == 8) return 127;
+    return 111;
+}
+
+void OnTick()
+{
+    if (!Screen.IsValid()) return;
+    int seconds = Floor(CurTime());
+    Screen[0] = Digit(Floor(seconds / 600) % 10);
+    Screen[1] = Digit(Floor(seconds / 60) % 10);
+    Screen[2] = Digit(Floor((seconds % 60) / 10));
+    Screen[3] = Digit(seconds % 10);
+    Screen[4] = seconds % 2; // The two dots share a bit.
+}
+", " curtime digit floor isvalid ontick " ) );
+		items.Add( new SW2Example( "Multi-segment LCD", "Battery gauge", @"// Pick Battery and Low bit first. Screen <- Multi-segment LCD.Memory.
+// Charge <- Value.Out from 0 to 100. Try 75 for three bars.
+[Input] Wirelink Screen;
+[Input] float Charge;
+
+void OnInput()
+{
+    if (!Screen.IsValid()) return;
+    int bars = Clamp(Round(Charge / 25), 0, 4);
+    int fill = 0;
+    for (int i = 0; i < bars; i++) fill = fill * 2 + 1;
+    Screen[0] = 16 + fill; // Bit 4 draws the case even when empty.
+}
+", " clamp isvalid oninput round " ) );
+		items.Add( new SW2Example( "Multi-segment LCD", "RGB scanner", @"// Pick RGB matrix and Low bit first. Screen <- Multi-segment LCD.Memory.
+// Each row has eight columns. Cells 0–7 drive red, 8–15 green, 16–23 blue.
+// Three moving lines mix colors where they meet.
+[Input] Wirelink Screen;
+
+void OnTick()
+{
+    if (!Screen.IsValid()) return;
+    int row = Floor(CurTime() * 5) % 8;
+    for (int i = 0; i < 8; i++)
+    {
+        Screen[i] = i == row ? 255 : 0;
+        Screen[i + 8] = i == 7 - row ? 255 : 0;
+        Screen[i + 16] = i == (row * 2) % 8 ? 255 : 0;
+    }
+}
+", " curtime floor isvalid ontick " ) );
 		items.Add( new SW2Example( "Memory and buses", "RAM history", @"// Memory <- RAM.Memory. Sample <- Value.Out. Clock <- Button.Pressed.
 // On fresh RAM, the ninth press returns sample one in Overwritten.
 // The average uses only filled cells until the eight-slot ring wraps.

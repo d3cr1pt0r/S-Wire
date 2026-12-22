@@ -6,7 +6,7 @@ S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) 
 
 See the [component comparison](Docs/ComponentParity.md) for verified behavior, known gaps and the current socket names. The latest changes use the new names directly. Reconnect any existing wires that used earlier names.
 
-The 128 spawn entries include 125 addon prefabs and three references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+The 129 spawn entries include 126 addon prefabs and three references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
 The [coverage inventory](Docs/Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Docs/Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light, Timed Pop and Signal Pop are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
@@ -110,7 +110,7 @@ Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categor
 | Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Servo, Thruster, Vector Thruster, Wheel |
 | Vehicle Control | Camera Controller, Exit Point, Eye Pod, Keyboard, Pod Controller, Vehicle Controller |
 | Visuals | Camera, Camera Controller, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
-| Visuals/Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Oscilloscope, Screen, Text Screen |
+| Visuals/Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Multi-segment LCD, Oscilloscope, Screen, Text Screen |
 | Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
 | Visuals/Lights | Lamp, Light |
 | Visuals/Holographic | Holo Emitter, Holo Grid |
@@ -242,6 +242,17 @@ Left-click an existing controller to rebuild at the same attachment points with 
 - A connected `Effect` input overrides the picker. Use 0 for sparks, 1 for water splash, 2 for stomper dust or 3 for energy orb. Disconnect it to use the selected thumbnail again.
 - Use Spark Light, Signal Pop or Timed Pop for cosmetic feedback. Painter marks a surface, Colorer reads or changes a prop’s tint, and Materializer selects a preset material.
 
+### Multi-segment LCD
+
+Pick **Visuals / Screens → Multi-segment LCD** for a custom instrument. One panel can have a floor number, arrows and warning lights. Select **Flat panel → Square**, right-click empty space and choose **Elevator**. In **Test**, click the arrows to try them. Choose **Place**, then left-click a wall. The new panel starts clear.
+
+1. Connect **Write Port.Memory ← Multi-segment LCD.Memory**. On the Write Port, connect **Address** and **Data** to separate Value outputs and **Clk** to a momentary Button’s **Pressed**.
+2. Set Address to **0** and Data to **102**. Press and release the button to light **4**.
+3. Set Address to **1** and Data to **1**. Press again to add the up arrow. Send **2** for down or **0** to clear the arrows. The floor stays lit.
+4. Right-click the panel to download a copy. Change a shape and choose **Upload** to keep its wiring and floor. **Save** keeps a local file. **Shift + click** places another clear panel.
+
+For a chip, wire **Screen ← Multi-segment LCD.Memory**. The [four E2 examples](Docs/Expression2-Examples.md#multi-segment-lcd) cover Elevator, Clock, Battery and RGB matrix. See the [editor and address guide](Docs/MultiSegmentLCD.md) for custom glass, bit order and interactive cases.
+
 ### Display memory
 
 Select Read Port’s or Write Port’s `Memory` input, then the display’s `Memory` output. Both displays store rows from top to bottom, with zero-based coordinates. Hold `Clk` low while changing the coordinate inputs, then pulse it to write one pixel or character. By default the clock starts high.
@@ -352,13 +363,13 @@ items="/path/to/steamapps/workshop/content/590830"
 python3 Tools/check.py --workshop "$items/3857630523" --against "$items/3856907985"
 ```
 
-The [Digital Screen](Assets/shaders/swire_digital.shader) and [RT Screen](Assets/shaders/swire_monitor.shader) use separate shaders. Include `shaders/swire_digital.shader_c`, `swire/outputs/digital_screen.vmat_c`, `shaders/swire_monitor.shader_c`, `swire/media/monitor.vmat_c` and the compiled assets under `models/swire` and `materials/wiremod` when packaging. Review the [asset credits and distribution notes](ThirdParty/Wiremod-models.md) before publishing. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge. Join with the same package on a second client and check a live RT Screen in Normal and Projector modes.
+The [Multi-segment LCD](Assets/shaders/swire_lcd.shader), [Digital Screen](Assets/shaders/swire_digital.shader) and [RT Screen](Assets/shaders/swire_monitor.shader) use separate shaders. Include `shaders/swire_lcd.shader_c`, `swire/lcd/glass.vmat_c`, the compiled housings under `wiremodels/lcd`, `shaders/swire_digital.shader_c`, `swire/outputs/digital_screen.vmat_c`, `shaders/swire_monitor.shader_c`, `swire/media/monitor.vmat_c` and the compiled assets under `models/swire` and `materials/wiremod` when packaging. Review the [asset credits and distribution notes](ThirdParty/Wiremod-models.md) before publishing. After an update, start Sandbox with only the subscribed copy active. Spawn a low-resolution Digital Screen and check that adjacent colors have a sharp edge. Join with the same package on a second client and check a live RT Screen in Normal and Projector modes.
 
 The `--against` check compares file paths and scans script declarations without executing the other addon. It flags shared script paths, shared type names and different files at the same path. Without `--workshop` it compares the local Assets tree, which can include editor-generated textures absent from a package. The 91 shared Wiremod Port materials and textures matched in the tested packages. Repeat the check after updating either package.
 
 For a release check, start a fresh Sandbox host with both addons and join from a second client. Try holding a button, using a driver input, submitting text and editing E2. Give the joining player a light limit of one. Place a light with each tool in turn and check that the second placement is refused, undo frees the slot and an update leaves the count unchanged. Check focus and Escape with another addon's text field open over E2.
 
-The Expression 2 editor and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. Aim the Wiring Tool at a Wire Screen to check the input list. Check E2 keyboard focus in Play.
+The LCD and Expression 2 editors and Wiring Tool HUD embed their styles in the scripts. The Workshop package omitted loose SCSS files. Aim the Wiring Tool at a Wire Screen to check the input list. Check E2 keyboard focus in Play.
 
 - Press Escape with the caret in the code field. Without clicking, hold W to walk, then Q to open the spawn menu. Repeat from Library search, Reference search and the toolbar. With Find or autocomplete open, the first Escape should dismiss only that panel and the second should close E2.
 - Leave an unsaved edit in E2 and have the other player kill you. E2 should close on death. Wait for automatic respawn, then try W and Q without clicking. Reopen E2 and check that the edit survived. Repeat with Find focused and press Space to respawn.

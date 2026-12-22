@@ -76,6 +76,7 @@ public static class SWTipText
 		if ( target is SWGraphics graphics ) return "Objects = " + graphics.Order.Count;
 		if ( target is SWScreen screen ) return N(screen.First) + (screen.TwoRows ? "\n" + Line(screen.SecondLabel,40) + "  " + N(screen.Second) : "");
 		if ( target is SWConsole console ) return console.Columns + " × " + console.Rows + " characters";
+		if ( target is SWMultiSegmentLcd glass ) return glass.Summary();
 		if ( target is SWLcd lcd ) return lcd.Columns + " × " + lcd.Rows + " characters";
 		if ( target is SWDigital digital ) return digital.PixelWidth + " × " + digital.PixelHeight + " pixels";
 		if ( target is SWIndicator indicator ) return Levels( indicator.OffValue, indicator.OnValue, indicator.A ) +

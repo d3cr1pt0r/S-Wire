@@ -8,6 +8,14 @@ Button caps and switch parts are separated for scripted motion. Dynamic buttons 
 
 To rebuild, run `python3 Tools/import_wire_models.py /path/to/wire-master.zip` with Pillow installed. Reopen S&Wire in the editor to compile the generated sources. Run `python3 Tools/check.py` to validate the model references and metadata.
 
+## Multi-segment LCD housings
+
+The LCD conversion uses the [Wiremod tree at 3c19825](https://github.com/whatsavalue3/wire/tree/3c19825b9c0e38ce258daadbbabe01b402dfbff7/models), the revision of PR 3621 used for the display. Its LICENSE matches the included [Apache 2.0 text](Wiremod-LICENSE.txt). Credit for the converted assets belongs to the Wiremod contributors, including Fasteroid, Bull and Beer (five LCD modules), Kobilica (two framed monitors) and Cheeze (17 boards in the PCB and PCB2 families).
+
+Run `python3 Tools/import_wire_models.py --lcd /path/to/checkout` from the project root with Pillow installed. [The housing generator](../Tools/lcd_models.py) maps XYZ to Y, −X, Z for modules and boards and to Z, −X, −Y for framed monitors. It centers the bottom on the mount and places the glass separately to preserve the modules’ pins and logos. The generated ModelDoc, OBJ, material and texture sources live in `Assets/wiremodels/lcd`. The converter verifies and reuses matching Beer resources in the parent directory. Stable case keys and face geometry live in [cases.csx](../Assets/swire/lcd/cases.csx).
+
+The three flat panels and seven interactive housings are original S&Wire meshes generated from simple solids. They use native colors and the interactive profiles of the external models. The [source inventory](../Docs/MultiSegmentLCDModels.csv) lists missing external models, the Blacknecro plasma’s unavailable CS Office material and seven optional device faces omitted from this release.
+
 ## Device models
 
 The supplied local copy of [Wiremod Port, Workshop item 3856907985](https://steamcommunity.com/sharedfiles/filedetails/?id=3856907985) provides 32 compiled device models and 91 referenced materials and textures. These include work from the Jaanus, Beer, Bull, Cheeze, Fasteroid and Killa-X collections. The files retain their original bytes. S&Wire loads the models from `Assets/models/swire` to keep model and thumbnail paths separate. Their compiled references still require `Assets/materials/wiremod`. Check that shared files remain identical with `python3 Tools/check.py --against /path/to/steamapps/workshop/content/590830/3856907985` before updating either set of assets.

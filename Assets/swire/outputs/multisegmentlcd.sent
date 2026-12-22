@@ -1,0 +1,8 @@
+{
+  "Prefab": "swire/outputs/multisegmentlcd.prefab",
+  "Title": "Wire Multi-segment LCD",
+  "Description": "Right-click to design and test a layout. Connect a Write Port or E2 to Memory. Each bit lights a segment.",
+  "Category": "Wire/Visuals/Screens",
+  "__references": [],
+  "__version": 0
+}

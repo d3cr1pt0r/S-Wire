@@ -33,6 +33,20 @@ void CheckServerLimits( SWChecks t )
 		{
 			string path = "swire/computing/expression2.prefab";
 			rules["limit_host"].Value = 1;
+			t.Check( SWLimits.Get("max_multisegmentlcd")==20, "default LCD quota" );
+			var lcd = new GameObject(false,"Disabled LCD").AddComponent<SWMultiSegmentLcd>();
+			var lcdBatch = new List<GameObject>{lcd.GameObject};
+			rules["max_multisegmentlcd"].Value=0;
+			t.Check( !limits.Allows(scene,null,lcdBatch), "LCD duplicate counts while disabled" );
+			rules["max_multisegmentlcd"].Value=20;
+			lcd.Design=SWGlass.Preset("Elevator").Save();
+			t.Check( limits.Allows(scene,null,lcdBatch), "LCD duplicate with valid design" );
+			rules["lcd_shapes"].Value=1;
+			t.Check( !limits.Allows(scene,null,lcdBatch), "LCD duplicate revalidated against current host budget" );
+			rules["lcd_shapes"].Value=8192;
+			lcd.Design="malformed";
+			t.Check( !limits.Allows(scene,null,lcdBatch), "LCD duplicate rejects bad layout" );
+			lcd.GameObject.Destroy();
 			rules["max_expressions"].Value = 0;
 			t.Check( SWSpawn.Begin(scene,null,path,Transform.Zero)==null, "host zero blocks placement" );
 			rules["max_expressions"].Value = 1;

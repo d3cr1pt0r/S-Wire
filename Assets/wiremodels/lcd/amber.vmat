@@ -1,0 +1,6 @@
+Layer0
+{
+ shader "standard.vfx"
+ TextureColor "materials/default/default_color.tga"
+ g_vColorTint "[1 0.39 0.08 1]"
+}

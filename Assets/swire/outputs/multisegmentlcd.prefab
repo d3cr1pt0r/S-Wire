@@ -1,0 +1,50 @@
+{
+  "RootObject": {
+    "__guid": "d0b171ce-6494-55a5-a976-ca0620987b68",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "Wire Multi-segment LCD",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "SWMultiSegmentLcd",
+        "__guid": "5a37cb3e-82d7-5f70-ade3-45c70ea0c2d7",
+        "__enabled": true,
+        "Flags": 0
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "e8977dfa-5d20-562c-ad29-73e9a1e18b91",
+        "__enabled": true,
+        "Flags": 0,
+        "Center": "0,0,1.45",
+        "Scale": "14,20,2.9"
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "b2e53eda-f237-5311-b8b2-8b9455bcee0e",
+        "__enabled": true,
+        "Flags": 0,
+        "Gravity": true,
+        "MotionEnabled": true,
+        "MassOverride": 4
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

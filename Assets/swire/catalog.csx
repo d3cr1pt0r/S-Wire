@@ -118,6 +118,7 @@ public static class SWCatalog
 		tab.Entry( "Visuals/Screens", "EGP Emitter", "SWPlaceEgpEmitter" );
 		tab.Entry( "Visuals/Screens", "EGP HUD", "SWPlaceEgpHud" );
 		tab.Entry( "Visuals/Screens", "Graphics Screen", "SWPlaceGraphics" );
+		tab.Entry( "Visuals/Screens", "Multi-segment LCD", "SWPlaceMultiSegmentLcd" );
 		tab.Entry( "Visuals/Screens", "Oscilloscope", "SWPlaceScope" );
 		tab.Entry( "Visuals/Screens", "Screen", "SWPlaceScreen" );
 		tab.Entry( "Visuals/Screens", "Text Screen", "SWPlaceTextScreen" );
@@ -182,6 +183,7 @@ public static class SWCatalog
 		if ( device is SW2Chip ) return "Wire Expression 2";
 		if ( device is SWDigital ) return "Wire Digital Screen";
 		if ( device is SWScope ) return "Wire Oscilloscope";
+		if ( device is SWMultiSegmentLcd ) return "Wire Multi-segment LCD";
 		if ( device is SWLcd ) return "Wire Character LCD";
 		if ( device is SWWritePort ) return "Wire Write Port";
 		if ( device is SWDataStore ) return "Wire Data Store";
@@ -337,6 +339,7 @@ public static class SWCatalog
 		if ( device is SW2Chip ) return "SWPlaceExpression2";
 		if ( device is SWDigital ) return "SWPlaceDigital";
 		if ( device is SWScope ) return "SWPlaceScope";
+		if ( device is SWMultiSegmentLcd ) return "SWPlaceMultiSegmentLcd";
 		if ( device is SWLcd ) return "SWPlaceLcd";
 		if ( device is SWWritePort ) return "SWPlaceWritePort";
 		if ( device is SWDataStore ) return "SWPlaceStore";

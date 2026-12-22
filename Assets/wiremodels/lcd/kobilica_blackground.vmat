@@ -1,0 +1,6 @@
+Layer0
+{
+ shader "standard.vfx"
+ TextureColor "wiremodels/lcd/kobilica_blackground.png"
+
+}

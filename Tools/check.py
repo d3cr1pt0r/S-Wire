@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
 WIRE = ASSETS / "swire"
 TESTS = ROOT / "Tests"
-SCREEN_ASSETS = ("swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader",
+SCREEN_ASSETS = ("swire/lcd/glass.vmat", "shaders/swire_lcd.shader",
+                 "swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader",
                  "swire/media/monitor.vmat", "shaders/swire_monitor.shader")
 EMITTER_ASSETS = [p.relative_to(ASSETS).as_posix() for p in sorted(WIRE.rglob("*.semit"))]
 STARTUP_SCENE = "scenes/swire_testing.scene"
@@ -45,7 +46,7 @@ def check_overlap(root, other):
     print(f"Compared with {other}: {len(shared)} identical shared assets, no shared script paths or type names")
 
 def check_ui(assets):
-    for script, selector in (("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports"),
+    for script, selector in (("lcd/editor.csx", ".swglass"), ("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports"),
                              ("worldtip.csx", ".swire-tip"), ("tab.csx", ".swhelp")):
         path = assets / "swire" / script
         source = path.read_text()
@@ -59,6 +60,12 @@ def check_model_sources():
     models = {folder / f"wire_{i}.vmdl" for i in devices} | {folder / f"cap_{i}.vmdl" for i in buttons}
     if set(folder.glob("*.vmdl")) != models:
         raise ValueError("Wiremod model files differ from picker IDs")
+    lcd = folder / "lcd"
+    keys = re.findall(r'new SWLcdCase\("([a-z0-9_]+)"', (WIRE / "lcd/cases.csx").read_text())
+    cases = {lcd / f"{key}.vmdl" for key in keys}
+    if len(cases) != 34 or len(keys) != 34 or cases != set(lcd.glob("*.vmdl")):
+        raise ValueError("Check LCD housing keys and resources")
+    models.update(cases)
     sources = set(models)
     sources.update({WIRE / "gates/segment.vmdl", WIRE / "gates/segment.obj"})
     for model in models:
@@ -68,6 +75,10 @@ def check_model_sources():
         sources.update(ASSETS / ref for ref in refs)
     for material in [p for p in sources if p.suffix == ".vmat"]:
         image = re.search(r'TextureColor "(wiremodels/[^"]+)"', material.read_text())
+        if material.parent == lcd and material.stem in {"graphite", "silver", "amber"}:
+            if 'TextureColor "materials/default/default_color.tga"' not in material.read_text():
+                raise ValueError(f"Native panel color missing in {material}")
+            continue
         if not image:
             raise ValueError(f"No diffuse texture in {material}")
         sources.add(ASSETS / image[1])
@@ -84,6 +95,15 @@ def check_model_sources():
 
 def check_workshop(item):
     check_ui(item)
+    # Workshop should contain neither developer fixtures nor local drafts.
+    for path in item.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(item)
+        if (path.suffix.lower() == ".md" or rel.parts[0].lower() in {"tests", "docs"}
+                or path.name.startswith(("swire-lcd-tabs-", "swire-lcd-library-"))
+                or (path.suffix == ".csx" and rel.parts[0] != "swire")):
+            raise ValueError(f"Unexpected development or local file in Workshop item: {rel}")
     if not (item / (STARTUP_SCENE + "_c")).is_file() or (item / "scenes/testing_scene.scene_c").exists():
         raise ValueError("Check the Workshop test scene path")
     if (item / "models/wiremod").exists():
@@ -103,11 +123,11 @@ def check_workshop(item):
     for name, data in resources(ASSETS):
         if (item / name).read_bytes() != data:
             raise ValueError(f"Workshop device asset differs: {name}")
-    for source in (*SCREEN_ASSETS, *EMITTER_ASSETS):
+    for source in ("swire/outputs/multisegmentlcd.prefab", "swire/outputs/multisegmentlcd.sent", *SCREEN_ASSETS, *EMITTER_ASSETS):
         compiled = item / (source + "_c")
         if not compiled.is_file() or not compiled.stat().st_size:
             raise ValueError(f"Missing compiled asset in Workshop item: {compiled}")
-    print(f"Verified {len(expected)} Workshop scripts, embedded UI styles, Digital and RT Screen assets and emitter definitions")
+    print(f"Verified {len(expected)} Workshop scripts, embedded UI styles, LCD, Digital and RT Screen assets and emitter definitions")
 
 def check_tool_inputs():
     """Only player-written content and search filters belong in plain text boxes."""
@@ -277,6 +297,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckSevenSegment( t );
     CheckConsoleScreen( t );
     CheckDigitalScreen( t );
+    CheckMultiSegmentLcd( t );
     CheckGuide( t );
     CheckComponentHelp( t );
     CheckTransfer( t );

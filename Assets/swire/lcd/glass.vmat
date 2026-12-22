@@ -1,0 +1,6 @@
+Layer0
+{
+	shader "shaders/swire_lcd.shader"
+	F_USE_TRANSLUCENT 1
+	TextureColor "materials/default/default_color.tga"
+}

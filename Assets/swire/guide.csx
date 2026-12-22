@@ -112,6 +112,19 @@ public sealed class SWGuide
 				Cell( "2047  ·  Clock", "Read or set the wire input clock. Direct writes to the page still work at 0." );
 				break;
 
+			case "SWPlaceMultiSegmentLcd":
+				Start( "Draw a symbol once, then light its parts with numbers.", "Pick Elevator and Flat panel → Square. Right-click for Test, then close and left-click a wall. A new panel starts clear." );
+				Tip( "Keep a floor lit", "Wire Write Port’s Memory to the panel’s Memory. Set Address to 0 and Data to 102. Pulse Clk with a Button for 4. Set Address to 1, Data to 1 and pulse again for up." );
+				Tip( "Edit a panel", "Right-click the panel for a copy. Select a shape to see its cell and mask. Test only affects your draft. Upload preserves wires and stored values. Save keeps a local copy." );
+				Tip( "Change the case", "Shift + R applies the chosen housing and scale. Confirm any lost outputs. Use opens the controls on supported cases. Turning controls off releases buttons and keeps the ports." );
+				Link( "Cells 0–4095 store numbers. The low eight bits light shapes. Add masks to combine shapes. The editor shows the addresses for your layout and bit order." );
+				Cell( "Elevator", "Cell 0 uses bars A through G. Write 63 for 0, 6 for 1, 102 for 4 or 127 for 8. In cell 1 use 1 for up, 2 for down, 3 for both or 0 to clear." );
+				Cell( "Clock", "Cells 0–3 are digits from left to right. Write 1 to cell 4 for the colon. Try LCD stopwatch in the E2 Library." );
+				Cell( "Battery", "Cell 0 uses 16 for the case. Add 1, 2, 4 and 8 for charge bars. Try 23 for three bars and the case." );
+				Cell( "RGB matrix", "Write one byte per row. Red starts at 0, green at 8 and blue at 16. Use 255 for a full row. Try RGB scanner." );
+				Row( "Memory", "Show floor 4", "Screen ← Multi-segment LCD.Memory. Use Elevator with low bit first.", null, "[Input] Wirelink Screen;\nvoid OnInput() { Screen[0] = 102; Screen[1] = 1; }" );
+				break;
+
 			case "SWPlaceLcd":
 				Start( "Display a short message with one memory cell per character.", "Set Character to 65 and CharAddress to 0. Pulse Clk for an A. On the default 16 × 2 display the next row begins at 16." );
 				In( "CharAddress", "Choose a cell from 0, counting across the rows. This also moves the cursor." );
@@ -2285,6 +2298,12 @@ public sealed class SWGuide
 		var guide = new SWGuide();
 		guide.Tools( id, subject );
 		guide.Displays( id );
+		if ( id=="SWPlaceMultiSegmentLcd" || subject is SWMultiSegmentLcd )
+		{
+			guide.Out("Knob1–Knob8","Use the panel and drag a knob from −1 to +1. It stays there when you close the controls.",guide.Series("Knob",8));
+			guide.Out("Button1–Button12","Hold a button for 1. Release for 0. Available buttons depend on the housing.",guide.Series("Button",12));
+			guide.Out("1–9","Use the Keypad housing and hold a numbered key for 1. Release for 0.",guide.Series("",9));
+		}
 		guide.Storage( id );
 		guide.Connections( id, subject );
 		guide.Controls( id, subject );

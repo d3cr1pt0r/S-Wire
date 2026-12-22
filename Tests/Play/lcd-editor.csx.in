@@ -1,0 +1,139 @@
+// Run in a fresh local swire_testing host. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count==1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene=Game.ActiveScene;
+		var gun=Player.FindForConnection(Connection.Local).GetComponent<PlayerInventory>().GetWeapon<Toolgun>();
+		var tool=gun.GetMode<SWPlaceMultiSegmentLcd>();
+		var old=tool.Library;
+		tool.Library=new SWGlassLibrary { Transient=true };
+		var editor=new SWGlassEditor(); editor.Open(tool);
+		var host=scene.GetAllComponents<ScreenPanel>().First(x=>x.GameObject.Name=="Multi-segment LCD editor").GetPanel();
+		var canvas=host.Descendants.OfType<SWGlassCanvas>().First();
+		var rows=host.Descendants.OfType<SWGlassRow>().ToList();
+		var tree=rows[0].Parent;
+		IDisposable hook=null;
+		int step=0,failures=0;
+		float savedOffset=0;
+		var properties=host.Descendants.First(x=>x.HasClass("cell-info")).Parent;
+		void ClickRow( int index )
+		{
+			var row=host.Descendants.OfType<SWGlassRow>().ToList()[index];
+			row.Press(); row.Release();
+		}
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++; Log.Warning("LCDUI failed "+description);
+		}
+		SW2Action ActionNamed( string name )
+		{
+			return host.Descendants.OfType<SW2Action>().First(x=>x.Text==name);
+		}
+		Vector2 at=Vector2.Zero;
+		hook=scene.AddHook(GameObjectSystem.Stage.StartUpdate,-500,()=>{
+			step++;
+			if ( step<8 ) { editor.Tick(); return; }
+			var size=tree.Box.Rect.Size;
+			if ( step==8 )
+			{
+				var info=host.Descendants.First(x=>x.HasClass("cell-info"));
+				var name=info.Parent.Descendants.First(x=>x.HasClass("key"));
+				Expect(info.Box.Rect.Height>=name.Box.Rect.Height && info.Box.Rect.Bottom<=name.Box.Rect.Top,"address has its own line above Name");
+				Expect(!tree.CanDragScroll,"native drag scrolling disabled");
+				Expect(!host.Descendants.OfType<SW2Action>().Any(x=>x.Text.StartsWith("+ ")),"creation only in context menu");
+				rows[2].Press();
+			}
+			if ( step<18 ) { editor.TrackOrder(size-new Vector2(30,2),0.05f); return; }
+			if ( step==18 ) Expect(tree.ScrollOffset.y>0 && tree.ScrollOffset.y==tree.ScrollSize.y,"bottom edge");
+			if ( step<28 ) { editor.TrackOrder(new Vector2(50,2),0.05f); return; }
+			if ( step==28 )
+			{
+				var target=rows[4].Box.Rect.Center-tree.Box.Rect.Position+new Vector2(0,4);
+				editor.TrackOrder(target,0);
+				Expect(tree.ScrollOffset.y==0 && rows[4].HasClass("after"),"top edge and drop line");
+				editor.ReleaseOrder(rows[2],target);
+				Expect(editor.Bit==2,"drop after third row");
+				var shape=editor.Plan.Shapes[editor.Plan.First[editor.Selected.Id]];
+				var center=Vector2.Zero;
+				foreach ( var v in shape.Points ) center+=v;
+				at=(center/shape.Points.Count-editor.Tab.Pan)*editor.Tab.Zoom+canvas.Box.Rect.Size*canvas.ScaleFromScreen/2;
+				canvas.BeginGesture(at,"mouseleft",false);
+				canvas.TrackPointer(at+new Vector2(10,12));
+			}
+			if ( step==31 )
+			{
+				Expect(canvas.ChildrenCount==2 && !canvas.HasMouseCapture,"visible drag overlay");
+				var preview=canvas.Children.Last().Box.Rect;
+				var bounds=canvas.Box.Rect;
+				Expect((preview.Size-bounds.Size).Length<2,"drag layer matches canvas size");
+				var offset=canvas.MousePosition-at/canvas.ScaleFromScreen;
+				Expect((preview.Position-bounds.Position-offset).Length<2,"drag layer anchored to canvas");
+				canvas.EndGesture(at+new Vector2(10,12),"mouseleft");
+				Expect(editor.Tab.Undo.Count==2,"one undo per gesture");
+				var vertex=editor.Plan.Shapes[editor.Plan.First[editor.Selected.Id]].Points[0];
+				at=(vertex-editor.Tab.Pan)*editor.Tab.Zoom+canvas.Box.Rect.Size*canvas.ScaleFromScreen/2;
+				canvas.BeginGesture(at,"mouseleft",false);
+				Expect(!canvas.HasMouseCapture && editor.Vertex==0,"visible vertex drag");
+				canvas.EndGesture(at+new Vector2(3,0),"mouseleft");
+				Expect(editor.Tab.Undo.Count==3,"vertex commit");
+				float zoom=editor.Tab.Zoom;
+				canvas.OnMouseWheel(new Vector2(0,-1));
+				Expect(editor.Tab.Zoom>zoom,"wheel in");
+				canvas.OnMouseWheel(new Vector2(0,1));
+				Expect(MathF.Abs(editor.Tab.Zoom-zoom)<0.001f,"wheel back");
+				canvas.BeginGesture(new Vector2(10,10),"mouseright",false);
+				canvas.EndGesture(new Vector2(10,10),"mouseright");
+				var menu=host.Descendants.First(x=>x.HasClass("popup"));
+				menu.Descendants.OfType<SW2Action>().First(x=>x.Text=="Matrix").Activate();
+				Expect(editor.Selected.Kind=="Matrix","empty canvas creation");
+				var current=host.Descendants.OfType<SWGlassRow>().First(x=>x.Node==editor.Selected);
+				current.Context();
+				menu=host.Descendants.First(x=>x.HasClass("popup"));
+				menu.Descendants.OfType<SW2Action>().First(x=>x.Text=="Delete").Activate();
+				Expect(editor.Selected==editor.Doc.Root,"tree context delete");
+			}
+			if ( step>=32 ) editor.Tick();
+			if ( step==36 )
+			{
+				savedOffset=MathF.Floor(properties.ScrollSize.y/2);
+				properties.ScrollOffset=new Vector2(0,savedOffset);
+				ClickRow(2);
+			}
+			if ( step==42 )
+			{
+				Expect(savedOffset>0 && MathF.Abs(properties.ScrollOffset.y-savedOffset)<1,"preserve property scroll on selection");
+				ClickRow(2);
+			}
+			if ( step==48 )
+			{
+				Expect(MathF.Abs(properties.ScrollOffset.y-savedOffset)<1,"preserve property scroll on repeated click");
+				properties.ScrollOffset=new Vector2(0,properties.ScrollSize.y);
+				ClickRow(0);
+			}
+			if ( step==60 )
+			{
+				Expect(MathF.Abs(properties.ScrollOffset.y-properties.ScrollSize.y)<1,"clamp property scroll for shorter form");
+				Expect(!host.Descendants.OfType<SW2Action>().Any(x=>x.Text=="Open" || x.Text=="Reload" || x.Text=="Close tab"),"compact library");
+				Expect(ActionNamed("Elevator").Context==null,"example has no delete action");
+				ActionNamed("Save").Activate();
+				var file=host.Descendants.OfType<SW2Action>().First(x=>x.HasClass("filename"));
+				Expect(file.Text=="Elevator","same-name local copy");
+				file.Context();
+				ActionNamed("Delete layout…").Activate();
+				ActionNamed("Cancel").Activate();
+				Expect(tool.Library.Files.ContainsKey("Elevator"),"cancel keeps layout");
+				ActionNamed("…").Activate();
+				ActionNamed("Delete layout…").Activate();
+				ActionNamed("Confirm delete").Activate();
+				Expect(tool.Library.Files.Count==0 && editor.Tab.Dirty,"delete keeps open draft");
+				ActionNamed("Elevator").Activate();
+				Expect(!editor.Tab.Dirty && editor.Doc.Root.Name=="Elevator","example still opens");
+				Log.Info("LCDUI failures "+failures);
+				hook.Dispose();
+				editor.Close(); tool.Library=old;
+			}
+		},"LCDUI","LCDUI");
+	}
+}

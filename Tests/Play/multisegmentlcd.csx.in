@@ -1,0 +1,116 @@
+// Run once in a fresh local swire_testing host. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count==1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene=Game.ActiveScene;
+		var player=Player.FindForConnection(Connection.Local);
+		var inventory=player.GetComponent<PlayerInventory>();
+		var gun=inventory.GetWeapon<Toolgun>();
+		var lcd=gun.GetMode<SWPlaceMultiSegmentLcd>();
+		var wire=gun.GetMode<SWWiringTool>();
+		var map=scene.GetAllComponents<MapInstance>().First().GameObject;
+		var aim=player.EyeTransform;
+		var at=aim.Position+aim.Forward*72;
+		int failures=0;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++; Log.Warning("LCDPlay failed "+description);
+		}
+		void Place( string mode, float right, float up )
+		{
+			inventory.SetToolMode(mode);
+			var tool=gun.GetCurrentMode() as SWPlacement;
+			var tx=new Transform(at+aim.Right*right+aim.Up*up,Rotation.LookAt(-aim.Forward));
+			tool.PlaceRequest(map,map.WorldTransform.ToLocal(tx),0,true,true,"{}",false);
+		}
+		Place("SWPlaceValue",-42,18);
+		var address=scene.GetAllComponents<SWValue>().Last();
+		address.Value=0;
+		Place("SWPlaceValue",-42,0);
+		var data=scene.GetAllComponents<SWValue>().Last();
+		data.Value=102;
+		Place("SWPlaceButton",-42,-18);
+		var button=scene.GetAllComponents<SWButton>().Last();
+		Place("SWPlaceWritePort",-20,0);
+		var writer=scene.GetAllComponents<SWWritePort>().Last();
+		inventory.SetToolMode(lcd.ToolId);
+		var pose=new Transform(at+aim.Right*12,Rotation.LookAt(aim.Up,-aim.Forward));
+		var design=SWGlass.Preset("Elevator");
+		lcd.Begin(1,map,map.GetComponentInParent<Rigidbody>(),map.WorldTransform.ToLocal(pose),-1,true,"square",1f,false,true,1,"Lift");
+		lcd.Chunk(1,0,design.Save());
+		var panel=scene.GetAllComponents<SWMultiSegmentLcd>().Last();
+		Expect(panel.Pins().Outputs.Count==1 && panel.Read(0)==0,"clear square");
+		inventory.SetToolMode("SWWiringTool");
+		void Link( string input, SWDevice source, string output )
+		{
+			wire.Cancel(); wire.Focus(null);
+			wire.Focus(writer.GameObject);
+			for ( int i=0;i<8 && wire.SelectedPort!=input;i++ ) wire.Cycle(1);
+			Expect(wire.SelectedPort==input,input);
+			wire.PickInput(writer.WorldPosition-aim.Forward*3,false,false);
+			wire.Focus(source.GameObject);
+			wire.PickSource(source.WorldPosition-aim.Forward*3);
+			for ( int i=0;i<8 && wire.SelectedPort!=output;i++ ) wire.Cycle(1);
+			Expect(wire.SelectedPort==output,output);
+			wire.Complete(false);
+			Expect(writer.Wired(input),"wire "+input);
+		}
+		Link("Memory",panel,"Memory"); Link("Address",address,"Out");
+		Link("Data",data,"Out"); Link("Clk",button,"Pressed");
+		float next=Time.Now+0.5f;
+		int step=0;
+		IDisposable hook=null;
+		hook=scene.AddHook(GameObjectSystem.Stage.StartUpdate,-500,()=>{
+			if ( step>=10 || Time.Now<next ) return;
+			next=Time.Now+0.5f;
+			step++;
+			if ( step==1 || step==4 ) button.Touch(0,0,true);
+			if ( step==2 || step==5 ) button.Touch(0,0,false);
+			if ( step==3 )
+			{
+				Expect(panel.Read(0)==102 && panel.Read(1)==0,"floor 4");
+				address.Value=1; data.Value=1;
+			}
+			if ( step==6 )
+			{
+				Expect(panel.Live(0)==102 && panel.Live(1)==1,"floor 4 up");
+				inventory.SetToolMode(lcd.ToolId);
+				design.Root.Name="Edited lift";
+				// Exercise the numbered transport above the generic 16 KiB limit.
+				for ( int i=0;i<250;i++ ) design.Root.Add("Offset").Bits=0;
+				var parts=SWGlass.Chunks(design.Save());
+				Expect(parts.Count>4,"large layout");
+				lcd.Begin(2,panel.GameObject,null,Transform.Zero,panel.Revision,false,"square",1f,false,true,parts.Count,"Lift");
+				for ( int i=0;i<parts.Count;i++ ) lcd.Chunk(2,i,parts[i]);
+			}
+			if ( step==7 )
+			{
+				Expect(panel.Plan.Document.Root.Name=="Edited lift" && writer.Memory==panel && panel.Live(0)==102,"multi-part upload");
+				lcd.Swap(panel,panel.Revision,"scope",1f,false,true);
+				Expect(panel.Pins().Outputs.Count==11,"scope controls");
+				panel.OpenControls(player);
+				panel.Control(panel.Session,0,1f);
+				panel.Control(panel.Session,4,-1f);
+			}
+			if ( step==8 )
+			{
+				Expect(panel.User==player && panel.Values["Button1"]==1 && panel.Values["Knob1"]==-1,"held controls");
+				panel.CloseControls();
+			}
+			if ( step==9 )
+			{
+				Expect(!panel.User.IsValid() && panel.Values["Button1"]==0 && panel.Values["Knob1"]==-1,"release");
+				lcd.Swap(panel,panel.Revision,"scope",1f,false,false);
+				panel.OpenControls(player);
+			}
+			if ( step==10 )
+			{
+				Expect(!panel.User.IsValid() && panel.Pins().Outputs.Count==11 && writer.Memory==panel,"disabled controls");
+				hook.Dispose();
+				Log.Info("LCDPlay failures "+failures+" floor "+panel.Live(0)+" direction "+panel.Live(1));
+			}
+		}, "LCDPlay", "MultiSegmentLCD" );
+	}
+}

@@ -12,14 +12,22 @@ from zipfile import ZipFile
 
 from PIL import Image
 
-out = Path(__file__).resolve().parents[1] / 'Assets' / 'wiremodels'
+assets = Path(__file__).resolve().parents[1] / 'Assets'
+out = assets / 'wiremodels'
 out.mkdir(exist_ok=True)
-archive = ZipFile(sys.argv[1])
-files = {p.split("/", 1)[-1].lower(): p for p in archive.namelist()}
+lcd = sys.argv[1] == '--lcd'
+if lcd:
+    checkout = Path(sys.argv[2])
+    files = {p.relative_to(checkout).as_posix().lower(): p for p in checkout.rglob('*') if p.is_file()}
+    out = out / 'lcd'
+    out.mkdir(exist_ok=True)
+else:
+    archive = ZipFile(sys.argv[1])
+    files = {p.split("/", 1)[-1].lower(): p for p in archive.namelist()}
 
 
 def get(path):
-    return archive.read(files[path])
+    return files[path].read_bytes() if lcd else archive.read(files[path])
 
 
 def string(data, offset):
@@ -97,14 +105,24 @@ def geometry(path):
         yield texture(dirs, material), material, vertices, indices
 
 
+def resource(name):
+    # The Bull modules share the existing Beer material and texture.
+    folder = out.parent if lcd and name.startswith('beer_') else out
+    return (folder / name).relative_to(assets).as_posix()
+
+
 def write(name, data):
-    path = out / name
+    path = assets / resource(name)
     raw = data.encode() if isinstance(data, str) else data
+    if path.parent != out:
+        if path.read_bytes() != raw:
+            raise ValueError(f'Cannot reuse different material or texture: {path}')
+        return
     if not path.exists() or path.read_bytes() != raw:
         path.write_bytes(raw)
     meta = path.with_suffix(path.suffix + '.meta')
     if not meta.exists():
-        guid = uuid.uuid5(uuid.NAMESPACE_URL, 'local.s_wire/wiremodels/' + name)
+        guid = uuid.uuid5(uuid.NAMESPACE_URL, 'local.s_wire/' + resource(name))
         meta.write_text('{\n  "guid": "' + str(guid) + '"\n}\n')
 
 
@@ -127,13 +145,14 @@ def texture(dirs, mat):
     buf = io.BytesIO()
     image.save(buf,format="PNG")
     write(stem+'.png',buf.getvalue())
+    image_path = resource(stem + '.png')
     alpha = ''
     if image.getextrema()[3][0] < 255:
-        alpha = f' F_ALPHA_TEST 1\n TextureTranslucency "wiremodels/{stem}.png"\n F_RENDER_BACKFACES 1'
+        alpha = f' F_ALPHA_TEST 1\n TextureTranslucency "{image_path}"\n F_RENDER_BACKFACES 1'
     write(stem+'.vmat',f'''Layer0
 {{
  shader "standard.vfx"
- TextureColor "wiremodels/{stem}.png"
+ TextureColor "{image_path}"
 {alpha}
 }}
 ''')
@@ -148,7 +167,7 @@ def mesh(name, parts, origin):
     for j,(material,verts,indices) in enumerate(parts):
         slot = f'slot{j}'
         lines.extend(['o '+slot, 'usemtl '+slot])
-        remaps.append('{ from = "'+slot+'.vmat" to = "wiremodels/'+material+'.vmat" }')
+        remaps.append('{ from = "'+slot+'.vmat" to = "'+resource(material+'.vmat')+'" }')
         # OBJ importer maps XYZ to ZXY. Source uses top-left UVs and clockwise faces.
         for x,y,z,nx,ny,nz,s,t,bone in verts:
             lines.append(f'v {y-origin[1]:.7g} {z-origin[2]:.7g} {x-origin[0]:.7g}')
@@ -171,7 +190,7 @@ def mesh(name, parts, origin):
     ] use_global_default = false }
    ] },
    { _class = "RenderMeshList" children = [
-    { _class = "RenderMeshFile" filename = "wiremodels/'''+obj+'''" import_scale = 1.0 }
+    { _class = "RenderMeshFile" filename = "'''+resource(obj)+'''" import_scale = 1.0 }
    ] }
   ]
  }
@@ -206,6 +225,11 @@ def convert(i, name):
     if moving:
         mesh('cap_'+str(i),moving,origin)
     return [hi-lo for lo,hi in bounds]
+
+if lcd:
+    from lcd_models import build
+    build(geometry, mesh, write, out)
+    sys.exit()
 
 # ID 253 is the external MaxOfS2D button, absent from Wiremod.
 del names[253]

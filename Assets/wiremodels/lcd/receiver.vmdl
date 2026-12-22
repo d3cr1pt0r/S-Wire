@@ -1,0 +1,30 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:modeldoc29:version{3cec427c-1b0e-4d48-a90a-0436f33a6041} -->
+{
+ rootNode = {
+  _class = "RootNode"
+  children = [
+   { _class = "MaterialGroupList" children = [
+    { _class = "DefaultMaterialGroup" remaps = [
+     { from = "slot0.vmat" to = "wiremodels/lcd/graphite.vmat" },
+     { from = "slot1.vmat" to = "wiremodels/lcd/silver.vmat" },
+     { from = "slot2.vmat" to = "wiremodels/lcd/graphite.vmat" },
+     { from = "slot3.vmat" to = "wiremodels/lcd/graphite.vmat" },
+     { from = "slot4.vmat" to = "wiremodels/lcd/amber.vmat" },
+     { from = "slot5.vmat" to = "wiremodels/lcd/graphite.vmat" },
+     { from = "slot6.vmat" to = "wiremodels/lcd/amber.vmat" },
+     { from = "slot7.vmat" to = "wiremodels/lcd/graphite.vmat" },
+     { from = "slot8.vmat" to = "wiremodels/lcd/amber.vmat" },
+     { from = "slot9.vmat" to = "wiremodels/lcd/graphite.vmat" },
+     { from = "slot10.vmat" to = "wiremodels/lcd/amber.vmat" },
+     { from = "slot11.vmat" to = "wiremodels/lcd/graphite.vmat" },
+     { from = "slot12.vmat" to = "wiremodels/lcd/amber.vmat" },
+     { from = "slot13.vmat" to = "wiremodels/lcd/graphite.vmat" },
+     { from = "slot14.vmat" to = "wiremodels/lcd/amber.vmat" }
+    ] use_global_default = false }
+   ] },
+   { _class = "RenderMeshList" children = [
+    { _class = "RenderMeshFile" filename = "wiremodels/lcd/mesh_e0dd2095ab305c90.obj" import_scale = 1.0 }
+   ] }
+  ]
+ }
+}

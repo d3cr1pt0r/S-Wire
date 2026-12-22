@@ -27,7 +27,7 @@ public sealed class SWLimits
 	public Dictionary<string,SWLimitRule> Rules = new Dictionary<string,SWLimitRule>();
 	bool _host;
 	// Breen preserves static objects on hot reload. Bump when changing the schema.
-	const int Version = 5;
+	const int Version = 6;
 	int _version;
 
 	public static SWLimits Current()
@@ -125,6 +125,14 @@ public sealed class SWLimits
 		Switch( "ext_Server", "Server information" );
 
 		_group = "Screens";
+		Add( "lcd_bytes", "Multi-segment LCD layout bytes", 65536, 1, 65536 );
+		Add( "lcd_overlap", "Multi-segment LCD overlapping glass areas", 64, 1, 64 );
+		Add( "lcd_triangles", "Multi-segment LCD front triangles", 32768, 1, 32768 );
+		Add( "lcd_bits", "Multi-segment LCD addressable bits", 32768, 1, 32768 );
+		Add( "lcd_shapes", "Multi-segment LCD expanded shapes", 8192, 1, 8192 );
+		Add( "lcd_vertices", "Multi-segment LCD vertices per polygon", 128, 1, 128 );
+		Add( "lcd_depth", "Multi-segment LCD nesting depth", 16, 1, 16 );
+		Add( "lcd_nodes", "Multi-segment LCD nodes", 512, 1, 512 );
 		Switch( "egp_screen", "Allow EGP screens" );
 		Switch( "egp_hud", "Allow EGP HUDs" );
 		Switch( "egp_emitter", "Allow EGP emitters" );
@@ -175,6 +183,7 @@ public sealed class SWLimits
 		Device( "button", "Button", 20 );
 		Device( "cam", "Camera Controller", 20 );
 		Device( "characterlcd", "Character LCD", 20 );
+		Device( "multisegmentlcd", "Multi-segment LCD", 20 );
 		Device( "clutch", "Clutch", 8 );
 		Device( "colorer", "Colorer", 20 );
 		Device( "consolescreen", "Console Screen", 20 );
@@ -288,6 +297,7 @@ public sealed class SWLimits
 		if ( d is SWBuoyancy ) return "max_buoyancy";
 		if ( d is SWButton ) return "max_button";
 		if ( d is SWCameraControl ) return "max_cam";
+		if ( d is SWMultiSegmentLcd ) return "max_multisegmentlcd";
 		if ( d is SWLcd ) return "max_characterlcd";
 		if ( d is SWClutch ) return "max_clutch";
 		if ( d is SWColorer ) return "max_colorer";
@@ -465,6 +475,7 @@ public sealed class SWLimits
 			foreach ( var device in obj.GetComponentsInChildren<SWDevice>( true ) )
 			{
 				if ( !batch.Add( device ) ) continue;
+				if ( configured && device is SWMultiSegmentLcd lcd && !lcd.ValidDesign() ) return false;
 				if ( device is SWGraphics )
 				{
 					string key = device is SWGraphicsHud ? "egp_hud" : device is SWGraphicsEmitter ? "egp_emitter" : "egp_screen";

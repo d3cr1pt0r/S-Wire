@@ -1,15 +1,15 @@
 # S&Wire server settings
 
-As the host, hold **Q**, open **Utilities** and scroll to the **S&Wire** heading. The six pages contain 186 controls and are separate from Sandbox’s built-in Server Settings and player counts.
+As the host, hold **Q**, open **Utilities** and scroll to the **S&Wire** heading. The six pages contain 196 controls and are separate from Sandbox’s built-in Server Settings and player counts.
 
 | Page | What the host can change |
 | --- | --- |
 | Expression 2 | Step and CPU budgets, timers, printing, storage, search, ownership queries, props, constraints, sounds and holograms |
 | E2 Extensions | Which of 15 host API groups chips can use |
-| Screen Limits | EGP placement, drawing limits, Digital Screen refill rate and oscilloscope history |
+| Screen Limits | EGP placement, drawing limits, Multi-segment LCD design budgets, Digital Screen refill rate and oscilloscope history |
 | Device Settings | Weapons, explosives, spawning, teleporting, clutch, pods, holo emitters, finding targets, forcers and sound |
 | Gate Categories | The 15 categories in the S&Wire gate picker |
-| Player Limits | 109 device counts and whether those counts apply to the host |
+| Player Limits | 111 device counts and whether those counts apply to the host |
 
 **Start at 16,384 weighted ops, 2,000 µs per owner and 5,000 µs across the scene.** The CPU limits defer subsequent chip steps. They cannot interrupt an expensive call already running. A step that runs out of ops faults with a source line. A deferred chip keeps its state. Test with your own scripts and player count before increasing these values. The upper ends of the sliders set configuration bounds. They can exceed a busy server’s capacity.
 
@@ -36,6 +36,23 @@ See the [schema](../Assets/swire/limits.csx) for each key, title, default and bo
 - **Servo** uses `max_servo` under Player limits. The default is 30 per player. Each mounted Servo costs one slot. Both existing props keep their owners and undo removes only the attachment.
 - Zero in Player Limits blocks new placements for that family. The host is exempt by default, matching Sandbox. Counts use current ownership and include disabled components, nested devices and whole spawn batches. Deleting a device frees a slot. Lowering a count leaves existing devices in place. Tool placement checks both the request and its final configured object before networking. The native Wheel tool has a separate check before creating or upgrading a wheel. For generic duplications the host checks the completed batch and removes the new objects if the batch exceeds a limit. This can briefly create objects.
 - Gate settings govern new placements. For the unary and binary tools a settings update keeps the prior operation when the requested category is disabled. EGP placement switches apply independently of the player count exemption. Existing EGP frames, stored files and owned objects survive a lower creation limit. Cleanup and ownership checks stay active.
+
+## Multi-segment LCD
+
+**Player Limits** starts at 20 panels per player (`max_multisegmentlcd`). An entire duplicated batch must fit. **Screen Limits** controls design complexity for everyone, including the host. A lower budget applies to new designs, uploads, housing changes and duplicates. Existing accepted panels keep their displays. The independent memory store always has 4,096 numeric cells.
+
+| Screen Limits key | Default and maximum | What counts |
+| --- | ---: | --- |
+| `lcd_bytes` | 65,536 | UTF-8 bytes of the layout |
+| `lcd_nodes` | 512 | All tree entries including the root |
+| `lcd_depth` | 16 | Levels below the root |
+| `lcd_vertices` | 128 | Points on one polygon |
+| `lcd_shapes` | 8,192 | Polygons plus all expanded matrix cells |
+| `lcd_bits` | 32,768 | Bit range including padding and remapping |
+| `lcd_triangles` | 32,768 | Front triangles before clipping |
+| `lcd_overlap` | 64 | Sum of clipped shape bounding box areas divided by glass area |
+
+For a busy server, lower the shape limit first if players build many fast-changing matrices. A matrix with 8 × 8 elements in each of three colors uses 192 shapes. Shared bits save addresses, but each shape still needs drawing.
 
 ## Wiremod comparison
 

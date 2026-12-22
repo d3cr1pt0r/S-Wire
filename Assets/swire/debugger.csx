@@ -226,6 +226,7 @@ public sealed class SWDebugger : ToolMode
 	{
 		if ( pin == null || !source.IsValid() ) return "—";
 		if ( source is ButtonEntity button ) return button.IsPressed ? "1" : "0";
+		if ( source is SWMultiSegmentLcd lcd && pin.Name == "Memory" ) return Clean(lcd.Summary());
 		if ( pin.Port != null ) return SWMath.Format(pin.Port.Value);
 		if ( source is SW2Chip chip && chip.Machine != null )
 		{

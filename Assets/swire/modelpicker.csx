@@ -17,7 +17,7 @@ public sealed class SWModelTile : Sandbox.UI.Panel
 	protected override void OnClick( Sandbox.UI.MousePanelEvent e ) { Choose(); }
 }
 
-public sealed class SWModelPicker : Sandbox.UI.Panel
+public class SWModelPicker : Sandbox.UI.Panel
 {
 	Sandbox.UI.Panel _grid;
 	Sandbox.UI.Label _title;
@@ -29,7 +29,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 	List<SWModelTile> _tabs = new List<SWModelTile>();
 	List<SWModelTile> _tiles = new List<SWModelTile>();
 
-	void Tab( Sandbox.UI.Panel bar, string name, int first, int last )
+	protected void Tab( Sandbox.UI.Panel bar, string name, int first, int last )
 	{
 		var b = bar.AddChild<SWModelTile>();
 		b.Classes = "tab";
@@ -39,7 +39,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		_tabs.Add(b);
 	}
 
-	public void Bind( SWPlacement tool )
+	protected Sandbox.UI.Panel BuildGrid( SWPlacement tool )
 	{
 		_tool = tool;
 		Classes = "swmodels";
@@ -50,7 +50,13 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		bar.Classes = "bar";
 		_grid = AddChild<Sandbox.UI.Panel>();
 		_grid.Classes = "grid";
-		int id = tool.ModelId;
+		return bar;
+	}
+
+	public virtual void Bind( SWPlacement tool )
+	{
+		var bar = BuildGrid(tool);
+		int id = CurrentId();
 		_choices = SWModel.Choices( tool );
 		if ( _choices != null ) Tab( bar, tool is SWPlaceTurret ? "Gun" : "Models", -2, 1 );
 		if ( SWModel.Dedicated( tool.DefaultHousing ) ) { Page(-2,1); SelectModel(id); return; }
@@ -110,16 +116,23 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 	{
 		if ( !_tool.IsValid() ) return;
 		if ( last > 0 ) { Page(id,last); return; }
-		if ( _tool is SWPlaceTurret turret && id != _tool.ModelId ) turret.ShootSound = "";
-		_tool.Housing = id;
-		SelectModel(_tool.ModelId);
+		ApplyModel(id);
+		SelectModel(CurrentId());
 	}
 
-	void SelectModel( int id )
+	protected virtual int CurrentId() => _tool.ModelId;
+	protected virtual string ModelName( int id ) => SWModel.Name(id);
+	protected virtual void ApplyModel( int id )
+	{
+		if ( _tool is SWPlaceTurret turret && id != _tool.ModelId ) turret.ShootSound = "";
+		_tool.Housing = id;
+	}
+
+	protected virtual void SelectModel( int id )
 	{
 		_selected = id;
 		string group = id >= 150 && id <= 197 ? "Small " : id >= 200 && id <= 229 ? "Classic " : "";
-		_title.Text = "Model   ·   "+group+SWModel.Name(id);
+		_title.Text = "Model   ·   "+group+ModelName(id);
 		if ( _choices != null && _choices.Contains(id) && !_tiles.Any( x => x.ModelId == id ) ) Page(-2,1);
 		if ( !_tiles.Any( x => x.ModelId == id ) )
 		{
@@ -133,7 +146,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 	{
 		base.Tick();
 		if ( !_tool.IsValid() ) return;
-		int id = _tool.ModelId;
+		int id = CurrentId();
 		if ( id != _selected ) SelectModel(id);
 	}
 	// Render once per page, then crop before UI scaling so each tile
@@ -155,7 +168,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		}
 		else if ( first == -1 ) Suggested( ids );
 		else for ( int i=first; i<=last; i++ )
-			if ( SWModel.Name(i) != "" ) ids.Add(i);
+			if ( ModelName(i) != "" ) ids.Add(i);
 		int rows = (ids.Count+7)/8;
 		var scene = new Scene();
 		try
@@ -175,14 +188,7 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 				sun.WorldRotation = Rotation.LookAt(new Vector3(1,-1,-2));
 				for ( int j=0; j<ids.Count; j++ )
 				{
-					var model = new SWModel();
-					model.Create( null, ids[j], "", _tool.IsThruster );
-					var size = SWModel.Size(ids[j]);
-					float scale = 8.5f/MathF.Max(size.x,MathF.Max(size.y,size.z));
-					model.Root.LocalScale = Vector3.One*scale;
-					model.Root.LocalRotation = Rotation.FromPitch(-25);
-					var center = new Vector3((rows-1)*5f-(j/8)*10f,35f-(j%8)*10f,0);
-					model.Root.LocalPosition = center - model.Root.LocalRotation * model.Center * scale;
+					PreviewModel(ids[j],new Vector3((rows-1)*5f-(j/8)*10f,35f-(j%8)*10f,0));
 				}
 				using ( var image = new Bitmap(768,rows*96) )
 				{
@@ -197,18 +203,31 @@ public sealed class SWModelPicker : Sandbox.UI.Panel
 		}
 		finally { scene.Destroy(); }
 	}
+	protected virtual void PreviewModel( int id, Vector3 center )
+	{
+		var model = new SWModel();
+		model.Create( null, id, "", _tool.IsThruster );
+		PositionModel(model.Root,SWModel.Size(id),model.Center,center);
+	}
+	protected void PositionModel( GameObject obj, Vector3 size, Vector3 pivot, Vector3 center )
+	{
+		float scale = 8.5f/MathF.Max(size.x,MathF.Max(size.y,size.z));
+		obj.LocalScale = Vector3.One*scale;
+		obj.LocalRotation = Rotation.FromPitch(-25);
+		obj.LocalPosition = center - obj.LocalRotation * pivot * scale;
+	}
 	void Tile( int id, Texture preview )
 	{
 		var t = _grid.AddChild<SWModelTile>();
 		t.Classes = id == _selected ? "tile selected" : "tile";
 		t.ModelId = id;
-		t.Tooltip = SWModel.Name(id);
+		t.Tooltip = ModelName(id);
 		_tiles.Add(t);
 		t.Preview = preview;
 		var picture = t.AddChild<Sandbox.UI.Image>();
 		picture.Classes = "thumb";
 		picture.Texture = preview;
-		string name = SWModel.Name(id);
+		string name = t.Tooltip;
 		string size = name.StartsWith("Nano ") ? "N" : name.StartsWith("Mini ") ? "M" :
 			id >= 254 && id <= 256 || id >= 220 && id <= 229 ? "S" : "";
 		if ( size != "" )

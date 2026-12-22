@@ -27,6 +27,7 @@ Use **Port Inspector** for the named inputs and outputs on any S&Wire device, in
 
 | Device output | Project |
 | --- | --- |
+| Multi-segment LCD.Memory | [Elevator](#elevator), [LCD stopwatch](#lcd-stopwatch), [Battery gauge](#battery-gauge), [RGB scanner](#rgb-scanner) |
 | Character LCD.Memory | [Pocket ticker](#pocket-ticker), [Parcel scale](#parcel-scale) |
 | Console Screen.Memory | [Console meter](#console-meter), [Player directory](#player-directory) |
 | Digital Screen.Memory | [Pixel sweep](#pixel-sweep), [RGB noise](#rgb-noise), [Pixel Painter](#pixel-painter), [Pixel garden](#pixel-garden), [EGP monitor](#egp-monitor) |
@@ -661,6 +662,97 @@ void OnTick()
         next++;
     }
     Work = Ops();
+}
+```
+
+## Multi-segment LCD
+
+### Elevator
+
+```csharp
+// Pick Elevator and Low bit first. Screen <- Multi-segment LCD.Memory.
+// Direction <- Value.Out. Try 1 for up, -1 for down and 0 to stop.
+[Input] Wirelink Screen;
+[Input] float Direction;
+
+void OnInput(string name)
+{
+    if (!Screen.IsValid()) return;
+    Screen[0] = 102; // B + C + F + G light the digit 4.
+    Screen[1] = Direction > 0 ? 1 : (Direction < 0 ? 2 : 0);
+}
+```
+
+### LCD stopwatch
+
+```csharp
+// Pick Clock and Low bit first. Screen <- Multi-segment LCD.Memory.
+// Shows session minutes and seconds. Each digit takes one cell.
+// Masks are the sums of lit bars A through G (1, 2, 4, 8, 16, 32, 64).
+[Input] Wirelink Screen;
+
+float Digit(float n)
+{
+    if (n == 0) return 63;
+    if (n == 1) return 6;
+    if (n == 2) return 91;
+    if (n == 3) return 79;
+    if (n == 4) return 102;
+    if (n == 5) return 109;
+    if (n == 6) return 125;
+    if (n == 7) return 7;
+    if (n == 8) return 127;
+    return 111;
+}
+
+void OnTick()
+{
+    if (!Screen.IsValid()) return;
+    int seconds = Floor(CurTime());
+    Screen[0] = Digit(Floor(seconds / 600) % 10);
+    Screen[1] = Digit(Floor(seconds / 60) % 10);
+    Screen[2] = Digit(Floor((seconds % 60) / 10));
+    Screen[3] = Digit(seconds % 10);
+    Screen[4] = seconds % 2; // The two dots share a bit.
+}
+```
+
+### Battery gauge
+
+```csharp
+// Pick Battery and Low bit first. Screen <- Multi-segment LCD.Memory.
+// Charge <- Value.Out from 0 to 100. Try 75 for three bars.
+[Input] Wirelink Screen;
+[Input] float Charge;
+
+void OnInput()
+{
+    if (!Screen.IsValid()) return;
+    int bars = Clamp(Round(Charge / 25), 0, 4);
+    int fill = 0;
+    for (int i = 0; i < bars; i++) fill = fill * 2 + 1;
+    Screen[0] = 16 + fill; // Bit 4 draws the case even when empty.
+}
+```
+
+### RGB scanner
+
+```csharp
+// Pick RGB matrix and Low bit first. Screen <- Multi-segment LCD.Memory.
+// Each row has eight columns. Cells 0–7 drive red, 8–15 green, 16–23 blue.
+// Three moving lines mix colors where they meet.
+[Input] Wirelink Screen;
+
+void OnTick()
+{
+    if (!Screen.IsValid()) return;
+    int row = Floor(CurTime() * 5) % 8;
+    for (int i = 0; i < 8; i++)
+    {
+        Screen[i] = i == row ? 255 : 0;
+        Screen[i + 8] = i == 7 - row ? 255 : 0;
+        Screen[i + 16] = i == (row * 2) % 8 ? 255 : 0;
+    }
 }
 ```
 

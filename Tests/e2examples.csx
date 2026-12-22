@@ -65,6 +65,26 @@ void CheckExpression2Examples( SWChecks t )
 			chip.Machine.Fire("OnUse");
 			t.Check(SWCable.At(chip,"Patch")==null,"patch removed");
 
+			var glass = new GameObject().AddComponent<SWMultiSegmentLcd>();
+			var direction = new GameObject().AddComponent<SWValue>();
+			direction.Value = 1;
+			t.Check(chip.Upload(docs.Template("Elevator")),"Elevator upload");
+			SWCable.Connect(glass,"Memory",chip,"Screen");
+			SWCable.Connect(direction,"Out",chip,"Direction");
+			ExampleSteps(t,scene,chip,5,"Elevator up");
+			t.Check(glass.Read(0)==102 && glass.Read(1)==1,"floor 4 up");
+			direction.Value = -1;
+			ExampleSteps(t,scene,chip,5,"Elevator down");
+			t.Check(glass.Read(0)==102 && glass.Read(1)==2,"floor 4 down");
+			foreach ( string name in new string[]{"LCD stopwatch","Battery gauge","RGB scanner"} )
+			{
+				t.Check(chip.Upload(docs.Template(name)),name+" upload "+chip.Problem);
+				SWCable.Connect(glass,"Memory",chip,"Screen");
+				if ( name=="Battery gauge" ) { direction.Value=75; SWCable.Connect(direction,"Out",chip,"Charge"); }
+				ExampleSteps(t,scene,chip,5,name);
+				if ( name=="Battery gauge" ) t.Check(glass.Read(0)==23,"three bars and battery case");
+			}
+
 			var lcd = new GameObject().AddComponent<SWLcd>();
 			t.Check(chip.Upload(docs.Template("Pocket ticker")),"ticker upload");
 			SWCable.Connect(lcd,"Memory",chip,"Sign");

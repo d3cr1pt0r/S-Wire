@@ -1,0 +1,86 @@
+Source model,Wiremod 7d8a345,Fork 3c19825,Monitor name,wiremonitors.lua line,Widget outputs,Source probe,LOD0 triangles,X span,Y span,Z span,Proposed treatment
+models/beer/wiremod/gate_e2.mdl,Listed,Listed,E2,197,,Decoded,44,6.600,6.600,0.880,Optional device face
+models/beer/wiremod/gps.mdl,Listed,Absent,GPS,195,,Decoded,44,7.000,7.000,1.500,Optional device face
+models/beer/wiremod/targetfinder.mdl,Listed,Listed,Target Finder,198,,Decoded,244,11.110,7.000,2.490,Optional device face
+models/blacknecro/tv_plasma_4_3.mdl,Listed,Listed,Plasma TV (4:3),172,,Missing material,,,,,Native 4:3 monitor
+models/bull/gates/microcontroller1.mdl,Listed,Listed,4-pin DIP,199,,Decoded,38,4.942,3.151,1.125,Optional device face
+models/bull/gates/microcontroller2.mdl,Listed,Listed,8-pin DIP,200,,Decoded,46,8.992,3.151,1.125,Optional device face
+models/cheeze/pcb/pcb0.mdl,Listed,Listed,Auto fit,,,Decoded,12,8.000,6.000,0.300,PCB panel
+models/cheeze/pcb/pcb1.mdl,Listed,Listed,Auto fit,,,Decoded,12,16.000,16.000,0.300,PCB panel
+models/cheeze/pcb/pcb2.mdl,Listed,Listed,Auto fit,,,Decoded,12,32.000,16.000,0.300,PCB panel
+models/cheeze/pcb/pcb3.mdl,Listed,Listed,Auto fit,,,Decoded,12,32.000,24.000,0.300,PCB panel
+models/cheeze/pcb/pcb4.mdl,Listed,Listed,Auto fit,,,Decoded,12,32.000,32.000,0.300,PCB panel
+models/cheeze/pcb/pcb5.mdl,Listed,Listed,Auto fit,,,Decoded,12,63.000,32.000,0.300,PCB panel
+models/cheeze/pcb/pcb6.mdl,Listed,Listed,Auto fit,,,Decoded,12,63.000,48.000,0.300,PCB panel
+models/cheeze/pcb/pcb7.mdl,Listed,Listed,Auto fit,,,Decoded,12,64.000,64.000,0.300,PCB panel
+models/cheeze/pcb/pcb8.mdl,Listed,Listed,Auto fit,,,Decoded,12,95.771,64.000,0.300,PCB panel
+models/cheeze/pcb2/pcb1.mdl,Listed,Listed,Auto fit,,,Decoded,12,1.000,1.000,0.100,PCB panel
+models/cheeze/pcb2/pcb2.mdl,Listed,Listed,Auto fit,,,Decoded,12,2.000,2.000,0.100,PCB panel
+models/cheeze/pcb2/pcb3.mdl,Listed,Listed,Auto fit,,,Decoded,12,4.000,4.000,0.100,PCB panel
+models/cheeze/pcb2/pcb4.mdl,Listed,Listed,Auto fit,,,Decoded,12,8.000,8.000,0.100,PCB panel
+models/cheeze/pcb2/pcb5.mdl,Listed,Listed,Auto fit,,,Decoded,12,16.000,16.000,0.100,PCB panel
+models/cheeze/pcb2/pcb6.mdl,Listed,Listed,Auto fit,,,Decoded,12,32.000,32.000,0.100,PCB panel
+models/cheeze/pcb2/pcb7.mdl,Listed,Listed,Auto fit,,,Decoded,12,64.000,64.000,0.100,PCB panel
+models/cheeze/pcb2/pcb8.mdl,Listed,Listed,Auto fit,,,Decoded,12,128.000,126.720,0.100,PCB panel
+models/fasteroid/bull/lcd1.mdl,Listed,Listed,8x2 LCD,219,,Decoded,91,8.992,3.151,1.125,LCD housing
+models/fasteroid/bull/lcd2.mdl,Listed,Listed,16x2 LCD,220,,Decoded,91,15.221,3.151,1.125,LCD housing
+models/fasteroid/bull/lcd3.mdl,Listed,Listed,16x4 LCD,221,,Decoded,95,15.221,5.252,1.125,LCD housing
+models/fasteroid/bull/lcd4.mdl,Listed,Listed,40x4 LCD,222,,Decoded,95,33.909,5.252,1.125,LCD housing
+models/fasteroid/bull/lcd5.mdl,Listed,Listed,20x4 LCD,223,,Decoded,95,18.336,5.252,1.125,LCD housing
+models/hunter/blocks/cube1x1x1.mdl,Listed,Listed,Cube 1x1x1,177,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate025.mdl,Listed,Listed,Auto fit,,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate025x025.mdl,Listed,Listed,Auto fit,,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate025x05.mdl,Listed,Listed,Auto fit,,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate05x05.mdl,Listed,Listed,Panel 0.5x0.5,180,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate05x075.mdl,Listed,Listed,Auto fit,,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate05x1.mdl,Listed,Listed,Auto fit,,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate1x1.mdl,Listed,Listed,Panel 1x1,178,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate2x2.mdl,Listed,Listed,Panel 2x2,179,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate4x4.mdl,Listed,Listed,Auto fit,,,External,,,,,Native flat panel sizes
+models/hunter/plates/plate8x8.mdl,Listed,Listed,Auto fit,,,External,,,,,Native flat panel sizes
+models/jaanus/wiretool/wiretool_controlchip.mdl,Listed,Listed,Controller,202,,Decoded,40,8.000,4.800,1.000,Optional device face
+models/jaanus/wiretool/wiretool_gate.mdl,Listed,Listed,Gate,201,,Decoded,52,7.800,7.800,1.000,Optional device face
+models/kobilica/wiremonitorbig.mdl,Listed,Listed,Monitor Big,171,,Decoded,140,26.019,1.000,26.019,Framed monitor
+models/kobilica/wiremonitorsmall.mdl,Listed,Listed,Monitor Small,169,,Decoded,140,10.004,1.000,10.004,Framed monitor
+models/props/cs_assault/Billboard.mdl,Conditional,Conditional,Auto fit,,,External,,,,,Native flat panel sizes
+models/props/cs_militia/reload_bullet_tray.mdl,Conditional,Conditional,Tray,181,,External,,,,,Omit external prop
+models/props/cs_militia/television_console01.mdl,Listed,Listed,TV Console,225,,External,,,,,Use monitor family
+models/props/cs_militia/tv_console.mdl,Listed,Listed,TV Console 2,226,,External,,,,,Use monitor family
+models/props/cs_office/computer_monitor.mdl,Conditional,Conditional,LCD Monitor (4:3),170,,External,,,,,Use monitor family
+models/props/cs_office/tv_plasma.mdl,Conditional,Conditional,Plasma TV (16:10),173,,External,,,,,Use monitor family
+models/props_c17/cashregister01a.mdl,Listed,Listed,Cash Register,190,,External,,,,,Omit external prop
+models/props_c17/consolebox01a.mdl,Listed,Listed,Oscilloscope 4,188,,External,,,,,Omit external prop
+models/props_c17/consolebox05a.mdl,Listed,Listed,Oscilloscope 3,185,,External,,,,,Omit external prop
+models/props_c17/tv_monitor01.mdl,Listed,Listed,Old TV,168,,External,,,,,Use monitor family
+models/props_combine/combine_interface001.mdl,Listed,Listed,Combine Console,189,,External,,,,,Omit external prop
+models/props_combine/combine_interface002.mdl,Listed,Listed,Combine Console 2,211,,External,,,,,Omit external prop
+models/props_combine/combine_interface003.mdl,Listed,Listed,Combine Console 3,212,,External,,,,,Omit external prop
+models/props_combine/combine_intmonitor001.mdl,Listed,Listed,Combine Monitor 3,214,,External,,,,,Use monitor family
+models/props_combine/combine_intmonitor003.mdl,Listed,Listed,Combine Monitor 2,213,,External,,,,,Use monitor family
+models/props_combine/combine_monitorbay.mdl,Listed,Listed,Combine Monitor,191,,External,,,,,Use monitor family
+models/props_lab/citizenradio.mdl,Listed,Listed,Radio,193,Knob1 Knob2 Knob3 Knob4 Knob5 Knob6 Knob7 Knob8,External,,,,,Native interactive equivalent
+models/props_lab/keypad.mdl,Listed,Listed,Keypad,203,1 2 3 4 5 6 7 8 9,External,,,,,Native interactive equivalent
+models/props_lab/miniteleport.mdl,Listed,Listed,Teleporter,209,,External,,,,,Omit external prop
+models/props_lab/monitor01a.mdl,Listed,Listed,Beige CRT Monitor,175,,External,,,,,Use monitor family
+models/props_lab/monitor01b.mdl,Listed,Listed,Small TV,167,Knob1 Knob2 Knob3,External,,,,,Native interactive equivalent
+models/props_lab/monitor02.mdl,Listed,Listed,White CRT Monitor,176,,External,,,,,Use monitor family
+models/props_lab/plotter.mdl,Listed,Listed,Printer,210,Button1 Button2 Button3 Button4 Button5 Button6 Button7 Button8 Button9 Button10 Button11 Button12,External,,,,,Native interactive equivalent
+models/props_lab/reciever01b.mdl,Listed,Listed,Oscilloscope,183,Button1 Button2 Button3 Button4 Knob1 Knob2 Knob3 Knob4 Knob5 Knob6,External,,,,,Native interactive equivalent
+models/props_lab/reciever01c.mdl,Listed,Listed,Receiver,186,Knob1 Knob2 Knob3 Knob4 Knob5 Knob6,External,,,,,Native interactive equivalent
+models/props_lab/reciever01d.mdl,Listed,Listed,Receiver 2,187,Knob1 Knob2 Knob3 Knob4 Knob5 Knob6,External,,,,,Native interactive equivalent
+models/props_lab/securitybank.mdl,Listed,Listed,Security Bank,194,,External,,,,,Omit external prop
+models/props_lab/servers.mdl,Listed,Listed,Servers,217,,External,,,,,Omit external prop
+models/props_lab/workspace001.mdl,Listed,Listed,Workspace 001,192,,External,,,,,Omit external prop
+models/props_lab/workspace002.mdl,Listed,Listed,Workspace 002,164,,External,,,,,Omit external prop
+models/props_lab/workspace003.mdl,Listed,Listed,Workspace 003,215,,External,,,,,Omit external prop
+models/props_lab/workspace004.mdl,Listed,Listed,Workspace 004,216,,External,,,,,Omit external prop
+models/props_mining/billboard001.mdl,Conditional,Conditional,TF2 Red billboard,231,,External,,,,,Native flat panel sizes
+models/props_mining/billboard002.mdl,Conditional,Conditional,TF2 Red vs Blue billboard,232,,External,,,,,Native flat panel sizes
+models/props_phx/construct/windows/window1x1.mdl,Listed,Listed,Window,236,,External,,,,,Native flat panel sizes
+models/props_phx/rt_screen.mdl,Listed,Listed,Plasma TV (16:10) 2,218,,External,,,,,Use monitor family
+models/props_wasteland/controlroom_monitor001b.mdl,Listed,Listed,Wall-mounted TV,182,,External,,,,,Use monitor family
+models/weapons/w_c4_planted.mdl,Listed,Listed,C4,204,,External,,,,,Omit external prop
+models/weapons/w_toolgun.mdl,Listed,Listed,Toolgun,205,,External,,,,,Omit external prop
+models/xqm/box5s.mdl,Listed,Listed,Blue Box,208,,External,,,,,Native flat panel sizes
+models/xqm/panel1x1.mdl,Listed,Listed,Blue Panel 1x1,206,,External,,,,,Native flat panel sizes
+models/xqm/panel1x2.mdl,Listed,Listed,Blue Panel 1x2,207,,External,,,,,Native flat panel sizes

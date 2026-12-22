@@ -126,6 +126,28 @@ void CheckModels( SWChecks t )
 			sheet.Target = gun.GetMode<SWPlaceExpression2>();
 			sheet.Rebuild();
 			t.Check(sheet.Descendants.OfType<SWModelTile>().Count(x=>x.HasClass("tile"))==18,"inline E2 grid");
+			sheet.Target = gun.GetMode<SWPlaceMultiSegmentLcd>();
+			sheet.Rebuild();
+			t.Check(sheet.Descendants.OfType<SWGlassPicker>().Count()==1,"inline LCD picker");
+			var lcdPicker=sheet.Descendants.OfType<SWGlassPicker>().First();
+			int thumbnails=0;
+			foreach ( var page in lcdPicker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tab")).ToList() )
+			{
+				page.Choose();
+				foreach ( var tile in lcdPicker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tile")) )
+				{
+					thumbnails++;
+					t.Check(tile.Preview.IsValid() && tile.Descendants.OfType<Sandbox.UI.Image>().Any(x=>x.Texture==tile.Preview),
+						"LCD preview "+tile.Tooltip);
+				}
+			}
+			t.Check(thumbnails==34,"LCD picker covers all housings");
+			foreach ( var c in SWLcdCases.All() )
+			{
+				var model=Model.Load(c.Path);
+				t.Check(!model.IsError && (model.Bounds.Size-c.Size).Length<0.02f,"LCD mesh size "+c.Key+" "+model.Bounds.Size);
+				t.Check(MathF.Abs(c.Center.x)*2+c.Height<=c.Size.x && MathF.Abs(c.Center.y)*2+c.Width<=c.Size.y,"LCD inset "+c.Key);
+			}
 			sheet.Target = gun.GetMode<SWPlaceScreen>();
 			sheet.Rebuild();
 			t.Check(!sheet.Descendants.OfType<SWModelPicker>().Any(),"dedicated screens retain their normal settings");

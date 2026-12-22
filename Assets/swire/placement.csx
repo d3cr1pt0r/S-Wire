@@ -52,6 +52,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual void ThrustPreset( string name ) {}
 	public void BuildSettingsSheet( Sandbox.UI.Panel body )
 	{
+		if ( this is SWPlaceMultiSegmentLcd lcd ) body.AddChild<SWGlassPicker>().Bind(lcd);
 		if ( DefaultHousing != 0 )
 		{
 			var picker = body.AddChild<SWModelPicker>();
@@ -599,7 +600,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings, bool autoLink )
 	{
 		// Paired controllers require validation of both attachment points.
-		if ( this is SWPlaceHydraulic || this is SWPlaceMotor ) return;
+		if ( this is SWPlaceHydraulic || this is SWPlaceMotor || this is SWPlaceMultiSegmentLcd ) return;
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || !support.IsValid() || support.Scene != Scene ) return;
 		if ( IsThruster && Player.Network.Owner != Rpc.Caller ) return;
 		if ( !CanTarget( support ) || support.GetComponentInParent<Player>() != null ) return;

@@ -1,0 +1,44 @@
+// Run with Play stopped. Timings include scripted writes, simulation and texture updates.
+if ( !Game.IsPlaying )
+{
+	foreach ( int count in new int[]{1,20} )
+	{
+		foreach ( string name in new string[]{"Elevator","RGB matrix"} )
+		{
+			var scene=new Scene();
+			try
+			{
+				using (scene.Push())
+				{
+					var panels=new List<SWMultiSegmentLcd>();
+					var cam=new GameObject().AddComponent<CameraComponent>();
+					cam.WorldPosition=Vector3.Up*50; cam.WorldRotation=Rotation.LookAt(Vector3.Down,Vector3.Forward);
+					var data=SWGlass.Preset(name).Save();
+					for(int i=0;i<count;i++)
+					{
+						var p=new GameObject().AddComponent<SWMultiSegmentLcd>();
+						p.Install(data,p.Revision,"square",1,false,true);
+						panels.Add(p);
+					}
+					for(int i=0;i<5;i++) scene.GameTick(0.02);
+					foreach (bool changing in new bool[]{false,true})
+					{
+						int flush=panels[0].Flushes;
+						double start=RealTime.NowDouble;
+						for(int i=0;i<30;i++)
+						{
+							if(changing)foreach(var p in panels) for(int j=0;j<p.Plan.Cells;j++)p.WriteCell(j,i%2==0?255:0);
+							scene.GameTick(0.02);
+						}
+						double ms=(RealTime.NowDouble-start)*1000/30;
+						var first=panels[0];
+						int chars=first.Snapshot.Length+(first.Blocks.ContainsKey(0)?first.Blocks[0].Length:0);
+						Log.Info("LCD bench "+name+" "+count+" changing "+changing+" ms per tick "+ms+
+							" flushes per panel "+(first.Flushes-flush)+" design bytes "+SWGlass.Bytes(data)+" final header + page chars "+chars);
+					}
+				}
+			}
+			finally {scene.Destroy();}
+		}
+	}
+}
