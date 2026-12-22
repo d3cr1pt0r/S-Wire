@@ -411,7 +411,7 @@ void CheckDiskLock( SWChecks t )
 			var mount = tool.Build( floor, tx, true, false, tool.Settings() );
 			var model = mount.GetComponentInChildren<ModelRenderer>();
 			t.Check( model.IsValid() && !model.Model.IsError && (model.WorldPosition-tx.Position-tx.Up*0.466389f).Length < .001f, "lock surface offset" );
-			t.Check( !mount.GetComponent<Rigidbody>().MotionEnabled && mount.GetComponent<SWDiskLock>().Caption == "Reader", "lock world mount and label" );
+			t.Check( mount.GetComponent<Rigidbody>().MotionEnabled && mount.GetComponentInChildren<FixedJoint>().Body == floor && mount.GetComponent<SWDiskLock>().Caption == "Reader", "lock world mount and label" );
 			tool.Preview( floor, tx );
 			var preview = scene.GetAllComponents<ModelRenderer>().FirstOrDefault(x => x != model && x.Model == model.Model);
 			t.Check( preview.IsValid() && (preview.WorldPosition-model.WorldPosition).Length < .001f && preview.WorldRotation.Up.Dot(tx.Up) > .999f, "lock ghost alignment" );

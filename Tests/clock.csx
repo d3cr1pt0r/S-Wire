@@ -26,10 +26,12 @@ void CheckClock( SWChecks t )
 		{
 			var place = new GameObject().AddComponent<SWPlaceClock>();
 			var tool = new GameObject().AddComponent<SWWiringTool>();
-			var root = place.Build( new GameObject(), Transform.Zero, true, false, place.Settings() );
+			var floor = new GameObject();
+			floor.Tags.Add( "world" );
+			var root = place.Build( floor, Transform.Zero, true, false, place.Settings() );
 			var clock = root.GetComponent<SWClock>();
 			t.Check( clock.Wave == SWWave.Square && clock.FreeRunning && clock.Seconds == 1 && clock.Duty == 0.5f &&
-				clock.Min == 0 && clock.Max == 1 && !root.GetComponent<Rigidbody>().MotionEnabled, "Clock defaults on mounted prefab" );
+				clock.Min == 0 && clock.Max == 1 && root.GetComponent<Rigidbody>().MotionEnabled && root.GetComponentInChildren<FixedJoint>().Body == floor, "Clock defaults on mounted prefab" );
 			var source = new GameObject().AddComponent<SWValue>();
 			var zero = new GameObject().AddComponent<SWValue>();
 			source.Out.Emit( source, 0.25f );

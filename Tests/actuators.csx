@@ -340,6 +340,7 @@ void CheckWallPlacement( SWChecks t )
 			scene.GameTick( 0.02 );
 			obj.Parent = avatar;
 			avatar.NetworkSpawn( true, Connection.Local );
+			avatar.GetComponent<Rigidbody>().MotionEnabled = false;
 			gun.SetToolMode( "SWPlaceValue" );
 			var tool = gun.GetMode<SWPlaceValue>();
 			var aim = player.EyeTransform;
@@ -347,22 +348,40 @@ void CheckWallPlacement( SWChecks t )
 			wall.Tags.Add( "world" );
 			wall.WorldPosition = aim.Position + aim.Forward * 100f;
 			wall.AddComponent<BoxCollider>().Scale = new Vector3( 8f, 256f, 256f );
+			tool.Attach = true;
+			tool.MountToWorld = true;
 			SWPress( tool, "attack1" );
 			var mounted = scene.GetAllComponents<SWValue>().Single();
-			t.Check( !mounted.GetComponent<Rigidbody>().MotionEnabled, "default chip stays attached to wall" );
-			mounted.WorldPosition += Vector3.Left * 50f;
 			var start = mounted.WorldPosition;
+			var body = mounted.GetComponent<Rigidbody>();
+			var joint = mounted.GetComponentInChildren<FixedJoint>();
+			for ( int i=0; i<20; i++ ) scene.GameTick( 0.02 );
+			t.Check( body.MotionEnabled && joint.IsValid() && joint.Body == wall && body.Joints.Contains(joint) &&
+				!body.PhysicsBody.Shapes.First().EnableSolidCollisions, "world weld holds a movable, non-solid chip" );
+			t.Check( (mounted.WorldPosition - start).Length < 0.05f, "world weld holds height under gravity" );
+			gun.SetToolMode( "weld" );
+			SWPress( gun.GetMode<WeldTool>(), "reload" );
+			for ( int i=0; i<20; i++ ) scene.GameTick( 0.02 );
+			t.Check( mounted.IsValid() && !joint.IsValid() && body.PhysicsBody.Shapes.First().EnableSolidCollisions &&
+				mounted.WorldPosition.z < start.z - 1f, "Weld reload releases chip and restores contacts" );
+			gun.SetToolMode( "SWPlaceValue" );
 			tool.MountToWorld = false;
 			gun.SetToolMode( "SWPlaceSwitch" );
 			gun.SetToolMode( "SWPlaceValue" );
 			t.Check( !tool.MountToWorld, "opt-out survives switching tools" );
 			SWPress( tool, "attack1" );
+			var frozen = scene.GetAllComponents<SWValue>().Single(x=>x!=mounted);
+			t.Check( !frozen.GetComponent<Rigidbody>().MotionEnabled && !frozen.GetComponentInChildren<FixedJoint>().IsValid(),
+				"Weld without Allow Weld to World freezes" );
+			frozen.WorldPosition += Vector3.Left * 50f;
+			tool.Attach = false;
+			SWPress( tool, "attack1" );
+			tool.Attach = true;
 			tool.MountToWorld = true;
-			var loose = scene.GetAllComponents<SWValue>().Single(x=>x!=mounted);
+			var loose = scene.GetAllComponents<SWValue>().Single(x=>x!=mounted && x!=frozen);
 			float height = loose.WorldPosition.z;
 			for ( int i=0; i<20; i++ ) scene.GameTick( 0.02 );
-			t.Check( (mounted.WorldPosition - start).Length < 0.01f, "mounted chip holds height under gravity" );
-			t.Check( loose.WorldPosition.z < height - 1f, "opting out releases the chip under gravity" );
+			t.Check( loose.WorldPosition.z < height - 1f && !loose.GetComponentInChildren<FixedJoint>().IsValid(), "Weld off releases chip under gravity" );
 			// A resolved gun default must not be persisted as another gun's override.
 			gun.SetToolMode("SWPlaceTurret");
 			var turret = gun.GetMode<SWPlaceTurret>();

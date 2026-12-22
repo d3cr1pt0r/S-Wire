@@ -66,11 +66,13 @@ public sealed class SW2World : SW2Host
 		var owner = Chip.GetComponentInParent<Ownable>();
 		return owner.IsValid() ? owner.Owner : null;
 	}
+	// A world weld points to the map root, even on maps without terrain.
+	public static bool IsWorld( GameObject obj ) => obj.IsValid() && (obj.GetComponent<MapInstance>().IsValid() || ToolMode.IsWorldObject(obj));
 	public bool Nearby( Vector3 v ) => (v-Chip.WorldPosition).Length <= 8192f;
 	public bool Writable( GameObject obj )
 	{
 		return Networking.IsHost && obj.IsValid() && obj.Scene == Chip.Scene && Nearby( obj.WorldPosition )
-			&& Chip.SharesOwner( obj ) && Chip.CanChange( obj );
+			&& !obj.GetComponent<MapInstance>().IsValid() && Chip.SharesOwner( obj ) && Chip.CanChange( obj );
 	}
 	public static SW2Value N( float n ) => SW2Value.Number( n );
 	public static SW2Value B( bool value ) => SW2Math.B( value );
@@ -200,7 +202,7 @@ public sealed class SW2World : SW2Host
 		var eye = isPlayer ? p.EyeTransform : obj.WorldTransform;
 		switch ( op )
 		{
-			case "isvalid": return B( true );
+			case "isvalid": return B( !IsWorld(obj) );
 			case "id": return S( obj.Id.ToString() );
 			case "isplayer": return B( isPlayer );
 			case "isnpc": return B( obj.GetComponent<BaseNpc>().IsValid() );
@@ -248,7 +250,7 @@ public sealed class SW2World : SW2Host
 				return N(velocity.Dot(op == "getforwardspeed" ? r.Forward : (op == "getsidespeed" ? r.Right : r.Up)));
 			case "isvalidphysics": return B( physics );
 			case "canphysgun": case "cantool": return B( Writable(obj) );
-			case "isworld": return B( ToolMode.IsWorldObject(obj) );
+			case "isworld": return B( IsWorld(obj) );
 			case "isunderwater": return B( WaterBody.Find(Chip.Scene,pos) != null );
 			case "isonground": return B( isPlayer && p.Controller.IsValid() && p.Controller.IsOnGround );
 			case "getname": case "name": return S( isPlayer && p.Network.Owner != null ? p.Network.Owner.DisplayName : obj.Name );
@@ -341,7 +343,7 @@ public sealed class SW2World : SW2Host
 		switch ( op )
 		{
 			case "hit": return B( t.Hit );
-			case "hitworld": return B( t.Hit && ToolMode.IsWorldObject(t.GameObject) );
+			case "hitworld": return B( t.Hit && IsWorld(t.GameObject) );
 			case "hitsky": return B( t.Hit && t.HasTag("sky") );
 			case "startsolid": return B( t.StartedSolid );
 			case "distance": return N( t.Distance );

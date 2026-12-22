@@ -228,6 +228,7 @@ void CheckDevices( SWChecks t )
 void CheckNumpad( SWChecks t, Scene scene )
 {
 	var tool = new GameObject().AddComponent<SWPlaceNumpad>();
+	tool.MountToWorld = false; // Move the frozen housing directly to test its highlight.
 	var wall = new GameObject();
 	var tx = SWPlacement.Placement( Vector3.Right * 200f, Vector3.Forward, Vector3.Up, 0 );
 	var model = Model.Load( "models/swire/beer/wiremod/numpad.vmdl" );

@@ -140,11 +140,18 @@ public sealed class SWDisk : SWMemoryEndpoint
 			return _layout;
 		}
 	}
+	// A newly placed weld enters the native joint list at the next physics step.
+	public bool Constrained( Rigidbody body )
+	{
+		if ( !body.MotionEnabled || body.Joints.Any() ) return true;
+		var weld = GetComponentInChildren<FixedJoint>();
+		return weld.IsValid() && weld.Active && !weld.IsBroken;
+	}
 	public string Summary()
 	{
 		string text = Geometry.Summary;
 		var body = GetComponent<Rigidbody>();
-		if ( !Dock.IsValid() && body.IsValid() && (!body.MotionEnabled || body.Joints.Any()) )
+		if ( !Dock.IsValid() && body.IsValid() && Constrained(body) )
 			text += "\nUnfreeze this disk and remove welds or other constraints to seat it.";
 		if ( _contents.IsValid() && _contents.Used > SWDiskContents.CopyLimit ) text += "\nToo much data to duplicate. Clear some slots.";
 		return text;

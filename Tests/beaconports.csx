@@ -8,11 +8,15 @@ void CheckBeaconPorts( SWChecks t )
 		using ( scene.Push() )
 		{
 			var tool = new GameObject().AddComponent<SWPlaceBeacon>();
-			var root = tool.Build( new GameObject(), Transform.Zero, true, false, tool.Settings() );
+			var floor = new GameObject();
+			floor.Tags.Add( "world" );
+			var root = tool.Build( floor, Transform.Zero, true, false, tool.Settings() );
 			var sensor = root.GetComponent<SWBeacon>();
 			t.Check( sensor.LocalAxes && !sensor.AutoFind && sensor.MaxRange == 0 && sensor.OutputDistance &&
 				!sensor.NormalizeDirection && !sensor.NormalizeVelocity && sensor.BodyId == 300 &&
-				!root.GetComponent<Rigidbody>().MotionEnabled && string.Join( ",", sensor.Pins().Outputs.Select( x => x.Name ) ) == BeaconOutputs( 1 ), "Beacon placement defaults" );
+				root.GetComponent<Rigidbody>().MotionEnabled && root.GetComponentInChildren<FixedJoint>().Body == floor && string.Join( ",", sensor.Pins().Outputs.Select( x => x.Name ) ) == BeaconOutputs( 1 ), "Beacon placement defaults" );
+			// Isolate the exact angle checks from the solver’s small gravity deflection.
+			root.GetComponent<Rigidbody>().Gravity = false;
 			CheckBeaconHelp( t, tool, sensor );
 			sensor.NormalizeVelocity = sensor.NormalizeDirection = false;
 			var locator = SWMounted( "swire/sensors/locator.prefab", 100, 0 ).GetComponent<SWLocator>();

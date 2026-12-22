@@ -42,7 +42,7 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 
 | With a placement tool | Action |
 | --- | --- |
-| Left-click | Place or update a device. **Weld** attaches devices to props. **Allow Weld to World** also fixes them to map surfaces such as walls and floors. Turn off **Weld** to place loose devices everywhere. Plugs and Optical Disks start loose unless a saved Weld preference overrides the default. |
+| Left-click | Place or update a device. With **Weld** on, devices weld to props. On floors and walls, **Allow Weld to World** creates a removable weld when on and freezes the device when off. Turn off **Weld** to place loose devices everywhere. Plugs and Optical Disks start loose unless a saved Weld preference overrides the default. |
 | Right-click | Copy settings. With Optical Head, hold on a surface to preview a Disk Lock and release to place it. On tools that support direct linking, select a device and then its target. **Shift + right-click** copies settings on those tools. |
 | R | Rotate the next placement by 45 degrees. While linking, cancel selection. Aim at a linkable controller outside selection mode to clear links. |
 | Shift + R | Apply the selected model to a matching device without changing its settings or wiring. Optical Disk size applies only to new placements. |
@@ -60,7 +60,7 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 
 Open **How it works** in Q to preview the current settings or in the inspector to see the placed device. Changing a mode keeps wires whose direction, internal name and type still match, including their bends. Removing or retyping an output disconnects every receiver. Switching back brings back the socket empty. See the [mode inventory](ModePortEvidence.md) for individual layouts.
 
-To detach a device from a prop, equip the Sandbox **Weld** tool, aim at the device and press **R**. Aiming at the prop removes all its welds. The devices keep their wires. A world mount freezes the device, so use the physics gun to unfreeze it.
+To remove a weld to a prop or the map, equip the Sandbox **Weld** tool, aim at the device and press **R**. Aiming at a prop removes all its welds. Devices keep their wires. Use the physics gun to release a frozen device.
 
 Each input takes one source. Choosing a new compatible source replaces the previous connection. One output can feed many inputs. The Wiring Tool settings control cable color and width. Turn off **Scroll to cycle ports** to leave the wheel available to other tools. You can also disable **Shift + F switches tools** in the Wiring Tool and Debugging Tool settings. Cables and their loose ends are drawn in the world. S&Wire supplies its own ports and signal delivery. Older Pips connections need to be rewired. Sandbox’s own tools and built-in devices retain their native features.
 

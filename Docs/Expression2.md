@@ -222,7 +222,15 @@ void OnTick()
 }
 ```
 
-With only the chip and its prop, expect one weld and two parts. A loose chip has zero welds and one part.
+With only the chip and its prop, expect one weld and two parts. For a chip placed alone on the floor, the [Wiremod placement helper](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/wire/server/wirelib.lua#L945-L961) gives these results.
+
+| Weld | Allow Weld to World | Welds | Mount.isWorld() | entity().isFrozen() | Parts |
+|---|---|---:|---:|---:|---:|
+| On | On | 1 | 1 | 0 | 1 |
+| On | Off | 0 | 0 | 1 | 1 |
+| Off | Either | 0 | 0 | 0 | 1 |
+
+Use `Mount.isWorld()` to distinguish a world weld from a missing weld. Both return 0 from [`isValid()`](https://wiki.facepunch.com/gmod/Entity:IsValid). Direct queries can identify the map. Group searches stop there, so two devices welded to the same floor stay separate. Removing the weld restores solid contact and leaves the chip free to move.
 
 | Query | What it returns |
 |---|---|

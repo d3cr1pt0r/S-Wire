@@ -7,13 +7,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual string AssetPath => "swire/examples/demo.prefab";
 	bool _attach;
 	bool _configured;
-	[Property, Title( "Weld" ), Description( "Weld the device to the prop you click. Turn off to place it loose." )] public bool Attach
+	[Property, Title( "Weld" ), Description( "Attach to props and map surfaces. Turn off to place loose devices." )] public bool Attach
 	{
 		get => _configured ? _attach : !(this is SWPlacePlug || this is SWPlaceDataplug || this is SWPlaceCdDisk);
 		set { _configured = true; _attach = value; }
 	}
 	// Use a fresh cookie so the former opt-in default cannot leave every tool loose.
-	[Property, Title( "Allow Weld to World" ), EnabledIf( "Attach", true ), Description( "Keep devices fixed on map surfaces such as walls and floors." )] public bool MountToWorld { get; set; } = true;
+	[Property, Title( "Allow Weld to World" ), EnabledIf( "Attach", true ), Description( "Weld to floors and walls. Turn off to freeze the device there instead." )] public bool MountToWorld { get; set; } = true;
 	public virtual string ToolId => "SWPlacement";
 	public virtual bool IsGate => false;
 	public virtual int GateIndex { get; set; }
@@ -312,7 +312,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !Input.Pressed("attack1") || !IsValidState ) return;
 		_turn = null;
 		ClearPreview();
-		MountRequest( turn.Target, turn.Body, local, Attach && (turn.Body.IsValid() && !IsWorldObject( turn.Target ) || MountToWorld), Settings() );
+		MountRequest( turn.Target, turn.Body, local, Attach, Settings(), MountToWorld );
 	}
 
 	public override void OnControl()
@@ -346,8 +346,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				if ( Input.Down("attack2") ) return;
 				_placingLock = false;
 				ClearPreview();
-				bool fixedSurface = hit.IsWorld || !obj.GetComponentInParent<Rigidbody>().IsValid();
-				PlaceLockRequest( obj, hit.LocalTransform, (Angle+360)%360, Attach && (!fixedSurface || MountToWorld) );
+				PlaceLockRequest( obj, hit.LocalTransform, (Angle+360)%360, Attach, MountToWorld );
 				ShootEffects( hit );
 				return;
 			}
@@ -372,7 +371,6 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !Input.Pressed( "attack1" ) ) return;
 		_linking = this is SWPlaceClutch ? existing : null;
 		_pairStart = null;
-		bool world = hit.IsWorld || !obj.GetComponentInParent<Rigidbody>().IsValid();
 		if ( IsThruster && !_updating )
 		{
 			var body = obj.GetComponentInParent<Rigidbody>();
@@ -385,9 +383,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				return;
 			}
 			var local = frame.WorldTransform.ToLocal( ThrustPose( aim.Position, aim.Forward, Angle ) );
-			MountRequest( obj, body, local, Attach && (!world || MountToWorld), Settings() );
+			MountRequest( obj, body, local, Attach, Settings(), MountToWorld );
 		}
-		else PlaceRequest( obj, hit.LocalTransform, (Angle + 360) % 360, Attach && (!world || MountToWorld), force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink );
+		else PlaceRequest( obj, hit.LocalTransform, (Angle + 360) % 360, Attach, force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink, MountToWorld );
 		ShootEffects( hit );
 	}
 
@@ -559,6 +557,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	}
 
 	public GameObject Build( GameObject support, Transform tx, bool attach, bool force, string settings )
+		=> Build( support, tx, attach, force, settings, MountToWorld );
+
+	public GameObject Build( GameObject support, Transform tx, bool attach, bool force, string settings, bool mountToWorld )
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
 		// Validate the whole edit before a mode setter can disconnect anything.
@@ -617,16 +618,22 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( attach )
 		{
 			var body = support.GetComponentInParent<Rigidbody>();
-			if ( body == null || IsWorldObject( support ) )
+			bool world = !body.IsValid() || IsWorldObject( support );
+			if ( world && !mountToWorld )
 			{
 				var own = obj.GetComponent<Rigidbody>();
 				if ( own.IsValid() ) own.MotionEnabled = false;
 			}
 			else
 			{
-				var frame = Joint.GetBodyLocalFrame( body.GameObject, obj.WorldTransform );
-				var joint = CreatePlacementWeld( obj, body.GameObject, new Transform( Vector3.Zero, Rotation.Identity ), frame );
+				// Map traces hit transient, hidden collision children. Anchor to the
+				// map itself so saves and E2 have a stable world endpoint.
+				var target = world ? support : body.GameObject;
+				if ( world && support.GetComponentInParent<MapInstance>() is MapInstance map ) target = map.GameObject;
+				var frame = Joint.GetBodyLocalFrame( target, obj.WorldTransform );
+				var joint = CreatePlacementWeld( obj, target, new Transform( Vector3.Zero, Rotation.Identity ), frame );
 				if ( device is SWThrust thrust ) thrust.AttachTo( joint );
+				else if ( world ) joint.GameObject.AddComponent<SWWorldWeldContacts>();
 			}
 		}
 		return obj;
@@ -655,7 +662,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	// Send the complete contact frame. Recomputing yaw on receipt would change
 	// local X and Y when a moving support rolls between the trace and the RPC.
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void MountRequest( GameObject support, Rigidbody body, Transform local, bool attach, string settings )
+	public void MountRequest( GameObject support, Rigidbody body, Transform local, bool attach, string settings, bool mountToWorld = true )
 	{
 		if ( !IsThruster || !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
 		if ( !support.IsValid() || support.Scene != Scene || !CanTarget( support ) || support.GetComponentInParent<Player>() != null ) return;
@@ -665,11 +672,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var pose = frame.WorldTransform.ToWorld( local );
 		if ( !((pose.Position - Player.EyeTransform.Position).Length <= ToolTraceDistance) ||
 			!(MathF.Abs( pose.Forward.Length - 1 ) < 0.001f) || !(MathF.Abs( pose.Up.Length - 1 ) < 0.001f) ) return;
-		Submit( support, new Transform( pose.Position, pose.Rotation ), attach, true, settings, false );
+		Submit( support, new Transform( pose.Position, pose.Rotation ), attach, true, settings, false, mountToWorld );
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings, bool autoLink )
+	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings, bool autoLink, bool mountToWorld = true )
 	{
 		// Paired controllers require validation of both attachment points.
 		if ( this is SWPlaceHydraulic || this is SWPlaceMotor || this is SWPlaceMultiSegmentLcd ) return;
@@ -681,11 +688,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !((aim.Position - Player.EyeTransform.Position).Length <= 4096f) || !float.IsFinite( aim.Forward.Length ) ) return;
 		var placement = IsThruster ? ThrustPose( aim.Position, aim.Forward, angle )
 			: Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
-		Submit( support, placement, attach, force, settings, autoLink );
+		Submit( support, placement, attach, force, settings, autoLink, mountToWorld );
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlaceLockRequest( GameObject support, Transform local, int angle, bool attach )
+	public void PlaceLockRequest( GameObject support, Transform local, int angle, bool attach, bool mountToWorld = true )
 	{
 		if ( !(this is SWPlaceCdRay) || !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
 		if ( !support.IsValid() || support.Scene != Scene || !CanTarget(support) || support.GetComponentInParent<Player>().IsValid() ) return;
@@ -698,10 +705,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var tool = GetComponent<SWPlaceCdLock>(true);
 		if ( !tool.IsValid() ) return;
 		var tx = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
-		Submit( support, tx, attach, true, "{}", false, tool );
+		Submit( support, tx, attach, true, "{}", false, mountToWorld, tool );
 	}
 
-	void Submit( GameObject support, Transform placement, bool attach, bool force, string settings, bool autoLink, SWPlaceCdLock shortcut = null )
+	void Submit( GameObject support, Transform placement, bool attach, bool force, string settings, bool autoLink, bool mountToWorld, SWPlaceCdLock shortcut = null )
 	{
 		SWPlacement tool = shortcut == null ? this : shortcut;
 		var input = shortcut == null ? ToolInput.Primary : ToolInput.Secondary;
@@ -709,7 +716,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !FireToolAction( input, update ) ) return;
 		var spawn = update ? null : SWSpawn.Begin( Scene, Player.Network.Owner, tool.AssetPath, placement );
 		if ( !update && spawn == null ) return;
-		var obj = tool.Build( support, placement, attach, force, settings );
+		var obj = tool.Build( support, placement, attach, force, settings, mountToWorld );
 		if ( !obj.IsValid() ) return;
 		if ( update ) obj.Network.Refresh();
 		else

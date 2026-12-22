@@ -72,10 +72,16 @@ public sealed class SW2Connections
 				if ( !_vm.Charge(2) ) break;
 				if ( !joint.IsValid() || !joint.Active || joint.IsBroken || !Matches(joint) ) continue;
 				var a = Endpoint(joint.Object1);
+				// A static map without a Rigidbody can have no native Object2.
 				var b = Endpoint(joint.Object2);
+				if ( !b.IsValid() && SW2World.IsWorld(joint.Body) ) b = joint.Body;
 				var other = a == obj ? b : b == obj ? a : null;
 				if ( !Visible(other) || other == obj || other.Scene != obj.Scene ) continue;
-				if ( op == "walk" ) { Add(other); continue; }
+				if ( op == "walk" )
+				{
+					if ( !SW2World.IsWorld(other) ) Add(other);
+					continue;
+				}
 				if ( op == "pair" && other != target ) continue;
 				count++;
 				if ( op == "pair" || op == "isconstrained" ) return SW2World.N(1);
@@ -145,7 +151,7 @@ public sealed class SW2Connections
 	{
 		_vm = vm;
 		_start = args[0].Object;
-		if ( !Visible(_start) || _start.Scene != scene ) return SW2Value.Zero(sig.Result);
+		if ( !Visible(_start) || _start.Scene != scene || SW2World.IsWorld(_start) ) return SW2Value.Zero(sig.Result);
 		string op = sig.Name.ToLower();
 		if ( op == "parent" ) return SW2World.E(Visible(_start.Parent) ? _start.Parent : null);
 		if ( op == "children" ) return Children();

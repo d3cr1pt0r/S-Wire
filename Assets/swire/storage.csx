@@ -589,7 +589,7 @@ public sealed class SWDiskLock : SWNumber
 
 	bool CanSeat( SWDisk disk, Rigidbody body )
 	{
-		if ( !LocalBody(body) || !body.MotionEnabled || body.Joints.Any() || !CanChange(disk.GameObject) ) return false;
+		if ( !LocalBody(body) || disk.Constrained(body) || !CanChange(disk.GameObject) ) return false;
 		// Test the destination, allowing only the spindle through the center.
 		var seat = new Transform( WorldPosition, WorldRotation, disk.WorldScale );
 		var hit = Scene.Trace.Body( body.PhysicsBody, seat, seat.Position )

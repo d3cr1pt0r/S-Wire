@@ -6,7 +6,7 @@ public sealed class SWGlassTransfer
 	public Transform Local;
 	public string Key,Caption,Data="";
 	public float Scale,Deadline;
-	public bool Upright,Attach,Interactive;
+	public bool Upright,Attach,MountToWorld,Interactive;
 	public bool Append( int index, string part )
 	{
 		if ( index!=Next || Next>=Count || part==null || part.Length==0 || part.Length>4000 || Data.Length+part.Length>65536 ) return false;
@@ -132,7 +132,7 @@ public sealed class SWPlaceMultiSegmentLcd : SWPlacement
 		else
 		{
 			var body=obj.GetComponentInParent<Rigidbody>();
-			Send(obj,body,obj.WorldTransform.ToLocal(pose),-1,Attach && (body.IsValid() && !hit.IsWorld || MountToWorld));
+			Send(obj,body,obj.WorldTransform.ToLocal(pose),-1,Attach);
 		}
 		ShootEffects(hit);
 	}
@@ -148,7 +148,7 @@ public sealed class SWPlaceMultiSegmentLcd : SWPlacement
 		_sent=Library.Active; _submitted=_sent.Data;
 		var chunks=SWGlass.Chunks(_submitted);
 		_ticket++;
-		Begin(_ticket,obj,support,local,revision,attach,CaseKey,ScaleFactor,Upright,Interactive,chunks.Count,Caption);
+		Begin(_ticket,obj,support,local,revision,attach,CaseKey,ScaleFactor,Upright,Interactive,chunks.Count,Caption,MountToWorld);
 		for ( int i=0;i<chunks.Count;i++ ) Chunk(_ticket,i,chunks[i]);
 	}
 	protected override void OnUpdate()
@@ -173,12 +173,12 @@ public sealed class SWPlaceMultiSegmentLcd : SWPlacement
 		panel.CanEdit(Rpc.Caller) && (panel.WorldPosition-Player.EyeTransform.Position).Length<=ToolTraceDistance;
 	[Rpc.Host(NetFlags.OwnerOnly)]
 	public void Begin( int ticket, GameObject hit, Rigidbody support, Transform local, int revision, bool attach,
-		string key, float scale, bool upright, bool interactive, int count, string caption )
+		string key, float scale, bool upright, bool interactive, int count, string caption, bool mountToWorld = true )
 	{
 		if ( caption==null || caption.Length>128 || !Allowed(hit) || Time.Now<_cooldown || count<1 || count>17 || key==null || key.Length>20 || revision< -1 )
 		{ Reply(ticket,null,0,"Panel unavailable or busy"); return; }
 		_cooldown=Time.Now+0.25f;
-		_transfer=new SWGlassTransfer { Ticket=ticket,Hit=hit,Caption=caption,Support=support,Local=local,Revision=revision,Attach=attach,
+		_transfer=new SWGlassTransfer { Ticket=ticket,Hit=hit,Caption=caption,Support=support,Local=local,Revision=revision,Attach=attach,MountToWorld=mountToWorld,
 			Key=key,Scale=scale,Upright=upright,Interactive=interactive,Count=count,Deadline=Time.Now+6 };
 	}
 	[Rpc.Host(NetFlags.OwnerOnly)]
@@ -213,7 +213,7 @@ public sealed class SWPlaceMultiSegmentLcd : SWPlacement
 		var tx=new Transform(frame.Position,frame.Rotation);
 		var spawn=SWSpawn.Begin(Scene,Player.Network.Owner,AssetPath,tx);
 		if ( spawn==null ) return "LCD placement denied";
-		var obj=Build(t.Hit,tx,t.Attach,true,"{}");
+		var obj=Build(t.Hit,tx,t.Attach,true,"{}",t.MountToWorld);
 		if ( !obj.IsValid() ) return "LCD placement failed";
 		var lcd=obj.GetComponent<SWMultiSegmentLcd>();
 		if ( !lcd.Install(t.Data,lcd.Revision,t.Key,t.Scale,t.Upright,t.Interactive) )

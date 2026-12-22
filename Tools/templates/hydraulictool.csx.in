@@ -108,7 +108,7 @@
 		else if ( Stage == 1 ) { _second = hit; Stage = 2; }
 		else
 		{
-			PlacePair( _first, _second, hit, _normal, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
+			PlacePair( _first, _second, hit, _normal, Angle, Attach, MountToWorld, Settings() );
 			Cancel();
 		}
 		ShootEffects( hit );
@@ -123,7 +123,7 @@
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlacePair( SelectionPoint a, SelectionPoint b, SelectionPoint hit, bool normal, int angle, bool attach, string settings )
+	public void PlacePair( SelectionPoint a, SelectionPoint b, SelectionPoint hit, bool normal, int angle, bool attach, bool mountToWorld, string settings )
 	{
 		if ( !Allowed( a, ToolTraceDistance ) || !Allowed( hit, ToolTraceDistance ) ) return;
 		if ( settings == null || settings.Length > 16384 || angle < -180 || angle > 180 ) return;
@@ -143,7 +143,7 @@
 		var owner = Player.Network.Owner;
 		var spawn = SWSpawn.Begin( Scene, owner, AssetPath, tx );
 		if ( spawn == null ) return;
-		var obj = Build( hit.GameObject, tx, attach, true, settings );
+		var obj = Build( hit.GameObject, tx, attach, true, settings, mountToWorld );
 		if ( !obj.IsValid() ) return;
 		var ram = obj.GetComponent<SWHydraulic>();
 		if ( !ram.IsValid() || !ram.Join( a.GameObject, a.LocalTransform.Position, b.GameObject, b.LocalTransform.Position, owner ) )

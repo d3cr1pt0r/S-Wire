@@ -73,6 +73,39 @@ void CheckE2Connections( SWChecks t )
 				Query(plate,"hasConstraints").N == 1 && Query(plate,"isConstrainedTo",Ent(obj)).N == 0, "E2 unlink and unweld clear both directions" );
 			t.Check( chip.Machine.Error == "", "E2 relationship calls "+chip.Machine.Error );
 
+			// Wiremod core/constraint.lua returns world directly, but IsValid(world)
+			// stops recursive queries from joining every device on the same floor.
+			var floor = new GameObject();
+			floor.Tags.Add("world");
+			floor.AddComponent<BoxCollider>();
+			GameObject Place( int x, bool weld ) => tool.Build( floor, new Transform(new Vector3(x,0,100),Rotation.Identity), weld, true, tool.Settings() );
+			var ground = Place(200,true);
+			Place(300,true);
+			tool.MountToWorld = false;
+			var frozen = Place(400,true);
+			var loose = Place(500,false);
+			var prop = Prop();
+			var onProp = tool.Build(prop,Transform.Zero,true,true,tool.Settings());
+			tool.MountToWorld = true;
+			Tick();
+			t.Check( Query(ground,"isFrozen").N == 0 && Query(ground,"hasConstraints",Text("Weld")).N == 1 &&
+				Query(ground,"isConstrained").N == 1 && Query(ground,"isConstrainedTo",Ent(floor)).N == 1, "E2 world weld counts without freezing" );
+			t.Check( Query(ground,"isWeldedTo").Object == floor && Query(ground,"isConstrainedTo",Text("Weld"),Num(1)).Object == floor &&
+				Query(floor,"isWorld").N == 1 && Query(floor,"isValid").N == 0 && Query(ground,"isWeldedTo",Num(2)).Object == null, "E2 world endpoint and indices" );
+			t.Check( Query(ground,"getConstraints").Items.Values.Count == 0 && Query(ground,"getConnectedEntities").Items.Values.Count == 1 &&
+				Query(ground,"children").Items.Values.Count == 0, "E2 map and joint helpers stay outside contraptions" );
+			t.Check( Query(frozen,"isFrozen").N == 1 && Query(frozen,"isConstrained").N == 0 &&
+				Query(loose,"isFrozen").N == 0 && Query(loose,"isConstrained").N == 0, "E2 frozen versus loose placement" );
+			t.Check( Query(onProp,"isWeldedTo").Object == prop && Query(prop,"isValid").N == 1 &&
+				Query(prop,"isWorld").N == 0, "E2 prop weld unaffected by world opt-out" );
+			t.Check( Query(ground,"constraintBreak",Ent(floor)).N == 0, "E2 cannot break a placement weld to world" );
+			var weld = ground.GetComponentInChildren<FixedJoint>();
+			if ( weld.IsValid() ) weld.GameObject.Destroy();
+			Tick();
+			t.Check( Query(ground,"isWeldedTo").Object == null && Query(ground,"hasConstraints").N == 0 &&
+				Query(ground,"isFrozen").N == 0 && ground.GetComponent<Rigidbody>().PhysicsBody.Shapes.First().EnableSolidCollisions,
+				"E2 sees release and contacts return" );
+
 			var gps = new GameObject().AddComponent<SWGps>();
 			var receiver = new GameObject().AddComponent<SWVectorGate>();
 			var typed = SWCable.Connect(gps,"Vector",receiver,"A");

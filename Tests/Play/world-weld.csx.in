@@ -1,0 +1,76 @@
+// Fresh single-player swire_testing host. Trace the map and use the E2 placement RPC.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection(Connection.Local);
+		var inventory = player.GetComponent<PlayerInventory>();
+		inventory.SetToolMode("SWPlaceExpression2");
+		var tool = inventory.GetWeapon<Toolgun>().GetMode<SWPlaceExpression2>();
+		string code = "Entity Mount; float Started; float Welds; float World; float Valid; float Frozen; float Parts; float Neighbors; " +
+			"void OnStart(){ Started=entity().hasConstraints(); } " +
+			"void OnTick(){ Mount=entity().isWeldedTo(); World=Mount.isWorld(); Valid=Mount.isValid(); Welds=entity().hasConstraints(\"Weld\"); " +
+			"Frozen=entity().isFrozen(); Parts=entity().getConnectedEntities().count(); Neighbors=entity().getConstraints().count(); }";
+		var aim = player.EyeTransform;
+		int step = 0, failures = 0;
+		float next = Time.Now + 0.5f;
+		SW2Chip chip = null;
+		SW2Chip first = null;
+		Vector3 start = Vector3.Zero;
+		float Read( string key ) => chip.Machine.Fields[chip.Machine.Find(key)].N;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning("WorldWeldPlay failed " + description);
+		}
+		IDisposable hook = null;
+		hook = scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			if ( Time.Now < next ) return;
+			next = Time.Now + 0.6f;
+			if ( step > 0 ) Expect( chip.IsValid(), "chip survived " + step );
+			if ( step > 0 && step <= 3 && chip.IsValid() )
+			{
+				bool welded = step == 1;
+				Expect( chip.Problem == "" && Read("Started") == (welded ? 1 : 0), "OnStart " + step + " " + chip.Problem );
+				Expect( Read("Frozen") == (step == 2 ? 1 : 0) && Read("Welds") == (welded ? 1 : 0) &&
+					Read("World") == (welded ? 1 : 0) && Read("Valid") == 0 && Read("Parts") == 1 && Read("Neighbors") == 0, "E2 state " + step );
+				Expect( chip.GetComponent<Rigidbody>().PhysicsBody.Shapes.First().EnableSolidCollisions != welded, "contacts " + step );
+				if ( step < 3 ) Expect( (chip.WorldPosition-start).Length < 0.05f, "holds position " + step );
+			}
+			if ( step == 1 ) first = chip;
+			if ( step == 3 )
+			{
+				chip = first;
+				if ( chip.IsValid() )
+				{
+					var joint = chip.GetComponentInChildren<FixedJoint>();
+					Expect( joint.IsValid() && joint.Body.GetComponent<MapInstance>().IsValid(), "map endpoint" );
+					if ( joint.IsValid() ) joint.GameObject.Destroy();
+				}
+				step++;
+				return;
+			}
+			if ( step == 4 )
+			{
+				hook.Dispose();
+				Expect( chip.IsValid() && Read("Welds") == 0 && Read("Frozen") == 0 && Read("World") == 0 &&
+					chip.GetComponent<Rigidbody>().PhysicsBody.Shapes.First().EnableSolidCollisions, "live E2 after unweld" );
+				Log.Info("WorldWeldPlay failures " + failures);
+				return;
+			}
+			var pos = aim.Position + aim.Forward.WithZ(0).Normal * 100 + aim.Right * (step-1) * 50;
+			var hit = scene.Trace.FromTo(pos,pos+Vector3.Down*2000).IgnoreGameObjectHierarchy(player.GameObject).Run();
+			Expect( hit.Hit && ToolMode.IsWorldObject(hit.GameObject), "floor trace " + step );
+			var local = hit.GameObject.WorldTransform.ToLocal(new Transform(hit.EndPosition,Rotation.LookAt(hit.Normal)));
+			var previous = chip;
+			tool.PlaceProgram(hit.GameObject,local,0,step!=2,step!=1,tool.Settings(),code);
+			chip = scene.GetAllComponents<SW2Chip>().LastOrDefault();
+			Expect( chip.IsValid() && chip != previous, "placed chip " + step );
+			if ( chip.IsValid() ) start = chip.WorldPosition;
+			step++;
+		}, "WorldWeldPlay", "Expression2" );
+	}
+}

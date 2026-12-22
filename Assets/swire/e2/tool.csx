@@ -85,7 +85,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		Editor.Restore();
 		var doc = Editor.Active;
 		if ( _existing ) Request( chip,"Upload",doc.Target == chip ? doc.Revision : chip.Revision,doc.Code,Editor.BeginUpload(chip) );
-		else PlaceProgram( obj,hit.LocalTransform,_angle,Attach,Settings(),doc.Code );
+		else PlaceProgram( obj,hit.LocalTransform,_angle,Attach,MountToWorld,Settings(),doc.Code );
 		ShootEffects(hit);
 	}
 	public void Closed() { _closed = 0.2f; ClearPreview(); }
@@ -132,7 +132,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		if ( Editor!=null && Editor.Visible ) Editor.ReceiveExtensions(ticket,enabled);
 	}
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlaceProgram( GameObject support, Transform local, int angle, bool attach, string settings, string source )
+	public void PlaceProgram( GameObject support, Transform local, int angle, bool attach, bool mountToWorld, string settings, string source )
 	{
 		if ( !Allowed(support) || angle < 0 || angle >= 360 || settings == null || settings.Length > 1024 ) return;
 		var aim = support.WorldTransform.ToWorld( local );
@@ -142,7 +142,7 @@ public sealed class SWPlaceExpression2 : SWPlacement
 		var tx = Placement(aim.Position,aim.Forward,Player.EyeTransform.Forward,angle);
 		var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, tx );
 		if ( spawn == null ) { Reply(null,"Error","Placement denied",0,0); return; }
-		var obj = Build( support,tx,attach,true,settings );
+		var obj = Build( support,tx,attach,true,settings,mountToWorld );
 		if ( !obj.IsValid() ) return;
 		SetOwner(obj);
 		var chip = obj.GetComponent<SW2Chip>();

@@ -155,7 +155,7 @@ public sealed class SWPlaceMotor : SWPlacement
 		else
 		{
 			_waiting = true;
-			PlaceController( hit, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
+			PlaceController( hit, Angle, Attach, MountToWorld, Settings() );
 		}
 		ShootEffects( hit );
 	}
@@ -235,14 +235,14 @@ public sealed class SWPlaceMotor : SWPlacement
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlaceController( SelectionPoint hit, int angle, bool attach, string settings )
+	public void PlaceController( SelectionPoint hit, int angle, bool attach, bool mountToWorld, string settings )
 	{
 		if ( !Networking.IsHost || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
-		bool placed = TryPlaceController( hit, angle, attach, settings );
+		bool placed = TryPlaceController( hit, angle, attach, mountToWorld, settings );
 		PlacementResult( _pending.IsValid(), !placed );
 	}
 
-	bool TryPlaceController( SelectionPoint hit, int angle, bool attach, string settings )
+	bool TryPlaceController( SelectionPoint hit, int angle, bool attach, bool mountToWorld, string settings )
 	{
 		if ( !_pending.IsValid() || !_pending.Other.IsValid() || !CanTarget( _pending.GameObject.Parent ) ||
 			!CanTarget( _pending.Other.GameObject.Parent ) ) { DiscardAxle(); return false; }
@@ -252,7 +252,7 @@ public sealed class SWPlaceMotor : SWPlacement
 		var tx = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
 		var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, tx );
 		if ( spawn == null ) return false;
-		var obj = Build( hit.GameObject, tx, attach, true, settings );
+		var obj = Build( hit.GameObject, tx, attach, true, settings, mountToWorld );
 		if ( !obj.IsValid() ) return false;
 		var motor = obj.GetComponent<SWMotor>();
 		if ( !motor.IsValid() || !motor.Adopt( _pending ) )
@@ -656,7 +656,7 @@ public sealed class SWPlaceHydraulic : SWPlacement
 		else if ( Stage == 1 ) { _second = hit; Stage = 2; }
 		else
 		{
-			PlacePair( _first, _second, hit, _normal, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
+			PlacePair( _first, _second, hit, _normal, Angle, Attach, MountToWorld, Settings() );
 			Cancel();
 		}
 		ShootEffects( hit );
@@ -671,7 +671,7 @@ public sealed class SWPlaceHydraulic : SWPlacement
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlacePair( SelectionPoint a, SelectionPoint b, SelectionPoint hit, bool normal, int angle, bool attach, string settings )
+	public void PlacePair( SelectionPoint a, SelectionPoint b, SelectionPoint hit, bool normal, int angle, bool attach, bool mountToWorld, string settings )
 	{
 		if ( !Allowed( a, ToolTraceDistance ) || !Allowed( hit, ToolTraceDistance ) ) return;
 		if ( settings == null || settings.Length > 16384 || angle < -180 || angle > 180 ) return;
@@ -691,7 +691,7 @@ public sealed class SWPlaceHydraulic : SWPlacement
 		var owner = Player.Network.Owner;
 		var spawn = SWSpawn.Begin( Scene, owner, AssetPath, tx );
 		if ( spawn == null ) return;
-		var obj = Build( hit.GameObject, tx, attach, true, settings );
+		var obj = Build( hit.GameObject, tx, attach, true, settings, mountToWorld );
 		if ( !obj.IsValid() ) return;
 		var ram = obj.GetComponent<SWHydraulic>();
 		if ( !ram.IsValid() || !ram.Join( a.GameObject, a.LocalTransform.Position, b.GameObject, b.LocalTransform.Position, owner ) )

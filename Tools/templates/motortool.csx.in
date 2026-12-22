@@ -98,7 +98,7 @@
 		else
 		{
 			_waiting = true;
-			PlaceController( hit, Angle, Attach && (!hit.IsWorld || MountToWorld), Settings() );
+			PlaceController( hit, Angle, Attach, MountToWorld, Settings() );
 		}
 		ShootEffects( hit );
 	}
@@ -178,14 +178,14 @@
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlaceController( SelectionPoint hit, int angle, bool attach, string settings )
+	public void PlaceController( SelectionPoint hit, int angle, bool attach, bool mountToWorld, string settings )
 	{
 		if ( !Networking.IsHost || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
-		bool placed = TryPlaceController( hit, angle, attach, settings );
+		bool placed = TryPlaceController( hit, angle, attach, mountToWorld, settings );
 		PlacementResult( _pending.IsValid(), !placed );
 	}
 
-	bool TryPlaceController( SelectionPoint hit, int angle, bool attach, string settings )
+	bool TryPlaceController( SelectionPoint hit, int angle, bool attach, bool mountToWorld, string settings )
 	{
 		if ( !_pending.IsValid() || !_pending.Other.IsValid() || !CanTarget( _pending.GameObject.Parent ) ||
 			!CanTarget( _pending.Other.GameObject.Parent ) ) { DiscardAxle(); return false; }
@@ -195,7 +195,7 @@
 		var tx = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
 		var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, tx );
 		if ( spawn == null ) return false;
-		var obj = Build( hit.GameObject, tx, attach, true, settings );
+		var obj = Build( hit.GameObject, tx, attach, true, settings, mountToWorld );
 		if ( !obj.IsValid() ) return false;
 		var motor = obj.GetComponent<SWMotor>();
 		if ( !motor.IsValid() || !motor.Adopt( _pending ) )

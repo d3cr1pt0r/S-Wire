@@ -19,10 +19,12 @@ void CheckGatePorts( SWChecks t )
 		using ( scene.Push() )
 		{
 			var place = new GameObject().AddComponent<SWPlaceGate>();
-			var root = place.Build( new GameObject(), Transform.Zero, true, false, place.Settings() );
+			var floor = new GameObject();
+			floor.Tags.Add( "world" );
+			var root = place.Build( floor, Transform.Zero, true, false, place.Settings() );
 			var gate = root.GetComponent<SWGate>();
 			t.Check( gate.Operation == SWBinaryOp.Add && gate.BodyId == 43 && gate.Caption == "" &&
-				!root.GetComponent<Rigidbody>().MotionEnabled, "Gate mounted defaults" );
+				root.GetComponent<Rigidbody>().MotionEnabled && root.GetComponentInChildren<FixedJoint>().Body == floor, "Gate mounted defaults" );
 			var high = new GameObject().AddComponent<SWValue>();
 			var zero = new GameObject().AddComponent<SWValue>();
 			high.Out.Emit( high, 10 );

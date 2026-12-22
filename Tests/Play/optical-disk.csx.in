@@ -30,7 +30,7 @@ if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
 			tool.PlaceRequest( map, map.WorldTransform.ToLocal(contact), 0, weld, true, spec.Settings(), false );
 			var disk = scene.GetAllComponents<SWDisk>().Last();
 			Expect( disk.BodyId == id && disk.Finish == skin, "selected size and finish" );
-			Expect( disk.GetComponent<Rigidbody>().MotionEnabled != weld, "motion" );
+			Expect( disk.GetComponent<Rigidbody>().MotionEnabled && disk.GetComponentInChildren<FixedJoint>().IsValid() == weld, "world weld or loose" );
 			Expect( (disk.WorldPosition + normal*disk.Shape.Model.Bounds.Mins.z - pos - normal*0.05f).Length < 0.01f, "face seating" );
 			return disk;
 		}

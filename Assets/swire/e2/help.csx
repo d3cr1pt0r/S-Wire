@@ -461,7 +461,7 @@ public sealed class SW2Help
 	player:n|Returns a player by one-based scene order.
 	owner:e|Returns the player who owns the entity.
 	noentity|Returns an invalid entity.
-	isValid|Checks whether the entity exists and can be queried.
+	isValid|Returns 1 for an existing non-world entity. Use isWorld() to identify the map.
 	id|Returns the entity's unique identifier as text.
 	name getName|Returns the player's display name or the object's name.
 	getClass typeName|Returns the Sandbox class used by entity searches.
@@ -618,8 +618,8 @@ public sealed class SW2Help
 	rope|Connects two eligible bodies with a distance joint.
 	hasConstraints|Counts direct constraints, optionally by type such as Weld or Axis.
 	isConstrained|Returns 1 if the entity has any direct constraints.
-	isWeldedTo|Returns the first welded neighbour or the one at a given index, starting at 1.
-	getConstraints|Lists the entire group joined by physical constraints, excluding this entity.
+	isWeldedTo|Returns the first welded neighbour or the one at a given index, starting at 1. Use isWorld() on the result to check for a map weld.
+	getConstraints|Lists the group joined by physical constraints, excluding this entity and the world.
 	isConstrainedTo|Returns a directly connected entity. Filter by constraint type or choose an index starting at 1.
 	isConstrainedTo:ee|Returns 1 if a joint connects these two entities directly.
 	constraintBreak|Removes the chip-managed joint between the two entities.

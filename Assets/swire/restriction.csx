@@ -1,5 +1,5 @@
 // Share the original state between controllers on the same target. This marker
-// lives only on the host and only until the last controller releases it.
+// is local to each simulation and lasts until the last controller releases it.
 public enum SWRestrictionKind { Seat, Motion, Collisions, Gravity }
 
 public sealed class SWRestriction : Component
@@ -17,7 +17,7 @@ public sealed class SWRestriction : Component
 			if ( current._target == target && target.IsValid() ) return current;
 			current.Release();
 		}
-		if ( !target.IsValid() || target.IsProxy ) return null;
+		if ( !target.IsValid() || target.IsProxy && kind != SWRestrictionKind.Collisions ) return null;
 		if ( target is BaseChair chair && chair.IsOccupied ) return null;
 		if ( kind == SWRestrictionKind.Collisions && !(target as Rigidbody).PhysicsBody.IsValid() ) return null;
 
@@ -60,6 +60,15 @@ public sealed class SWRestriction : Component
 			return;
 		}
 		_solids = new List<PhysicsShape>();
+		SuppressContacts();
+	}
+
+	public void SuppressContacts()
+	{
+		var body = _target as Rigidbody;
+		if ( !body.IsValid() || !body.PhysicsBody.IsValid() ) return;
+		for ( int i = _solids.Count - 1; i >= 0; i-- )
+			if ( !_solids[i].IsValid() ) _solids.RemoveAt(i);
 		foreach ( var shape in body.PhysicsBody.Shapes )
 		{
 			if ( !shape.EnableSolidCollisions ) continue;
@@ -72,7 +81,7 @@ public sealed class SWRestriction : Component
 	{
 		_users--;
 		if ( _users > 0 ) return;
-		if ( _target.IsValid() && !_target.IsProxy )
+		if ( _target.IsValid() && (!_target.IsProxy || _kind == SWRestrictionKind.Collisions) )
 		{
 			if ( _kind == SWRestrictionKind.Seat && _changed ) _target.Enabled = true;
 			if ( _kind == SWRestrictionKind.Motion && _changed ) (_target as Rigidbody).MotionEnabled = true;
@@ -82,4 +91,35 @@ public sealed class SWRestriction : Component
 		}
 		Destroy();
 	}
+}
+
+// Keep tool traces active. The joint child owns one contact restriction, so
+// unwelding releases it without cancelling a Freezer on the same device.
+public sealed class SWWorldWeldContacts : Component
+{
+	SWRestriction _contacts;
+	FixedJoint _joint;
+	Rigidbody _body;
+
+	protected override void OnEnabled()
+	{
+		_joint = GetComponent<FixedJoint>();
+		_body = GetComponentInParent<Rigidbody>();
+		UpdateContacts();
+	}
+
+	protected override void OnFixedUpdate() => UpdateContacts();
+
+	void UpdateContacts()
+	{
+		if ( !_joint.IsValid() || !_joint.Active || _joint.IsBroken )
+			Release();
+		else if ( !_contacts.IsValid() )
+			_contacts = SWRestriction.Update( null, _body, SWRestrictionKind.Collisions );
+		else
+			_contacts.SuppressContacts(); // Housing and scale changes can replace shapes.
+	}
+
+	void Release() => _contacts = SWRestriction.Update( _contacts, null, SWRestrictionKind.Collisions );
+	protected override void OnDisabled() => Release();
 }
