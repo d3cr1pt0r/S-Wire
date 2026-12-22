@@ -352,6 +352,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckControls( t );
     CheckDevices( t );
     CheckFxEmitter( t );
+    CheckHoloGrid( t );
     CheckHoloEmitter( t );
     CheckWorld( t );
     CheckWorkshop( t );

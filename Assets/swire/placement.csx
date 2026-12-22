@@ -35,9 +35,12 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
 	public override string PrimaryAction => _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
 	public override string SecondaryAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
+		this is SWPlaceHologrid ? "Select Holo Emitter  ·  Shift + right-click copies grid" :
 		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : this is SWPlaceCdDisk ? "Sample physics prop" :
 		_canPlaceLock ? (_placingLock ? "Release to place Disk Lock" : "Place Disk Lock · Hold to preview") : null;
-	public override string ReloadAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" : CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
+	public override string ReloadAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" :
+		this is SWPlaceHologrid && _canCopy ? "Disconnect Reference" + ModelHint :
+		CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
 	public override bool UseSnapGrid => true;
 	[Property, Title( "Spawn angle" ), Range( -180, 180 ), Step( 15 )] public int Angle { get; set; }
 	bool _updating;
@@ -208,12 +211,15 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	}
 
 	bool CanLink => this is SWPlaceWaypoint || this is SWPlaceBeacon || this is SWPlaceEyepod || this is SWPlacePod || this is SWPlaceTextentry || this is SWPlaceCam ||
-		this is SWPlaceEgpHud || this is SWPlaceHoloemitter || this is SWPlaceHudindicator || this is SWPlaceRtScreen ||
+		this is SWPlaceEgpHud || this is SWPlaceHoloemitter || this is SWPlaceHologrid || this is SWPlaceHudindicator || this is SWPlaceRtScreen ||
 		this is SWPlaceBuoyancy || this is SWPlaceClutch || this is SWPlaceDetonator || this is SWPlaceExitPoint ||
 		this is SWPlaceFreezer || this is SWPlaceVehicle || this is SWPlaceMarkerList || this is SWPlaceDamageDetector || this is SWPlaceEmarker;
 	SWDevice _linking;
 	SWWaypoint _previousWaypoint;
 	GameObject _pairStart;
+
+	// Both holographic tools select an emitter first. Placement and copying still match grids.
+	SWDevice LinkSource( GameObject obj ) => this is SWPlaceHologrid ? obj.GetComponent<SWHolo>() : Match( obj );
 
 	bool AllowedLink( GameObject obj )
 	{
@@ -224,7 +230,16 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public void LinkRequest( SWDevice device, GameObject target, GameObject first, bool clear )
 	{
 		if ( !CanLink || !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() ) return;
-		if ( !AllowedLink(device.GameObject) || Match(device.GameObject) != device ) return;
+		if ( !AllowedLink(device.GameObject) ) return;
+		if ( this is SWPlaceHologrid && device is SWHoloGrid grid )
+		{
+			if ( !clear || Match(grid.GameObject) != grid || !FireToolAction(ToolInput.Reload,true) ) return;
+			if ( !SWCable.Unlink(grid,"Reference") ) return;
+			grid.GameObject.Network.Refresh();
+			FirePostToolAction(ToolInput.Reload);
+			return;
+		}
+		if ( LinkSource(device.GameObject) != device ) return;
 		if ( !clear && !AllowedLink(target) ) return;
 		if ( !FireToolAction(ToolInput.Secondary,true) ) return;
 		if ( clear || device is SWHolo && (target == device.GameObject || IsWorldObject(target)) )
@@ -244,9 +259,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		FirePostToolAction(ToolInput.Secondary);
 	}
 
-	bool LinkControl( SelectionPoint hit, SWDevice existing )
+	bool LinkControl( SelectionPoint hit )
 	{
 		if ( !CanLink || Input.Down("run") ) return false;
+		bool valid = hit.IsValid() && !hit.IsPlayer;
 		if ( Input.Pressed("reload") )
 		{
 			if ( _linking.IsValid() )
@@ -257,13 +273,20 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_pairStart = null;
 				return true;
 			}
-			if ( !existing.IsValid() ) return false;
-			LinkRequest(existing,null,null,true);
+			var aimed = valid ? Match(hit.GameObject) : null;
+			if ( !aimed.IsValid() ) return false;
+			LinkRequest(aimed,null,null,true);
 			return true;
 		}
 		if ( !Input.Pressed("attack2") && !(_linking is SWWaypoint && Input.Pressed("attack1")) ) return false;
+		var existing = valid ? LinkSource(hit.GameObject) : null;
 		if ( !_linking.IsValid() )
 		{
+			if ( this is SWPlaceHologrid && !existing.IsValid() )
+			{
+				Notices.AddNotice("info","Select a Holo Emitter first. Shift + right-click copies grid settings.",2f);
+				return true;
+			}
 			if ( !existing.IsValid() ) return false;
 			_linking = existing;
 			_pairStart = null;
@@ -325,7 +348,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var hit = TraceSelect();
 		if ( this is SWPlaceTrigger trigger )
 			SWZonePreview.Inspect( trigger, hit.IsValid() && !hit.IsPlayer ? hit.GameObject : null );
-		if ( LinkControl(hit,hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) : null) ) return;
+		if ( LinkControl(hit) ) return;
 		if ( Input.Pressed( "reload" ) ) Angle = Angle > 135 ? Angle - 315 : Angle + 45;
 		IsValidState = hit.IsValid() && !hit.IsPlayer;
 		_updating = false;
@@ -585,7 +608,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
-			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceRtScreen) &&
+			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceHologrid || this is SWPlaceRtScreen) &&
 			!ValidModeSettings( settings ) ) return null;
 		if ( (this is SWPlaceFunction || this is SWPlaceMulti || this is SWPlaceMeasure || this is SWPlaceCalendar ||
 			this is SWPlaceText || this is SWPlaceVectorGate || this is SWPlaceAngleGate || this is SWPlaceEntityGate) &&

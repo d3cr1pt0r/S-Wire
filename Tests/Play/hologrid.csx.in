@@ -1,0 +1,131 @@
+// Inject once in empty single-player swire_testing. Leave loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection( Connection.Local );
+		var inventory = player.GetComponent<PlayerInventory>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		var eye = player.EyeTransform;
+		var center = eye.Position + eye.Forward * 100;
+		var side = eye.Rotation.Right * 32;
+		int failures = 0;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning( "GridPlay failed " + description );
+		}
+		void Place( SWPlacement mode, Vector3 pos, string settings )
+		{
+			inventory.SetToolMode( mode.ToolId );
+			var aim = new Transform( pos, Rotation.LookAt(-eye.Forward) );
+			mode.PlaceRequest( map, map.WorldTransform.ToLocal(aim), 0, true, true, settings, false, false );
+		}
+		inventory.SetToolMode( "SWPlaceHoloemitter" );
+		var gun = inventory.GetWeapon<Toolgun>();
+		var tool = gun.GetMode<SWPlaceHologrid>();
+		Place( gun.GetMode<SWPlaceHoloemitter>(), center, "{\"MaxFadeTime\":0}" );
+		Place( gun.GetMode<SWPlaceValue>(), center - side * 2, "{\"Value\":0}" );
+		Place( gun.GetMode<SWPlaceEmarker>(), center + side * 2, "{}" );
+		Place( tool, center + side, "{\"StartGPS\":false}" );
+		var h = scene.GetAllComponents<SWHolo>().Single();
+		var g = scene.GetAllComponents<SWHoloGrid>().Single();
+		var v = scene.GetAllComponents<SWValue>().Single();
+		var marker = scene.GetAllComponents<SWMarker>().Single();
+		Expect( g.GameObject.Network.Active && g.BodyId == 304 && !g.WorldMode, "placement" );
+		var gps = SWCable.Connect( v, "Out", g, "UseGPS" );
+		SWCable.Connect( v, "Out", h, "Local" );
+		var z = SWCable.Connect( v, "Out", h, "Z" );
+		marker.ToggleLink( v.GameObject );
+		SWCable.Connect( marker, "Entity", g, "Reference" );
+		void Click( string action, SWDevice aimed )
+		{
+			Expect( tool.TraceSelect().GameObject == aimed.GameObject, "trace " + aimed.DeviceName );
+			try { Input.SetAction(action,true); tool.OnControl(); }
+			finally { Input.SetAction(action,false); }
+		}
+		float next = Time.Now + 0.4f;
+		int step = 0;
+		IDisposable hook = null;
+		hook = scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			if ( Time.Now < next ) return;
+			next = Time.Now + 0.18f;
+			switch ( step++ )
+			{
+				case 0:
+					Click( "attack2", h );
+					h.WorldPosition = center - side;
+					g.WorldPosition = center;
+					break;
+				case 1:
+					Click( "reload", g );
+					Expect( !h.LinkedObject.IsValid() && g.Wired("Reference"), "cancel preserves reference" );
+					g.WorldPosition = center + side;
+					h.WorldPosition = center;
+					break;
+				case 2:
+					Click( "attack2", h );
+					h.WorldPosition = center - side;
+					g.WorldPosition = center;
+					break;
+				case 3:
+					Click( "attack2", g );
+					Expect( h.LinkedObject == g.GameObject && h.FrameMode == 2 && !h.Wired("Local") &&
+						SWCable.At(h,"Z") == z && h.Origin == v.WorldPosition, "linked through grid tool" );
+					g.UseRequest( player, 1 );
+					g.UseRequest( player, 0 );
+					break;
+				case 4:
+					Expect( g.WorldMode && h.FrameMode == 3 && SWTipText.Body(g) == "(GPS)", "Use with steady zero" );
+					g.UseRequest( player, 1 );
+					g.UseRequest( player, 0 );
+					Click( "reload", g );
+					break;
+				case 5:
+					Expect( !g.Wired("Reference") && SWCable.At(g,"UseGPS") == gps && h.LinkedObject == g.GameObject &&
+						h.FrameMode == 2 && h.Origin == g.WorldPosition && SWTipText.Body(g) == "(Local)", "clear only Reference" );
+					SWCable.Connect( marker, "Entity", g, "Reference" );
+					h.RefreshFrame();
+					Expect( h.Origin == v.WorldPosition, "rewire Reference" );
+					SWCable.Unlink( g, "Reference" );
+					g.WorldPosition = center + side;
+					h.WorldPosition = center;
+					break;
+				case 6:
+					Click( "attack2", h );
+					break;
+				case 7:
+					Click( "attack2", h );
+					Expect( !h.LinkedObject.IsValid() && SWPorts.Find(h,"Local",false) != null && !h.Wired("Local"), "self unlink" );
+					tool.LinkRequest( h, g.GameObject, null, false );
+					Expect( h.LinkedObject == g.GameObject, "relink" );
+					tool.LinkRequest( h, map, null, false );
+					Expect( !h.LinkedObject.IsValid(), "world unlink" );
+					tool.LinkRequest( h, g.GameObject, null, false );
+					h.WriteCell(8,0);
+					h.WriteCell(10,1);
+					h.WriteCell(11,2);
+					h.WriteCell(1,20);
+					h.WriteCell(3,10);
+					h.WriteCell(0,1);
+					next = Time.Now + 1;
+					break;
+				case 8:
+					Expect( h.Count == 1 && h.Origin == g.WorldPosition, "emitted point follows grid" );
+					h.WorldPosition = center - side;
+					g.WorldPosition = center;
+					g.WorldRotation = Rotation.FromYaw(30);
+					break;
+				case 9:
+					hook.Dispose();
+					Expect( h.Origin == g.WorldPosition && (h.Point - g.Project(new Vector3(20,0,10))).Length < 0.01f,
+						"moving and rotating grid" );
+					Log.Info( "GridPlay failures " + failures );
+					break;
+			}
+		}, "GridPlay", "Holo Grid" );
+	}
+}

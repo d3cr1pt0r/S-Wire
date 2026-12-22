@@ -1409,10 +1409,13 @@ public sealed class SWGuide
 		switch ( id )
 		{
 			case "SWPlaceHologrid":
-				Start( "Give holograms a common starting point and orientation.", "Connect Grid on a Holo Emitter to Grid here. Move the grid and the points move with it. Press Use on the grid to switch between local and world coordinates." );
-				In( "UseGPS", "Positive uses world coordinates. Zero uses the grid or reference object." );
-				In( "Reference", "Use this marked object as the local origin instead of the grid." );
-				Out( "Grid", "Coordinate system for one or more Holo Emitters." );
+				bool gpsMode = (subject as SWHoloGrid)?.WorldMode ?? (subject as SWPlaceHologrid)?.StartGPS ?? false;
+				Start( gpsMode ? "GPS mode keeps dots at world coordinates." : "Local mode moves and turns dots with the grid or its reference.",
+					"Right-click a Holo Emitter, then this grid. Press Use on the grid to switch modes. Try moving the grid in each mode." );
+				Tip( "Link", "Choose the same emitter again or the world to unlink. Reload cancels selection. A direct link overrides a wired Grid. Shift + right-click copies settings." );
+				In( "UseGPS", "Any nonzero value selects GPS. Zero or disconnect selects local. Use overrides a steady signal until the value changes." );
+				In( "Reference", "Connect an Entity Marker’s Entity output to follow a prop in local mode. Reload on the grid disconnects Reference only." );
+				Out( "Grid", "Connect to Grid on one or more Holo Emitters. This removes their Local input and its wire while the grid controls them." );
 				Out( "Out", "1 in world mode and 0 in local mode." );
 				break;
 			case "SWPlaceHoloemitter":

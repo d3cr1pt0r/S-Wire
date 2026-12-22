@@ -112,7 +112,7 @@ Compared the primary and additional categories of every mapped tool against the 
 | `indicator` | Changed | Red and green endpoints. Native tint and lens differ from the original materials. | [OriginalEffects](../Tests/original.csx#L288) |
 | `hudindicator` | Changed | Owner visibility, 0–1 default range and placement offsets. Multi-client audience and overlap checks remain open. | [OriginalEffects](../Tests/original.csx#L288) |
 | `holoemitter` | Adapted | [Point and beam behavior](HoloEmitter.md), batch timing, fading and Wirelink. Remote viewing pending. | [Holo Emitter](../Tests/holo.csx) |
-| `hologrid` | Adapted | Grid-relative points and transforms. Compare moving and rotated references in Play. | [World](../Tests/world.csx#L2) |
+| `hologrid` | Adapted | [Grid tool, GPS and reference checks](HoloGrid.md). Additional Grid and Out outputs. | [Editor](../Tests/hologrid.csx) · [Play](../Tests/Play/hologrid.csx.in) |
 | `lamp` | Changed | Brightness 4, FOV 90, projected texture picker and Texture input. A selected texture loaded in Play. Rope placement is absent. | [LiveOptions](../Tests/original.csx#L568) |
 | `light` | Changed | Starts off and black with brightness 2 and distance 256. Point light implementation lacks the full directional, glow and rope options. | [OriginalEffects](../Tests/original.csx#L288) |
 | `colorer` | Changed | Range 2,000 and colour readback off initially. Reads model tint and respects write permissions. | [World](../Tests/world.csx#L2) |

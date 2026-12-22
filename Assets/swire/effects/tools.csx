@@ -84,9 +84,9 @@ public sealed class SWPlaceHologrid : SWPlacement
 	public override string Description => "Transform Holo Emitter coordinates relative to the grid, a marked prop, or world coordinates.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 335;
+	public override int DefaultHousing => 304;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public bool StartGPS { get; set; }
+	[Property, Title( "Use GPS coordinates" )] public bool StartGPS { get; set; }
 	public override string Settings() => WriteConfiguration<SWHoloGrid>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHoloGrid>();
 }

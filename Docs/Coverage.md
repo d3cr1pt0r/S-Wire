@@ -73,7 +73,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `gyroscope` | Partial | Gyroscope gives signed or unsigned pitch, yaw and roll in degrees. |
 | `hdd` | Partial | Flash Drive supports up to 8,192 cells and 32 host file IDs per owner. Unowned drives are volatile. |
 | `holoemitter` | Partial | [Per-point colors, outgoing lines, ground beams, fading, frames and Wirelink](HoloEmitter.md). Lifetime controls apply per emitter. History holds 2,048 points. |
-| `hologrid` | Partial | Holo Grid transforms emitter coordinates relative to the grid, a marked prop or world space. |
+| `hologrid` | Partial | [Holo Grid](HoloGrid.md) links emitters to a grid or entity. Use toggles between local and GPS coordinates. Grid and Out are extra outputs. |
 | `hoverball` | Partial | ZVelocity, ZTarget and HoverMode drive altitude. Position, XYZ and Distance give feedback. Up, Down and TargetZ are also supported. |
 | `hudindicator` | Partial | Selectable gauges for the owner, linked seats and players opting in with Use. |
 | `hydraulic` | Partial | [Three-click placement](Guide.md#hydraulic), independent controller, rope material and width, mass-based spring settings, winch, fixed axis, length feedback, rebuild and removal. |

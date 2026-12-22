@@ -47,11 +47,12 @@ public class SWBurst : SWNumber
 public sealed class SWHoloGrid : SWInteractive
 {
 	public override string DeviceName => "Holo Grid";
-	[Property, ClientEditable] public bool StartGPS { get; set; }
-	bool _toggled;
-	public float UseGPS { get; set; }
-	public bool WorldMode => (Wired("UseGPS") ? UseGPS != 0 : StartGPS || UseGPS != 0) != _toggled;
-	public override void Touch( float x, float y, bool down ) { if ( down && !Held ) _toggled = !_toggled; }
+	// Keep the saved setting name. Setup, Use and wire changes all edit the same mode.
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Use GPS coordinates" )] public bool StartGPS { get; set; }
+	public bool WorldMode => StartGPS;
+	public float UseGPS { get => StartGPS ? 1f : 0f; set => StartGPS = value != 0; }
+	public override void Touch( float x, float y, bool down ) { if ( down && !Held ) StartGPS = !StartGPS; }
 	public SWDevice Reference { get; set; }
 
 	public Vector3 Project( Vector3 point )
@@ -62,10 +63,31 @@ public sealed class SWHoloGrid : SWInteractive
 	}
 	public override float Evaluate( float dt ) => WorldMode ? 1f : 0f;
 
+	// A saved grid can have a manual mode different from the connected level.
+	// On load, Bind can deliver zero before the source publishes its first sample.
+	[Property, Hide] public float? LastGpsLevel { get; set; }
+	bool _gpsBound;
+	void ReceiveGPS( SWPorts p )
+	{
+		if ( p.Releasing )
+		{
+			_gpsBound = false;
+			LastGpsLevel = null;
+			StartGPS = false;
+			return;
+		}
+		bool restoring = !_gpsBound && LastGpsLevel.HasValue;
+		_gpsBound = true;
+		if ( restoring && p.Value == 0 ) return;
+		if ( LastGpsLevel == p.Value ) return;
+		LastGpsLevel = p.Value;
+		UseGPS = p.Value;
+	}
+
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Number( "UseGPS" ) ) { UseGPS = p.Value; _toggled = false; }
+		if ( p.Number( "UseGPS" ) ) ReceiveGPS( p );
 		if ( p.Link( "Reference", SWLink.Entity ) ) Reference = p.Source as SWDevice;
 		p.Reference( "Grid", SWLink.Grid );
 	}

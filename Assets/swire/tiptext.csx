@@ -89,6 +89,7 @@ public static class SWTipText
 		if ( target is SWLightDriver light ) return (light.Beam == Color.Black ? "Off" : "On") + "   Distance = " + N(light.Radius) +
 			(light is SWLamp ? "   FOV = " + N(light.Cone * 2f) : "");
 		if ( target is SWGps gps ) return "Position = " + XYZ( gps.WorldPosition );
+		if ( target is SWHoloGrid grid ) return grid.WorldMode ? "(GPS)" : "(Local)";
 		if ( target is SWGyroscope gyro ) return "Angles = " + XYZ( gyro.Sample );
 		if ( target is SWSpeedometer speed ) return speed.LocalAxes ? "Velocity = " + XYZ(speed.Sample) : "Speed = " + N(speed.Speed.Value);
 		if ( target is SWRanger ranger ) return "Max Range = " + N(ranger.Wired("Length") ? ranger.Range : ranger.Distance) +
