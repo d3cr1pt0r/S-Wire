@@ -301,7 +301,7 @@ void CheckOriginalEffects( SWChecks t )
 			var lamp = new GameObject().AddComponent<SWPlaceLamp>();
 			t.Check( !bulb.StartOn && bulb.Brightness == 2f && bulb.Distance == 256f && lamp.StartOn && lamp.Brightness == 4f, "light and lamp settings" );
 			var hud = new GameObject().AddComponent<SWHudIndicator>();
-			t.Check( !hud.ShowOwner && hud.High == 1f && hud.HudX == 22 && hud.HudY == 200, "HUD indicator defaults" );
+			t.Check( !hud.ShowOwner && hud.High == 1f && hud.Style == SWGaugeStyle.Number && hud.AllowGuests, "HUD indicator defaults" );
 			var indicator = new GameObject().AddComponent<SWIndicator>();
 			t.Check( indicator.Low == Color.Red && indicator.High == Color.Green, "indicator endpoints" );
 			t.Check( new GameObject().AddComponent<SWColorer>().Length == 2000f && new GameObject().AddComponent<SWMaterial>().Length == 2048f && new GameObject().AddComponent<SWPainter>().Length == 2048f, "surface tool ranges" );

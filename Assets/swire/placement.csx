@@ -34,11 +34,14 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual float Span => 40f;
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
 	public override string PrimaryAction => _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
-	public override string SecondaryAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
+	SWHudIndicator _aimedGauge;
+	public override string SecondaryAction => this is SWPlaceHudindicator ?
+		(_linking.IsValid() ? "Cancel linking" : _aimedGauge.IsValid() && _aimedGauge.Registered ? "Registered · Unregister" : "Register  ·  Shift + right-click copies") : _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
 		this is SWPlaceHologrid ? "Select Holo Emitter  ·  Shift + right-click copies grid" :
 		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : this is SWPlaceCdDisk ? "Sample physics prop" :
 		_canPlaceLock ? (_placingLock ? "Release to place Disk Lock" : "Place Disk Lock · Hold to preview") : null;
-	public override string ReloadAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" :
+	public override string ReloadAction => this is SWPlaceHudindicator && (_linking.IsValid() || _canCopy) ?
+		(_linking.IsValid() ? "Toggle chair  ·  Same indicator clears links" : "Select indicator to link" + ModelHint) : _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" :
 		this is SWPlaceHologrid && _canCopy ? "Disconnect Reference" + ModelHint :
 		CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
 	public override bool UseSnapGrid => true;
@@ -89,6 +92,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var sheet = body.AddChild<UISheet>();
 		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
 		sheet.Rebuild();
+		if ( this is SWPlaceHudindicator )
+		{
+			var personal = body.AddChild<UISheet>();
+			personal.Target = Game.TypeLibrary.GetSerializedObject(SWGaugeOptions.Current()).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
+			personal.Rebuild();
+			body.AddChild<SWGaugeRegistrations>().Style.Set( "flex-direction:column; gap:4px;" );
+		}
 		if ( body is SWMotorSettings motorSettings ) motorSettings.Refresh();
 	}
 	protected void ClearPreview()
@@ -188,6 +198,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			tx = SeatModel( tx, _previewId, _preview.Center, _preview.Dimensions );
 			if ( this is SWPlaceTrigger trigger && trigger.ZonePreview != SWZoneMode.Off )
 				SWZonePreview.Placement( trigger, tx );
+			if ( this is SWPlaceHudindicator hud && _preview.Case.IsValid() )
+			{
+				_preview.Case.MaterialOverride = SWHudIndicator.Surface(hud.Finish);
+				_preview.Case.Tint = hud.LowColour.WithAlpha(0.6f);
+			}
 			if ( this is SWPlaceButton button )
 				_preview.PreviewButton(button.Caption,Color.White);
 			else if ( this is SWPlaceDynamicButton variable )
@@ -241,7 +256,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		}
 		if ( LinkSource(device.GameObject) != device ) return;
 		if ( !clear && !AllowedLink(target) ) return;
-		if ( !FireToolAction(ToolInput.Secondary,true) ) return;
+		var action = this is SWPlaceHudindicator ? ToolInput.Reload : ToolInput.Secondary;
+		if ( !FireToolAction(action,true) ) return;
 		if ( clear || device is SWHolo && (target == device.GameObject || IsWorldObject(target)) )
 		{
 			if ( device is SWClutch clutch && target.IsValid() && AllowedLink(target) ) clutch.UnlinkProp(target);
@@ -256,13 +272,45 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		else if ( device is SWHolo && device.LinkedObject == target ) return;
 		else if ( !device.ToggleLink(target) ) return;
 		device.GameObject.Network.Refresh();
-		FirePostToolAction(ToolInput.Secondary);
+		FirePostToolAction(action);
+	}
+
+	// Registration is a local viewing choice. Only chair edits go through the host.
+	bool GaugeControl( SelectionPoint hit, bool valid )
+	{
+		_aimedGauge = valid ? Match(hit.GameObject) as SWHudIndicator : null;
+		if ( Input.Pressed("attack2") )
+		{
+			if ( _linking.IsValid() ) _linking = null;
+			else if ( _aimedGauge.IsValid() ) _aimedGauge.Toggle();
+			return true;
+		}
+		if ( !Input.Pressed("reload") ) return false;
+		if ( !_linking.IsValid() )
+		{
+			if ( !_aimedGauge.IsValid() ) return false;
+			_linking = _aimedGauge;
+		}
+		else
+		{
+			if ( _aimedGauge == _linking ) LinkRequest(_linking,null,null,true);
+			else if ( valid && _linking.AcceptLink(hit.GameObject) ) LinkRequest(_linking,hit.GameObject,null,false);
+			else
+			{
+				Notices.AddNotice("info","Choose a chair or right-click to cancel.",2f);
+				return true;
+			}
+			_linking = null;
+		}
+		ClearPreview();
+		return true;
 	}
 
 	bool LinkControl( SelectionPoint hit )
 	{
 		if ( !CanLink || Input.Down("run") ) return false;
 		bool valid = hit.IsValid() && !hit.IsPlayer;
+		if ( this is SWPlaceHudindicator ) return GaugeControl( hit, valid );
 		if ( Input.Pressed("reload") )
 		{
 			if ( _linking.IsValid() )
@@ -305,7 +353,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		else if ( _linking.AcceptLink(hit.GameObject) )
 		{
 			LinkRequest(_linking,hit.GameObject,null,false);
-			if ( !(this is SWPlaceCam || this is SWPlaceEgpHud || this is SWPlaceHudindicator || this is SWPlaceBuoyancy ||
+			if ( !(this is SWPlaceCam || this is SWPlaceEgpHud || this is SWPlaceBuoyancy ||
 				this is SWPlaceExitPoint || this is SWPlaceFreezer || this is SWPlaceMarkerList || this is SWPlaceDamageDetector) ) _linking = null;
 		}
 		else Notices.AddNotice("info","Choose a compatible target or press R to cancel.",2f);
@@ -340,6 +388,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		ClearPreview();
 		MountRequest( turn.Target, turn.Body, local, Attach, Settings(), MountToWorld );
 	}
+
+	public int MountAngle => this is SWPlaceHudindicator gauge && gauge.RotateSegment && (ModelId == 431 || ModelId == 432) ? Angle + 90 : Angle;
 
 	public override void OnControl()
 	{
@@ -380,7 +430,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( _updating && existing is SWVectorThruster jet ) SWVectorMount.Inspect( jet );
 		if ( _updating || _linking.IsValid() ) ClearPreview();
 		else if ( IsThruster ) Preview( obj, ThrustPose( aim.Position, aim.Forward, Angle ) );
-		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, Angle ) );
+		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, MountAngle ) );
 
 		if ( this is SWPlaceCdDisk disk && existing == null && Input.Pressed("attack2") )
 		{
@@ -411,7 +461,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			var local = frame.WorldTransform.ToLocal( ThrustPose( aim.Position, aim.Forward, Angle ) );
 			MountRequest( obj, body, local, Attach, Settings(), MountToWorld );
 		}
-		else PlaceRequest( obj, hit.LocalTransform, (Angle + 360) % 360, Attach, force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink, MountToWorld );
+		else PlaceRequest( obj, hit.LocalTransform, (MountAngle + 360) % 360, Attach, force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink, MountToWorld );
 		ShootEffects( hit );
 	}
 
@@ -593,7 +643,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				return Enum.TryParse<SWConstantKind>( name, out var kind ) && Enum.IsDefined( kind ) && kind.ToString() == name;
 			case "Dimensions": case "VectorValue": case "AngleValue":
 				return Vector3.TryParse( name, out var v ) && float.IsFinite( v.Length );
-			case "Colour": case "PlayerColor": return Color.Parse( name ).HasValue;
+			case "Style": return Enum.TryParse<SWGaugeStyle>( name, out var style ) && Enum.IsDefined(style) && style.ToString() == name;
+			case "ShowValue": return Enum.TryParse<SWGaugeValue>( name, out var value ) && Enum.IsDefined(value) && value.ToString() == name;
+			case "Finish": return Enum.TryParse<SWGaugeFinish>( name, out var finish ) && Enum.IsDefined(finish) && finish.ToString() == name;
+			case "LowColour": case "HighColour": case "Colour": case "PlayerColor": return Color.Parse( name ).HasValue;
 			default: return true;
 		}
 	}
@@ -608,7 +661,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
-			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceHologrid || this is SWPlaceRtScreen) &&
+			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHudindicator || this is SWPlaceHoloemitter || this is SWPlaceHologrid || this is SWPlaceRtScreen) &&
 			!ValidModeSettings( settings ) ) return null;
 		if ( (this is SWPlaceFunction || this is SWPlaceMulti || this is SWPlaceMeasure || this is SWPlaceCalendar ||
 			this is SWPlaceText || this is SWPlaceVectorGate || this is SWPlaceAngleGate || this is SWPlaceEntityGate) &&

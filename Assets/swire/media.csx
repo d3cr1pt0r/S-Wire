@@ -397,46 +397,46 @@ public sealed class SWVideoSwitch : SWNumber
 	}
 }
 
-public enum SWGaugeStyle { Bar, Number, Gradient, Circle, SemiCircle }
+// Retain serialized names and ordinals used by existing saves.
+public enum SWGaugeStyle
+{
+	[Title( "Percent Bar" )] Bar,
+	[Title( "Basic" )] Number,
+	Gradient,
+	[Title( "Full Circle" )] Circle,
+	[Title( "Semi-circle" )] SemiCircle
+}
+public enum SWGaugeValue { [Title( "Do Not Show" )] None, Percent, Value }
+public enum SWGaugeFinish { Matte, Shiny, Metal }
 
-[Icon( "memory" ), Title( "Wire HUD Indicator" )]
+[Icon( "speed" ), Title( "Wire HUD Indicator" )]
 public sealed class SWHudIndicator : SWNumber
 {
 	public override string DeviceName => "HUD Indicator";
-	[Property, ClientEditable] public SWGaugeStyle Style { get; set; }
-	[Property, ClientEditable] public bool ShowOwner { get; set; }
-	[Property, ClientEditable] public bool AllowGuests { get; set; } = true;
-	[Sync( SyncFlags.FromHost )] public string Occupants { get; set; } = "";
-	SWViewers _viewers = new SWViewers();
-	bool _toggle;
-	float _poll;
-	SWGaugeStyle _style;
-	List<Sandbox.UI.Panel> _ticks = new List<Sandbox.UI.Panel>();
-	public void Toggle() { _toggle = !_toggle; }
-	protected override Component CreateAdapter()
-	{
-		var use = GameObject.AddComponent<SWHudUse>( false );
-		use.Device = this;
-		return use;
-	}
-	[Property, ClientEditable, Title( "HUD X" )] public int HudX { get; set; } = 22;
-	[Property, ClientEditable, Title( "HUD Y" )] public int HudY { get; set; } = 200;
-	[Property, ClientEditable] public Color LowColour { get; set; } = Color.Red;
-	[Property, ClientEditable] public Color HighColour { get; set; } = Color.Green;
-	[Property, ClientEditable] public float StartAngle { get; set; }
-	int _x, _y;
-	float _start;
-	[Property, ClientEditable] public int Slot { get; set; }
-	[Property, ClientEditable] public float Low { get; set; }
-	[Property, ClientEditable] public float High { get; set; } = 1f;
-	public float A { get; set; }
-	public float HideHUD { get; set; }
+	[Property, ClientEditable, Title( "HUD style" )] public SWGaugeStyle Style { get; set; } = SWGaugeStyle.Number;
+	[Property, ClientEditable, Title( "Show in my HUD" )] public bool ShowOwner { get; set; }
+	[Property, ClientEditable, Title( "Allow others to register" )] public bool AllowGuests { get; set; } = true;
+	[Property, ClientEditable, Title( "HUD description" )] public string HudDescription { get; set; }
+	[Property, ClientEditable, Title( "Use description as name" )] public bool AddName { get; set; }
+	[Property, ClientEditable, Title( "Show value as" )] public SWGaugeValue ShowValue { get; set; }
+	[Property, ClientEditable, Title( "Material" )] public SWGaugeFinish Finish { get; set; }
+	[Property, ClientEditable, Title( "Low colour" )] public Color LowColour { get; set; } = Color.Red;
+	[Property, ClientEditable, Title( "High colour" )] public Color HighColour { get; set; } = Color.Green;
+	[Property, ClientEditable, Title( "Full circle start angle" ), Range( 0, 360 )] public float StartAngle { get; set; }
+	[Property, ClientEditable, Title( "Low value" )] public float Low { get; set; }
+	[Property, ClientEditable, Title( "High value" )] public float High { get; set; } = 1f;
 
+	// Old saves used Label as their only description. An explicit empty description stays empty.
+	public string DescriptionText => SWText.Clip( HudDescription ?? Caption, 20 ).Replace("\n"," ").Replace("\r"," ");
+	public string DisplayCaption => ShowOwner && AddName && DescriptionText.Length > 0 ? DescriptionText : Caption;
+
+	[Sync( SyncFlags.FromHost )] public string Occupants { get; set; } = "";
 	[Sync( SyncFlags.FromHost )] public bool Hidden { get; set; }
-	GameObject _ui;
-	Sandbox.UI.Label _label;
-	Sandbox.UI.Panel _fill;
-	int _slot = -1;
+	SWViewers _viewers = new SWViewers();
+	float _poll;
+	float? _input;
+	public float A { get => _input ?? Low; set => _input = value; }
+	public float HideHUD { get; set; }
 	public override float Evaluate( float dt )
 	{
 		_poll -= dt;
@@ -444,62 +444,75 @@ public sealed class SWHudIndicator : SWNumber
 		Hidden = HideHUD > 0f;
 		return A;
 	}
-	void Close()
+
+	public float Fraction( float value ) => High == Low ? 0f : Math.Clamp( (value - Low) / (High - Low), 0f, 1f );
+	public string Readout( float value )
 	{
-		if ( _ui.IsValid() ) _ui.Destroy();
-		_ui = null;
-		_fill = null;
-		_label = null;
+		var text = DescriptionText;
+		if ( ShowValue == SWGaugeValue.Value ) return text + " (" + value.ToString("0.##") + ")";
+		if ( ShowValue == SWGaugeValue.Percent || ShowOwner && Style == SWGaugeStyle.Number )
+			return text + " (" + (Fraction(value)*100f).ToString("F1") + "%)";
+		return text;
 	}
+	public float NeedleAngle( float value ) => Style == SWGaugeStyle.Circle
+		? (StartAngle + Fraction(value)*360f) % 360f : 180f + Fraction(value)*180f;
+
+	// A voluntary registration survives leaving a chair and locking future registrations.
+	public bool Registered { get; private set; }
+	bool _respectHide;
+	public bool Mine => Connection.Local != null && SpawnOwner() == Connection.Local;
+	public void Toggle()
+	{
+		if ( Mine ) { Notices.AddNotice("info","Use Show in my HUD on your own indicator.",3f); return; }
+		if ( !Registered && !AllowGuests ) { Notices.AddNotice("info","This HUD Indicator is locked.",3f); return; }
+		Registered = !Registered;
+		_respectHide = Registered && SWGaugeOptions.Current().RespectHide;
+		Notices.AddNotice("info", Registered ? "Registered HUD Indicator" : "Unregistered HUD Indicator",2f);
+	}
+	public bool VisibleFor( bool owner, bool seated, bool registered, bool respectHide )
+	{
+		if ( owner && ShowOwner ) return !Hidden;
+		if ( !owner && registered ) return !Hidden || !respectHide;
+		return seated;
+	}
+	public bool LocalVisible() => VisibleFor( Mine, SWViewers.Local(Occupants), Registered, _respectHide );
+
+	protected override Component CreateAdapter()
+	{
+		var use = GameObject.AddComponent<SWHudUse>( false );
+		use.Device = this;
+		return use;
+	}
+
+	public static Material Surface( SWGaugeFinish finish ) => Material.Load( finish == SWGaugeFinish.Metal
+		? "materials/construction/steel/steel.vmat" : finish == SWGaugeFinish.Shiny
+		? "models/sbox/playground/balloon/balloons_shiny.vmat" : "materials/dev/primary_white.vmat" );
+
+	ModelRenderer _face;
+	SWGaugeFinish _finish;
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
-		var owner = GetComponentInParent<Ownable>();
-		bool mine = owner.IsValid() && owner.Owner == Connection.Local;
-		bool visible = SWViewers.Local( Occupants ) || (mine ? ShowOwner != _toggle : AllowGuests && _toggle);
-		if ( Hidden || !visible || !Hud.IsVisible( HudElement.ToolInfo ) ) { Close(); return; }
-		if ( _slot != Slot || _style != Style || _x != HudX || _y != HudY || _start != StartAngle ) Close();
-		_x = HudX; _y = HudY; _start = StartAngle;
-		if ( !_ui.IsValid() )
+		var face = HousingRenderer;
+		if ( face.IsValid() )
 		{
-			_slot = Slot;
-			_style = Style;
-			_ticks.Clear();
-			_ui = new GameObject( true, "Wire indicator" );
-			_ui.NetworkMode = NetworkMode.Never;
-			_ui.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
-			var root = _ui.AddComponent<ScreenPanel>().GetPanel();
-			var box = root.AddChild<Sandbox.UI.Panel>();
-			box.Style.Set( "position:absolute; " + (HudX<0 ? "right:40px" : "left:"+HudX+"px") + "; top:" + (HudY>=0 ? HudY : 150 + Math.Clamp( Slot, 0, 9 ) * 72) + "px; width:270px; padding:10px; background-color:#101a25ed; border-radius:6px; flex-direction:column; pointer-events:none;" );
-			_label = box.AddChild<Sandbox.UI.Label>();
-			_label.Style.Set( "font-size:20px; color:white; white-space:nowrap; overflow:hidden;" );
-			_label.Tokenize = false;
-			_fill = box.AddChild<Sandbox.UI.Panel>();
-			_fill.Style.Set( "height:6px; background-color:#68e4c4;" );
-			if ( Style == SWGaugeStyle.Number || Style == SWGaugeStyle.Circle || Style == SWGaugeStyle.SemiCircle )
-				_fill.Style.Display = Sandbox.UI.DisplayMode.None;
-			if ( Style == SWGaugeStyle.Circle || Style == SWGaugeStyle.SemiCircle )
+			if ( face != _face || _finish != Finish )
 			{
-				box.Style.Height = Sandbox.UI.Length.Pixels( 60f );
-				for ( int i = 0; i < 24; i++ )
-				{
-					float a = MathF.PI * (StartAngle/180f + i / (Style == SWGaugeStyle.Circle ? 12f : 23f));
-					var tick = box.AddChild<Sandbox.UI.Panel>();
-					tick.Style.Set( "position:absolute; width:4px; height:4px; border-radius:2px;" );
-					tick.Style.Left = Sandbox.UI.Length.Pixels( 236f + 20f*MathF.Cos(a) );
-					tick.Style.Top = Sandbox.UI.Length.Pixels( 28f + 20f*MathF.Sin(a) );
-					_ticks.Add( tick );
-				}
+				_face = face;
+				_finish = Finish;
+				face.MaterialOverride = Surface(Finish);
 			}
+			var colour = Color.Lerp( LowColour, HighColour, Fraction(Reading) );
+			if ( face.Tint != colour ) face.Tint = colour;
 		}
-		_label.Text = SignalDisplayName + "   " + SWMath.Format( Reading );
-		float fraction = SWMath.Limit( SWMath.Divide( Reading - Low, High - Low ), 0f, 1f );
-		_fill.Style.Width = Sandbox.UI.Length.Percent( 100f * fraction );
-		_fill.Style.BackgroundColor = Color.Lerp(LowColour,HighColour,fraction);
-		for ( int i = 0; i < _ticks.Count; i++ )
-			_ticks[i].Style.BackgroundColor = i < 24f*fraction ? Color.Lerp(LowColour,HighColour,fraction) : Color.Gray;
+		if ( LocalVisible() ) Scene.GetSystem<SWGaugeHud>().Submit( this );
 	}
-	protected override void OnDisabled() { Close(); base.OnDisabled(); }
+	protected override void OnDisabled()
+	{
+		Registered = false;
+		_face = null;
+		base.OnDisabled();
+	}
 
 	protected override void DefinePorts( SWPorts p )
 	{

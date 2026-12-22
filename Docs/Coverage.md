@@ -75,7 +75,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `holoemitter` | Partial | [Per-point colors, outgoing lines, ground beams, fading, frames and Wirelink](HoloEmitter.md). Lifetime controls apply per emitter. History holds 2,048 points. |
 | `hologrid` | Partial | [Holo Grid](HoloGrid.md) links emitters to a grid or entity. Use toggles between local and GPS coordinates. Grid and Out are extra outputs. |
 | `hoverball` | Partial | ZVelocity, ZTarget and HoverMode drive altitude. Position, XYZ and Distance give feedback. Up, Down and TargetZ are also supported. |
-| `hudindicator` | Partial | Selectable gauges for the owner, linked seats and players opting in with Use. |
+| `hudindicator` | Partial | [Five stacked gauges, guest registration, HideHUD preferences and linked seats](HudIndicator.md). Multiplayer verification remains open. |
 | `hydraulic` | Partial | [Three-click placement](Guide.md#hydraulic), independent controller, rope material and width, mass-based spring settings, winch, fixed axis, length feedback, rebuild and removal. |
 | `igniter` | Partial | Trace to ignite a controllable body for a duration or extinguish the timed fire. |
 | `indicator` | Partial | Indicator interpolates between two editable colors and thresholds. |

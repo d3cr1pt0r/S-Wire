@@ -110,7 +110,7 @@ Compared the primary and additional categories of every mapped tool against the 
 | `rt_camera` | Changed | FOV 80. Native render target and scheduling. Screen behavior is outside this review. | [CameraPorts](../Tests/original.csx#L245) |
 | `pixel` | Changed | Decimal RGB with brightness and separate packed RGB handling. Verify lens appearance in differing lighting. | [OriginalEffects](../Tests/original.csx#L288) |
 | `indicator` | Changed | Red and green endpoints. Native tint and lens differ from the original materials. | [OriginalEffects](../Tests/original.csx#L288) |
-| `hudindicator` | Changed | Owner visibility, 0–1 default range and placement offsets. Multi-client audience and overlap checks remain open. | [OriginalEffects](../Tests/original.csx#L288) |
+| `hudindicator` | Changed | [Five styles, personal stacking, registration, chair links and housing tint](HudIndicator.md). Multiplayer checks remain open. | [HUD Indicator](../Tests/hudindicator.csx) |
 | `holoemitter` | Adapted | [Point and beam behavior](HoloEmitter.md), batch timing, fading and Wirelink. Remote viewing pending. | [Holo Emitter](../Tests/holo.csx) |
 | `hologrid` | Adapted | [Grid tool, GPS and reference checks](HoloGrid.md). Additional Grid and Out outputs. | [Editor](../Tests/hologrid.csx) · [Play](../Tests/Play/hologrid.csx.in) |
 | `lamp` | Changed | Brightness 4, FOV 90, projected texture picker and Texture input. A selected texture loaded in Play. Rope placement is absent. | [LiveOptions](../Tests/original.csx#L568) |

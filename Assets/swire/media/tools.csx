@@ -35,27 +35,29 @@ public sealed class SWPlaceGpulibSwitcher : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire HUD Indicator" ), Group( "Wire / Visuals/Indicators" ), Icon( "memory" )]
+[Title( "Wire HUD Indicator" ), Group( "Wire / Visuals/Indicators" ), Icon( "speed" )]
 public sealed class SWPlaceHudindicator : SWPlacement
 {
 	public override string AssetPath => "swire/media/hudindicator.prefab";
 	public override string ToolId => "SWPlaceHudindicator";
-	public override string Description => "Choose a gauge and HUD slot. Use to toggle visibility or wire Seat or Seats for linked drivers. HideHUD hides the readout.";
+	public override string Description => "Display A on your HUD or for linked drivers. Right-click another player’s indicator to register. Reload links chairs.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 42;
+	public override int DefaultHousing => 304;
+	[Property, Title( "Rotate segment 90°" )] public bool RotateSegment { get; set; }
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public SWGaugeStyle Style { get; set; }
-	[Property] public bool ShowOwner { get; set; }
-	[Property] public bool AllowGuests { get; set; } = true;
-	[Property, Title( "HUD X" )] public int HudX { get; set; } = 22;
-	[Property, Title( "HUD Y" )] public int HudY { get; set; } = 200;
-	[Property] public Color LowColour { get; set; } = Color.Red;
-	[Property] public Color HighColour { get; set; } = Color.Green;
-	[Property] public float StartAngle { get; set; }
-	[Property] public int Slot { get; set; }
-	[Property] public float Low { get; set; }
-	[Property] public float High { get; set; } = 1f;
+	[Property, Title( "HUD style" )] public SWGaugeStyle Style { get; set; } = SWGaugeStyle.Number;
+	[Property, Title( "Show in my HUD" )] public bool ShowOwner { get; set; }
+	[Property, Title( "Allow others to register" )] public bool AllowGuests { get; set; } = true;
+	[Property, Title( "HUD description" )] public string HudDescription { get; set; } = "";
+	[Property, Title( "Use description as name" )] public bool AddName { get; set; }
+	[Property, Title( "Show value as" )] public SWGaugeValue ShowValue { get; set; }
+	[Property, Title( "Material" )] public SWGaugeFinish Finish { get; set; }
+	[Property, Title( "Low colour" )] public Color LowColour { get; set; } = Color.Red;
+	[Property, Title( "High colour" )] public Color HighColour { get; set; } = Color.Green;
+	[Property, Title( "Full circle start angle" ), Range( 0, 360 )] public float StartAngle { get; set; }
+	[Property, Title( "Low value" )] public float Low { get; set; }
+	[Property, Title( "High value" )] public float High { get; set; } = 1f;
 	public override string Settings() => WriteConfiguration<SWHudIndicator>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHudIndicator>();
 }

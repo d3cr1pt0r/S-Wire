@@ -370,6 +370,8 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		if ( _subject is SWSocketDevice socketDeviceDevice ) return $"{socketDeviceDevice.ArrayInput}";
 		if ( _subject is SWPlaceLight lightTool ) return $"{lightTool.Glow}|{lightTool.Directional}|{lightTool.Radiant}";
 		if ( _subject is SWLight lightDevice ) return $"{lightDevice.Glow}|{lightDevice.Directional}|{lightDevice.Radiant}";
+		if ( _subject is SWPlaceHudindicator gaugeTool ) return $"{gaugeTool.Style}|{gaugeTool.ShowOwner}|{gaugeTool.ShowValue}";
+		if ( _subject is SWHudIndicator gauge ) return $"{gauge.Style}|{gauge.ShowOwner}|{gauge.ShowValue}";
 		if ( _subject is SWPlaceHologrid gridTool ) return $"{gridTool.StartGPS}";
 		if ( _subject is SWHoloGrid gridDevice ) return $"{gridDevice.WorldMode}";
 		if ( _subject is SWPlaceHoloemitter holoTool ) return $"{holoTool.KeepLatestDot}|{holoTool.MaxFadeTime}";

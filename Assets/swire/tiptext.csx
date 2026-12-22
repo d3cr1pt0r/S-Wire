@@ -22,7 +22,7 @@ public static class SWTipText
 		if ( target is SWDevice device )
 		{
 			// The signal name can be just an operation such as Square or Add.
-			name = string.IsNullOrWhiteSpace( device.Caption ) ? SWCatalog.PrintName( device ) : device.SignalDisplayName;
+			name = string.IsNullOrWhiteSpace( device.EffectiveCaption ) ? SWCatalog.PrintName( device ) : device.SignalDisplayName;
 		}
 		return Line( name, 48 ) + " [" + SWDevice.EntityNumber( target.GameObject ) + "]";
 	}
@@ -82,6 +82,8 @@ public static class SWTipText
 		if ( target is SWMultiSegmentLcd glass ) return glass.Summary();
 		if ( target is SWLcd lcd ) return lcd.Columns + " × " + lcd.Rows + " characters";
 		if ( target is SWDigital digital ) return digital.PixelWidth + " × " + digital.PixelHeight + " pixels";
+		if ( target is SWHudIndicator gauge ) return (gauge.AllowGuests ? "(Hud) Color = " : "(Hud - Locked) Color = ") +
+			(gauge.Fraction(gauge.Reading)*100f).ToString("F1") + "%";
 		if ( target is SWIndicator indicator ) return Levels( indicator.OffValue, indicator.OnValue, indicator.A ) +
 			"\n" + RGB( Color.Lerp( indicator.Low, indicator.High, indicator.Level ) );
 		if ( target is SWPixel pixel ) return RGB( pixel.Pixel );

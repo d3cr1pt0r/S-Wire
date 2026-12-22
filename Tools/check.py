@@ -145,7 +145,7 @@ def check_workshop(item):
 def check_tool_inputs():
     """Only player-written content and search filters belong in plain text boxes."""
     free_text = {
-        "Caption", "Combination", "Literal", "Matches", "Message", "NameFilter", "Names",
+        "Caption", "HudDescription", "Combination", "Literal", "Matches", "Message", "NameFilter", "Names",
         "NpcNames", "OutputNames", "PlayerNames", "Prefix", "SecondLabel", "SteamIds",
         "Value1", "Value2", "Value3", "Value4", "Values",
     }
@@ -325,6 +325,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckOpticalDisk( t );
     CheckOriginalSound( t );
     CheckOriginalEffects( t );
+    CheckHudIndicator( t );
     CheckCameraPorts( t );
     CheckOriginalPhysics( t );
     CheckThruster( t );

@@ -1342,10 +1342,23 @@ public sealed class SWGuide
 				Out( "EGP", "Connect an E2 Graphics input here so the program can draw on this canvas." );
 				break;
 			case "SWPlaceHudindicator":
-				Start( "Put a gauge on a player’s screen.", "Choose a style and give each gauge its own slot from 0 to 9. Use toggles visibility. Link seats to show it to their drivers." );
-				In( "A", "Reading to show on the gauge." );
-				In( "Seat, Seats", "One seat or a list whose drivers see the gauge." );
-				In( "HideHUD", "Hide the readout without disconnecting the signal." );
+				var hudTool = subject as SWPlaceHudindicator;
+				var gauge = subject as SWHudIndicator;
+				var style = gauge?.Style ?? hudTool?.Style ?? SWGaugeStyle.Number;
+				bool show = gauge?.ShowOwner ?? hudTool?.ShowOwner ?? false;
+				var valueMode = gauge?.ShowValue ?? hudTool?.ShowValue ?? SWGaugeValue.None;
+				string how = style == SWGaugeStyle.Bar ? "Percent Bar fills from the left with the high colour." :
+					style == SWGaugeStyle.Gradient ? "Gradient blends the background between your two colours." :
+					style == SWGaugeStyle.Circle ? "Full Circle turns clockwise from your start angle. Zero points right." :
+					style == SWGaugeStyle.SemiCircle ? "Semi-circle sweeps from left to right. Start angle only affects Full Circle." :
+					"Basic shows a text readout.";
+				how += show ? " You see this gauge." : " Enable Show in my HUD to see it yourself.";
+				how += valueMode == SWGaugeValue.Value ? " The number shows A even outside the range." :
+					valueMode == SWGaugeValue.Percent || show && style == SWGaugeStyle.Number ? " It shows a percentage of the range." : " Only the description appears as text.";
+				Start( "Put a gauge on a player’s screen.", how + " Gauges stack by description at your HUD X and Y. Press Reload on the indicator then a chair to toggle its link, or twice on the indicator to clear links. Right-click or Use another player’s gauge to register. Shift + right-click copies settings." );
+				In( "A", "Sets the prop colour and gauge between the low and high values. Reverse the values to reverse the gauge." );
+				In( "Seat, Seats", "Show the gauge to drivers of one chair or a list of chairs." );
+				In( "HideHUD", "Positive hides the owner’s readout and guests who opted in before registering. Drivers who only have seat access still see it." );
 				Out( "Out", "The original A value, even while hidden." );
 				break;
 			case "SWPlaceCamera":

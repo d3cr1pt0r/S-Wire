@@ -321,7 +321,8 @@ public class SWDevice : Component
 		var own = GetComponentInParent<Ownable>();
 		return own.IsValid() ? own.Owner : null;
 	}
-	public string SignalDisplayName => SWText.Clip( string.IsNullOrWhiteSpace( Caption ) ? DeviceName : Caption, 40 );
+	public string EffectiveCaption => this is SWHudIndicator gauge ? gauge.DisplayCaption : Caption;
+	public string SignalDisplayName => SWText.Clip( string.IsNullOrWhiteSpace( EffectiveCaption ) ? DeviceName : EffectiveCaption, 40 );
 
 	[Rpc.Host]
 	public void WatchTip( int serial, bool enabled )

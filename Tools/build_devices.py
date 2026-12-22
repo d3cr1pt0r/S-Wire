@@ -150,7 +150,7 @@ DEVICES = [
     # media
     ("consolescreen", "SWConsole", "Console Screen", "Media", "Pulse Clk to store Char and CharParam at CharX and CharY. For Expression 2 connect a Wirelink input to Memory. Character and color pairs start at 2048."),
     ("gpulib_switcher", "SWVideoSwitch", "Display Switcher", "Media", "Link a marked Camera Monitor to Target. Select switches its video between cameras A and B."),
-    ("hudindicator", "SWHudIndicator", "HUD Indicator", "Media", "Choose a gauge and HUD slot. Use to toggle visibility or wire Seat or Seats for linked drivers. HideHUD hides the readout."),
+    ("hudindicator", "SWHudIndicator", "HUD Indicator", "Media", "Display A on your HUD or for linked drivers. Right-click another player’s indicator to register. Reload links chairs."),
     ("las_receiver", "SWLaserReceiver", "Pointer Receiver", "Media", "Match your Wire Pointer channel. Hold primary to send position, normal, distance and hit entity. Active drops on release."),
     # end media
     # effects
@@ -299,7 +299,7 @@ def housing(key, category):
         136: "button", 250: "dynamic_button", 54: "expression2", 70: "value values", 71: "relay",
         300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter rt_camera",
-        303: "speed", 304: "spark hologrid", 305: "input advanced dual_input switch textentry",
+        303: "speed", 304: "spark hologrid hudindicator", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "signal_pop timed_pop explosive simple_explosive detonator", 308: "gps waypoint",
         309: "hydraulic motor servo clutch", 310: "target_finder", 311: "water buoyancy",
         312: "keyboard", 313: "numpad", 314: "gyro gimbal", 316: "bus extbus router dish gpulib_switcher",
@@ -459,6 +459,8 @@ def module(key, kind, name, category, settings=None):
         config["Feed"] = add(go, "CameraFeed", Lens=view)
     if model:
         config["DefaultHousing"] = model
+        if kind == "SWHudIndicator":
+            config["HudDescription"] = ""
         if kind not in ("SWButton", "SWDynamicButton"):
             return go, add(go, kind, **config)
     else:
@@ -602,7 +604,7 @@ def build_tools():
             depth, span = "Shape == null ? 0f : Shape.Model.Bounds.Size.x", "Shape == null ? 0f : Shape.Model.Bounds.Size.y"
         if kind in SCREENS:
             depth, span = "ScreenFit().Size.x", "ScreenFit().Size.y"
-        icon = {"SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
+        icon = {"SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
         lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "{icon}" )]',
                       f'public sealed class {cls} : SWPlacement', '{',
                       f'\tpublic override string AssetPath => "{prefab}";',
@@ -636,6 +638,8 @@ def build_tools():
                     '\t\tUnderwaterEffect = AboveWater ? SWUnderwaterEffect.Same : SWUnderwaterEffect.Bubbles;',
                     '\t\tThrustSound = AboveWater ? SWThrustSound.Off : SWThrustSound.Machine;',
                     '\t}'])
+            if kind == "SWHudIndicator":
+                lines.append('\t[Property, Title( "Rotate segment 90°" )] public bool RotateSegment { get; set; }')
             if kind == "SWWaypoint":
                 lines.append('\t[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }')
             if kind == "SWTrigger":
@@ -645,6 +649,8 @@ def build_tools():
                 lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',
                               '\t{', f'\t\tget => ({enum})ModelId;', '\t\tset => Housing = (int)value;', '\t}'])
             for attrs, tp, field, default in settings(kind):
+                if key == "hudindicator" and field == "HudDescription":
+                    default = ' = "";'
                 if key == "holoemitter" and field == "MaxFadeTime":
                     # Sandbox restores the previous tool's 600-second default from cookies.
                     # Normalize before the sheet or placement serializes the setting.
