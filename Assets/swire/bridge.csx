@@ -41,19 +41,19 @@ public sealed class SWWirelinkTool : ToolMode
 {
 	public override string Description => "Add or remove a Wirelink output on a Wire device. Built-in outputs are permanent.";
 	SWDevice _target;
-	public override string PrimaryAction => _target.IsValid() && _target.ExposeWirelink ? "Remove Wirelink" : "Add Wirelink";
+	public override string PrimaryAction => _target is SWGraphicsEmitter ? "Built-in Wirelink" : _target.IsValid() && _target.ExposeWirelink ? "Remove Wirelink" : "Add Wirelink";
 	public override void OnControl()
 	{
 		var hit = TraceSelect();
 		_target = hit.IsValid() && !hit.IsPlayer ? SWDevice.AtHit( hit.GameObject ) : null;
-		IsValidState = _target.IsValid() && !(_target is SW2Chip);
+		IsValidState = _target.IsValid() && !(_target is SW2Chip || _target is SWGraphicsEmitter);
 		if ( IsValidState && !SpawnMenuHost.IsOpen && Input.Pressed( "attack1" ) ) Change( _target );
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	public void Change( SWDevice target )
 	{
-		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !target.IsValid() || !target.Active || target is SW2Chip ) return;
+		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !target.IsValid() || !target.Active || target is SW2Chip || target is SWGraphicsEmitter ) return;
 		if ( target.Scene != Scene || (target.WorldPosition - Player.EyeTransform.Position).Length > 4096f || !CanTarget( target.GameObject ) ) return;
 		if ( !FireToolAction( ToolInput.Primary, true ) ) return;
 		target.ExposeWirelink = !target.ExposeWirelink;

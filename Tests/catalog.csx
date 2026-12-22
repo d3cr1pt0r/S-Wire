@@ -53,7 +53,7 @@ void SWTestCatalog( SWChecks t )
 				var mode = gun.GetCurrentMode() as SWPlacement;
 				t.Check( mode != null && mode.AssetPath == path, path + " placement mode" );
 				t.Check( mode != null && !string.IsNullOrWhiteSpace( mode.Description ), path + " tool instructions" );
-				t.Check( mode.MountToWorld && (mode.Attach || mode is SWPlacePlug || mode is SWPlaceDataplug || mode is SWPlaceCdDisk), path + " placement defaults" );
+				t.Check( mode is SWPlaceEgpEmitter ? !mode.MountToWorld && !mode.Attach : mode.MountToWorld && (mode.Attach || mode is SWPlacePlug || mode is SWPlaceDataplug || mode is SWPlaceCdDisk), path + " placement defaults" );
 				t.Check( !mode.Settings().Contains("CustomModel"), path + " no custom model field" );
 				var spawn = SWSpawn.Begin( scene, Connection.Local, path, Transform.Zero );
 				t.Check( spawn != null && spawn.IsReady && spawn.Data == path && spawn.Prefab.GetComponent<Rigidbody>( true ).IsValid(),

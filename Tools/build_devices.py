@@ -166,7 +166,7 @@ DEVICES = [
     ("values", "SWConstants", "Value Bank", "Controls", "Choose each output type. Enter a number, text, X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank. Output Names labels A through H."),
     # end constants
     ("signal_bridge", "SWSignalBridge", "Signal Bridge", "Controls", "Wire A drives the native To Sandbox output. The native From Sandbox input drives Wire Out."),
-    ("egp_emitter", "SWGraphicsEmitter", "EGP Emitter", "Media", "Draw the EGP canvas in world space. Position and Angle are relative to the emitter. Scale changes its size."),
+    ("egp_emitter", "SWGraphicsEmitter", "EGP Emitter", "Media", "Project an upright E2 drawing. Connect a Graphics input to EGP. Press Use on the base to send the player to User."),
     ("egp_hud", "SWGraphicsHud", "EGP HUD", "Media", "Use to toggle an EGP overlay. Seat and Seats also show it to their drivers."),
     ("rt_camera", "SWRenderCamera", "RT Camera", "Media", "Connect Video to an RT Screen or monitor. Wire Active and FOV to control the camera."),
     ("rt_screen", "SWRenderScreen", "RT Screen", "Media", "Connect Camera to Video, choose a screen effect and adjust the framing with Scroll and Scale."),
@@ -296,7 +296,7 @@ def housing(key, category):
         return 0
     # Prefer dedicated housings, retaining the original board families for arithmetic and storage.
     defaults = {
-        136: "button", 250: "dynamic_button", 54: "expression2", 70: "value values", 71: "relay",
+        136: "button", 250: "dynamic_button egp_emitter", 54: "expression2", 70: "value values", 71: "relay",
         300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter rt_camera",
         303: "speed", 304: "spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
@@ -604,7 +604,7 @@ def build_tools():
             depth, span = "Shape == null ? 0f : Shape.Model.Bounds.Size.x", "Shape == null ? 0f : Shape.Model.Bounds.Size.y"
         if kind in SCREENS:
             depth, span = "ScreenFit().Size.x", "ScreenFit().Size.y"
-        icon = {"SWIndicator": "lightbulb", "SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
+        icon = {"SWGraphicsEmitter": "cast", "SWIndicator": "lightbulb", "SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
         lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "{icon}" )]',
                       f'public sealed class {cls} : SWPlacement', '{',
                       f'\tpublic override string AssetPath => "{prefab}";',
@@ -623,6 +623,9 @@ def build_tools():
                     lines.append('\tpublic override SWScreenFit ScreenFit() => SWScreenFit.Console(ModelId,Columns,Rows,FontSize);')
             if housing(key, category):
                 lines.append(f'\tpublic override int DefaultHousing => {housing(key, category)};')
+            if key == "egp_emitter":
+                lines.append('\t[Property, Title( "Weld to props" )] public bool WeldProps { get => Attach; set => Attach = value; }')
+                lines.append('\t[Property, Title( "Weld to world" )] public bool WeldWorld { get => MountToWorld; set => MountToWorld = value; }')
             if key == "vthruster":
                 lines.append('\t[Property, Title( "Rotate before welding" )] public bool RotateBeforeWelding { get; set; }')
             if key in {"thruster", "vthruster"}:

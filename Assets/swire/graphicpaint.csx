@@ -116,9 +116,39 @@ public sealed class SWGraphicPaint
 		return console.IsValid()?console.Picture:null;
 	}
 
+	// Moving a tracker or changing a label should not rasterize all the other
+	// direct layers. Live bitmap sources always refresh, even with identical geometry.
+	string[] _layerKeys = new string[SWWorldImage.MaxLayers];
+	void WorldLayer( Bitmap image, List<string> layers, string transform, int layer, bool textured )
+	{
+		string key = _direct && !textured ? transform+string.Join("",layers) : null;
+		if ( key==null || key!=_layerKeys[layer] )
+		{
+			Flush(image,layers,transform);
+			_projection.SetLayer(layer,image);
+			_layerKeys[layer]=key;
+		}
+		else layers.Clear();
+	}
+
+	void Home()
+	{
+		string teeth="";
+		for ( int i=0; i<12; i++ )
+			teeth+="<rect x='-20' y='-176' width='40' height='54' rx='5' transform='rotate("+i*30+")'/>";
+		string svg="<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512'><g transform='translate(256 256)' fill='#962222'>"+teeth+
+			"<circle r='110' stroke='#962222' stroke-width='64' fill='none'/><text y='17' fill='#878787' text-anchor='middle' font-family='Inconsolata' font-size='50'>EGP 3</text></g></svg>";
+		using ( var image=Bitmap.CreateFromSvgString(svg,512,512,null,null,null) )
+			if ( image!=null ) _projection.SetLayer(0,image);
+		_projection.Trim(1);
+		Array.Clear(_layerKeys,0,_layerKeys.Length);
+	}
+
 	public void Draw( SWGraphics screen, Bitmap bitmap )
 	{
 		string frame=screen.Frame;
+		bool world = screen is SWGraphicsEmitter;
+		if ( world && frame=="home" ) { Home(); return; }
 		if ( frame.Length<4 ) return;
 		var min=new Vector2(frame[0]-10000,frame[1]-10000);
 		var span=new Vector2(frame[2]-frame[0],frame[3]-frame[1]);
@@ -129,15 +159,23 @@ public sealed class SWGraphicPaint
 		using ( var image=new Bitmap(512,512) )
 		{
 			image.Clear(Color.Transparent);
-			int at=4;
+			int at=4, layer=0;
+			bool textured=false;
 			for ( int index=0; at<frame.Length && index<SWGraphics.Limit; index++ )
 			{
+				if ( world && _direct && index>0 && layer<SWWorldImage.MaxLayers-1 )
+				{
+					WorldLayer(image,layers,transform,layer++,textured);
+					image.Clear(Color.Transparent);
+					textured=false;
+				}
 				var f=new SWFigure();
 				at=f.Decode(frame,at);
 				if ( at<0 ) return;
-				if ( f.Alpha==0 ) continue;
+				if ( f.Alpha==0 || screen is SWGraphicsEmitter emitter && !emitter.ProjectChild(f) ) continue;
 				var source=Source(screen,f);
 				if ( source==null ) { layers.Add(ObjectSvg(f)); continue; }
+				textured=true;
 				Flush(image,layers,transform);
 				var center=(f.Pos-min)*scale;
 				int width=Math.Clamp((int)MathF.Abs(f.Size.x*scale.x),1,512);
@@ -149,6 +187,13 @@ public sealed class SWGraphicPaint
 						image.DrawBitmap(rotated,new Rect(center.x-rotated.Width/2f,center.y-rotated.Height/2f,rotated.Width,rotated.Height));
 				}
 			}
+			if ( world )
+			{
+				WorldLayer(image,layers,transform,layer,textured);
+				_projection.Trim(layer+1);
+				for ( int i=layer+1; i<_layerKeys.Length; i++ ) _layerKeys[i]=null;
+				return;
+			}
 			Flush(image,layers,transform);
 			if ( bitmap != null )
 			{
@@ -159,15 +204,17 @@ public sealed class SWGraphicPaint
 		}
 	}
 	SWWorldImage _projection = new SWWorldImage();
-	public bool Projecting => _hud != null;
+	bool _direct;
+	public bool Projecting => _projection.Valid || _hud != null;
 	public bool Projection( SWGraphics screen )
 	{
 		bool create = _hud == null;
 		if ( screen is SWGraphicsEmitter emitter )
 		{
-			_projection.Place( emitter.Center, emitter.Plane, emitter.Width );
-			if ( create ) _hud=Texture.Create(512,512).WithDynamicUsage().Finish();
-			_projection.Image.Texture = _hud;
+			create = !_projection.Valid || _direct==emitter.UseRenderTarget;
+			_direct = !emitter.UseRenderTarget;
+			_projection.Place( emitter.Center, emitter.Plane, emitter.Width, SWEmitterOptions.Current().ExtraDistance );
+			return create;
 		}
 		else UpdateHud( screen );
 		return create && _hud != null;
@@ -204,6 +251,7 @@ public sealed class SWGraphicPaint
 	public void Release()
 	{
 		_projection.Close();
+		Array.Clear(_layerKeys,0,_layerKeys.Length);
 		Close();
 		for ( int i=0; i<_textures.Length; i++ )
 			if ( _textures[i]!=null ) { _textures[i].Dispose(); _textures[i]=null; }

@@ -51,7 +51,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `digitalscreen` | Partial | Digital Screen has five memory color modes, point-filtered 24-bit RGB rendering, fill, row and column clearing. Tool and memory resolution range from 1 × 1 to 512 × 512 with a 32 × 16 default. The tool supports automatic or fixed aspect ratios and 0.25× to 10× physical scale. Port values use Sandbox floats. |
 | `dual_input` | Partial | The latest pressed key selects its value. Releasing either key returns to idle in momentary mode. Toggle mode retains its selection. |
 | `dynamic_button` | Partial | Six imported choices with moving controls, hold, toggle, Set and configurable on and off values and colors. Original material overrides are unavailable. |
-| `egp` | Partial | [Graphics Screen](GraphicsScreen.md), EGP Emitter and EGP HUD share 128 retained objects. HUD supports opt-in and seat viewers. |
+| `egp` | Partial | [Graphics Screen](GraphicsScreen.md), [EGP Emitter](EGPEmitter.md) and EGP HUD each support 128 retained objects. HUD supports opt-in and seat viewers. |
 | `emarker` | Partial | Entity and position of a linked object, mounted prop or Ranger hit. |
 | `exit_point` | Partial | Temporarily overrides a seat’s exit position and facing. Accepts world and seat-local vectors. |
 | `explosive` | Partial | Blast, countdown effects, damage, Health, ResetHealth, reloading and removal. Native prop health provides damage detection. |

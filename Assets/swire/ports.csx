@@ -11,6 +11,7 @@ public sealed class SWPin
 	public Component Provider;
 	public int Slot;
 	public bool BeaconInput;
+	public bool AcceptVector;
 
 	public string Label( Component source ) => source is SWConstants bank ? bank.Label( Name ) : Name;
 
@@ -20,8 +21,9 @@ public sealed class SWPin
 		if ( Kind == SWLink.Number ) return !output.Reference;
 		if ( BeaconInput && source is SWFinder && output.Slot > 0 && !output.Reference ) return true;
 		if ( !output.Reference ) return false;
-		if ( Kind == SWLink.Wire ) return source is SWMemory || source is SWGraphics || output.Kind == SWLink.Wire;
+		if ( Kind == SWLink.Wire ) return source is SWMemory || source is SWGraphics && output.Name == "EGP" || output.Kind == SWLink.Wire;
 		if ( Kind == SWLink.Vector && output.Kind == SWLink.Angle ) return true;
+		if ( AcceptVector && (output.Kind == SWLink.Vector || output.Kind == SWLink.Number && source is SWVectorSource) ) return true;
 		if ( output.Kind != SWLink.Number ) return Kind == output.Kind;
 		switch ( Kind )
 		{
@@ -155,12 +157,13 @@ public sealed class SWPorts
 
 	public bool Number( string name ) => Link( name, SWLink.Number );
 	public bool Pulse( string name ) => Number( name ) && _pressed;
-	public bool Link( string name, SWLink kind, bool beaconInput = false )
+	public bool Link( string name, SWLink kind, bool beaconInput = false, bool acceptVector = false )
 	{
 		if ( _input != null ) return _input.Name == name && _input.Kind == kind;
 		var pin = Add( Inputs, name );
 		pin.Kind = kind;
 		pin.BeaconInput = beaconInput;
+		pin.AcceptVector = acceptVector;
 		return false;
 	}
 	public void Output( string name, SWOutput port, int slot = 0 )

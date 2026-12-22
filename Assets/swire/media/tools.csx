@@ -79,16 +79,20 @@ public sealed class SWPlaceLasReceiver : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire EGP Emitter" ), Group( "Wire / Visuals/Screens" ), Icon( "memory" )]
+[Title( "Wire EGP Emitter" ), Group( "Wire / Visuals/Screens" ), Icon( "cast" )]
 public sealed class SWPlaceEgpEmitter : SWPlacement
 {
 	public override string AssetPath => "swire/media/egp_emitter.prefab";
 	public override string ToolId => "SWPlaceEgpEmitter";
-	public override string Description => "Draw the EGP canvas in world space. Position and Angle are relative to the emitter. Scale changes its size.";
+	public override string Description => "Project an upright E2 drawing. Connect a Graphics input to EGP. Press Use on the base to send the player to User.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 42;
+	public override int DefaultHousing => 250;
+	[Property, Title( "Weld to props" )] public bool WeldProps { get => Attach; set => Attach = value; }
+	[Property, Title( "Weld to world" )] public bool WeldWorld { get => MountToWorld; set => MountToWorld = value; }
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Title( "Use render target" )] public bool UseRenderTarget { get; set; } = true;
+	[Property, Title( "Freeze on placement" )] public bool Freeze { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWGraphicsEmitter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphicsEmitter>();
 }

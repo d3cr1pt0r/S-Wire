@@ -16,6 +16,7 @@ public sealed class SWFigure
 	public int Radius = 8;
 	public int Fidelity = 32;
 	public int Parent;
+	public int Anchor;
 	public bool Hidden;
 	public string Text = "";
 	public int Font;
@@ -112,7 +113,7 @@ public sealed class SWFigure
 		data[13]=(char)(65+Fidelity); data[14]=(char)(65+Font); data[15]=(char)(65+H); data[16]=(char)(65+V);
 		data[17]=(char)(65+Filter); data[18]=(char)(65+Material);
 		data[19]=(char)(65+Vertices.Count); data[20]=(char)(65+Text.Length);
-		data[21]=(char)(65+(Source.IsValid()?1:0));
+		data[21]=(char)(66+Anchor);
 		int i=22;
 		foreach ( var p in Vertices ) { data[i++]=(char)Coord(p.x); data[i++]=(char)Coord(p.y); }
 		return new string(data)+Text;
@@ -130,7 +131,7 @@ public sealed class SWFigure
 		Filter=data[i++]-65; Material=data[i++]-65;
 		int count=data[i++]-65;
 		int length=data[i++]-65;
-		i++;
+		Anchor=data[i++]-66;
 		if ( count<0 || count>MaxVertices || length<0 || length>256 || i+2*count+length>data.Length ) return -1;
 		for ( int j=0; j<count; j++ ) { Vertices.Add(new Vector2(Read(data[i]),Read(data[i+1]))); i+=2; }
 		Text=data.Substring(i,length);

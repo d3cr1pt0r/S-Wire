@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/media/egp_emitter.prefab",
   "Title": "Wire EGP Emitter",
-  "Description": "Draw the EGP canvas in world space. Position and Angle are relative to the emitter. Scale changes its size.",
+  "Description": "Project an upright E2 drawing. Connect a Graphics input to EGP. Press Use on the base to send the player to User.",
   "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0

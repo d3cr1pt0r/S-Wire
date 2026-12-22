@@ -308,6 +308,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckExpression2Examples( t );
     CheckBreen( t );
     CheckGraphics( t );
+    CheckEgpEmitter( t );
     CheckLinks( t );
     CheckSevenSegment( t );
     CheckConsoleScreen( t );

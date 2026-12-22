@@ -44,6 +44,7 @@ public sealed class SWHudUse : Component, Component.IPressable
 		var player = e.Source.GetComponentInParent<Player>();
 		if ( !CanPress(e) || !player.IsValid() || player.IsProxy ) return false;
 		if ( Device is SWGraphicsHud canvas ) canvas.Toggle();
+		if ( Device is SWGraphicsEmitter emitter ) emitter.RequestUse( player );
 		if ( Device is SWHudIndicator indicator ) indicator.Toggle();
 		return true;
 	}
@@ -54,9 +55,39 @@ public sealed class SWWorldImage
 {
 	GameObject _object;
 	WorldPanel _world;
-	public Sandbox.UI.Image Image;
+	// Direct mode submits ordered, transparent layers to the world panel.
+	// Batch large drawings so one emitter never owns more than eight textures.
+	public const int MaxLayers = 8;
+	List<Sandbox.UI.Image> _images = new List<Sandbox.UI.Image>();
+	List<Texture> _textures = new List<Texture>();
 	float _size;
-	public void Place( Vector3 position, Rotation rotation, float size )
+	int _extra;
+	Sandbox.UI.Panel _drawing;
+	public void SetLayer( int index, Bitmap bitmap )
+	{
+		if ( index==_images.Count )
+		{
+			var image = _drawing.AddChild<Sandbox.UI.Image>();
+			image.Style.Set("position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none;");
+			var texture = Texture.Create(512,512).WithDynamicUsage().Finish();
+			image.Texture = texture;
+			_images.Add(image);
+			_textures.Add(texture);
+		}
+		_textures[index].Update(bitmap);
+	}
+	public void Trim( int count )
+	{
+		for ( int i=_images.Count-1; i>=count; i-- )
+		{
+			if ( _images[i].IsValid() ) _images[i].Delete(true);
+			_images.RemoveAt(i);
+			_textures[i].Dispose();
+			_textures.RemoveAt(i);
+		}
+	}
+	public bool Valid => _object.IsValid();
+	public void Place( Vector3 position, Rotation rotation, float size, int extra )
 	{
 		if ( !_object.IsValid() )
 		{
@@ -66,22 +97,30 @@ public sealed class SWWorldImage
 			_world = _object.AddComponent<WorldPanel>();
 			var root = _world.GetPanel();
 			root.Style.Set( "width:100%; height:100%; overflow:hidden; pointer-events:none;" );
-			Image = root.AddChild<Sandbox.UI.Image>();
-			Image.Style.Set( "position:absolute; width:100%; height:100%; pointer-events:none;" );
+			_drawing = root.AddChild<Sandbox.UI.Panel>();
 			_size = 0f;
 		}
 		_object.WorldPosition = position;
 		_object.WorldRotation = rotation * Rotation.LookAt( Vector3.Up, Vector3.Forward );
-		if ( size == _size ) return;
+		if ( size == _size && extra == _extra ) return;
 		_size = size;
-		_world.PanelSize = new Vector2( size * 20f, size * 20f );
+		_extra = extra;
+		// The panel owns the culling bounds. Keep its centered drawing the
+		// same physical size when expanding the transparent margin.
+		float extent = size + 2f*extra;
+		_world.PanelSize = new Vector2( extent * 20f, extent * 20f );
 		_world.RenderScale = size * 20f / 512f;
+		float side = 100f*size/extent;
+		_drawing.Style.Set("position:absolute; overflow:hidden; pointer-events:none;");
+		_drawing.Style.Width = _drawing.Style.Height = Sandbox.UI.Length.Percent(side);
+		_drawing.Style.Left = _drawing.Style.Top = Sandbox.UI.Length.Percent((100f-side)*0.5f);
 	}
 	public void Close()
 	{
+		Trim(0);
+		_drawing = null;
 		if ( _object.IsValid() ) _object.Destroy();
 		_object = null;
-		Image = null;
 	}
 }
 
@@ -298,5 +337,55 @@ public sealed class SWRenderScreen : SWDevice
 		}
 		if ( (Effect == SWMonitorEffect.Projector || p.Releasing) && p.Number( "Param NoiseScale" ) )
 			_noise = p.Releasing ? 8 : p.Value;
+	}
+}
+
+// Personal visibility and culling preferences never travel with a placed device.
+public sealed class SWEmitterOptions
+{
+	const string Path = "swire-egp-emitters.json";
+	static readonly SWEmitterOptions[] Local = new SWEmitterOptions[1];
+	bool _draw = true;
+	int _extra;
+	public static SWEmitterOptions Current()
+	{
+		if ( Local[0]!=null ) return Local[0];
+		var options = new SWEmitterOptions();
+		try
+		{
+			var saved = FileSystem.Data.ReadJsonOrDefault<int[]>(Path,null);
+			if ( saved!=null && saved.Length==2 )
+			{
+				options._draw = saved[0]!=0;
+				options._extra = Math.Clamp(saved[1],0,5000);
+			}
+		}
+		catch ( Exception ) { Log.Warning("Could not load EGP emitter preferences."); }
+		Local[0]=options;
+		return options;
+	}
+	void Save()
+	{
+		try { FileSystem.Data.WriteJson(Path,new int[] { _draw ? 1 : 0, _extra }); }
+		catch ( Exception ) { Log.Warning("Emitter preferences changed for this session only."); }
+	}
+	[Property, Title( "Draw emitters for me" )]
+	public bool DrawEmitters { get => _draw; set { _draw=value; Save(); } }
+	[Property, Title( "Extra emitter draw distance" ), Range(0,5000), Step(1)]
+	public int ExtraDistance { get => _extra; set { _extra=Math.Clamp(value,0,5000); Save(); } }
+}
+
+public sealed class SWReloadEmitters : Sandbox.UI.Label
+{
+	public SWReloadEmitters()
+	{
+		Text = "Reload all emitter drawings";
+		Style.Set("pointer-events:all; cursor:pointer; padding:6px; color:white; background-color:#193952;");
+	}
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( Game.ActiveScene == null ) return;
+		foreach ( var emitter in Game.ActiveScene.GetAllComponents<SWGraphicsEmitter>() ) emitter.ReloadDrawing();
+		Notices.AddNotice("info","Emitter drawings reloaded.",2f);
 	}
 }

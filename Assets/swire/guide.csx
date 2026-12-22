@@ -1331,9 +1331,16 @@ public sealed class SWGuide
 				}
 				if ( id == "SWPlaceEgpEmitter" )
 				{
-					Start( "Float an E2 drawing in the world without a monitor.", "Connect a Graphics input on your E2 chip to EGP here. Move the drawing away from the emitter with Position." );
-					In( "Position, Angle", "Offset and rotation relative to the emitter." );
-					In( "Scale", "Change the size of the drawing." );
+					bool cached = (subject as SWGraphicsEmitter)?.UseRenderTarget ?? (subject as SWPlaceEgpEmitter)?.UseRenderTarget ?? true;
+					Start( "Project an upright E2 drawing above the base.", "Connect your chip’s Graphics input to EGP or its Wirelink input to Wirelink. Try Finish line. Use the chip to start the countdown." );
+					Tip( "Placement", "New emitters start frozen. Turn Freeze off for a loose base or to follow a welded prop. Weld to world works independently." );
+					Tip( "Use render target", cached ? "Cached drawing. Position places the center. Scale grows the drawing around it." : "Direct drawing. The top left stays 64 units back and 64 units above Position as the drawing grows." );
+					Tip( "Visibility", "Draw emitters and extra draw distance affect your view only. Aim at the base and press R to reload its drawing. Shift + R applies the model." );
+					In( "Position", "Replace the center offset of (0, 0, 71) in local units. Each axis is limited to ±150. Disconnect to reset to zero." );
+					In( "Angle", "Replace the initial 90° roll with local pitch, yaw and roll in degrees. Disconnect for zero rotation." );
+					In( "Scale", "1 gives a 128-unit square. Values range from 0.04 to 2. Disconnecting sends zero and leaves the smallest size." );
+					Out( "User", "The player who pressed Use on the base, for one simulation tick." );
+					Out( "Wirelink", "Connect an E2 Wirelink input to draw on this emitter." );
 				}
 				if ( id == "SWPlaceEgpHud" )
 				{
@@ -2380,7 +2387,7 @@ public sealed class SWGuide
 		guide.Gates( id, index );
 		if ( guide.Rows.Any( r => (r.Page == "Setup" || r.Page == "Inputs") && (r.Text.Contains( "pulse " ) || r.Text.StartsWith( "Pulse " )) ) )
 			guide.Tip( "Sending a pulse", "Connect the input to a Button’s Pressed output. Press and release it once to send 1 and then 0." );
-		if ( subject is SWDevice device && device.ExposeWirelink && !(device is SW2Chip) )
+		if ( subject is SWDevice device && device.ExposeWirelink && !(device is SW2Chip || device is SWGraphicsEmitter) )
 			guide.Out( "Wirelink", "Connect an E2 Wirelink input here. ReadOutput reads numeric outputs by name. WriteInput can drive free numeric inputs. " + WriteAccess );
 		return guide;
 	}
