@@ -835,12 +835,12 @@ public sealed class SW2Help
 	egpOrigin|Returns the midpoint of the screen's coordinate range.
 	egpCursor|Returns the player's aim position in screen coordinates.
 	egpToWorld|Transforms a screen coordinate into a world position.
-	egpScrW|Returns the virtual display width of 512.
-	egpScrH|Returns the virtual display height of 512.
-	egpScrSize|Returns the virtual display size of 512 by 512.
-	egpHudToggle|Toggles the screen's HUD overlay.
-	egpHudEnable|Shows the HUD overlay for nonzero values or hides it for 0.
-	egpConnectedUsers|Lists the active HUD viewer when the overlay is enabled.
+	egpScrW|Returns the player’s viewport width in pixels, or -1 if unknown. Defaults to the chip owner.
+	egpScrH|Returns the player’s viewport height in pixels, or -1 if unknown. Defaults to the chip owner.
+	egpScrSize|Returns the player’s viewport size in pixels, or (-1,-1) if unknown. Defaults to the chip owner.
+	egpHudToggle|Toggles the chip owner’s HUD connection. Allow 0.1 seconds between requests.
+	egpHudEnable|Connects the chip owner for nonzero values or disconnects for 0. Allow 0.1 seconds between requests.
+	egpConnectedUsers|Lists players connected through Use, linked seats or E2.
 	egpMaxUmsgPerSecond|Returns the chip's graphics budget in bytes per second.
 	egpBytesLeft|Returns the remaining graphics byte budget.
 	egpCanSendUmsg|Checks whether at least 64 graphics bytes remain.

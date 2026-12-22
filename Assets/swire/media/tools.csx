@@ -91,25 +91,28 @@ public sealed class SWPlaceEgpEmitter : SWPlacement
 	[Property, Title( "Weld to props" )] public bool WeldProps { get => Attach; set => Attach = value; }
 	[Property, Title( "Weld to world" )] public bool WeldWorld { get => MountToWorld; set => MountToWorld = value; }
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, Title( "Use render target" )] public bool UseRenderTarget { get; set; } = true;
 	[Property, Title( "Freeze on placement" )] public bool Freeze { get; set; } = true;
+	[Property, Title( "Use render target" )] public bool UseRenderTarget { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWGraphicsEmitter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphicsEmitter>();
 }
 
 [HiddenToolMode]
-[Title( "Wire EGP HUD" ), Group( "Wire / Visuals/Screens" ), Icon( "memory" )]
+[Title( "Wire EGP HUD" ), Group( "Wire / Visuals/Screens" ), Icon( "dashboard" )]
 public sealed class SWPlaceEgpHud : SWPlacement
 {
 	public override string AssetPath => "swire/media/egp_hud.prefab";
 	public override string ToolId => "SWPlaceEgpHud";
-	public override string Description => "Use to toggle an EGP overlay. Seat and Seats also show it to their drivers.";
+	public override string Description => "Press Use to connect or disconnect. Right-click the HUD and then a chair to show the drawing to its driver.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 42;
+	public override int DefaultHousing => 250;
+	[Property, Title( "Weld to props" )] public bool WeldProps { get => Attach; set => Attach = value; }
+	[Property, Title( "Weld to world" )] public bool WeldWorld { get => MountToWorld; set => MountToWorld = value; }
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public bool ShowOwner { get; set; } = true;
-	[Property] public bool AllowGuests { get; set; } = true;
+	[Property, Title( "Freeze on placement" )] public bool Freeze { get; set; } = true;
+	[Property, Title( "Show owner on placement" )] public bool ShowOwner { get; set; }
+	[Property, Title( "Allow guests to use" )] public bool AllowGuests { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWGraphicsHud>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphicsHud>();
 }

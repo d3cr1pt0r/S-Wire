@@ -89,9 +89,9 @@ public sealed class SWGraphicPaint
 	void Flush( Bitmap image, List<string> layers, string transform )
 	{
 		if ( layers.Count==0 ) return;
-		string svg="<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512'><g transform='"+transform+"'>"+string.Join("",layers)+"</g></svg>";
-		using ( var layer=Bitmap.CreateFromSvgString(svg,512,512,null,null,null) )
-			if ( layer!=null ) image.DrawBitmap(layer,new Rect(0,0,512,512));
+		string svg="<svg xmlns='http://www.w3.org/2000/svg' width='"+image.Width+"' height='"+image.Height+"'><g transform='"+transform+"'>"+string.Join("",layers)+"</g></svg>";
+		using ( var layer=Bitmap.CreateFromSvgString(svg,image.Width,image.Height,null,null,null) )
+			if ( layer!=null ) image.DrawBitmap(layer,new Rect(0,0,image.Width,image.Height));
 		layers.Clear();
 	}
 
@@ -154,9 +154,16 @@ public sealed class SWGraphicPaint
 		var span=new Vector2(frame[2]-frame[0],frame[3]-frame[1]);
 		if ( span.x==0 || span.y==0 ) return;
 		var scale=new Vector2(512/span.x,512/span.y);
+		int w=512, h=512;
+		if ( screen is SWGraphicsHud && _hud!=null )
+		{
+			w=_hud.Width;
+			h=_hud.Height;
+			scale*=new Vector2(w,h)/_canvas;
+		}
 		string transform="scale("+N(scale.x)+" "+N(scale.y)+") translate("+N(-min.x)+" "+N(-min.y)+")";
 		var layers=new List<string>();
-		using ( var image=new Bitmap(512,512) )
+		using ( var image=new Bitmap(w,h) )
 		{
 			image.Clear(Color.Transparent);
 			int at=4, layer=0;
@@ -172,14 +179,14 @@ public sealed class SWGraphicPaint
 				var f=new SWFigure();
 				at=f.Decode(frame,at);
 				if ( at<0 ) return;
-				if ( f.Alpha==0 || screen is SWGraphicsEmitter emitter && !emitter.ProjectChild(f) ) continue;
+				if ( f.Alpha==0 || screen is SWProjectedGraphics projection && !projection.ProjectChild(f) ) continue;
 				var source=Source(screen,f);
 				if ( source==null ) { layers.Add(ObjectSvg(f)); continue; }
 				textured=true;
 				Flush(image,layers,transform);
 				var center=(f.Pos-min)*scale;
-				int width=Math.Clamp((int)MathF.Abs(f.Size.x*scale.x),1,512);
-				int height=Math.Clamp((int)MathF.Abs(f.Size.y*scale.y),1,512);
+				int width=Math.Clamp((int)MathF.Abs(f.Size.x*scale.x),1,w);
+				int height=Math.Clamp((int)MathF.Abs(f.Size.y*scale.y),1,h);
 				using ( var resized=source.Resize(f.Material==0?height:width,f.Material==0?width:height,f.Filter!=0) )
 				{
 					resized.Tint(new Color(f.Color.x/255f,f.Color.y/255f,f.Color.z/255f,f.Alpha/255f));
@@ -208,6 +215,7 @@ public sealed class SWGraphicPaint
 	public bool Projecting => _projection.Valid || _hud != null;
 	public bool Projection( SWGraphics screen )
 	{
+		if ( screen is SWGraphicsHud hud && _canvas!=hud.CanvasSize ) Close();
 		bool create = _hud == null;
 		if ( screen is SWGraphicsEmitter emitter )
 		{
@@ -221,6 +229,7 @@ public sealed class SWGraphicPaint
 	}
 	GameObject _panel;
 	Texture _hud;
+	Vector2 _canvas;
 	void Close()
 	{
 		if ( _panel.IsValid() ) _panel.Destroy();
@@ -232,7 +241,7 @@ public sealed class SWGraphicPaint
 	{
 		var owner=screen.GetComponentInParent<Ownable>();
 		bool visible = screen is SWGraphicsHud hud ? hud.Visible() : screen.Overlay && owner.IsValid() && owner.Owner==Connection.Local;
-		if ( !visible || !Hud.IsVisible(HudElement.ToolInfo) )
+		if ( !visible || Screen.Width<=0 || Screen.Height<=0 || !Hud.IsVisible(HudElement.ToolInfo) )
 		{
 			if ( _hud!=null ) Close();
 			return;
@@ -243,8 +252,11 @@ public sealed class SWGraphicPaint
 		_panel.NetworkMode=NetworkMode.Never;
 		_panel.Flags=GameObjectFlags.Hidden|GameObjectFlags.NotSaved;
 		var image=_panel.AddComponent<ScreenPanel>().GetPanel().AddChild<Sandbox.UI.Image>();
-		image.Style.Set("position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none;");
-		_hud=Texture.Create(512,512).WithDynamicUsage().Finish();
+		// The default image style crops a square at the bottom of widescreen views.
+		image.Style.Set("position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; background-size:100% 100%; background-repeat:no-repeat;");
+		_canvas=screen is SWGraphicsHud device ? device.CanvasSize : new Vector2(512,512);
+		float factor=MathF.Min(1f,2048f/MathF.Max(1f,MathF.Max(_canvas.x,_canvas.y)));
+		_hud=Texture.Create(Math.Max(1,(int)(_canvas.x*factor)),Math.Max(1,(int)(_canvas.y*factor))).WithDynamicUsage().Finish();
 		image.Texture=_hud;
 		screen.Invalidate();
 	}

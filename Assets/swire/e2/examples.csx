@@ -1221,32 +1221,44 @@ void OnEgpQueue()
 }
 ", " draw egpbox egpclear egphasobject egpqueueclk egprunonqueue egptext entity interval isvalid onegpqueue oninput oninterval onstart setcolor setfont setmaterialfromscreen vec2 " ) );
 		items.Add( new SW2Example( "Graphics and HUD", "Rally dashboard", @"// Display <- EGP HUD.EGP. Speed <- Speedometer.KPH. Heading <- Gyroscope.Yaw.
-// Try two Values first (80 and 270). Use the HUD to toggle it or wire its Seat.
-// The bar changes color above 100 km/h.
+// Try two Values first (80 and 270). Press Use on the HUD or link a chair.
+// Leave 0 to 512 unwired. This layout uses the chip owner’s viewport.
+// The bar changes color above 100 km/h. Viewers counts connected drivers and guests.
 [Input] Graphics Display;
 [Input] float Speed;
 [Input] float Heading;
+[Output] float Viewers;
 Wirelink last;
+Vector2 previous;
 void OnStart() { Interval(100); }
+void OnEgpHudConnect(Wirelink screen, Entity player, float connected)
+{
+    if (screen == Display) Viewers = Display.egpConnectedUsers().Count();
+}
 void OnInterval()
 {
     if (!Display.IsValid()) return;
-    if (last != Display || !Display.egpHasObject(3))
+    Vector2 size = egpScrSize();
+    float x = Max(180, size.x / 2);
+    float y = Max(48, size.y - 100);
+    if (last != Display || previous != size || !Display.egpHasObject(3))
     {
         Display.egpClear();
-        Display.egpRoundedBox(1, vec2(256,432), vec2(352,84));
+        previous = size;
+        Viewers = Display.egpConnectedUsers().Count();
+        Display.egpRoundedBox(1, vec2(x,y), vec2(352,84));
         Display.egpColor(1, vec(9,24,38));
-        Display.egpText(2, """", vec2(256,420));
+        Display.egpText(2, """", vec2(x,y-12));
         Display.egpAlign(2, 1, 1);
         Display.egpFont(2, ""Roboto"", 23);
         last = Display;
     }
     Display.egpSetText(2, Round(Speed) + "" km/h     "" + Round((Heading + 360) % 360) + "" deg"");
     float w = Max(1, 2 * Clamp(Speed, 0, 160));
-    Display.egpBox(3, vec2(96 + w/2,450), vec2(w,10));
+    Display.egpBox(3, vec2(x-160 + w/2,y+18), vec2(w,10));
     Display.egpColor(3, Speed > 100 ? vec(255,131,75) : vec(61,216,163));
 }
-", " clamp egpalign egpbox egpclear egpcolor egpfont egphasobject egproundedbox egpsettext egptext interval isvalid max oninterval onstart round vec vec2 " ) );
+", " clamp count egpalign egpbox egpclear egpcolor egpconnectedusers egpfont egphasobject egproundedbox egpscrsize egpsettext egptext interval isvalid max onegphudconnect oninterval onstart round vec vec2 " ) );
 		items.Add( new SW2Example( "Graphics and HUD", "Finish line", @"// Board <- EGP Emitter.EGP. Use the chip to count down from 3.
 // Result <- Reaction Lights.TimeMs or Value.Out. Try 245.
 // Move the sign with the emitter's Position, Angle and Scale inputs.

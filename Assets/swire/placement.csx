@@ -9,13 +9,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool _configured;
 	[Property, Title( "Weld" ), Description( "Attach to props and map surfaces. Turn off to place loose devices." )] public bool Attach
 	{
-		get => _configured ? _attach : !(this is SWPlacePlug || this is SWPlaceDataplug || this is SWPlaceCdDisk || this is SWPlaceEgpEmitter);
+		get => _configured ? _attach : !(this is SWPlacePlug || this is SWPlaceDataplug || this is SWPlaceCdDisk || IsProjection);
 		set { _configured = true; _attach = value; }
 	}
 	bool _mountWorld, _worldConfigured;
 	[Property, Title( "Allow Weld to World" ), EnabledIf( "Attach", true ), Description( "Weld to floors and walls. Turn off to freeze the device there instead." )] public bool MountToWorld
 	{
-		get => _worldConfigured ? _mountWorld : !(this is SWPlaceEgpEmitter);
+		get => _worldConfigured ? _mountWorld : !IsProjection;
 		set { _worldConfigured = true; _mountWorld = value; }
 	}
 	public virtual string ToolId => "SWPlacement";
@@ -43,14 +43,16 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
 	public override string PrimaryAction => this is SWPlacePixel && _canCopy ? "" : _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
 	SWHudIndicator _aimedGauge;
-	public override string SecondaryAction => this is SWPlaceHudindicator ?
+	public override string SecondaryAction => this is SWPlaceEgpHud && _linking.IsValid() ? "Link chair  ·  Hold Shift for more" :
+		this is SWPlaceHudindicator ?
 		(_linking.IsValid() ? "Cancel linking" : _aimedGauge.IsValid() && _aimedGauge.Registered ? "Registered · Unregister" : "Register  ·  Shift + right-click copies") : _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
 		this is SWPlaceHologrid ? "Select Holo Emitter  ·  Shift + right-click copies grid" :
 		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : this is SWPlaceCdDisk ? "Sample physics prop" :
 		_canPlaceLock ? (_placingLock ? "Release to place Disk Lock" : "Place Disk Lock · Hold to preview") : null;
-	public override string ReloadAction => this is SWPlaceHudindicator && (_linking.IsValid() || _canCopy) ?
+	public override string ReloadAction => this is SWPlaceEgpHud && _linking.IsValid() ? "Unlink chair  ·  Same HUD clears links" :
+		this is SWPlaceHudindicator && (_linking.IsValid() || _canCopy) ?
 		(_linking.IsValid() ? "Toggle chair  ·  Same indicator clears links" : "Select indicator to link" + ModelHint) : _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" :
-		this is SWPlaceEgpEmitter && _canCopy ? "Reload drawing" + ModelHint :
+		IsProjection && _canCopy ? "Reload drawing" + ModelHint :
 		this is SWPlaceHologrid && _canCopy ? "Disconnect Reference" + ModelHint :
 		CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
 	public override bool UseSnapGrid => true;
@@ -59,6 +61,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool _canCopy;
 	bool _canPlaceLock, _placingLock;
 	SWLine _ghost = new SWLine();
+	bool IsProjection => this is SWPlaceEgpEmitter || this is SWPlaceEgpHud;
 	public bool IsThruster => this is SWPlaceThruster || this is SWPlaceVthruster;
 	int _housing;
 	[Property, Hide] public int Housing
@@ -103,7 +106,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var sheet = body.AddChild<UISheet>();
 		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
 		sheet.Rebuild();
-		if ( this is SWPlaceEgpEmitter )
+		if ( IsProjection )
 		{
 			// This tool exposes independent weld switches, including world-only placement.
 			foreach ( var row in sheet.Descendants.OfType<UISheetRow>().ToList() )
@@ -112,6 +115,16 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				if ( label!=null && (label.Text=="Weld" || label.Text=="Allow Weld to World") ) row.Delete(true);
 			}
 			var options = body.AddChild<UISheet>();
+			if ( this is SWPlaceEgpHud )
+			{
+				options.Target = Game.TypeLibrary.GetSerializedObject(SWEgpHudOptions.Current()).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
+				options.Rebuild();
+				body.AddChild<SWEgpHudButton>().Text="Reload all HUD drawings";
+				var unlink=body.AddChild<SWEgpHudButton>();
+				unlink.Unlink=true;
+				unlink.Text="Disconnect from all EGP HUDs";
+				return;
+			}
 			options.Target = Game.TypeLibrary.GetSerializedObject(SWEmitterOptions.Current()).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
 			options.Rebuild();
 			body.AddChild<SWReloadEmitters>();
@@ -297,7 +310,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !FireToolAction(action,true) ) return;
 		if ( clear || device is SWHolo && (target == device.GameObject || IsWorldObject(target)) )
 		{
-			if ( device is SWClutch clutch && target.IsValid() && AllowedLink(target) ) clutch.UnlinkProp(target);
+			if ( device is SWGraphicsHud hud && target.IsValid() )
+			{
+				if ( !AllowedLink(target) || hud.DirectLinks==null ) return;
+				var chair=hud.Chair(target);
+				if ( !chair.IsValid() || !hud.DirectLinks.Remove(chair) ) return;
+			}
+			else if ( device is SWClutch clutch && target.IsValid() && AllowedLink(target) ) clutch.UnlinkProp(target);
 			else if ( device is SWMarkerList list ) list.Clear();
 			else device.DirectLinks = null;
 			if ( device is SWHolo emitter ) emitter.RefreshFrame();
@@ -343,9 +362,49 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		return true;
 	}
 
+	// Only the local player's active tool owns these temporary link marks.
+	bool _multiLink;
+	List<SWLine> _marks=new List<SWLine>();
+	void MarkChairs( SWGraphicsHud hud )
+	{
+		int count=0;
+		if ( hud.IsValid() && hud.DirectLinks!=null )
+			foreach ( var item in hud.DirectLinks )
+			{
+				if ( !item.IsValid() ) continue;
+				if ( count==_marks.Count ) _marks.Add(new SWLine());
+				_marks[count++].Draw(hud.WorldPosition,item.WorldPosition,null,null,Color.Yellow,0.12f);
+			}
+		while ( _marks.Count>count )
+		{
+			_marks[_marks.Count-1].Clear();
+			_marks.RemoveAt(_marks.Count-1);
+		}
+	}
+
 	bool LinkControl( SelectionPoint hit )
 	{
-		if ( !CanLink || Input.Down("run") ) return false;
+		if ( !CanLink ) return false;
+		if ( this is SWPlaceEgpHud && _linking is SWGraphicsHud hud && hud.IsValid() )
+		{
+			bool unlink=Input.Pressed("reload");
+			if ( !unlink && !Input.Pressed("attack2") ) return false;
+			if ( hit.IsValid() && !hit.IsPlayer && !hit.IsWorld )
+			{
+				if ( Match(hit.GameObject)==hud )
+				{
+					if ( unlink ) LinkRequest(hud,null,null,true);
+					_linking=null;
+					return true;
+				}
+				LinkRequest(hud,hit.GameObject,null,unlink);
+				ShootEffects(hit);
+				if ( Input.Down("run") ) { _multiLink=true; return true; }
+			}
+			_linking=null;
+			return true;
+		}
+		if ( Input.Down("run") ) return false;
 		bool valid = hit.IsValid() && !hit.IsPlayer;
 		if ( this is SWPlaceHudindicator ) return GaugeControl( hit, valid );
 		if ( Input.Pressed("reload") )
@@ -390,7 +449,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		else if ( _linking.AcceptLink(hit.GameObject) )
 		{
 			LinkRequest(_linking,hit.GameObject,null,false);
-			if ( !(this is SWPlaceCam || this is SWPlaceEgpHud || this is SWPlaceBuoyancy ||
+			if ( !(this is SWPlaceCam || this is SWPlaceBuoyancy ||
 				this is SWPlaceExitPoint || this is SWPlaceFreezer || this is SWPlaceMarkerList || this is SWPlaceDamageDetector) ) _linking = null;
 		}
 		else Notices.AddNotice("info","Choose a compatible target or press R to cancel.",2f);
@@ -441,15 +500,18 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public override void OnControl()
 	{
 		if ( _turn != null ) { TurnMount(); return; }
+		if ( _multiLink && !Input.Down("run") ) { _linking=null; _multiLink=false; }
 		if ( ApplySelectedModel() ) return;
 		var hit = TraceSelect();
 		if ( this is SWPlaceTrigger trigger )
 			SWZonePreview.Inspect( trigger, hit.IsValid() && !hit.IsPlayer ? hit.GameObject : null );
-		if ( this is SWPlaceEgpEmitter && Input.Pressed("reload") && hit.IsValid() && !hit.IsPlayer &&
-			Match(hit.GameObject) is SWGraphicsEmitter emitter )
+		if ( this is SWPlaceEgpHud )
+			MarkChairs(hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) as SWGraphicsHud : null);
+		if ( IsProjection && Input.Pressed("reload") && hit.IsValid() && !hit.IsPlayer &&
+			!_linking.IsValid() && Match(hit.GameObject) is SWProjectedGraphics projection )
 		{
-			emitter.ReloadDrawing();
-			Notices.AddNotice( "info", "Emitter drawing reloaded.", 2f );
+			projection.ReloadDrawing();
+			Notices.AddNotice( "info", "Drawing reloaded.", 2f );
 			return;
 		}
 		if ( LinkControl(hit) ) return;
@@ -484,7 +546,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		}
 		if ( _updating && existing is SWVectorThruster jet ) SWVectorMount.Inspect( jet );
 		if ( blockPixel || _updating || _linking.IsValid() ) ClearPreview();
-		else if ( this is SWPlaceEgpEmitter ) Preview( obj, EmitterPose( aim.Position, aim.Forward, Angle ) );
+		else if ( IsProjection ) Preview( obj, EmitterPose( aim.Position, aim.Forward, Angle ) );
 		else if ( IsThruster ) Preview( obj, ThrustPose( aim.Position, aim.Forward, Angle ) );
 		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, MountAngle ) );
 
@@ -523,6 +585,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	protected override void OnDisabled()
 	{
+		MarkChairs(null);
+		_multiLink=false;
 		_turn = null;
 		_canPlaceLock = _placingLock = false;
 		ClearPreview();
@@ -726,7 +790,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
-			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceIndicator || this is SWPlaceHudindicator || this is SWPlaceHoloemitter || this is SWPlaceHologrid || this is SWPlaceEgpEmitter || this is SWPlaceRtScreen) &&
+			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceIndicator || this is SWPlaceHudindicator || this is SWPlaceHoloemitter || this is SWPlaceHologrid || IsProjection || this is SWPlaceRtScreen) &&
 			!ValidModeSettings( settings ) ) return null;
 		if ( (this is SWPlaceFunction || this is SWPlaceMulti || this is SWPlaceMeasure || this is SWPlaceCalendar ||
 			this is SWPlaceText || this is SWPlaceVectorGate || this is SWPlaceAngleGate || this is SWPlaceEntityGate) &&
@@ -777,13 +841,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				obj.WorldTransform = SeatModel( tx, device.BodyId, box.Center, box.Scale );
 			}
 		}
-		if ( device is SWGraphicsEmitter emitter && emitter.Freeze )
+		if ( device is SWProjectedGraphics projection && projection.Freeze )
 			obj.GetComponent<Rigidbody>().MotionEnabled = false;
-		if ( attach || device is SWGraphicsEmitter && mountToWorld )
+		if ( attach || device is SWProjectedGraphics && mountToWorld )
 		{
 			var body = support.GetComponentInParent<Rigidbody>();
 			bool world = !body.IsValid() || IsWorldObject( support );
-			if ( device is SWGraphicsEmitter && !(world ? mountToWorld : attach) ) return obj;
+			if ( device is SWProjectedGraphics && !(world ? mountToWorld : attach) ) return obj;
 			if ( world && !mountToWorld )
 			{
 				var own = obj.GetComponent<Rigidbody>();
@@ -854,7 +918,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( settings == null || settings.Length > 16384 || angle < 0 || angle >= 360 ) return;
 		var aim = support.WorldTransform.ToWorld( local );
 		if ( !((aim.Position - Player.EyeTransform.Position).Length <= 4096f) || !float.IsFinite( aim.Forward.Length ) ) return;
-		var placement = this is SWPlaceEgpEmitter ? EmitterPose( aim.Position, aim.Forward, angle )
+		var placement = IsProjection ? EmitterPose( aim.Position, aim.Forward, angle )
 			: IsThruster ? ThrustPose( aim.Position, aim.Forward, angle )
 			: Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
 		Submit( support, placement, attach, force, settings, autoLink, mountToWorld );

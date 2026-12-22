@@ -534,7 +534,11 @@ public sealed class SW2Chip : SWDevice
 			Publish( true );
 		}
 	}
-	protected override void OnUpdate() { Show( Status ); }
+	protected override void OnUpdate()
+	{
+		Scene.GetSystem<SWEgpViews>().Update(this);
+		Show( Status );
+	}
 	protected override void ReleaseOutputs()
 	{
 		Shutdown();

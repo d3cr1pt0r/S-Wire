@@ -23,11 +23,25 @@ public sealed class SW2Graphics
 		array.Items.Store(array.Items.Keys.Count.ToString(),value,true);
 	}
 
+	// Keep connection callbacks inside the listener's ordinary execution budget.
+	List<SW2HudEvent> _changes = new List<SW2HudEvent>();
+	public void HudChanged( SWGraphicsHud hud, GameObject player, bool state )
+	{
+		if ( _changes.Count<32 ) _changes.Add(new SW2HudEvent { Screen=hud, Player=player, Connected=state });
+	}
+
 	public void Events( SW2Runtime vm )
 	{
 		int rate=Rate;
 		_bytes=Math.Min(rate,_bytes+rate*vm.Delta);
-		if ( !SWLimits.On("ext_Graphics") ) return;
+		if ( !SWLimits.On("ext_Graphics") ) { _changes.Clear(); return; }
+		foreach ( var change in _changes )
+		{
+			var link=SW2Value.Zero("w");
+			link.Link=change.Screen;
+			vm.Fire("OnEgpHudConnect","",link,change.Connected?1:0,SW2Value.Entity(change.Player));
+		}
+		_changes.Clear();
 		if ( _pending.Count>0 ) _pending.RemoveWhere(s=>!s.IsValid() || !s.Dirty);
 		if ( _subscriptions.Count==0 ) return;
 		var screens=new List<SWGraphics>(_subscriptions.Keys);
@@ -76,6 +90,15 @@ public sealed class SW2Graphics
 		if ( name=="egpSize" && f==null ) return V(new Vector2(MathF.Abs(s.Max.x-s.Min.x),MathF.Abs(s.Max.y-s.Min.y)));
 		if ( name=="egpConnectedUsers" )
 		{
+			if ( s is SWGraphicsHud hud )
+			{
+				foreach ( var user in hud.Users )
+				{
+					var player=Player.FindForConnection(user);
+					if ( player.IsValid() ) Append(zero,SW2Value.Entity(player.GameObject));
+				}
+				return zero;
+			}
 			var viewer=s.Viewer();
 			if ( s.Overlay && viewer.IsValid() ) Append(zero,SW2Value.Entity(viewer.GameObject));
 			return zero;
@@ -226,8 +249,13 @@ public sealed class SW2Graphics
 		var b=args[1];
 		var c=args[2];
 		var zero=SW2Value.Zero(sig.Result);
-		if ( name=="egpScrSize" ) return V(new Vector2(512,512));
-		if ( name=="egpScrW" || name=="egpScrH" ) return N(512);
+		if ( name=="egpScrSize" || name=="egpScrW" || name=="egpScrH" )
+		{
+			var player=types!="" && a.Object.IsValid() ? a.Object.GetComponent<Player>() : null;
+			var user=types=="" ? world.Creator() : player.IsValid() && player.Scene==world.Chip.Scene ? player.Network.Owner : null;
+			var size=world.Chip.Scene.GetSystem<SWEgpViews>().Size(user);
+			return name=="egpScrSize" ? V(size) : N(name=="egpScrW"?size.x:size.y);
+		}
 		_bytes=Math.Min(_bytes,Rate);
 		if ( name=="egpMaxObjects" ) return N(SWLimits.Get("egp_objects"));
 		if ( name=="egpMaxUmsgPerSecond" ) return N(Rate);
@@ -241,6 +269,11 @@ public sealed class SW2Graphics
 		if ( name=="egpSize" && types=="wn" && !s.HasObject((int)b.N) ) return V(new Vector2(-1,-1));
 		if ( sig.Result!="-" && (sig.Result!="o" || name=="egpObject" || name=="egpParentObject") ) return Query(s,name,args,zero);
 		if ( !world.Writable(s.GameObject) || !s.AcceptsWriteFrom(world.Chip) ) return zero;
+		if ( s is SWGraphicsHud hud && (name=="egpHudEnable" || name=="egpHudToggle") )
+		{
+			hud.RequestFromChip(world.Creator(),name=="egpHudToggle",b.N!=0);
+			return zero;
+		}
 		if ( name=="egpRunOnQueue" )
 		{
 			if ( b.N==0 ) _subscriptions.Remove(s);
@@ -376,4 +409,11 @@ public sealed class SW2Graphics
 		}
 		return zero;
 	}
+}
+
+public sealed class SW2HudEvent
+{
+	public SWGraphicsHud Screen;
+	public GameObject Player;
+	public bool Connected;
 }

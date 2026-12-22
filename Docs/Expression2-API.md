@@ -1,6 +1,6 @@
 # Expression 2 API reference
 
-The [chip language](Expression2.md) exposes 927 names with 1710 registered signatures and 23 host events. Call names are case insensitive. Use the exact spelling for static qualifiers such as `Math` and `MathF`, and for event names. A receiver can be written as the first argument, so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base charge in [weighted ops](Expression2.md#execution-and-world-access) in addition to executing the call instruction. Some operations also charge by work done.
+The [chip language](Expression2.md) exposes 927 names with 1710 registered signatures and 24 host events. Call names are case insensitive. Use the exact spelling for static qualifiers such as `Math` and `MathF`, and for event names. A receiver can be written as the first argument, so `length(v)` and `v.Length()` resolve to the same entry. Cost is the base charge in [weighted ops](Expression2.md#execution-and-world-access) in addition to executing the call instruction. Some operations also charge by work done.
 
 ## Wiremod comparison
 
@@ -40,6 +40,7 @@ Declare these at file scope. The host calls them. You can omit all parameters by
 | `void OnRemote(Entity sender)` | Receives a remote event from another chip. Read its table with dsGetTable(). |
 | `void OnFile(string name, float status)` | Reports a load, write or append. Status is 1 on success, -1 if missing or -2 if full. Use fileRead() after a load. |
 | `void OnFileList(string prefix, float status)` | Reports a completed file listing. Use fileReadList() for names matching the prefix. |
+| `void OnEgpHudConnect(Wirelink screen, Entity player, float connected)` | Reports a HUD viewer joining (1) or leaving (0). Filter by screen to watch one HUD. |
 | `void OnEgpQueue()` | Runs after a subscribed Graphics Screen publishes changes. Subscribe with Display.egpRunOnQueue(1). |
 
 ## Algebra
@@ -859,7 +860,7 @@ Declare these at file scope. The host calls them. You can omit all parameters by
 | `egpColor(Wirelink, float, Vector3)` | void | 64 | Sets RGB and optional alpha channels from 0 to 255. |
 | `egpColor(Wirelink, float, Vector4)` | void | 64 | Sets RGB and optional alpha channels from 0 to 255. |
 | `egpColor4(Wirelink, float)` | Vector4 | 8 | Returns the object's RGBA channels from 0 to 255. |
-| `egpConnectedUsers(Wirelink)` | Array | 256 | Lists the active HUD viewer when the overlay is enabled. |
+| `egpConnectedUsers(Wirelink)` | Array | 256 | Lists players connected through Use, linked seats or E2. |
 | `egpCopy(Wirelink, float, EgpObject)` | EgpObject | 256 | Copies an object into the destination ID supplied before the source and returns its handle. |
 | `egpCopy(Wirelink, float, float)` | EgpObject | 256 | Copies an object into the destination ID supplied before the source and returns its handle. |
 | `egpCursor(Wirelink, Entity)` | Vector2 | 96 | Returns the player's aim position in screen coordinates. |
@@ -874,8 +875,8 @@ Declare these at file scope. The host calls them. You can omit all parameters by
 | `egpGlobalVertices(Wirelink, float)` | Array | 256 | Returns the vertices in screen coordinates after parent transforms. |
 | `egpHasObject(Wirelink, EgpObject)` | float | 8 | Checks whether the given ID or handle belongs to this screen. |
 | `egpHasObject(Wirelink, float)` | float | 8 | Checks whether the given ID or handle belongs to this screen. |
-| `egpHudEnable(Wirelink, float)` | void | 64 | Shows the HUD overlay for nonzero values or hides it for 0. |
-| `egpHudToggle(Wirelink)` | void | 128 | Toggles the screen's HUD overlay. |
+| `egpHudEnable(Wirelink, float)` | void | 64 | Connects the chip owner for nonzero values or disconnects for 0. Allow 0.1 seconds between requests. |
+| `egpHudToggle(Wirelink)` | void | 128 | Toggles the chip owner’s HUD connection. Allow 0.1 seconds between requests. |
 | `egpLine(Wirelink, float, Vector2, Vector2)` | EgpObject | 64 | Draws a line between two points. |
 | `egpLineStrip(Wirelink, float, Array)` | EgpObject | 96 | Draws connected line segments through the supplied vertices. |
 | `egpLineStrip(Wirelink, float, Vector2, Vector2)` | EgpObject | 80 | Draws connected line segments through the supplied vertices. |
@@ -950,12 +951,12 @@ Declare these at file scope. The host calls them. You can omit all parameters by
 | `egpSaveFrame(Wirelink, float)` | void | 768 | Stores a snapshot of the screen under a name or number. A chip holds up to eight snapshots. |
 | `egpSaveFrame(Wirelink, string)` | void | 768 | Stores a snapshot of the screen under a name or number. A chip holds up to eight snapshots. |
 | `egpScale(Wirelink, Vector2, Vector2)` | void | 64 | Sets the horizontal range and vertical range as separate vectors. |
-| `egpScrH()` | float | 32 | Returns the virtual display height of 512. |
-| `egpScrH(Entity)` | float | 8 | Returns the virtual display height of 512. |
-| `egpScrSize()` | Vector2 | 8 | Returns the virtual display size of 512 by 512. |
-| `egpScrSize(Entity)` | Vector2 | 8 | Returns the virtual display size of 512 by 512. |
-| `egpScrW()` | float | 32 | Returns the virtual display width of 512. |
-| `egpScrW(Entity)` | float | 8 | Returns the virtual display width of 512. |
+| `egpScrH()` | float | 32 | Returns the player’s viewport height in pixels, or -1 if unknown. Defaults to the chip owner. |
+| `egpScrH(Entity)` | float | 8 | Returns the player’s viewport height in pixels, or -1 if unknown. Defaults to the chip owner. |
+| `egpScrSize()` | Vector2 | 8 | Returns the player’s viewport size in pixels, or (-1,-1) if unknown. Defaults to the chip owner. |
+| `egpScrSize(Entity)` | Vector2 | 8 | Returns the player’s viewport size in pixels, or (-1,-1) if unknown. Defaults to the chip owner. |
+| `egpScrW()` | float | 32 | Returns the player’s viewport width in pixels, or -1 if unknown. Defaults to the chip owner. |
+| `egpScrW(Entity)` | float | 8 | Returns the player’s viewport width in pixels, or -1 if unknown. Defaults to the chip owner. |
 | `egpSetText(Wirelink, float, string)` | void | 64 | Replaces an object's text, up to 256 characters. |
 | `egpSize(Wirelink)` | Vector2 | 8 | Returns the width and height of the screen coordinate range. |
 | `egpSize(Wirelink, float)` | Vector2 | 8 | Returns the object's two-dimensional size. |

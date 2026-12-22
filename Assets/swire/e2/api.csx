@@ -36,7 +36,7 @@ public sealed class SW2Event
 
 public sealed class SW2Api
 {
-	const int Version = 18;
+	const int Version = 19;
 	int _version;
 	static readonly List<SW2Api> Libraries = new List<SW2Api>();
 	public Dictionary<string, SW2Signature> Entries = new Dictionary<string, SW2Signature>();
@@ -146,6 +146,7 @@ public sealed class SW2Api
 		Event("OnRemote","e","sender","Receives a remote event from another chip. Read its table with dsGetTable().");
 		Event("OnFile","sn","name status","Reports a load, write or append. Status is 1 on success, -1 if missing or -2 if full. Use fileRead() after a load.");
 		Event("OnFileList","sn","prefix status","Reports a completed file listing. Use fileReadList() for names matching the prefix.");
+		Event("OnEgpHudConnect","wen","screen player connected","Reports a HUD viewer joining (1) or leaving (0). Filter by screen to watch one HUD.");
 		Event("OnEgpQueue","","","Runs after a subscribed Graphics Screen publishes changes. Subscribe with Display.egpRunOnQueue(1).");
 
 		Add( "min max", "nnnn", "n", "Math" );

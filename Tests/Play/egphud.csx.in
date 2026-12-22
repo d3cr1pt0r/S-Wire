@@ -1,0 +1,127 @@
+// Run once in a fresh single-player swire_testing scene. Capture the main camera at completion.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count==1 && Game.ActiveScene.Name=="swire_testing" )
+{
+	var scene=Game.ActiveScene;
+	using ( scene.Push() )
+	{
+		int failures=0;
+		void Expect( bool ok, string step )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning("HUDPlay failed "+step);
+		}
+		var player=Player.FindForConnection(Connection.Local);
+		var inv=player.GetComponent<PlayerInventory>();
+		var eye=player.EyeTransform;
+		var map=scene.GetAllComponents<MapInstance>().First().GameObject;
+		inv.SetToolMode("SWPlaceEgpHud");
+		var gun=inv.GetWeapon<Toolgun>();
+		var tool=gun.GetMode<SWPlaceEgpHud>();
+		// The equipped tool may contain a saved personal preset. Leave it intact.
+		var fresh=new GameObject().AddComponent<SWPlaceEgpHud>();
+		void Place( SWPlacement mode, float side )
+		{
+			inv.SetToolMode(mode.ToolId);
+			var frame=new Transform(eye.Position+eye.Forward*90+eye.Rotation.Right*side,Rotation.LookAt(-eye.Forward));
+			var settings=mode==tool ? fresh : mode;
+			mode.PlaceRequest(map,map.WorldTransform.ToLocal(frame),0,settings.Attach,true,settings.Settings(),false,settings.MountToWorld);
+		}
+		Place(tool,0);
+		fresh.GameObject.Destroy();
+		var hud=scene.GetAllComponents<SWGraphicsHud>().Single();
+		Expect(hud.BodyId==250 && !hud.GetComponent<Rigidbody>().MotionEnabled && !hud.GetComponentInChildren<FixedJoint>().IsValid(),"placement");
+		var chiptool=gun.GetMode<SWPlaceExpression2>();
+		Place(chiptool,-26);
+		var rally=scene.GetAllComponents<SW2Chip>().Single();
+		Expect(rally.Upload(SW2Example.Build().First(x=>x.Name=="Rally dashboard").Code),"Rally dashboard upload");
+		Expect(SWCable.Connect(hud,"EGP",rally,"Display").IsValid(),"Graphics cable");
+		rally.Receive("Speed",80,false,null);
+		rally.Receive("Heading",270,false,null);
+		Place(chiptool,26);
+		var probe=scene.GetAllComponents<SW2Chip>().Single(x=>x!=rally);
+		bool ok=probe.Upload(@"[Input] Wirelink Display;
+[Input] float Action;
+[Output] float Total;
+[Output] float Wide;
+[Output] float High;
+[Output] float Calls;
+[Output] float State;
+void OnStart(){Interval(50);}
+void OnInterval(){
+    if(!Display.IsValid()) return;
+    Total=Display.egpConnectedUsers().Count();
+    Wide=egpScrW(Owner());
+    High=egpScrH(Owner());
+}
+void OnEgpHudConnect(Wirelink screen, Entity player, float connected){
+    if(screen==Display && player==Owner()){Calls++; State=connected;}
+}
+void OnInput(){
+    if(!Display.IsValid()) return;
+    if(Action==1) Display.egpHudEnable(0);
+    if(Action==2){Display.egpHudEnable(1); Display.egpHudToggle();}
+    if(Action==3) Display.egpHudToggle();
+}");
+		Expect(ok && SWCable.Connect(hud,"Wirelink",probe,"Display").IsValid(),"Wirelink probe "+probe.Problem);
+		if ( !ok ) return;
+		void Check( string step, int calls )
+		{
+			var panels=scene.GetAllComponents<ScreenPanel>().Count(x=>x.GameObject.Name=="Wire graphics HUD");
+			var f=probe.Machine.Fields;
+			int expected=calls%2;
+			Expect(hud.Visible()==(expected==1) && panels==expected && f[2].N==expected && f[5].N==calls && f[6].N==expected &&
+				probe.Problem=="" && rally.Problem=="",step+" panels "+panels+" users "+f[2].N+" events "+f[5].N+" "+probe.Problem+" "+rally.Problem);
+		}
+		void Use() { Expect(hud.GetComponent<SWHudUse>().Press(new Component.IPressable.Event(player,null)),"Use"); }
+		var chair=new GameObject().AddComponent<BaseChair>();
+		chair.WorldPosition=player.WorldPosition+Vector3.Left*40;
+		chair.GameObject.NetworkSpawn(true,Connection.Local);
+		int tick=0;
+		IDisposable hook=null;
+		hook=scene.AddHook(GameObjectSystem.Stage.FinishFixedUpdate,0,()=>{
+			tick++;
+			if ( tick==35 )
+			{
+				Check("fresh",0);
+				Expect(probe.Machine.Fields[3].N==Screen.Width && probe.Machine.Fields[4].N==Screen.Height,"native size");
+				Expect(hud.Item(2)?.Text.Contains("80 km/h")==true,"dashboard");
+				Use();
+			}
+			if ( tick==55 ) { Check("Use on",1); probe.Receive("Action",1,false,null); }
+			if ( tick==75 ) { Check("disable",2); probe.Receive("Action",2,false,null); }
+			if ( tick==95 ) { Check("enable and throttle",3); probe.Receive("Action",3,false,null); }
+			if ( tick==115 ) { Check("toggle",4); Use(); }
+			if ( tick==135 ) { Check("reconnect",5); hud.Disconnect(); }
+			if ( tick==150 ) { Check("disconnect",6); inv.SetToolMode("SWPlaceEgpHud"); tool.LinkRequest(hud,chair.GameObject,null,false); }
+			if ( tick==165 )
+			{
+				Expect(hud.LinkedObject==chair.GameObject,"link");
+				tool.LinkRequest(hud,chair.GameObject,null,false);
+				Expect(hud.LinkedObject==chair.GameObject,"duplicate link");
+				try { Input.SetAction("reload",true); tool.OnControl(); }
+				finally { Input.SetAction("reload",false); }
+				Expect(hud.LinkedObject==chair.GameObject && hud.HasObject(3),"reload");
+				chair.Sit(player.Controller);
+			}
+			if ( tick==185 ) { Check("seated",7); hud.Disconnect(); }
+			if ( tick==205 ) { Check("disconnect while seated",8); chair.Eject(player.Controller); }
+			if ( tick==225 ) { Check("stay disconnected",8); chair.Sit(player.Controller); }
+			if ( tick==245 ) { Check("seat re-entry",9); chair.Eject(player.Controller); }
+			if ( tick==265 )
+			{
+				Check("left",10);
+				tool.LinkRequest(hud,chair.GameObject,null,true);
+				Expect(!hud.LinkedObject.IsValid(),"unlink");
+				probe.Receive("Action",2,false,null);
+			}
+			if ( tick==290 )
+			{
+				Check("final",11);
+				Expect(rally.Machine.Fields[3].N==1,"dashboard viewer counter");
+				hook.Dispose();
+				Log.Info($"HUDPlay done failures {failures} screen {Screen.Width}x{Screen.Height} dashboard {hud.Item(2)?.Text}");
+			}
+		},"HUDPlay","EGP HUD");
+	}
+}

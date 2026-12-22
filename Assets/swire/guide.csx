@@ -1344,8 +1344,18 @@ public sealed class SWGuide
 				}
 				if ( id == "SWPlaceEgpHud" )
 				{
-					Start( "Draw an E2 overlay on a player’s screen.", "Wire a Graphics input on your E2 chip to EGP here. Press Use to toggle your overlay or link seats to show it to their drivers." );
-					In( "Seat, Seats", "Show the drawing to the driver of one seat or drivers in a list." );
+					var hud=subject as SWGraphicsHud;
+					var tool=subject as SWPlaceEgpHud;
+					bool owner=hud?.ShowOwner ?? tool?.ShowOwner ?? false;
+					bool guests=hud?.AllowGuests ?? tool?.AllowGuests ?? true;
+					Start( "Draw an E2 overlay on a player’s screen.", "Try Rally dashboard. Wire Display to EGP, then press Use on the base. Right-click the HUD and a chair to link its driver. Hold Shift on the chair to keep linking." );
+					Tip( "Viewers", (owner ? "The owner starts connected. " : "The owner starts disconnected. ") + (guests ? "Guests can press Use." : "Guests can only join through a seat.") );
+					Tip( "Placement", "Starts frozen. Turn Freeze off to follow a welded prop. World welding is independent." );
+					Tip( "Controls", "Aim at the base and press R to redraw. Right-click the base, then press R on a linked chair to unlink it or on the base to clear links. Disconnect all in the HUD tool to leave overlays." );
+					In( "0 to 512", (hud?.Scaled==true ? "Fitting 512 × 512 to the screen. " : "Using screen pixels. ") + "Wire a nonzero value to stretch a 512 × 512 drawing. Zero restores pixels. Use egpScrSize to read your viewport." );
+					In( "Vehicles", "Adds chairs from an Advanced Marker or E2 array. Removing a chair from the list leaves it linked." );
+					In( "Seat, Seats", "Show the HUD to drivers while these live seat references are connected." );
+					Out( "Wirelink", "Connect an E2 Wirelink input. Use egpConnectedUsers to list viewers." );
 				}
 				Tip( "Update a drawing", "Objects persist between updates. Reuse an object’s number to move or recolor it. A running program can draw again after a clear." );
 				In( "Clear", "Pulse to remove all objects on this canvas." );
@@ -2387,7 +2397,7 @@ public sealed class SWGuide
 		guide.Gates( id, index );
 		if ( guide.Rows.Any( r => (r.Page == "Setup" || r.Page == "Inputs") && (r.Text.Contains( "pulse " ) || r.Text.StartsWith( "Pulse " )) ) )
 			guide.Tip( "Sending a pulse", "Connect the input to a Button’s Pressed output. Press and release it once to send 1 and then 0." );
-		if ( subject is SWDevice device && device.ExposeWirelink && !(device is SW2Chip || device is SWGraphicsEmitter) )
+		if ( subject is SWDevice device && device.ExposeWirelink && !(device is SW2Chip || device is SWProjectedGraphics) )
 			guide.Out( "Wirelink", "Connect an E2 Wirelink input here. ReadOutput reads numeric outputs by name. WriteInput can drive free numeric inputs. " + WriteAccess );
 		return guide;
 	}

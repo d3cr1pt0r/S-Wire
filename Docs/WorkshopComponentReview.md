@@ -13,7 +13,7 @@ In **Q → S&Wire**, choose the receiving input first when making a Wire connect
 | [Signal Bridge](../Assets/swire/bridge.csx) | Input, Output → Data Transfer | Wire `A` drives the native **To Sandbox** output. Native **From Sandbox** drives Wire `Out`. Both directions can operate on one device. Use Sandbox’s signal tool for the native side. |
 | [Wirelink](../Assets/swire/bridge.csx) | Tools | Left-click a Wire device to add `Wirelink`. Click again to remove the added socket and its cables. Built-in links remain. |
 | [EGP Emitter](../Assets/swire/graphics.csx) | Visuals → Screens | Connect the existing Graphics input to `EGP`. Set local `Position` and `Angle` and drive `Scale`. A scale of 1 gives a 128-unit square. |
-| [EGP HUD](../Assets/swire/graphics.csx) | Visuals → Screens | Use the same `EGP` connection. Players can toggle the overlay with Use. `Seat` takes an entity and `Seats` takes an entity list. |
+| [EGP HUD](../Assets/swire/graphics.csx) | Visuals → Screens | Use EGP or Wirelink. Press Use or link seats. Vehicles adds persistent links. Seat and Seats follow live inputs. See [HUD controls](EGPHud.md). |
 | [Detonator](../Assets/swire/ordnance.csx) | Physics | Mark a target for `Entity` or attach the detonator to it. Pulse `Trigger` to damage it and consume the detonator. |
 | [Explosive](../Assets/swire/ordnance.csx) | Physics | Set `Detonate` to the trigger value to start a countdown. Configure damage, radius, delay, reload and removal. `Out` is the remaining delay. |
 | [Simple Explosive](../Assets/swire/ordnance.csx) | Physics | Trigger an immediate blast. Return `Detonate` to zero to rearm after the cooldown or choose **Remove After**. |

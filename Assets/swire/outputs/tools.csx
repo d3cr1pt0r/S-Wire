@@ -105,7 +105,7 @@ public sealed class SWPlaceGraphics : SWPlacement
 	public override int DefaultHousing => 505;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWGraphics>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphicsHud>() != null || obj.GetComponent<SWGraphicsEmitter>() != null ? null : obj.GetComponent<SWGraphics>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWProjectedGraphics>() != null ? null : obj.GetComponent<SWGraphics>();
 }
 
 [HiddenToolMode]

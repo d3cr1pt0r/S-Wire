@@ -1,28 +1,31 @@
-// Occupants are resolved on the host. A voluntary HUD subscription lasts
-// only on the local client and never grants another player control of a view.
+// Resolve occupants on the host, deduplicating direct and wired chairs.
 public sealed class SWViewers
 {
 	public SWDevice Seat;
 	public SWDevice Seats;
 	public bool Linked => Seat.IsValid() || Seats.IsValid();
-	void Include( SWDevice device, GameObject obj, List<string> ids )
+	void Include( SWDevice device, GameObject obj, HashSet<Connection> ids )
 	{
 		if ( !device.CanChange( obj ) ) return;
 		var chair = obj.GetComponentInParent<BaseChair>();
 		if ( !chair.IsValid() ) chair = obj.GetComponentInChildren<BaseChair>();
 		if ( !chair.IsValid() || !chair.IsOccupied ) return;
 		var driver = chair.GetOccupant();
-		if ( driver.IsValid() && driver.Network.Owner != null ) ids.Add( driver.Network.Owner.Id.ToString() );
+		if ( driver.IsValid() && driver.Network.Owner != null ) ids.Add( driver.Network.Owner );
 	}
 	public string Occupants( SWDevice device )
 	{
 		if ( !Linked && device.DirectLinks == null ) return "";
-		var ids = new List<string>();
+		var ids = new HashSet<Connection>();
+		Collect(device,ids);
+		return "|" + string.Join( "|", ids.Select(x=>x.Id.ToString()) ) + "|";
+	}
+	public void Collect( SWDevice device, HashSet<Connection> ids )
+	{
 		if ( device.DirectLinks != null ) foreach ( var item in device.DirectLinks ) Include(device,item,ids);
 		if ( Seat.IsValid() ) Include( device, SWDevice.Resolve(Seat), ids );
 		var seats = Seats.IsValid() && Seats.Active ? Seats.Entities : null;
 		for ( int i = 0; seats != null && i < seats.Count && i < 128; i++ ) Include( device, seats[i], ids );
-		return "|" + string.Join( "|", ids ) + "|";
 	}
 	public static bool Local( string ids )
 	{
@@ -43,7 +46,7 @@ public sealed class SWHudUse : Component, Component.IPressable
 	{
 		var player = e.Source.GetComponentInParent<Player>();
 		if ( !CanPress(e) || !player.IsValid() || player.IsProxy ) return false;
-		if ( Device is SWGraphicsHud canvas ) canvas.Toggle();
+		if ( Device is SWGraphicsHud canvas ) canvas.RequestUse(player);
 		if ( Device is SWGraphicsEmitter emitter ) emitter.RequestUse( player );
 		if ( Device is SWHudIndicator indicator ) indicator.Toggle();
 		return true;
@@ -387,5 +390,53 @@ public sealed class SWReloadEmitters : Sandbox.UI.Label
 		if ( Game.ActiveScene == null ) return;
 		foreach ( var emitter in Game.ActiveScene.GetAllComponents<SWGraphicsEmitter>() ) emitter.ReloadDrawing();
 		Notices.AddNotice("info","Emitter drawings reloaded.",2f);
+	}
+}
+
+public sealed class SWEgpHudOptions
+{
+	const string Path = "swire-egp-hud.json";
+	static readonly SWEgpHudOptions[] Local = new SWEgpHudOptions[1];
+	bool _notify=true;
+	public static SWEgpHudOptions Current()
+	{
+		if ( Local[0]==null )
+		{
+			var value=new SWEgpHudOptions();
+			try { value._notify=FileSystem.Data.ReadJsonOrDefault<bool>(Path,true); }
+			catch ( Exception ) { Log.Warning("Could not read EGP HUD preferences."); }
+			Local[0]=value;
+		}
+		return Local[0];
+	}
+	[Property, Title("Show connection notices")]
+	public bool Notifications
+	{
+		get => _notify;
+		set
+		{
+			_notify=value;
+			try { FileSystem.Data.WriteJson(Path,value); }
+			catch ( Exception ) { Log.Warning("EGP HUD notices changed for this session only."); }
+		}
+	}
+}
+
+public sealed class SWEgpHudButton : Sandbox.UI.Label
+{
+	public bool Unlink;
+	public SWEgpHudButton()
+	{
+		Style.Set("pointer-events:all; cursor:pointer; padding:6px; color:white; background-color:#193952;");
+	}
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( Game.ActiveScene==null ) return;
+		foreach ( var hud in Game.ActiveScene.GetAllComponents<SWGraphicsHud>() )
+		{
+			if ( Unlink ) { if ( hud.Visible() ) hud.Disconnect(); }
+			else hud.ReloadDrawing();
+		}
+		if ( !Unlink ) Notices.AddNotice("info","HUD drawings reloaded.",2f);
 	}
 }

@@ -53,7 +53,7 @@ public sealed class SW2Runtime
 	public const int StackLimit = 256;
 	public const int CallLimit = 24;
 	public const int LocalLimit = 384;
-	public SW2Value[] EventArgs = new SW2Value[2];
+	public SW2Value[] EventArgs = new SW2Value[3];
 	public SW2Value[] Args = new SW2Value[12];
 	SW2Value _zero = SW2Value.Number( 0f );
 
@@ -157,7 +157,7 @@ public sealed class SW2Runtime
 		Falls.Clear();
 		First = false;
 	}
-	public void Fire( string name, string detail = "", SW2Value arg = null, float data = 0f )
+	public void Fire( string name, string detail = "", SW2Value arg = null, float data = 0f, SW2Value second = null )
 	{
 		if ( _exit || Error != "" || !Program.Methods.ContainsKey( name ) ) return;
 		if ( name == "OnUse" ) _used = arg;
@@ -167,7 +167,8 @@ public sealed class SW2Runtime
 		EventName = detail;
 		var method = Program.Methods[name];
 		if ( method.Args.Length > 0 ) EventArgs[0] = arg ?? SW2Value.Text( detail );
-		if ( method.Args.Length > 1 ) EventArgs[1] = SW2Value.Number( data );
+		if ( method.Args.Length > 1 ) EventArgs[1] = second ?? SW2Value.Number( data );
+		if ( method.Args.Length > 2 ) EventArgs[2] = SW2Value.Number( data );
 		Pc = method.Entry;
 		var script = Program.Executable;
 		script.SetArgument( "e",this );

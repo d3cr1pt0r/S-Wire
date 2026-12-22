@@ -127,14 +127,14 @@ void CheckWorkshop( SWChecks t )
 			SWCable.Connect( scale, "Out", screen, "Scale X" );
 			var emitter = GameObject.Clone( "swire/media/egp_emitter.prefab" ).GetComponent<SWGraphicsEmitter>();
 			var hud = GameObject.Clone( "swire/media/egp_hud.prefab" ).GetComponent<SWGraphicsHud>();
-			hud.Toggle();
+			hud.SetViewer(Connection.Local,true);
 			emitter.Make(1,1);
 			hud.Make(2,1);
 			for ( int i = 0; i < 10; i++ ) scene.GameTick(0.02);
 			t.Check( camera.Feed.IsValid() && camera.Feed.Camera.IsValid() && screen.SourceCamera == camera.GameObject && screen.Crop.x == 0.5f, "RT camera prefab and screen crop" );
 			t.Near( camera.Feed.Camera.FieldOfView, 102f, "RT lens FOV" );
 			t.Check( hud.Visible() && hud.HasObject(2) && emitter.HasObject(1) && scene.GetAllComponents<WorldPanel>().Any(), "HUD opt in and world graphics projection" );
-			hud.Toggle();
+			hud.SetViewer(Connection.Local,false);
 			t.Check( !hud.Visible(), "HUD opt out" );
 			var projection = scene.GetAllComponents<WorldPanel>().First( x => (x.WorldPosition - emitter.Center).Length < 0.01f );
 			emitter.Enabled = false;

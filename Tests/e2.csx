@@ -211,7 +211,7 @@ void CheckExpression2Help( SWChecks t )
 		}
 	}
 	t.Check(covered.Count==api.Entries.Count,"E2 full reference coverage");
-	t.Check(reference.Groups["Events"].Count==23 && api.Events.Count==23,"E2 event inventory");
+	t.Check(reference.Groups["Events"].Count==24 && api.Events.Count==24,"E2 event inventory");
 	foreach ( var handler in api.Events.Values )
 	{
 		var compiler = new SW2Compiler();

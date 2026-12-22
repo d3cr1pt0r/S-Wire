@@ -357,7 +357,7 @@ public sealed class SW2Availability
 			case "OnSignal": return "ext_Signal";
 			case "OnRemote": case "OnDataSignal": return "ext_DataSignal";
 			case "OnFile": case "OnFileList": return "ext_Storage";
-			case "OnEgpQueue": return "ext_Graphics";
+			case "OnEgpHudConnect": case "OnEgpQueue": return "ext_Graphics";
 		}
 		return null;
 	}

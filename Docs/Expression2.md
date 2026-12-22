@@ -168,6 +168,7 @@ Declare at least one event. An event returns `void` and may omit its whole param
 | `OnDataSignal(string name)` | A queued typed message arrives. Read the payload with `dsGetVector()` or another matching getter. |
 | `OnRemote(Entity sender)` | A remote table arrives. Read it with `dsGetTable()`. |
 | `OnFile(string name, float status)`, `OnFileList(string prefix, float status)` | A chip storage request completes |
+| `OnEgpHudConnect(Wirelink screen, Entity player, float connected)` | An [EGP HUD](EGPHud.md) viewer joined (1) or left (0). Filter by screen. |
 | `OnEgpQueue()` | A screen registered with `Display.egpRunOnQueue(1)` published a batch. Check `egpQueueClk(Display)`. |
 | `OnTick()` | End of each running fixed step unless disabled with `RunOnTick(0)` |
 | `OnStop()` | A healthy running program is replaced, restarted or disabled. Cleanup also runs after faults. |

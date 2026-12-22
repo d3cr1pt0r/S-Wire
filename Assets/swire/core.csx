@@ -193,6 +193,7 @@ public class SWDevice : Component
 	}
 	public bool ToggleLink( GameObject obj )
 	{
+		if ( this is SWGraphicsHud hud ) return hud.LinkVehicle(obj);
 		if ( !AcceptLink(obj) || this is SWClutch ) return false;
 		if ( this is SWMarkerList list )
 		{
@@ -324,6 +325,13 @@ public class SWDevice : Component
 	}
 	public string EffectiveCaption => this is SWHudIndicator gauge ? gauge.DisplayCaption : Caption;
 	public string SignalDisplayName => SWText.Clip( string.IsNullOrWhiteSpace( EffectiveCaption ) ? DeviceName : EffectiveCaption, 40 );
+
+	[Rpc.Host]
+	public void ReportEgpSize( int width, int height )
+	{
+		if ( this is SWGraphicsHud || this is SW2Chip )
+			Scene.GetSystem<SWEgpViews>().Report(Rpc.Caller,width,height);
+	}
 
 	[Rpc.Host]
 	public void WatchTip( int serial, bool enabled )

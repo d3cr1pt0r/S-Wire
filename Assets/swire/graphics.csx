@@ -134,6 +134,7 @@ public class SWGraphics : SWCanvas
 	public Vector2 Project( Player viewer, Vector3 target, int direction )
 	{
 		if ( !viewer.IsValid() ) return new Vector2(-1,-1);
+		if ( this is SWGraphicsHud hud ) return hud.ProjectHud(target);
 		if ( this is SWGraphicsEmitter e )
 			return e.Intersect(viewer.EyeTransform.Position,target-viewer.EyeTransform.Position,direction,false,Min,Max);
 		var eye=WorldTransform.PointToLocal(viewer.EyeTransform.Position);
@@ -147,31 +148,31 @@ public class SWGraphics : SWCanvas
 	}
 	public Vector2 Cursor( Player player )
 	{
-		if ( !player.IsValid() ) return new Vector2(-1,-1);
+		if ( !player.IsValid() || this is SWGraphicsHud ) return new Vector2(-1,-1);
 		if ( this is SWGraphicsEmitter e )
 			return e.Intersect(player.EyeTransform.Position,player.EyeTransform.Forward,0,true,Min,Max);
 		return Project(player,player.EyeTransform.Position+player.EyeTransform.Forward*4096f,1);
 	}
 
-	Vector2 Position( SWFigure f )
+	public Vector2 Position( SWFigure f )
 	{
 		if ( f.Kind!=15 ) return f.Pos;
 		var target=f.Target.IsValid()?f.Target.WorldTransform.PointToWorld(f.Point):f.Point;
 		return Project(Viewer(),target,f.Direction);
 	}
-	public Vector3 Pose( SWFigure item ) => Pose(item,null);
+	public Vector3 Pose( SWFigure item ) => ResolvePose(item,false);
 	// A projected child travels relative to its tracker. The host still resolves
 	// parenting and E2 queries, but each viewer supplies their own eye ray.
-	Vector3 Pose( SWFigure item, SWGraphicsEmitter emitter )
+	public Vector3 ResolvePose( SWFigure item, bool projected )
 	{
-		if ( emitter!=null ) item.Anchor=0;
+		if ( projected ) item.Anchor=0;
 		var pos=Position(item);
 		float angle=item.Angle;
 		int parent=item.Parent;
 		for ( int depth=0; depth<Limit && HasObject(parent); depth++ )
 		{
 			var f=Item(parent);
-			if ( emitter!=null && f.Kind==15 )
+			if ( projected && f.Kind==15 )
 			{
 				item.Anchor=f.Id;
 				pos=SWFigure.Rotate(pos,f.Angle);
@@ -180,7 +181,7 @@ public class SWGraphics : SWCanvas
 			angle+=f.Angle;
 			parent=f.Parent;
 		}
-		if ( parent==-1 && emitter!=null ) item.Anchor=-1;
+		if ( parent==-1 && projected ) item.Anchor=-1;
 		else if ( parent==-1 ) pos+=Cursor(Viewer());
 		return new Vector3(pos.x,pos.y,angle);
 	}
@@ -234,6 +235,7 @@ public class SWGraphics : SWCanvas
 	}
 	protected override void Step( float dt )
 	{
+		var projection = this as SWProjectedGraphics;
 		var emitter = this as SWGraphicsEmitter;
 		if ( emitter!=null )
 		{
@@ -244,7 +246,12 @@ public class SWGraphics : SWCanvas
 		else
 		{
 			_next-=dt;
-			if ( _next>0 || (!Dirty && !_tracking && Frame!="") ) return;
+			if ( _next>0 ) return;
+			if ( !Dirty && !_tracking && Frame!="" )
+			{
+				if ( projection!=null ) projection.UpdateTargets();
+				return;
+			}
 			_next=0.1f;
 		}
 		_tracking=false;
@@ -253,10 +260,10 @@ public class SWGraphics : SWCanvas
 		foreach ( int id in Order )
 		{
 			var f=Item(id);
-			if ( f.Parent==-1 || f.Kind==15 ) _tracking=true;
-			if ( f.Kind!=15 && !f.Hidden ) parts.Add(f.Encode(Pose(f,emitter)));
+			if ( projection==null && (f.Parent==-1 || f.Kind==15) ) _tracking=true;
+			if ( f.Kind!=15 && !f.Hidden ) parts.Add(f.Encode(ResolvePose(f,projection!=null)));
 		}
-		if ( emitter!=null ) emitter.PublishView();
+		if ( projection!=null ) projection.PublishView();
 		// The startup art is client-only and never counts as chip objects.
 		string frame=emitter!=null && !Dirty && Revision==0 && Order.Count==0 ? "home" : string.Join("",parts);
 		if ( frame!=Frame ) Submit(frame);
@@ -285,18 +292,15 @@ public class SWGraphics : SWCanvas
 			_sourceRefresh=0.1f;
 			Invalidate();
 		}
-		if ( this is SWGraphicsHud || this is SWGraphicsEmitter )
+		if ( this is SWProjectedGraphics projection )
 		{
-			if ( this is SWGraphicsEmitter emitter )
+			if ( this is SWGraphicsEmitter && !SWEmitterOptions.Current().DrawEmitters )
 			{
-				if ( !SWEmitterOptions.Current().DrawEmitters )
-				{
-					if ( _paint.Projecting ) ReloadDrawing();
-					return;
-				}
-				if ( emitter.UpdateView() ) refresh=true;
+				if ( _paint.Projecting ) ReloadDrawing();
+				return;
 			}
 			bool created = _paint.Projection(this);
+			if ( _paint.Projecting && projection.UpdateView() ) refresh=true;
 			if ( _paint.Projecting && (created || _painted != Frame || refresh) )
 			{
 				_paint.Draw( this, null );
@@ -330,73 +334,9 @@ public sealed class SWDrawing
 }
 
 // Keep specializations together with the canvas base during script loading.
-[Title( "Wire EGP HUD" ), Icon( "dashboard" )]
-public sealed class SWGraphicsHud : SWGraphics
+public class SWProjectedGraphics : SWGraphics
 {
-	public override string DeviceName => "EGP HUD";
-	[Property, ClientEditable] public bool ShowOwner { get; set; } = true;
-	[Property, ClientEditable] public bool AllowGuests { get; set; } = true;
-	[Sync( SyncFlags.FromHost )] public string Occupants { get; set; } = "";
-	SWViewers _viewers = new SWViewers();
-	bool _toggle;
-	float _poll;
-	public void Toggle() { _toggle = !_toggle; }
-	public bool Visible()
-	{
-		bool owner = SpawnOwner() != null && SpawnOwner() == Connection.Local;
-		return SWViewers.Local( Occupants ) || (owner ? ShowOwner != _toggle : AllowGuests && _toggle);
-	}
-	protected override Component CreateAdapter()
-	{
-		var use = GameObject.AddComponent<SWHudUse>( false );
-		use.Device = this;
-		return use;
-	}
-	protected override void Step( float dt )
-	{
-		_poll -= dt;
-		if ( _poll <= 0f ) { _poll = 0.1f; Occupants = _viewers.Occupants( this ); }
-		base.Step( dt );
-	}
-	protected override void DefinePorts( SWPorts p ) { base.DefinePorts( p ); _viewers.Ports( p ); }
-}
-
-[Title( "Wire EGP Emitter" ), Icon( "cast" )]
-public sealed class SWGraphicsEmitter : SWGraphics
-{
-	public override string DeviceName => "EGP Emitter";
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Use render target" )] public bool UseRenderTarget { get; set; } = true;
 	[Property, ClientEditable, Title( "Freeze on placement" )] public bool Freeze { get; set; } = true;
-	public SWVectorSource Position, Angle;
-	float _scale = 1f;
-	[Sync( SyncFlags.FromHost )] public Vector3 Offset { get; set; } = Vector3.Up * 71f;
-	[Sync( SyncFlags.FromHost )] public Rotation Orientation { get; set; } = Rotation.From(0,0,90);
-	[Sync( SyncFlags.FromHost )] public float Width { get; set; } = 128f;
-	// Source draws along +X and -Y. SWWorldImage uses +X for up and -Y for right.
-	public Rotation Plane => WorldRotation * Orientation * Rotation.FromYaw(90);
-	public Vector3 Center
-	{
-		get
-		{
-			var origin = WorldTransform.PointToWorld( Offset );
-			if ( UseRenderTarget ) return origin;
-			// Direct 3D2D keeps a fixed top-left offset, even when rescaled.
-			return origin + WorldRotation * new Vector3(-64,0,64) + (Plane.Right - Plane.Forward) * (Width * 0.5f);
-		}
-	}
-
-	public Vector2 Intersect( Vector3 eye, Vector3 ray, int direction, bool cursor, Vector2 min, Vector2 max )
-	{
-		var plane = Plane;
-		float dot = plane.Up.Dot(ray);
-		if ( MathF.Abs(dot)<0.00001f || cursor && dot>=0 ) return new Vector2(-8191,-8191);
-		var relative = eye-Center;
-		float t = -plane.Up.Dot(relative)/dot;
-		if ( t<0 || !cursor && (t-1)*direction<0 ) return new Vector2(-8191,-8191);
-		var hit = plane.Inverse * (relative + ray*t);
-		return min + (max-min)*new Vector2(0.5f-hit.y/Width,0.5f-hit.x/Width);
-	}
 
 	[Sync( SyncFlags.FromHost )] public NetDictionary<int,Vector4> Targets { get; set; } = new NetDictionary<int,Vector4>();
 	Dictionary<int,Vector2> _projected = new Dictionary<int,Vector2>();
@@ -445,8 +385,14 @@ public sealed class SWGraphicsEmitter : SWGraphics
 			{
 				var target = pair.Value;
 				var eye = camera.WorldPosition;
-				var ray = pair.Key<0 ? camera.WorldRotation.Forward : new Vector3(target.x,target.y,target.z)-eye;
-				pos = Intersect(eye,ray,(int)target.w,pair.Key<0,min,max);
+				var point = new Vector3(target.x,target.y,target.z);
+				if ( this is SWGraphicsEmitter emitter )
+				{
+					var ray = pair.Key<0 ? camera.WorldRotation.Forward : point-eye;
+					pos = emitter.Intersect(eye,ray,(int)target.w,pair.Key<0,min,max);
+				}
+				else if ( this is SWGraphicsHud hud )
+					pos = pair.Key<0 ? new Vector2(-1,-1) : hud.ProjectHud(point);
 			}
 			if ( !_projected.ContainsKey(pair.Key) || (_projected[pair.Key]-pos).LengthSquared>=0.0625f )
 			{
@@ -465,6 +411,316 @@ public sealed class SWGraphicsEmitter : SWGraphics
 		if ( pos.x==-8191 && pos.y==-8191 ) return false;
 		child.Pos+=pos;
 		return true;
+	}
+
+}
+
+// A single viewport report per client covers all chips and HUDs in this scene.
+public sealed class SWEgpViews : GameObjectSystem
+{
+	public SWEgpViews( Scene scene ) : base(scene) {}
+	Dictionary<Connection,Vector2> _sizes = new Dictionary<Connection,Vector2>();
+	Dictionary<Connection,float> _next = new Dictionary<Connection,float>();
+	Dictionary<Connection,float> _nextUse = new Dictionary<Connection,float>();
+	Vector2 _sent;
+	float _report, _clean;
+
+	public static Vector2 Viewport() => new Vector2(Screen.Width,Screen.Height);
+	public void Update( SWDevice device )
+	{
+		if ( !Game.IsPlaying || Scene!=Game.ActiveScene || Time.Now<_report || !device.GameObject.Network.Active ) return;
+		_report=Time.Now+0.25f;
+		if ( Networking.IsHost )
+		{
+			if ( Time.Now<_clean ) return;
+			_clean=Time.Now+2;
+			foreach ( var c in _sizes.Keys.ToList() ) if ( !Connection.All.Contains(c) ) _sizes.Remove(c);
+			foreach ( var c in _next.Keys.ToList() ) if ( !Connection.All.Contains(c) ) _next.Remove(c);
+			foreach ( var c in _nextUse.Keys.ToList() ) if ( !Connection.All.Contains(c) ) _nextUse.Remove(c);
+			return;
+		}
+		var size=Viewport();
+		if ( size==_sent || size.x<=0 || size.y<=0 ) return;
+		_sent=size;
+		device.ReportEgpSize((int)size.x,(int)size.y);
+	}
+	public void Report( Connection caller, int width, int height )
+	{
+		if ( caller!=null && width>0 && height>0 && width<=16384 && height<=16384 )
+			_sizes[caller]=new Vector2(width,height);
+	}
+	public Vector2 Size( Connection player )
+	{
+		if ( player!=null && player==Connection.Local && !Networking.IsDedicatedServer ) return Viewport();
+		return player!=null && _sizes.ContainsKey(player) ? _sizes[player] : new Vector2(-1,-1);
+	}
+	// An E2 loop must never consume the player's own Use cooldown.
+	public bool Admit( Connection player, bool use=false )
+	{
+		var times=use ? _nextUse : _next;
+		if ( player==null || times.ContainsKey(player) && Time.Now<times[player] ) return false;
+		times[player]=Time.Now+0.1f;
+		return true;
+	}
+}
+
+[Title( "Wire EGP HUD" ), Icon( "dashboard" )]
+public sealed class SWGraphicsHud : SWProjectedGraphics
+{
+	public override string DeviceName => "EGP HUD";
+	[Property, ClientEditable, Title( "Show owner on placement" )] public bool ShowOwner { get; set; }
+	[Property, ClientEditable, Title( "Allow guests to use" )] public bool AllowGuests { get; set; } = true;
+	[Sync( SyncFlags.FromHost )] public bool Scaled { get; set; }
+	[Sync( SyncFlags.FromHost )] public string Viewers { get; set; } = "";
+	public HashSet<Connection> Users = new HashSet<Connection>();
+	HashSet<Connection> _drivers = new HashSet<Connection>();
+	HashSet<Connection> _sample = new HashSet<Connection>();
+	// Only the owner can issue an E2 write. Never transfer a pending
+	// request to a new owner if the HUD changes hands between ticks.
+	Connection _requester;
+	bool _enable;
+	List<Connection> _expired=new List<Connection>();
+	SWViewers _legacy = new SWViewers();
+	SWDevice _vehicles;
+	bool _show, _visible;
+	Connection _owner;
+	float _poll;
+
+	public bool Visible() => SWViewers.Local(Viewers);
+	public void SetViewer( Connection user, bool state )
+	{
+		if ( !Networking.IsHost || user==null || !Active && state ) return;
+		if ( state ? !Users.Add(user) : !Users.Remove(user) ) return;
+		Viewers=Users.Count==0 ? "" : "|" + string.Join("|",Users.Select(x=>x.Id.ToString())) + "|";
+		if ( !SWLimits.On("ext_Graphics") ) return;
+		var player=Player.FindForConnection(user);
+		foreach ( var chip in Scene.GetAllComponents<SW2Chip>() )
+			if ( chip.Active && chip.Machine!=null && chip.Problem=="" && chip.Machine.Program.Methods.ContainsKey("OnEgpHudConnect") )
+				chip.World.Links.Graphics.HudChanged(this,player.IsValid()?player.GameObject:null,state);
+	}
+	// Defer chip requests to a host step so a handler cannot reenter the VM.
+	public void RequestFromChip( Connection user, bool toggle, bool enabled )
+	{
+		if ( !Networking.IsHost || user==null || user!=SpawnOwner() || !Scene.GetSystem<SWEgpViews>().Admit(user) ) return;
+		_requester=user;
+		_enable=toggle ? !Users.Contains(user) : enabled;
+	}
+	[Rpc.Host]
+	public void Disconnect()
+	{
+		if ( Rpc.Caller==null ) return;
+		if ( Rpc.Caller==_requester ) _requester=null;
+		SetViewer(Rpc.Caller,false);
+	}
+	[Rpc.Host]
+	public void RequestUse( Player player )
+	{
+		if ( !Active || !player.IsValid() || player.Scene!=Scene || player.Network.Owner!=Rpc.Caller || Rpc.Caller==null ) return;
+		if ( !AllowGuests && Rpc.Caller!=SpawnOwner() && !Users.Contains(Rpc.Caller) ) return;
+		var eye=player.EyeTransform;
+		if ( (WorldPosition-eye.Position).Length>192f ) return;
+		var hit=Scene.Trace.FromTo(eye.Position,eye.Position+eye.Forward*192f).IgnoreGameObjectHierarchy(player.GameObject).Run();
+		if ( hit.GameObject!=GameObject || !Scene.GetSystem<SWEgpViews>().Admit(Rpc.Caller,true) ) return;
+		if ( Rpc.Caller==_requester ) _requester=null;
+		SetViewer(Rpc.Caller,!Users.Contains(Rpc.Caller));
+	}
+	protected override Component CreateAdapter()
+	{
+		var use=GameObject.AddComponent<SWHudUse>(false);
+		use.Device=this;
+		return use;
+	}
+	protected override void OnUpdate()
+	{
+		Scene.GetSystem<SWEgpViews>().Update(this);
+		bool visible=Visible();
+		if ( visible!=_visible && Game.IsPlaying && Scene==Game.ActiveScene && SWEgpHudOptions.Current().Notifications )
+			Notices.AddNotice("info",visible?"EGP HUD connected. Disconnect all in the EGP HUD tool.":"EGP HUD disconnected.",3f);
+		_visible=visible;
+		base.OnUpdate();
+	}
+	public Vector2 CanvasSize => Scaled ? new Vector2(512,512) : SWEgpViews.Viewport();
+	public Vector2 ProjectHud( Vector3 target )
+	{
+		var camera=Scene.Camera;
+		if ( !camera.IsValid() || camera.WorldRotation.Forward.Dot(target-camera.WorldPosition)<=0 ) return new Vector2(-8191,-8191);
+		return camera.PointToScreenNormal(target)*CanvasSize;
+	}
+
+	// Direct chairs win. For a body in a contraption, choose the accessible
+	// seat nearest the HUD. Bound the walk and never cross a map attachment.
+	public GameObject Chair( GameObject obj )
+	{
+		if ( !CanChange(obj) ) return null;
+		var chair=obj.GetComponentInParent<BaseChair>();
+		if ( chair.IsValid() ) return CanChange(chair.GameObject) ? chair.GameObject : null;
+		var body=obj.GetComponentInParent<Rigidbody>();
+		var start=body.IsValid() ? body.GameObject : obj;
+		var pending=new List<GameObject> { start };
+		GameObject best=null;
+		float distance=float.MaxValue;
+		int remaining=256;
+		for ( int i=0; i<pending.Count; i++ )
+		{
+			var current=pending[i];
+			foreach ( var candidate in current.GetComponentsInChildren<BaseChair>() )
+			{
+				float d=(candidate.WorldPosition-WorldPosition).LengthSquared;
+				if ( d>=distance || !CanChange(candidate.GameObject) ) continue;
+				distance=d;
+				best=candidate.GameObject;
+			}
+			var rb=current.GetComponent<Rigidbody>();
+			if ( !rb.IsValid() || remaining<=0 ) continue;
+			foreach ( var joint in rb.Joints )
+			{
+				if ( --remaining<0 || pending.Count>=64 ) break;
+				if ( !joint.IsValid() || !joint.Active || joint.IsBroken ) continue;
+				foreach ( var end in new GameObject[] { joint.Object1,joint.Object2 } )
+				{
+					if ( !end.IsValid() ) continue;
+					var other=end.GetComponentInParent<Rigidbody>();
+					if ( other.IsValid() && !pending.Contains(other.GameObject) && CanChange(other.GameObject) )
+						pending.Add(other.GameObject);
+				}
+			}
+		}
+		return best;
+	}
+
+	public bool LinkVehicle( GameObject obj )
+	{
+		if ( !Networking.IsHost || DirectLinks!=null && DirectLinks.Count>=128 ) return false;
+		var chair=Chair(obj);
+		if ( !chair.IsValid() ) return false;
+		if ( DirectLinks==null ) DirectLinks=new List<GameObject>();
+		if ( DirectLinks.Contains(chair) ) return false;
+		DirectLinks.Add(chair);
+		return true;
+	}
+
+	// Reference cables deliver the provider once. Sample its contents and
+	// apply additions on changes so an unchanged array cannot undo an unlink.
+	List<GameObject> _lastVehicles=new List<GameObject>();
+	List<GameObject> _incoming=new List<GameObject>();
+	void SampleVehicles()
+	{
+		if ( !_vehicles.IsValid() || !_vehicles.Active ) { _lastVehicles.Clear(); return; }
+		_incoming.Clear();
+		if ( _vehicles is SWArray array )
+		{
+			if ( array.ArrayValue!=null )
+				foreach ( var item in array.ArrayValue.Items.Values )
+					if ( item.Kind=="e" && item.Object.IsValid() && _incoming.Count<128 ) _incoming.Add(item.Object);
+		}
+		else
+		{
+			var list=_vehicles.Entities;
+			for ( int i=0; list!=null && i<list.Count && i<128; i++ )
+				if ( list[i].IsValid() ) _incoming.Add(list[i]);
+		}
+		if ( _lastVehicles.SequenceEqual(_incoming) ) return;
+		bool added=false;
+		foreach ( var obj in _incoming ) if ( LinkVehicle(obj) ) added=true;
+		var old=_lastVehicles;
+		_lastVehicles=_incoming;
+		_incoming=old;
+		if ( added && GameObject.Network.Active ) GameObject.Network.Refresh();
+	}
+	void SampleUsers()
+	{
+		var owner=SpawnOwner();
+		if ( _owner!=owner || _show!=ShowOwner )
+		{
+			if ( _show && _owner!=owner ) SetViewer(_owner,false);
+			if ( ShowOwner || _owner==owner ) SetViewer(owner,ShowOwner);
+			_owner=owner;
+			_show=ShowOwner;
+		}
+		SampleVehicles();
+		_sample.Clear();
+		_legacy.Collect(this,_sample);
+		foreach ( var old in _drivers ) if ( !_sample.Contains(old) ) SetViewer(old,false);
+		foreach ( var next in _sample ) if ( !_drivers.Contains(next) ) SetViewer(next,true);
+		var swap=_drivers;
+		_drivers=_sample;
+		_sample=swap;
+		foreach ( var user in Users )
+			if ( !Connection.All.Contains(user) || !AllowGuests && user!=owner && !_drivers.Contains(user) ) _expired.Add(user);
+		foreach ( var user in _expired ) SetViewer(user,false);
+		_expired.Clear();
+	}
+	protected override void Step( float dt )
+	{
+		_poll-=dt;
+		if ( _poll<=0 ) { _poll=0.1f; SampleUsers(); }
+		if ( _requester!=null )
+		{
+			if ( _requester==SpawnOwner() && Connection.All.Contains(_requester) && SWLimits.On("ext_Graphics") ) SetViewer(_requester,_enable);
+			_requester=null;
+		}
+		base.Step(dt);
+	}
+	protected override void ReleaseOutputs()
+	{
+		foreach ( var user in Users.ToList() ) SetViewer(user,false);
+		_requester=null;
+		_drivers.Clear();
+		_sample.Clear();
+		_owner=null;
+		_visible=false;
+		_show=false;
+		_poll=0;
+	}
+	protected override void DefinePorts( SWPorts p )
+	{
+		if ( p.Number("0 to 512") ) Scaled=p.Value!=0;
+		if ( p.Link("Vehicles",SWLink.EntityList,false,false,true) )
+		{
+			_vehicles=p.Source as SWDevice;
+			_lastVehicles.Clear();
+			_incoming.Clear();
+		}
+		if ( !ExposeWirelink ) p.Reference("Wirelink",SWLink.Wire);
+		base.DefinePorts(p);
+		_legacy.Ports(p);
+	}
+}
+
+[Title( "Wire EGP Emitter" ), Icon( "cast" )]
+public sealed class SWGraphicsEmitter : SWProjectedGraphics
+{
+	public override string DeviceName => "EGP Emitter";
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Use render target" )] public bool UseRenderTarget { get; set; } = true;
+	public SWVectorSource Position, Angle;
+	float _scale = 1f;
+	[Sync( SyncFlags.FromHost )] public Vector3 Offset { get; set; } = Vector3.Up * 71f;
+	[Sync( SyncFlags.FromHost )] public Rotation Orientation { get; set; } = Rotation.From(0,0,90);
+	[Sync( SyncFlags.FromHost )] public float Width { get; set; } = 128f;
+	// Source draws along +X and -Y. SWWorldImage uses +X for up and -Y for right.
+	public Rotation Plane => WorldRotation * Orientation * Rotation.FromYaw(90);
+	public Vector3 Center
+	{
+		get
+		{
+			var origin = WorldTransform.PointToWorld( Offset );
+			if ( UseRenderTarget ) return origin;
+			// Direct 3D2D keeps a fixed top-left offset, even when rescaled.
+			return origin + WorldRotation * new Vector3(-64,0,64) + (Plane.Right - Plane.Forward) * (Width * 0.5f);
+		}
+	}
+
+	public Vector2 Intersect( Vector3 eye, Vector3 ray, int direction, bool cursor, Vector2 min, Vector2 max )
+	{
+		var plane = Plane;
+		float dot = plane.Up.Dot(ray);
+		if ( MathF.Abs(dot)<0.00001f || cursor && dot>=0 ) return new Vector2(-8191,-8191);
+		var relative = eye-Center;
+		float t = -plane.Up.Dot(relative)/dot;
+		if ( t<0 || !cursor && (t-1)*direction<0 ) return new Vector2(-8191,-8191);
+		var hit = plane.Inverse * (relative + ray*t);
+		return min + (max-min)*new Vector2(0.5f-hit.y/Width,0.5f-hit.x/Width);
 	}
 
 	GameObject _pendingUser, _user;
