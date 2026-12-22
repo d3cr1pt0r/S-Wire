@@ -189,7 +189,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		var host = _body;
 		if ( device is SWMotor ) host = _body.AddChild<SWMotorSettings>().Bind( device );
 		var inspector = host.AddChild<GameObjectInspector>();
-		_housingInspector = device != null && (device is SWDisk || device is SWDiskHead || device.TracksInputChanges || device.TracksOutputChanges) ? inspector : null;
+		_housingInspector = device != null && (device is SWDisk || device is SWDiskHead || device is SWGraphics || device.TracksInputChanges || device.TracksOutputChanges) ? inspector : null;
 		return true;
 	}
 
@@ -374,6 +374,8 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		if ( _subject is SWLight lightDevice ) return $"{lightDevice.Glow}|{lightDevice.Directional}|{lightDevice.Radiant}";
 		if ( _subject is SWPlaceHudindicator gaugeTool ) return $"{gaugeTool.Style}|{gaugeTool.ShowOwner}|{gaugeTool.ShowValue}";
 		if ( _subject is SWHudIndicator gauge ) return $"{gauge.Style}|{gauge.ShowOwner}|{gauge.ShowValue}";
+		if ( _subject is SWPlaceGraphics graphicsTool ) return $"{graphicsTool.Transparent} {graphicsTool.CreateFlat}";
+		if ( _subject is SWGraphics screen ) return $"{screen.Transparent} {screen.CreateFlat}";
 		if ( _subject is SWPlaceEgpHud hudTool ) return $"{hudTool.ShowOwner} {hudTool.AllowGuests}";
 		if ( _subject is SWGraphicsHud hud ) return $"{hud.ShowOwner} {hud.AllowGuests} {hud.Scaled}";
 		if ( _subject is SWPlaceEgpEmitter emitterTool ) return $"{emitterTool.UseRenderTarget}";

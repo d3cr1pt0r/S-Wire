@@ -75,7 +75,7 @@ public static class SWTipText
 		if ( target is SWSound sound ) return (sound.Playing ? "Playing" : "Stopped") + "   Volume = " + N(sound.Volume) + "%";
 		if ( target is SWRenderCamera camera ) return camera.ResolutionWidth + " × " + camera.ResolutionHeight + " pixels";
 		if ( target is SWRenderScreen view ) return view.SourceCamera.IsValid() ? "Receiving video" : "No video";
-		if ( target is SWGraphics graphics ) return "Objects = " + graphics.Order.Count;
+		if ( target is SWEgpCanvas graphics ) return "Objects = " + graphics.Order.Count;
 		if ( target is SWScreen screen ) return N(screen.First) + (screen.TwoRows ? "\n" + Line(screen.SecondLabel,40) + "  " + N(screen.Second) : "");
 		if ( target is SWConsole console ) return console.Columns + " × " + console.Rows + " characters";
 		if ( target is SWDiskHead head ) return head.Summary();

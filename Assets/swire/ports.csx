@@ -23,7 +23,7 @@ public sealed class SWPin
 		if ( BeaconInput && source is SWFinder && output.Slot > 0 && !output.Reference ) return true;
 		if ( !output.Reference ) return false;
 		if ( Kind==SWLink.EntityList && AcceptArray && output.Kind==SWLink.Array ) return true;
-		if ( Kind == SWLink.Wire ) return source is SWMemory || source is SWGraphics && output.Name == "EGP" || output.Kind == SWLink.Wire;
+		if ( Kind == SWLink.Wire ) return source is SWMemory || source is SWEgpCanvas && output.Name == "EGP" || output.Kind == SWLink.Wire;
 		if ( Kind == SWLink.Vector && output.Kind == SWLink.Angle ) return true;
 		if ( AcceptVector && (output.Kind == SWLink.Vector || output.Kind == SWLink.Number && source is SWVectorSource) ) return true;
 		if ( output.Kind != SWLink.Number ) return Kind == output.Kind;
@@ -33,7 +33,7 @@ public sealed class SWPin
 			case SWLink.Text: return source is SWTextSource;
 			case SWLink.Memory: return source is SWMemory;
 			case SWLink.Bank: return source is SWMemoryEndpoint;
-			case SWLink.Graphics: return source is SWGraphics;
+			case SWLink.Graphics: return source is SWEgpCanvas;
 			case SWLink.Waypoint: return source is SWWaypoint;
 			case SWLink.Transfer: return source is SWTransfer;
 			case SWLink.Ranger: return source is SWRanger;

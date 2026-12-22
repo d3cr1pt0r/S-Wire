@@ -122,7 +122,7 @@ public sealed class SWFigure
 	{
 		if ( i+22>data.Length ) return -1;
 		Kind=data[i++]-65; Id=data[i++]-65;
-		if ( Kind<=0 || Kind>=Types.Length || Id<1 || Id>SWGraphics.Limit ) return -1;
+		if ( Kind<=0 || Kind>=Types.Length || Id<1 || Id>SWEgpCanvas.Limit ) return -1;
 		Pos=new Vector2(Read(data[i]),Read(data[i+1])); i+=2;
 		Angle=Read(data[i++]); Size=new Vector2(Read(data[i]),Read(data[i+1])); i+=2;
 		Color=new Vector3(data[i]-65,data[i+1]-65,data[i+2]-65); i+=3;

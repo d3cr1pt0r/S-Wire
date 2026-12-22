@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/outputs/graphics.prefab",
   "Title": "Wire Graphics Screen",
-  "Description": "Connect an Expression 2 Graphics input to this screen’s EGP output. Try the Dial example.",
+  "Description": "Try Dial in Expression 2. Connect Display to EGP or a Wirelink input to Wirelink. Press Use to send the player through User.",
   "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0

@@ -99,13 +99,18 @@ public sealed class SWPlaceGraphics : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/graphics.prefab";
 	public override string ToolId => "SWPlaceGraphics";
-	public override string Description => "Connect an Expression 2 Graphics input to this screen’s EGP output. Try the Dial example.";
+	public override string Description => "Try Dial in Expression 2. Connect Display to EGP or a Wirelink input to Wirelink. Press Use to send the player through User.";
 	public override float Depth => ScreenFit().Size.x;
 	public override float Span => ScreenFit().Size.y;
 	public override int DefaultHousing => 505;
+	[Property, Title( "Weld to props" )] public bool WeldProps { get => Attach; set => Attach = value; }
+	[Property, Title( "Weld to world" )] public bool WeldWorld { get => MountToWorld; set => MountToWorld = value; }
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Title( "Freeze on placement" )] public bool Freeze { get; set; } = true;
+	[Property, Title( "Create flat to surface" )] public bool CreateFlat { get; set; } = true;
+	[Property, Title( "Transparent background" )] public bool Transparent { get; set; }
 	public override string Settings() => WriteConfiguration<SWGraphics>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWProjectedGraphics>() != null ? null : obj.GetComponent<SWGraphics>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphics>();
 }
 
 [HiddenToolMode]

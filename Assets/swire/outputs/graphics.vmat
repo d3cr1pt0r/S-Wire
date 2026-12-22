@@ -1,0 +1,5 @@
+Layer0
+{
+	shader "shaders/swire_graphics.shader"
+	F_USE_TRANSLUCENT 1
+}

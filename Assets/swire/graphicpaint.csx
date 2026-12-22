@@ -96,7 +96,7 @@ public sealed class SWGraphicPaint
 	}
 
 	Bitmap[] _textures=new Bitmap[3];
-	Bitmap Source( SWGraphics screen, SWFigure f )
+	Bitmap Source( SWEgpCanvas screen, SWFigure f )
 	{
 		if ( f.Material>0 && f.Material<Materials.Length )
 		{
@@ -131,24 +131,45 @@ public sealed class SWGraphicPaint
 		else layers.Clear();
 	}
 
-	void Home()
+	static Bitmap Home()
 	{
 		string teeth="";
 		for ( int i=0; i<12; i++ )
 			teeth+="<rect x='-20' y='-176' width='40' height='54' rx='5' transform='rotate("+i*30+")'/>";
 		string svg="<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512'><g transform='translate(256 256)' fill='#962222'>"+teeth+
 			"<circle r='110' stroke='#962222' stroke-width='64' fill='none'/><text y='17' fill='#878787' text-anchor='middle' font-family='Inconsolata' font-size='50'>EGP 3</text></g></svg>";
-		using ( var image=Bitmap.CreateFromSvgString(svg,512,512,null,null,null) )
-			if ( image!=null ) _projection.SetLayer(0,image);
-		_projection.Trim(1);
-		Array.Clear(_layerKeys,0,_layerKeys.Length);
+		return Bitmap.CreateFromSvgString(svg,512,512,null,null,null);
 	}
 
-	public void Draw( SWGraphics screen, Bitmap bitmap )
+	void Display( SWEgpCanvas screen, Bitmap bitmap, Bitmap image )
+	{
+		if ( bitmap != null )
+		{
+			bitmap.Clear(screen is SWGraphics monitor && monitor.Transparent ? Color.Transparent : Color.Black);
+			using ( var rotated=image.Rotate(90f) ) bitmap.DrawBitmap(rotated,new Rect(0,0,512,512));
+		}
+		if ( _hud!=null ) _hud.Update(image);
+	}
+
+	public void Draw( SWEgpCanvas screen, Bitmap bitmap )
 	{
 		string frame=screen.Frame;
 		bool world = screen is SWGraphicsEmitter;
-		if ( world && frame=="home" ) { Home(); return; }
+		if ( frame=="home" )
+		{
+			using ( var logo=Home() )
+			{
+				if ( logo==null ) return;
+				if ( !world ) Display(screen,bitmap,logo);
+				else
+				{
+					_projection.SetLayer(0,logo);
+					_projection.Trim(1);
+					Array.Clear(_layerKeys,0,_layerKeys.Length);
+				}
+			}
+			return;
+		}
 		if ( frame.Length<4 ) return;
 		var min=new Vector2(frame[0]-10000,frame[1]-10000);
 		var span=new Vector2(frame[2]-frame[0],frame[3]-frame[1]);
@@ -168,7 +189,7 @@ public sealed class SWGraphicPaint
 			image.Clear(Color.Transparent);
 			int at=4, layer=0;
 			bool textured=false;
-			for ( int index=0; at<frame.Length && index<SWGraphics.Limit; index++ )
+			for ( int index=0; at<frame.Length && index<SWEgpCanvas.Limit; index++ )
 			{
 				if ( world && _direct && index>0 && layer<SWWorldImage.MaxLayers-1 )
 				{
@@ -179,7 +200,7 @@ public sealed class SWGraphicPaint
 				var f=new SWFigure();
 				at=f.Decode(frame,at);
 				if ( at<0 ) return;
-				if ( f.Alpha==0 || screen is SWProjectedGraphics projection && !projection.ProjectChild(f) ) continue;
+				if ( f.Alpha==0 || !screen.ProjectChild(f) ) continue;
 				var source=Source(screen,f);
 				if ( source==null ) { layers.Add(ObjectSvg(f)); continue; }
 				textured=true;
@@ -187,7 +208,7 @@ public sealed class SWGraphicPaint
 				var center=(f.Pos-min)*scale;
 				int width=Math.Clamp((int)MathF.Abs(f.Size.x*scale.x),1,w);
 				int height=Math.Clamp((int)MathF.Abs(f.Size.y*scale.y),1,h);
-				using ( var resized=source.Resize(f.Material==0?height:width,f.Material==0?width:height,f.Filter!=0) )
+				using ( var resized=source.Resize(f.Material==0?height:width,f.Material==0?width:height,screen is SWGraphics ? f.Filter>=2 : f.Filter!=0) )
 				{
 					resized.Tint(new Color(f.Color.x/255f,f.Color.y/255f,f.Color.z/255f,f.Alpha/255f));
 					using ( var rotated=resized.Rotate((f.Material==0?-90f:0f)-f.Angle) )
@@ -202,18 +223,13 @@ public sealed class SWGraphicPaint
 				return;
 			}
 			Flush(image,layers,transform);
-			if ( bitmap != null )
-			{
-				bitmap.Clear(Color.Black);
-				using ( var rotated=image.Rotate(90f) ) bitmap.DrawBitmap(rotated,new Rect(0,0,512,512));
-			}
-			if ( _hud!=null ) _hud.Update(image);
+			Display(screen,bitmap,image);
 		}
 	}
 	SWWorldImage _projection = new SWWorldImage();
 	bool _direct;
 	public bool Projecting => _projection.Valid || _hud != null;
-	public bool Projection( SWGraphics screen )
+	public bool Projection( SWEgpCanvas screen )
 	{
 		if ( screen is SWGraphicsHud hud && _canvas!=hud.CanvasSize ) Close();
 		bool create = _hud == null;
@@ -237,7 +253,7 @@ public sealed class SWGraphicPaint
 		if ( _hud!=null ) _hud.Dispose();
 		_hud=null;
 	}
-	public void UpdateHud( SWGraphics screen )
+	public void UpdateHud( SWEgpCanvas screen )
 	{
 		var owner=screen.GetComponentInParent<Ownable>();
 		bool visible = screen is SWGraphicsHud hud ? hud.Visible() : screen.Overlay && owner.IsValid() && owner.Owner==Connection.Local;

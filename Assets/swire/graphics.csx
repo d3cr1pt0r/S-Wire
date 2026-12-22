@@ -1,10 +1,9 @@
 // Retained graphics are authored and resolved on the host. Clients receive a
 // complete ordered frame, so late joins never depend on past E2 commands.
-[Icon( "draw" ), Title( "Wire Graphics Screen" )]
-public class SWGraphics : SWCanvas
+public class SWEgpCanvas : SWCanvas
 {
 	public const int Limit = 128;
-	public override string DeviceName => "Graphics";
+	[Property, ClientEditable, Title( "Freeze on placement" )] public bool Freeze { get; set; } = true;
 	protected override int TextureWidth => 512;
 	protected override int TextureHeight => 512;
 	public List<int> Order = new List<int>();
@@ -12,7 +11,14 @@ public class SWGraphics : SWCanvas
 	public Vector2 Min;
 	public Vector2 Max = new Vector2(512,512);
 	public bool TopLeft;
-	public int Filter;
+	// Wiremod defaults to anisotropic filtering on the physical display.
+	int _filter=-1;
+	[Sync( SyncFlags.FromHost )]
+	public int Filter
+	{
+		get => _filter<0 ? (this is SWGraphics ? 3 : 0) : _filter;
+		set => _filter=value;
+	}
 	public bool Dirty;
 	public int Revision;
 	float _sourceRefresh;
@@ -27,7 +33,6 @@ public class SWGraphics : SWCanvas
 		else if ( _writer!=writer ) _mixed=true;
 	}
 	float _next;
-	bool _tracking;
 	[Sync( SyncFlags.FromHost )] public bool Overlay { get; set; }
 	[Sync( SyncFlags.FromHost )] public NetDictionary<int,GameObject> Sources { get; set; } = new NetDictionary<int,GameObject>();
 	SWGraphicPaint _paint = new SWGraphicPaint();
@@ -135,23 +140,27 @@ public class SWGraphics : SWCanvas
 	{
 		if ( !viewer.IsValid() ) return new Vector2(-1,-1);
 		if ( this is SWGraphicsHud hud ) return hud.ProjectHud(target);
-		if ( this is SWGraphicsEmitter e )
-			return e.Intersect(viewer.EyeTransform.Position,target-viewer.EyeTransform.Position,direction,false,Min,Max);
-		var eye=WorldTransform.PointToLocal(viewer.EyeTransform.Position);
-		var ray=WorldTransform.PointToLocal(target)-eye;
-		if ( MathF.Abs(ray.z)<0.00001f ) return new Vector2(-8191,-8191);
-		if ( ScreenFace==null ) return new Vector2(-8191,-8191);
-		float t=(ScreenFace.Center.z-eye.z)/ray.z;
-		if ( direction!=0 && t*direction<0 ) return new Vector2(-8191,-8191);
-		var point=eye+ray*t-ScreenFace.Center;
-		return Min+(Max-Min)*new Vector2(0.5f-point.y/ScreenFace.Face.y,0.5f-point.x/ScreenFace.Face.x);
+		var eye=viewer.EyeTransform.Position;
+		return Intersect(eye,target-eye,direction,false,Min,Max);
+	}
+	public virtual Vector2 Intersect( Vector3 eye, Vector3 ray, int direction, bool cursor, Vector2 min, Vector2 max )
+	{
+		var miss=cursor ? min-Vector2.One : new Vector2(-8191,-8191);
+		if ( ScreenFace==null ) return miss;
+		var origin=WorldTransform.PointToLocal(eye);
+		var delta=(WorldRotation.Inverse*ray)/WorldScale;
+		if ( MathF.Abs(delta.z)<0.00001f || cursor && delta.z>=0 ) return miss;
+		float t=(ScreenFace.Center.z-origin.z)/delta.z;
+		if ( t<0 || !cursor && (t-1)*direction<0 ) return miss;
+		var point=origin+delta*t-ScreenFace.Center;
+		var uv=new Vector2(0.5f-point.y/ScreenFace.Face.y,0.5f-point.x/ScreenFace.Face.x);
+		if ( cursor && (uv.x<0 || uv.x>1 || uv.y<0 || uv.y>1) ) return miss;
+		return min+(max-min)*uv;
 	}
 	public Vector2 Cursor( Player player )
 	{
-		if ( !player.IsValid() || this is SWGraphicsHud ) return new Vector2(-1,-1);
-		if ( this is SWGraphicsEmitter e )
-			return e.Intersect(player.EyeTransform.Position,player.EyeTransform.Forward,0,true,Min,Max);
-		return Project(player,player.EyeTransform.Position+player.EyeTransform.Forward*4096f,1);
+		if ( !player.IsValid() || this is SWGraphicsHud ) return Min-Vector2.One;
+		return Intersect(player.EyeTransform.Position,player.EyeTransform.Forward,0,true,Min,Max);
 	}
 
 	public Vector2 Position( SWFigure f )
@@ -233,39 +242,55 @@ public class SWGraphics : SWCanvas
 		else Restore(_published);
 		Dirty=false;
 	}
+	GameObject _pendingUser, _user;
+	public override GameObject EntityAt( int slot ) => slot==1 && _user.IsValid() ? _user : null;
+	protected override Component CreateAdapter()
+	{
+		var use = GameObject.AddComponent<SWHudUse>( false );
+		use.Device = this;
+		return use;
+	}
+	[Rpc.Host]
+	public void RequestUse( Player player )
+	{
+		if ( Rpc.Caller==null || !Active || !player.IsValid() || player.Network.Owner != Rpc.Caller || player.Scene != Scene ) return;
+		var eye = player.EyeTransform;
+		// The edge of a large panel can be in reach even when its center is not.
+		if ( !(this is SWGraphics) && (WorldPosition-eye.Position).Length>192f ) return;
+		var hit = Scene.Trace.FromTo(eye.Position,eye.Position+eye.Forward*192f).IgnoreGameObjectHierarchy(player.GameObject).Run();
+		if ( hit.GameObject == GameObject ) Used(player);
+	}
+	protected virtual void Used( Player player ) { _pendingUser = player.GameObject; }
+	protected override void ReleaseOutputs() { _pendingUser = _user = null; }
+
 	protected override void Step( float dt )
 	{
-		var projection = this as SWProjectedGraphics;
-		var emitter = this as SWGraphicsEmitter;
-		if ( emitter!=null )
-		{
-			// Publish only changed drawings. A moving target updates its point
-			// independently of the object list and never retransmits the canvas.
-			if ( !Dirty && Frame!="" ) { emitter.UpdateTargets(); return; }
-		}
-		else
+		_user = _pendingUser;
+		_pendingUser = null;
+		// Moving a target changes only its world point. Each client projects it
+		// against its own camera without publishing a new drawing.
+		if ( !(this is SWGraphicsEmitter) )
 		{
 			_next-=dt;
-			if ( _next>0 ) return;
-			if ( !Dirty && !_tracking && Frame!="" )
+			if ( this is SWGraphics && !Dirty && Frame!="" )
 			{
-				if ( projection!=null ) projection.UpdateTargets();
+				if ( _used.Count>0 ) UpdateTargets();
 				return;
 			}
+			if ( _next>0 ) return;
 			_next=0.1f;
 		}
-		_tracking=false;
+		if ( !Dirty && Frame!="" ) { UpdateTargets(); return; }
 		var parts=new List<string>();
 		parts.Add(SWGraphicPaint.Header(Min,Max));
 		foreach ( int id in Order )
 		{
 			var f=Item(id);
-			if ( projection==null && (f.Parent==-1 || f.Kind==15) ) _tracking=true;
-			if ( f.Kind!=15 && !f.Hidden ) parts.Add(f.Encode(ResolvePose(f,projection!=null)));
+			if ( f.Kind!=15 && !f.Hidden ) parts.Add(f.Encode(ResolvePose(f,true)));
 		}
-		if ( projection!=null ) projection.PublishView();
+		PublishView();
 		// The startup art is client-only and never counts as chip objects.
-		string frame=emitter!=null && !Dirty && Revision==0 && Order.Count==0 ? "home" : string.Join("",parts);
+		string frame=!(this is SWGraphicsHud) && !Dirty && Revision==0 && Order.Count==0 ? "home" : string.Join("",parts);
 		if ( frame!=Frame ) Submit(frame);
 		_writer=null;
 		if ( Dirty ) { _published=Snapshot(); Revision++; }
@@ -273,11 +298,13 @@ public class SWGraphics : SWCanvas
 	}
 	protected override void Paint( Bitmap bitmap, string previous ) { _paint.Draw(this,bitmap); }
 	string _painted;
+	bool _transparent;
+	int _sampling=-1;
 	public void ReloadDrawing()
 	{
 		_paint.Release();
 		_painted = null;
-		Invalidate();
+		ReleaseSurface();
 	}
 	protected override void OnUpdate()
 	{
@@ -292,7 +319,8 @@ public class SWGraphics : SWCanvas
 			_sourceRefresh=0.1f;
 			Invalidate();
 		}
-		if ( this is SWProjectedGraphics projection )
+		var screen=this as SWGraphics;
+		if ( screen==null )
 		{
 			if ( this is SWGraphicsEmitter && !SWEmitterOptions.Current().DrawEmitters )
 			{
@@ -300,7 +328,7 @@ public class SWGraphics : SWCanvas
 				return;
 			}
 			bool created = _paint.Projection(this);
-			if ( _paint.Projecting && projection.UpdateView() ) refresh=true;
+			if ( _paint.Projecting && UpdateView() ) refresh=true;
 			if ( _paint.Projecting && (created || _painted != Frame || refresh) )
 			{
 				_paint.Draw( this, null );
@@ -308,8 +336,15 @@ public class SWGraphics : SWCanvas
 			}
 			return;
 		}
-		base.OnUpdate();
+		if ( UpdateView() || _transparent!=screen.Transparent ) Invalidate();
+		_transparent=screen.Transparent;
+		if ( Lens.IsValid() && _sampling!=Filter )
+		{
+			_sampling=Filter;
+			Lens.Attributes.Set("PointSampling",Filter<=1 ? 1f : 0f);
+		}
 		_paint.UpdateHud(this);
+		base.OnUpdate();
 	}
 	protected override void OnDisabled()
 	{
@@ -319,24 +354,11 @@ public class SWGraphics : SWCanvas
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts(p);
+		if ( !(this is SWGraphicsHud) ) p.Reference("User",SWLink.Entity,1);
+		if ( !ExposeWirelink ) p.Reference("Wirelink",SWLink.Wire);
 		p.Reference("EGP");
 		if ( p.Pulse("Clear") ) { BeginWrite(null); Clear(); }
 	}
-}
-
-public sealed class SWDrawing
-{
-	public Vector2 Min;
-	public Vector2 Max;
-	public bool TopLeft;
-	public int Filter;
-	public List<SWFigure> Items = new List<SWFigure>();
-}
-
-// Keep specializations together with the canvas base during script loading.
-public class SWProjectedGraphics : SWGraphics
-{
-	[Property, ClientEditable, Title( "Freeze on placement" )] public bool Freeze { get; set; } = true;
 
 	[Sync( SyncFlags.FromHost )] public NetDictionary<int,Vector4> Targets { get; set; } = new NetDictionary<int,Vector4>();
 	Dictionary<int,Vector2> _projected = new Dictionary<int,Vector2>();
@@ -386,13 +408,23 @@ public class SWProjectedGraphics : SWGraphics
 				var target = pair.Value;
 				var eye = camera.WorldPosition;
 				var point = new Vector3(target.x,target.y,target.z);
-				if ( this is SWGraphicsEmitter emitter )
+				if ( this is SWGraphicsHud hud )
+					pos = pair.Key<0 ? new Vector2(-1,-1) : hud.ProjectHud(point);
+				else
 				{
 					var ray = pair.Key<0 ? camera.WorldRotation.Forward : point-eye;
-					pos = emitter.Intersect(eye,ray,(int)target.w,pair.Key<0,min,max);
+					// Cursor parents follow the local player's aim, including in third person.
+					if ( pair.Key<0 && this is SWGraphics && Connection.Local!=null )
+					{
+						var viewer=Player.FindForConnection(Connection.Local);
+						if ( viewer.IsValid() && viewer.Scene==Scene )
+						{
+							eye=viewer.EyeTransform.Position;
+							ray=viewer.EyeTransform.Forward;
+						}
+					}
+					pos = Intersect(eye,ray,(int)target.w,pair.Key<0,min,max);
 				}
-				else if ( this is SWGraphicsHud hud )
-					pos = pair.Key<0 ? new Vector2(-1,-1) : hud.ProjectHud(point);
 			}
 			if ( !_projected.ContainsKey(pair.Key) || (_projected[pair.Key]-pos).LengthSquared>=0.0625f )
 			{
@@ -412,7 +444,25 @@ public class SWProjectedGraphics : SWGraphics
 		child.Pos+=pos;
 		return true;
 	}
+}
 
+public sealed class SWDrawing
+{
+	public Vector2 Min;
+	public Vector2 Max;
+	public bool TopLeft;
+	public int Filter;
+	public List<SWFigure> Items = new List<SWFigure>();
+}
+
+// Keep specializations together with the canvas base during script loading.
+[Icon( "draw" ), Title( "Wire Graphics Screen" )]
+public sealed class SWGraphics : SWEgpCanvas
+{
+	public override string DeviceName => "Graphics";
+	[Property, ClientEditable, Title( "Create flat to surface" )] public bool CreateFlat { get; set; } = true;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Transparent background" )] public bool Transparent { get; set; }
 }
 
 // A single viewport report per client covers all chips and HUDs in this scene.
@@ -465,7 +515,7 @@ public sealed class SWEgpViews : GameObjectSystem
 }
 
 [Title( "Wire EGP HUD" ), Icon( "dashboard" )]
-public sealed class SWGraphicsHud : SWProjectedGraphics
+public sealed class SWGraphicsHud : SWEgpCanvas
 {
 	public override string DeviceName => "EGP HUD";
 	[Property, ClientEditable, Title( "Show owner on placement" )] public bool ShowOwner { get; set; }
@@ -512,23 +562,13 @@ public sealed class SWGraphicsHud : SWProjectedGraphics
 		if ( Rpc.Caller==_requester ) _requester=null;
 		SetViewer(Rpc.Caller,false);
 	}
-	[Rpc.Host]
-	public void RequestUse( Player player )
+	protected override void Used( Player player )
 	{
-		if ( !Active || !player.IsValid() || player.Scene!=Scene || player.Network.Owner!=Rpc.Caller || Rpc.Caller==null ) return;
-		if ( !AllowGuests && Rpc.Caller!=SpawnOwner() && !Users.Contains(Rpc.Caller) ) return;
-		var eye=player.EyeTransform;
-		if ( (WorldPosition-eye.Position).Length>192f ) return;
-		var hit=Scene.Trace.FromTo(eye.Position,eye.Position+eye.Forward*192f).IgnoreGameObjectHierarchy(player.GameObject).Run();
-		if ( hit.GameObject!=GameObject || !Scene.GetSystem<SWEgpViews>().Admit(Rpc.Caller,true) ) return;
-		if ( Rpc.Caller==_requester ) _requester=null;
-		SetViewer(Rpc.Caller,!Users.Contains(Rpc.Caller));
-	}
-	protected override Component CreateAdapter()
-	{
-		var use=GameObject.AddComponent<SWHudUse>(false);
-		use.Device=this;
-		return use;
+		var user=player.Network.Owner;
+		if ( !AllowGuests && user!=SpawnOwner() && !Users.Contains(user) ) return;
+		if ( !Scene.GetSystem<SWEgpViews>().Admit(user,true) ) return;
+		if ( user==_requester ) _requester=null;
+		SetViewer(user,!Users.Contains(user));
 	}
 	protected override void OnUpdate()
 	{
@@ -681,14 +721,13 @@ public sealed class SWGraphicsHud : SWProjectedGraphics
 			_lastVehicles.Clear();
 			_incoming.Clear();
 		}
-		if ( !ExposeWirelink ) p.Reference("Wirelink",SWLink.Wire);
 		base.DefinePorts(p);
 		_legacy.Ports(p);
 	}
 }
 
 [Title( "Wire EGP Emitter" ), Icon( "cast" )]
-public sealed class SWGraphicsEmitter : SWProjectedGraphics
+public sealed class SWGraphicsEmitter : SWEgpCanvas
 {
 	public override string DeviceName => "EGP Emitter";
 	[Sync( SyncFlags.FromHost )]
@@ -711,7 +750,7 @@ public sealed class SWGraphicsEmitter : SWProjectedGraphics
 		}
 	}
 
-	public Vector2 Intersect( Vector3 eye, Vector3 ray, int direction, bool cursor, Vector2 min, Vector2 max )
+	public override Vector2 Intersect( Vector3 eye, Vector3 ray, int direction, bool cursor, Vector2 min, Vector2 max )
 	{
 		var plane = Plane;
 		float dot = plane.Up.Dot(ray);
@@ -723,28 +762,8 @@ public sealed class SWGraphicsEmitter : SWProjectedGraphics
 		return min + (max-min)*new Vector2(0.5f-hit.y/Width,0.5f-hit.x/Width);
 	}
 
-	GameObject _pendingUser, _user;
-	public override GameObject EntityAt( int slot ) => slot==1 && _user.IsValid() ? _user : null;
-	protected override Component CreateAdapter()
-	{
-		var use = GameObject.AddComponent<SWHudUse>( false );
-		use.Device = this;
-		return use;
-	}
-	[Rpc.Host]
-	public void RequestUse( Player player )
-	{
-		if ( !Active || !player.IsValid() || player.Network.Owner != Rpc.Caller || player.Scene != Scene ) return;
-		var eye = player.EyeTransform;
-		if ( (WorldPosition-eye.Position).Length > 192f ) return;
-		var hit = Scene.Trace.FromTo(eye.Position,eye.Position+eye.Forward*192f).IgnoreGameObjectHierarchy(player.GameObject).Run();
-		if ( hit.GameObject == GameObject ) _pendingUser = player.GameObject;
-	}
-	protected override void ReleaseOutputs() { _pendingUser = _user = null; }
 	protected override void Step( float dt )
 	{
-		_user = _pendingUser;
-		_pendingUser = null;
 		if ( Wired("Position") ) Offset = SWAngleGate.ClampAxes( SWVectorSource.Read(Position), -Vector3.One * 150f, Vector3.One * 150f );
 		if ( Wired("Angle") )
 		{
@@ -768,8 +787,6 @@ public sealed class SWGraphicsEmitter : SWProjectedGraphics
 			Angle = p.Source as SWVectorSource;
 			if ( p.Releasing ) Orientation = Rotation.Identity;
 		}
-		p.Reference( "User", SWLink.Entity, 1 );
-		if ( !ExposeWirelink ) p.Reference( "Wirelink", SWLink.Wire );
 		base.DefinePorts( p );
 	}
 }

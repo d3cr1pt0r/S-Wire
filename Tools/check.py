@@ -19,6 +19,7 @@ SCREEN_ASSETS = ("swire/outputs/indicator_solid.vmat", "swire/outputs/indicator_
                  "swire/effects/holo.vmat", "shaders/swire_holo.shader",
                  "swire/lcd/glass.vmat", "shaders/swire_lcd.shader",
                  "swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader",
+                 "swire/outputs/graphics.vmat", "shaders/swire_graphics.shader",
                  "swire/media/monitor.vmat", "shaders/swire_monitor.shader")
 EMITTER_ASSETS = [p.relative_to(ASSETS).as_posix() for p in sorted(WIRE.rglob("*.semit"))]
 STARTUP_SCENE = "scenes/swire_testing.scene"

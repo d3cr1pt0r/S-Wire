@@ -9,13 +9,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool _configured;
 	[Property, Title( "Weld" ), Description( "Attach to props and map surfaces. Turn off to place loose devices." )] public bool Attach
 	{
-		get => _configured ? _attach : !(this is SWPlacePlug || this is SWPlaceDataplug || this is SWPlaceCdDisk || IsProjection);
+		get => _configured ? _attach : !(this is SWPlacePlug || this is SWPlaceDataplug || this is SWPlaceCdDisk || IsEgp);
 		set { _configured = true; _attach = value; }
 	}
 	bool _mountWorld, _worldConfigured;
 	[Property, Title( "Allow Weld to World" ), EnabledIf( "Attach", true ), Description( "Weld to floors and walls. Turn off to freeze the device there instead." )] public bool MountToWorld
 	{
-		get => _worldConfigured ? _mountWorld : !IsProjection;
+		get => _worldConfigured ? _mountWorld : !IsEgp;
 		set { _worldConfigured = true; _mountWorld = value; }
 	}
 	public virtual string ToolId => "SWPlacement";
@@ -52,7 +52,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public override string ReloadAction => this is SWPlaceEgpHud && _linking.IsValid() ? "Unlink chair  ·  Same HUD clears links" :
 		this is SWPlaceHudindicator && (_linking.IsValid() || _canCopy) ?
 		(_linking.IsValid() ? "Toggle chair  ·  Same indicator clears links" : "Select indicator to link" + ModelHint) : _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" :
-		IsProjection && _canCopy ? "Reload drawing" + ModelHint :
+		IsEgp && _canCopy ? "Reload drawing" + ModelHint :
 		this is SWPlaceHologrid && _canCopy ? "Disconnect Reference" + ModelHint :
 		CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
 	public override bool UseSnapGrid => true;
@@ -61,6 +61,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool _canCopy;
 	bool _canPlaceLock, _placingLock;
 	SWLine _ghost = new SWLine();
+	bool IsEgp => IsProjection || this is SWPlaceGraphics;
 	bool IsProjection => this is SWPlaceEgpEmitter || this is SWPlaceEgpHud;
 	public bool IsThruster => this is SWPlaceThruster || this is SWPlaceVthruster;
 	int _housing;
@@ -106,13 +107,18 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var sheet = body.AddChild<UISheet>();
 		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
 		sheet.Rebuild();
-		if ( IsProjection )
+		if ( IsEgp )
 		{
 			// This tool exposes independent weld switches, including world-only placement.
 			foreach ( var row in sheet.Descendants.OfType<UISheetRow>().ToList() )
 			{
 				var label = row.Children.OfType<Sandbox.UI.Label>().FirstOrDefault();
 				if ( label!=null && (label.Text=="Weld" || label.Text=="Allow Weld to World") ) row.Delete(true);
+			}
+			if ( this is SWPlaceGraphics )
+			{
+				body.AddChild<SWReloadScreens>();
+				return;
 			}
 			var options = body.AddChild<UISheet>();
 			if ( this is SWPlaceEgpHud )
@@ -255,8 +261,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_preview.PreviewButton(button.Caption,Color.White);
 			else if ( this is SWPlaceDynamicButton variable )
 				_preview.PreviewButton(variable.Caption,variable.OffColor);
-			if ( this is SWPlaceLcd character && !character.CreateFlat )
-				tx = new Transform( tx.Position + tx.Rotation.Up * (ScreenFit().Size.x * 0.5f), tx.Rotation * Rotation.FromPitch(-90) );
+			if ( this is SWPlaceLcd character && !character.CreateFlat || this is SWPlaceGraphics screen && !screen.CreateFlat )
+				tx = SWPlacement.UprightScreen( tx, ScreenFit().Size.x );
 			_preview.Root.WorldTransform = tx;
 			if ( SWScreenFit.Known(_previewId) ) _preview.Root.LocalScale=ScreenFit().Scale;
 			return;
@@ -507,8 +513,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			SWZonePreview.Inspect( trigger, hit.IsValid() && !hit.IsPlayer ? hit.GameObject : null );
 		if ( this is SWPlaceEgpHud )
 			MarkChairs(hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) as SWGraphicsHud : null);
-		if ( IsProjection && Input.Pressed("reload") && hit.IsValid() && !hit.IsPlayer &&
-			!_linking.IsValid() && Match(hit.GameObject) is SWProjectedGraphics projection )
+		if ( IsEgp && Input.Pressed("reload") && hit.IsValid() && !hit.IsPlayer &&
+			!_linking.IsValid() && Match(hit.GameObject) is SWEgpCanvas projection )
 		{
 			projection.ReloadDrawing();
 			Notices.AddNotice( "info", "Drawing reloaded.", 2f );
@@ -604,6 +610,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	}
 
 	public virtual GameObject CloneDevice() => Sandbox.GameObject.Clone( AssetPath );
+
+	public static Transform UprightScreen( Transform mount, float height )
+	{
+		return new Transform( mount.Position + mount.Up * (height * 0.5f), mount.Rotation * Rotation.FromPitch(-90) );
+	}
 
 	static Transform SeatModel( Transform tx, int id, Vector3 center, Vector3 size )
 	{
@@ -833,6 +844,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			ApplyConfiguration( device, settings );
 			if ( device is SWDisk optical ) SWPlaceCdDisk.Seat( optical, tx, settings );
 			device.RefreshBody();
+			if ( device is SWGraphics screen && !screen.CreateFlat )
+				obj.WorldTransform = SWPlacement.UprightScreen( tx, screen.ScreenFace.Size.x );
 			if ( device is SWDisk placed ) placed.Paint();
 			if ( device is SWDiskLock ) obj.WorldTransform = SeatModel( tx, SWDiskLock.Spindle, Vector3.Zero, Vector3.Zero );
 			if ( device.BodyId >= 400 && device.BodyId <= 406 )
@@ -841,13 +854,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				obj.WorldTransform = SeatModel( tx, device.BodyId, box.Center, box.Scale );
 			}
 		}
-		if ( device is SWProjectedGraphics projection && projection.Freeze )
+		if ( device is SWEgpCanvas projection && projection.Freeze )
 			obj.GetComponent<Rigidbody>().MotionEnabled = false;
-		if ( attach || device is SWProjectedGraphics && mountToWorld )
+		if ( attach || device is SWEgpCanvas && mountToWorld )
 		{
 			var body = support.GetComponentInParent<Rigidbody>();
 			bool world = !body.IsValid() || IsWorldObject( support );
-			if ( device is SWProjectedGraphics && !(world ? mountToWorld : attach) ) return obj;
+			if ( device is SWEgpCanvas && !(world ? mountToWorld : attach) ) return obj;
 			if ( world && !mountToWorld )
 			{
 				var own = obj.GetComponent<Rigidbody>();

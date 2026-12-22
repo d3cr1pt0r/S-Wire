@@ -316,7 +316,7 @@ public sealed class SWLimits
 		if ( d is SWDualInput ) return "max_dual_input";
 		if ( d is SWDupeDrive ) return "max_dhdd";
 		if ( d is SWDynamicButton ) return "max_dynamic_button";
-		if ( d is SWGraphics ) return "max_egp";
+		if ( d is SWEgpCanvas ) return "max_egp";
 		if ( d is SWMarker ) return "max_emarker";
 		if ( d is SWExit ) return "max_exit_point";
 		if ( d is SWExplosive ) return "max_explosive";
@@ -482,7 +482,7 @@ public sealed class SWLimits
 					return false;
 				}
 				if ( configured && device is SWMultiSegmentLcd lcd && !lcd.ValidDesign() ) return false;
-				if ( device is SWGraphics )
+				if ( device is SWEgpCanvas )
 				{
 					string key = device is SWGraphicsHud ? "egp_hud" : device is SWGraphicsEmitter ? "egp_emitter" : "egp_screen";
 					if ( !Rules[key].Enabled() ) return false;

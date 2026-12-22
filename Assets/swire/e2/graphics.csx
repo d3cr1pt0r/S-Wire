@@ -3,16 +3,16 @@
 public sealed class SW2Graphics
 {
 	Dictionary<string,SWDrawing> _frames=new Dictionary<string,SWDrawing>();
-	Dictionary<SWGraphics,int> _subscriptions=new Dictionary<SWGraphics,int>();
-	HashSet<SWGraphics> _pending=new HashSet<SWGraphics>();
-	SWGraphics _clock;
+	Dictionary<SWEgpCanvas,int> _subscriptions=new Dictionary<SWEgpCanvas,int>();
+	HashSet<SWEgpCanvas> _pending=new HashSet<SWEgpCanvas>();
+	SWEgpCanvas _clock;
 	int Rate => SWLimits.Get("egp_bytes");
 	float _bytes=262144;
 	static Vector2 XY( Vector3 v ) => new Vector2(v.x,v.y);
 	static SW2Value V( Vector2 v ) => SW2Value.Vector(new Vector3(v.x,v.y,0),"2");
 	static SW2Value N( float n ) => SW2Value.Number(n);
 	static int ByteValue( float n ) => Math.Clamp((int)n,0,255);
-	static SW2Value Handle( SWGraphics screen, int id )
+	static SW2Value Handle( SWEgpCanvas screen, int id )
 	{
 		var value=SW2Value.Zero("o");
 		if ( screen.HasObject(id) ) { value.Link=screen; value.N=id; }
@@ -44,7 +44,7 @@ public sealed class SW2Graphics
 		_changes.Clear();
 		if ( _pending.Count>0 ) _pending.RemoveWhere(s=>!s.IsValid() || !s.Dirty);
 		if ( _subscriptions.Count==0 ) return;
-		var screens=new List<SWGraphics>(_subscriptions.Keys);
+		var screens=new List<SWEgpCanvas>(_subscriptions.Keys);
 		foreach ( var s in screens )
 		{
 			if ( !s.IsValid() ) { _subscriptions.Remove(s); continue; }
@@ -78,7 +78,7 @@ public sealed class SW2Graphics
 		return N(count>0?1:0);
 	}
 
-	SW2Value Query( SWGraphics s, string name, SW2Value[] args, SW2Value zero )
+	SW2Value Query( SWEgpCanvas s, string name, SW2Value[] args, SW2Value zero )
 	{
 		var b=args[1];
 		int id=(int)b.N;
@@ -154,7 +154,7 @@ public sealed class SW2Graphics
 		return points;
 	}
 
-	SW2Value Create( SWGraphics s, string name, SW2Value[] args, string types, int id )
+	SW2Value Create( SWEgpCanvas s, string name, SW2Value[] args, string types, int id )
 	{
 		if ( name=="egpCopy" ) { s.Copy(id,(int)args[2].N); return Handle(s,id); }
 		string type=name.Substring(3);
@@ -191,7 +191,7 @@ public sealed class SW2Graphics
 		return Handle(s,id);
 	}
 
-	static void Modify( SWGraphics screen, SWFigure f, SW2Collection changes )
+	static void Modify( SWEgpCanvas screen, SWFigure f, SW2Collection changes )
 	{
 		if ( f==null || changes==null ) return;
 		screen.Dirty=true;
@@ -262,7 +262,7 @@ public sealed class SW2Graphics
 		if ( name=="egpBytesLeft" ) return N(_bytes);
 		if ( name=="egpCanSendUmsg" ) return SW2Math.B(_bytes>=64);
 		if ( name.StartsWith("egpQueue") || name=="egpClearQueue" ) return Queue(world,name,types==""?null:a);
-		var s=a.Link as SWGraphics;
+		var s=a.Link as SWEgpCanvas;
 		if ( !s.IsValid() || !s.Active || s.Scene!=world.Chip.Scene ) return zero;
 		if ( b.Kind=="o" && (b.Link!=s || !s.HasObject((int)b.N)) ) return zero;
 		if ( c.Kind=="o" && (c.Link!=s || !s.HasObject((int)c.N)) ) return zero;

@@ -1326,7 +1326,14 @@ public sealed class SWGuide
 			case "SWPlaceEgpHud":
 				if ( id == "SWPlaceGraphics" )
 				{
-					Start( "Draw shapes, text and gauges from Expression 2.", "Give your chip a Graphics input. Use the Wiring Tool to select that input, then select EGP here. Draw a box with egpBox or a label with egpText." );
+					bool transparent=(subject as SWGraphics)?.Transparent ?? (subject as SWPlaceGraphics)?.Transparent ?? false;
+					bool flat=(subject as SWGraphics)?.CreateFlat ?? (subject as SWPlaceGraphics)?.CreateFlat ?? true;
+					Start( "Draw shapes, text and gauges from Expression 2.", "Open Dial in an Expression 2 chip. Wire Display to EGP. Press Use on the monitor to send the player through User." );
+					Tip( "Placement", (flat ? "New screens lie flat against the surface. " : "New screens stand upright on their bottom edge. ") + "Turn Freeze off for a loose screen or to follow a welded prop. Weld to world works independently." );
+					Tip( "Background", transparent ? "Empty areas show the housing underneath." : "Empty areas are black. Enable Transparent background to reveal the housing." );
+					Tip( "Controls", "Left-click to update the screen. Right-click to copy its settings. Press R on a screen to redraw your view or Shift + R to apply the selected model." );
+					Out( "User", "The player who pressed Use on the screen, for one simulation tick." );
+					Out( "Wirelink", "Connect an E2 Wirelink input here to draw on the screen." );
 					Tip( "Screen model", "The drawing fills the glass. Choose a square model for round dials on the default 512 × 512 canvas." );
 				}
 				if ( id == "SWPlaceEgpEmitter" )
@@ -2397,7 +2404,7 @@ public sealed class SWGuide
 		guide.Gates( id, index );
 		if ( guide.Rows.Any( r => (r.Page == "Setup" || r.Page == "Inputs") && (r.Text.Contains( "pulse " ) || r.Text.StartsWith( "Pulse " )) ) )
 			guide.Tip( "Sending a pulse", "Connect the input to a Button’s Pressed output. Press and release it once to send 1 and then 0." );
-		if ( subject is SWDevice device && device.ExposeWirelink && !(device is SW2Chip || device is SWProjectedGraphics) )
+		if ( subject is SWDevice device && device.ExposeWirelink && !(device is SW2Chip || device is SWEgpCanvas) )
 			guide.Out( "Wirelink", "Connect an E2 Wirelink input here. ReadOutput reads numeric outputs by name. WriteInput can drive free numeric inputs. " + WriteAccess );
 		return guide;
 	}

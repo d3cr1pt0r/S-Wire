@@ -1,0 +1,91 @@
+// Run once in a fresh single-player swire_testing scene. Capture the main camera at completion.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count==1 && Game.ActiveScene.Name=="swire_testing" )
+{
+	var scene=Game.ActiveScene;
+	using ( scene.Push() )
+	{
+		int failures=0;
+		void Expect( bool ok, string step )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning("GraphicsPlay failed "+step);
+		}
+		var player=Player.FindForConnection(Connection.Local);
+		var inv=player.GetComponent<PlayerInventory>();
+		var eye=player.EyeTransform;
+		var map=scene.GetAllComponents<MapInstance>().First().GameObject;
+		inv.SetToolMode("SWPlaceGraphics");
+		var gun=inv.GetWeapon<Toolgun>();
+		var tool=gun.GetMode<SWPlaceGraphics>();
+		var fresh=new GameObject().AddComponent<SWPlaceGraphics>();
+		void Place( SWPlacement mode, float side, float height )
+		{
+			inv.SetToolMode(mode.ToolId);
+			var frame=new Transform(eye.Position+eye.Forward*66+eye.Rotation.Right*side+Vector3.Up*height,Rotation.LookAt(-eye.Forward));
+			var settings=mode==tool ? fresh : mode;
+			mode.PlaceRequest(map,map.WorldTransform.ToLocal(frame),0,settings.Attach,true,settings.Settings(),false,settings.MountToWorld);
+		}
+		Place(tool,-28,0);
+		var logo=scene.GetAllComponents<SWGraphics>().Single();
+		Place(tool,0,0);
+		var dial=scene.GetAllComponents<SWGraphics>().Single(x=>x!=logo);
+		fresh.Transparent=true;
+		Place(tool,28,0);
+		var response=scene.GetAllComponents<SWGraphics>().Single(x=>x.Transparent);
+		fresh.GameObject.Destroy();
+		Expect(dial.BodyId==505 && dial.GameObject.Network.Active && !dial.GetComponent<Rigidbody>().MotionEnabled &&
+			!dial.GetComponentInChildren<FixedJoint>().IsValid() && dial.GetComponentInParent<Ownable>().Owner==Connection.Local,"placement");
+		var chiptool=gun.GetMode<SWPlaceExpression2>();
+		Place(chiptool,0,-23);
+		var gauge=scene.GetAllComponents<SW2Chip>().Single();
+		Expect(gauge.Upload(SW2Example.Build().First(x=>x.Name=="Dial").Code),"Dial upload");
+		Expect(SWCable.Connect(dial,"EGP",gauge,"Display").IsValid(),"Graphics cable");
+		Place(chiptool,28,-23);
+		var probe=scene.GetAllComponents<SW2Chip>().Single(x=>x!=gauge);
+		bool ok=probe.Upload(@"[Input] Wirelink Display;
+[Input] Entity Visitor;
+[Output] float Pulses;
+void OnTick(){
+    if (Visitor == Owner()) Pulses++;
+    if (!Display.IsValid() || Pulses==0 || Display.egpHasObject(1)) return;
+    Display.egpRoundedBox(1,vec2(256,256),vec2(380,130));
+    Display.egpColor(1,vec(13,96,95));
+    Display.egpText(2,""WELCOME"",vec2(256,256));
+    Display.egpSize(2,54);
+    Display.egpAlign(2,1,1);
+}");
+		Expect(ok && SWCable.Connect(response,"Wirelink",probe,"Display").IsValid() &&
+			SWCable.Connect(dial,"User",probe,"Visitor").IsValid(),"Wirelink and User "+probe.Problem);
+		if ( !ok ) return;
+		inv.SetToolMode(tool.ToolId);
+		int tick=0, pulses=0;
+		string frameBefore="";
+		IDisposable hook=null;
+		hook=scene.AddHook(GameObjectSystem.Stage.FinishFixedUpdate,0,()=>{
+			tick++;
+			if ( tick==30 )
+			{
+				Expect(tool.TraceSelect().GameObject==dial.GameObject && (dial.Cursor(player)-new Vector2(256,256)).Length<5,"aim and cursor");
+				Expect(dial.GetComponent<SWHudUse>().Press(new Component.IPressable.Event(player,null)),"Use");
+				logo.RequestUse(player);
+				frameBefore=dial.Frame;
+			}
+			if ( dial.EntityAt(1)==player.GameObject ) pulses++;
+			Expect(!logo.EntityAt(1).IsValid(),"off-axis Use rejected");
+			if ( tick==55 )
+			{
+				try { Input.SetAction("reload",true); tool.OnControl(); }
+				finally { Input.SetAction("reload",false); }
+				Expect(dial.Picture==null,"R released drawing");
+			}
+			if ( tick<85 ) return;
+			hook.Dispose();
+			Expect(logo.Frame=="home" && logo.Order.Count==0 && dial.Frame!=frameBefore && dial.HasObject(17) && dial.Picture!=null &&
+				gauge.Problem=="","startup and moving dial after reload");
+			Expect(pulses==1 && !dial.EntityAt(1).IsValid() && probe.Machine.Fields[2].N==1 && response.Item(2)?.Text=="WELCOME" &&
+				probe.Problem=="" && response.Picture.GetPixel(1,1).a<0.01f,"one tick, wired response and transparency "+probe.Problem);
+			Log.Info($"GraphicsPlay done failures {failures} user ticks {pulses} wired ticks {probe.Machine.Fields[2].N}");
+		},"GraphicsPlay","Graphics Screen");
+	}
+}

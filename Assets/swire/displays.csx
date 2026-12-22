@@ -33,13 +33,18 @@ public sealed class SWDisplayTexture
 		return Bitmap.CreateFromSvgString( svg, width, height, null, null, null );
 	}
 
-	public Bitmap Get( ModelRenderer lens, int width, int height )
+	public Bitmap Get( ModelRenderer lens, int width, int height, bool drawing = false )
 	{
 		Lens = lens;
 		if ( _bitmap == null )
 		{
 			_bitmap = new Bitmap( width, height );
 			_texture = Texture.Create( width, height ).WithDynamicUsage().Finish();
+			if ( drawing )
+			{
+				Lens.Attributes.Set( "Drawing", _texture );
+				return _bitmap;
+			}
 			_original = Lens.MaterialOverride;
 			_copy = _original.CreateCopy();
 			_copy.Set( "g_tColor", _texture );
@@ -56,6 +61,7 @@ public sealed class SWDisplayTexture
 			_copy.ReleaseCopy();
 			_copy = null;
 		}
+		else if ( _texture != null && Lens.IsValid() ) Lens.Attributes.Set( "Drawing", Texture.Black );
 		if ( _texture != null ) _texture.Dispose();
 		if ( _bitmap != null ) _bitmap.Dispose();
 		_bitmap = null;
@@ -83,7 +89,7 @@ public class SWCanvas : SWDevice
 		if ( Lens == null || Frame == null || Frame.Length == 0 ) return;
 		Lens.Tint = Tint;
 		if ( Frame == _last ) return;
-		Paint( _surface.Get( Lens, TextureWidth, TextureHeight ), _last );
+		Paint( _surface.Get( Lens, TextureWidth, TextureHeight, this is SWGraphics ), _last );
 		_surface.Upload();
 		_last = Frame;
 	}
@@ -91,6 +97,10 @@ public class SWCanvas : SWDevice
 	protected override void OnDisabled()
 	{
 		base.OnDisabled();
+		ReleaseSurface();
+	}
+	protected void ReleaseSurface()
+	{
 		_surface.Release();
 		_last = null;
 	}

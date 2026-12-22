@@ -95,7 +95,7 @@
             "__enabled": true,
             "Flags": 0,
             "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "swire/outputs/digital_screen.vmat",
+            "MaterialOverride": "swire/outputs/graphics.vmat",
             "Tint": "1,1,1,1"
           }
         ],

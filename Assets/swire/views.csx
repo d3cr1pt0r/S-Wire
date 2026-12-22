@@ -46,8 +46,7 @@ public sealed class SWHudUse : Component, Component.IPressable
 	{
 		var player = e.Source.GetComponentInParent<Player>();
 		if ( !CanPress(e) || !player.IsValid() || player.IsProxy ) return false;
-		if ( Device is SWGraphicsHud canvas ) canvas.RequestUse(player);
-		if ( Device is SWGraphicsEmitter emitter ) emitter.RequestUse( player );
+		if ( Device is SWEgpCanvas canvas ) canvas.RequestUse(player);
 		if ( Device is SWHudIndicator indicator ) indicator.Toggle();
 		return true;
 	}
@@ -376,6 +375,22 @@ public sealed class SWEmitterOptions
 	public bool DrawEmitters { get => _draw; set { _draw=value; Save(); } }
 	[Property, Title( "Extra emitter draw distance" ), Range(0,5000), Step(1)]
 	public int ExtraDistance { get => _extra; set { _extra=Math.Clamp(value,0,5000); Save(); } }
+}
+
+public sealed class SWReloadScreens : Sandbox.UI.Label
+{
+	public SWReloadScreens()
+	{
+		Text = "Reload all Graphics Screen drawings";
+		Style.Set("pointer-events:all; cursor:pointer; padding:6px; color:white; background-color:#193952;");
+	}
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( Game.ActiveScene == null ) return;
+		foreach ( var screen in Game.ActiveScene.GetAllComponents<SWGraphics>() )
+			screen.ReloadDrawing();
+		Notices.AddNotice("info","Graphics Screen drawings reloaded.",2f);
+	}
 }
 
 public sealed class SWReloadEmitters : Sandbox.UI.Label

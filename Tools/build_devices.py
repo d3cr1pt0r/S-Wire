@@ -66,7 +66,7 @@ DEVICES = [
     ("text_screen", "SWTextScreen", "Text Screen", "Outputs", "Display a string from a Text Gate or an editable message."),
     ("expression2", "SW2Chip", "Expression 2", "Computing", "Right-click to open the editor. Choose an example or type a program, then place the chip or upload changes."),
     ("digital", "SWDigital", "Digital Screen", "Outputs", "Set resolution, aspect ratio and screen scale. Pulse Clk at PixelX and PixelY to plot PixelG, or enable RGB for color."),
-    ("graphics", "SWGraphics", "Graphics Screen", "Outputs", "Connect an Expression 2 Graphics input to this screen’s EGP output. Try the Dial example."),
+    ("graphics", "SWGraphics", "Graphics Screen", "Outputs", "Try Dial in Expression 2. Connect Display to EGP or a Wirelink input to Wirelink. Press Use to send the player through User."),
     ("scope", "SWScope", "Oscilloscope", "Outputs", "Sweep Y across the display or disable Sweep to plot X and Y. Hold pauses sampling."),
     ("multisegmentlcd", "SWMultiSegmentLcd", "Multi-segment LCD", "Outputs", "Right-click to design and test a layout. Connect a Write Port or E2 to Memory. Each bit lights a segment."),
     ("lcd", "SWLcd", "Character LCD", "Outputs", "Write text with Char and pulse Clk to display it. Use Memory for scrolling, colors and the cursor. Press Use on supported models for controls."),
@@ -425,7 +425,7 @@ def screen_module(go, key, kind, name, color, config):
         if kind in ("SWConsole", "SWDigital"):
             config["Case"] = body
         # Clamp the outermost pixels so the opposite edge never repeats.
-        material = "swire/outputs/digital_screen.vmat"
+        material = "swire/outputs/graphics.vmat" if kind == "SWGraphics" else "swire/outputs/digital_screen.vmat"
         if kind in ("SWConsole", "SWLcd"):
             area = area[::-1]
         config["Lens"] = box(go, "Lens", f"0,0,{z-0.005:g}", (*area, 0.01), "1,1,1,1", material)
@@ -623,7 +623,7 @@ def build_tools():
                     lines.append('\tpublic override SWScreenFit ScreenFit() => SWScreenFit.Console(ModelId,Columns,Rows,FontSize);')
             if housing(key, category):
                 lines.append(f'\tpublic override int DefaultHousing => {housing(key, category)};')
-            if key in {"egp_emitter", "egp_hud"}:
+            if key in {"graphics", "egp_emitter", "egp_hud"}:
                 lines.append('\t[Property, Title( "Weld to props" )] public bool WeldProps { get => Attach; set => Attach = value; }')
                 lines.append('\t[Property, Title( "Weld to world" )] public bool WeldWorld { get => MountToWorld; set => MountToWorld = value; }')
             if key == "vthruster":
