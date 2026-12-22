@@ -271,7 +271,7 @@ public sealed class SWMotor : SWConstraint
 		}
 	}
 	protected override bool LaserEnabled => !Paired && base.LaserEnabled;
-	const float TorqueScale = 200f;
+	public const float TorqueScale = 200f;
 	float _torque, _friction, _rpm;
 	public float Mul { get; set; }
 	public float EffectiveTorque => SWMath.Clean( Wired("Torque") ? _torque : Torque );

@@ -15,17 +15,19 @@ void CheckServoRoutes( SWChecks t )
 	t.Near( SWServoMove.Route( 30, 390, 1, -150 ), 0, "equal angles never spin" );
 	var m = new SWServoMove();
 	m.Command( 350, 10, 0, -50 );
-	t.Check( m.Drive == 0.5f && !m.Advance( 5 ) && m.Remaining == 5 && m.Advance( 12 ), "increase crossing" );
+	t.Check( m.Drive == 0.5f && !m.Advance( 5, 1 ) && m.Remaining == 5 &&
+		!m.Advance( 12, 1 ) && m.Remaining == -2 && m.Advance( 10, 0 ), "correct increasing overshoot" );
 	m.Command( 10, 350, 0, 100 );
-	t.Check( m.Drive == -2 && !m.Advance( 355 ) && m.Remaining == -5 && m.Advance( 349 ), "decrease crossing" );
+	t.Check( m.Drive == -2 && !m.Advance( 355, -1 ) && m.Remaining == -5 &&
+		!m.Advance( 350, -1 ) && m.Advance( 350, 0 ), "wait for relative stop on decreasing turn" );
 	m.Command( 0, 90, 0, -100 );
-	t.Check( m.Drive == 0 && !m.Advance( 0 ), "cut torque" );
+	t.Check( m.Drive == 0 && !m.Advance( 0, 0 ), "cut torque" );
 	m.Command( 0, 180, 0, 0 );
-	m.Advance( 60 );
+	m.Advance( 60, 1 );
 	m.Command( 60, 10, 0, 0 );
-	t.Check( m.Drive == -1 && m.Remaining == -50 && !m.Advance( 70 ) && m.Advance( 9 ), "reverse from actual angle after coasting" );
+	t.Check( m.Drive == -1 && m.Remaining == -50 && !m.Advance( 70, 1 ) && m.Advance( 10, 0 ), "reverse from actual angle after coasting" );
 	m.Command( 10, 350, 0, -150 );
-	t.Check( m.Drive == 0.5f && !m.Advance( 160 ) && !m.Advance( 300 ) && m.Advance( 351 ), "negative modifier uses physical crossing" );
+	t.Check( m.Drive == 0.5f && !m.Advance( 160, 1 ) && !m.Advance( 300, 1 ) && m.Advance( 350, 0 ), "negative modifier uses physical crossing" );
 }
 
 void CheckServo( SWChecks t )
@@ -134,7 +136,7 @@ void CheckServo( SWChecks t )
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
 			t.Check( servo.Drive == -0.5f, "repeated A leaves drive latched" );
 			tool.Edit( a, 1500, 4, 0, false, true, true );
-			t.Check( servo.Torque == 1500 && hinge.EnableCollision && hinge.Friction == 40 &&
+			t.Check( servo.Torque == 1500 && hinge.EnableCollision && servo.Friction == 4 &&
 				!servo.Locked && SWCable.At( servo, "A: Angle" ) == cable, "settings preserve hinge, command and cable" );
 			tool.Copy( servo );
 			t.Check( tool.Torque == 1500 && tool.LockAtTarget && !tool.DisableCollision, "copy servo settings" );
@@ -170,6 +172,93 @@ void CheckServo( SWChecks t )
 	}
 }
 
+// Servo 2 uses constraint.Motor with a signed scale and brakes at arrival.
+// In s&box the hinge must exchange torque with its base and brake within its limit.
+void CheckServoMotor( SWChecks t, Scene scene )
+{
+	void Tick( int n ) { for ( int i=0; i<n; i++ ) scene.GameTick( 0.02 ); }
+	var support = RamProp( Vector3.Up * 400, true );
+	var rotor = RamProp( Vector3.Up * 409, true );
+	var body = rotor.GetComponent<Rigidbody>();
+	var axle = support.GetComponent<Rigidbody>();
+	body.MassOverride = axle.MassOverride = 100;
+	var mount = new GameObject( false, "Wire Servo" );
+	mount.Parent = rotor;
+	var servo = mount.AddComponent<SWServo>();
+	servo.StartLocked = false;
+	servo.Torque = 100;
+	servo.Friction = 0;
+	servo.Attach( support, SWServo.Frame( Vector3.Up * 404, Vector3.Up ) );
+	mount.Enabled = true;
+	Tick( 4 );
+	var hinge = servo.GetComponent<HingeJoint>();
+	SWSendLevel( servo, "A: Angle", 90 );
+	Tick( 3 );
+	Log.Info( "SWire Servo movable rotor/base " + body.AngularVelocity.z + " / " + axle.AngularVelocity.z );
+	t.Check( hinge.Motor == HingeJoint.MotorMode.TargetVelocity && hinge.TargetVelocity < 0 && hinge.MaxTorque == 20000,
+		"servo drives body one using a torque-limited hinge motor" );
+	t.Check( body.AngularVelocity.z > 0 && axle.AngularVelocity.z < 0 &&
+		MathF.Abs( body.AngularVelocity.z + axle.AngularVelocity.z ) < 0.01f, "servo reaction on equal free base" );
+	Tick( 80 );
+	t.Check( MathF.Abs( servo.Measured - 90 ) < 2 && !servo.Moving &&
+		hinge.Motor == HingeJoint.MotorMode.Disabled, "free base reaches relative target and releases motor" );
+
+	body.AngularVelocity = axle.AngularVelocity = Vector3.Up * 2;
+	SWSendLevel( servo, "A: Angle", 0 );
+	Tick( 80 );
+	t.Check( MathF.Abs( SWMath.Wrap( servo.Measured, 360 ) ) < 2 && !servo.Moving &&
+		MathF.Abs( body.AngularVelocity.z - 2 ) < 0.05f && MathF.Abs( axle.AngularVelocity.z - 2 ) < 0.05f,
+		"servo brakes relative rotation while preserving shared spin" );
+
+	axle.MotionEnabled = false;
+	body.AngularVelocity = Vector3.Up * 4;
+	Tick( 20 );
+	float coast = body.AngularVelocity.z;
+	servo.Friction = 10;
+	servo.Configure();
+	Tick( 20 );
+	Log.Info( "SWire Servo coast " + coast + " with friction " + body.AngularVelocity.z );
+	t.Check( coast > 3.9f && body.AngularVelocity.z < coast - 0.5f && body.AngularVelocity.z >= 0,
+		"servo idle friction opposes motion without driving backwards" );
+
+	// Force a crossing faster than the motor can arrest in one step.
+	servo.Friction = 0;
+	servo.Torque = 10;
+	servo.Configure();
+	body.AngularVelocity = Vector3.Up * 2;
+	float target = SWServoMove.Wrap( servo.Measured + 5 );
+	SWSendLevel( servo, "A: Angle", target );
+	Tick( 6 );
+	Log.Info( "SWire Servo crossing speed " + body.AngularVelocity.z );
+	t.Check( body.AngularVelocity.z > 1.6f && servo.Moving, "servo never snaps velocity on a fast crossing" );
+	Tick( 200 );
+	t.Check( !servo.Moving && MathF.Abs( SWMath.Wrap( servo.Measured - target, 360 ) ) < 2 &&
+		MathF.Abs( body.AngularVelocity.z ) < 0.05f, "servo recovers from overshoot without a full revolution" );
+
+	servo.Torque = 100;
+	SWSendLevel( servo, "A: Angle", target + 90 );
+	Tick( 4 );
+	SWSendLevel( servo, "C: SpeedMod", -100 );
+	SWSendLevel( servo, "A: Angle", target + 120 );
+	Tick( 3 );
+	float cut = body.AngularVelocity.z;
+	Tick( 5 );
+	t.Check( cut > 0 && MathF.Abs( body.AngularVelocity.z - cut ) < 0.01f &&
+		hinge.Motor == HingeJoint.MotorMode.Disabled && hinge.MaxTorque == 0, "power cut releases previous hinge drive" );
+	servo.Friction = 10;
+	servo.Configure();
+	Tick( 2 );
+	t.Check( hinge.TargetVelocity == 0 && hinge.MaxTorque == 2000 &&
+		body.AngularVelocity.z < cut, "friction edit while coasting updates the brake" );
+	SWSendLevel( servo, "C: SpeedMod", -50 );
+	SWSendLevel( servo, "A: Angle", target + 130 );
+	Tick( 3 );
+	t.Check( hinge.MaxTorque == 8000 && hinge.TargetVelocity < 0, "subtract friction after scaling torque" );
+	rotor.Destroy();
+	support.Destroy();
+	Tick( 2 );
+}
+
 void CheckServoPhysics( SWChecks t )
 {
 	var scene = new Scene();
@@ -179,6 +268,7 @@ void CheckServoPhysics( SWChecks t )
 		{
 			new GameObject().AddComponent<CameraComponent>();
 			void Tick( int n ) { for ( int i=0; i<n; i++ ) scene.GameTick( 0.02 ); }
+			CheckServoMotor( t, scene );
 			foreach ( var axis in new Vector3[] { Vector3.Up, Vector3.Down, Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Backward } )
 			{
 				var frame = SWServo.Frame( Vector3.Zero, axis );
@@ -270,12 +360,21 @@ void CheckServoPhysics( SWChecks t )
 				obj.Enabled = true;
 				Tick( 5 );
 				t.Check( servo.Locked == servo.StartLocked, "initial hold " + i );
+				GameObject block = null;
+				if ( i == 2 ) block = RamProp( pivot + Vector3.Up * 5 + Vector3.Left * 13 + Vector3.Backward * 13, false );
 				var signal = root.AddComponent<SWValue>();
 				signal.Value = 90;
 				SWCable.Connect( signal, "Out", servo, "A: Angle" );
 				float travel = 0, peak = 0, last = 0;
 				for ( int j=0; j<80; j++ )
 				{
+					if ( j == 25 && block.IsValid() )
+					{
+						Log.Info( "SWire Servo blocked at " + servo.Measured );
+						t.Check( servo.Moving && servo.Measured > 1 && servo.Measured < 45 && !servo.Locked,
+							"contact stalls the servo until the obstruction is removed" );
+						block.Destroy();
+					}
 					Tick( 1 );
 					travel += SWMath.Wrap( servo.Measured - last, 360 );
 					peak = MathF.Max( peak, travel );
@@ -285,6 +384,9 @@ void CheckServoPhysics( SWChecks t )
 					" overshoot " + MathF.Max( 0, peak-90 ) + " spin " + body.AngularVelocity.z );
 				t.Check( MathF.Abs( travel - 90 ) <= 2 && peak <= 92 && MathF.Abs( body.AngularVelocity.z ) < 0.1f &&
 					!servo.Moving && servo.Locked == servo.LockAtTarget, "lever quarter turn and stop " + i );
+				var motor = servo.GetComponent<HingeJoint>();
+				t.Check( servo.Locked ? motor.Motor == HingeJoint.MotorMode.Disabled :
+					motor.TargetVelocity == 0 && motor.MaxTorque == 200, "arrival leaves only lock or friction " + i );
 
 				if ( i == 3 )
 				{

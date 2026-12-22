@@ -22,16 +22,19 @@ public sealed class SWServoMove
 	float _previous;
 	public float Remaining { get; private set; }
 	public float Drive { get; private set; }
-	public bool Moving => Remaining != 0;
+	const float Tolerance = 0.25f;
+	public bool Moving => Remaining != 0 || Drive != 0;
 
 	public void Command( float angle, float target, float direction, float modifier )
 	{
 		_previous = angle;
 		Remaining = Route( angle, target, direction, modifier );
-		Drive = MathF.Sign( Remaining ) * MathF.Abs( 1f + modifier / 100f );
+		// Retargeting to the current pose still needs to brake an active turn.
+		float sign = Remaining == 0 ? MathF.Sign( Drive ) : MathF.Sign( Remaining );
+		Drive = sign * MathF.Abs( 1f + modifier / 100f );
 	}
 
-	public bool Advance( float angle )
+	public bool Advance( float angle, float spin )
 	{
 		if ( !Moving ) return false;
 		float delta = angle - _previous;
@@ -40,23 +43,31 @@ public sealed class SWServoMove
 		if ( delta < -180 ) delta += 360;
 		float sign = MathF.Sign( Remaining );
 		Remaining -= delta;
-		if ( sign * Remaining > 0.25f ) return false;
+		if ( Drive == 0 )
+		{
+			// A cut drive can still be pushed through its target.
+			if ( sign * Remaining > Tolerance ) return false;
+		}
+		else if ( MathF.Abs( Remaining ) > Tolerance || MathF.Abs( spin ) > 0.01f )
+		{
+			// Correct overshoot along the same arc, even across zero.
+			if ( Remaining != 0 ) Drive = MathF.Sign( Remaining ) * MathF.Abs( Drive );
+			return false;
+		}
 		Remaining = 0;
 		Drive = 0;
 		return true;
 	}
 
-	// Limit acceleration by torque and begin braking while there is still
-	// room to stop. Angular velocity is in radians/s, wire angles in degrees.
-	public float TorqueForStep( float torque, float inertia, float spin, float dt )
+	// Estimate a conservative approach speed from the rotor alone. The solver
+	// supplies the actual acceleration and reaction torque on both bodies.
+	public float TargetSpeed( float torque, float inertia, float dt )
 	{
-		float limit = MathF.Min( MathF.Abs( Drive ) * torque * 200f, 1e9f );
-		if ( limit == 0 || inertia <= 0 || dt <= 0 ) return 0;
+		if ( MathF.Abs( Remaining ) <= Tolerance || !float.IsFinite( inertia ) || inertia <= 0 || dt <= 0 ) return 0;
 		float distance = MathF.Abs( Remaining ) * (MathF.PI / 180f);
-		float speed = MathF.Min( 6f, MathF.Sqrt( limit / inertia * distance ) );
+		float speed = MathF.Min( 6f, MathF.Sqrt( torque * SWMotor.TorqueScale / inertia * distance ) );
 		speed = MathF.Min( speed, distance * MathF.Min( 12f, 0.75f / dt ) );
-		float demand = (MathF.Sign( Remaining ) * speed - spin) * inertia / dt;
-		return Math.Clamp( demand, -limit, limit );
+		return MathF.Sign( Remaining ) * speed * (180f / MathF.PI);
 	}
 }
 
@@ -149,7 +160,6 @@ public sealed class SWServo : SWDevice
 		if ( !_hinge.IsValid() ) return;
 		_hinge.EnableCollision = !DisableCollision;
 		_hinge.BreakForce = SWMath.Limit( ForceLimit, 0, 50000 );
-		_hinge.Friction = SWMath.Limit( Friction, 0, 100 ) * 10f;
 	}
 
 	// Use a zero-width angular stop on the existing hinge. A second weld
@@ -185,13 +195,18 @@ public sealed class SWServo : SWDevice
 		}
 		if ( body.IsProxy || support.IsValid() && support.IsProxy )
 		{
+			if ( _hinge.IsValid() ) SWMotor.SetDrive( _hinge, 0, 0 );
 			if ( Moving ) _move = new SWServoMove();
 			_ready = _pending = _received = false;
 			return;
 		}
 		if ( !_built ) Build( rotor );
 		if ( !_hinge.Body1.IsValid() || !_hinge.Body2.IsValid() || _hinge.Body1 != body.PhysicsBody ||
-			support.IsValid() && _hinge.Body2 != support.PhysicsBody ) return;
+			support.IsValid() && _hinge.Body2 != support.PhysicsBody )
+		{
+			SWMotor.SetDrive( _hinge, 0, 0 );
+			return;
+		}
 
 		var frame = Support.WorldTransform.ToWorld( BaseFrame );
 		Measured = Measure( frame.Rotation, rotor.WorldRotation * RotorFrame.Rotation );
@@ -204,39 +219,48 @@ public sealed class SWServo : SWDevice
 
 		var axis = frame.Rotation.Up;
 		CollectCommand();
-		bool stop;
 		if ( _ready )
 		{
 			_ready = false;
-			bool wasMoving = Moving;
 			Target = SWServoMove.Wrap( _chosenAngle );
 			_move.Command( Measured, Target, _chosenDirection, _chosenModifier );
 			if ( Moving && Locked ) SetLock( false, 0 );
-			stop = wasMoving && !Moving;
 		}
-		else stop = _move.Advance( Measured );
-
-		if ( !stop && (!Moving || Drive == 0) ) return;
-		float spin = (body.AngularVelocity - (support.IsValid() ? support.AngularVelocity : Vector3.Zero)).Dot( axis );
-		var radius = body.PhysicsBody.MassCenter - frame.Position;
-		var tangent = Vector3.Cross( axis, radius );
-		if ( stop )
+		else if ( Moving )
 		{
-			if ( body.MotionEnabled )
-			{
-				body.AngularVelocity -= axis * spin;
-				// Remove the corresponding velocity of an off-centre arm too.
-				body.Velocity -= tangent * spin;
-			}
-			if ( LockAtTarget ) SetLock( true, _hinge.Angle );
+			float spin = (body.AngularVelocity - (support.IsValid() ? support.AngularVelocity : Vector3.Zero)).Dot( axis );
+			if ( _move.Advance( Measured, spin ) && LockAtTarget ) SetLock( true, _hinge.Angle );
+		}
+
+		UpdateMotor( body, frame.Position, axis, dt );
+	}
+
+	void UpdateMotor( Rigidbody body, Vector3 pivot, Vector3 axis, float dt )
+	{
+		if ( Locked || !body.MotionEnabled )
+		{
+			SWMotor.SetDrive( _hinge, 0, 0 );
 			return;
 		}
-		if ( !body.MotionEnabled ) return;
+
+		// The hinge has one motor. Reserve friction from powered torque and
+		// use it as a limited zero-speed brake when idle or stalled by friction.
+		float friction = SWMath.Limit( Friction, 0, 100 );
+		float torque = MathF.Abs( Drive ) * SWMath.Limit( Torque, 10, 10000 );
+		float available = MathF.Min( torque - friction, 1e9f / SWMotor.TorqueScale );
+		if ( available <= 0 )
+		{
+			SWMotor.SetDrive( _hinge, 0, friction );
+			return;
+		}
+
 		var physics = body.PhysicsBody;
+		var tangent = Vector3.Cross( axis, physics.MassCenter - pivot );
 		var localAxis = (body.WorldRotation * physics.InertiaRotation).Inverse * axis;
 		float inertia = physics.Inertia.Dot( localAxis * localAxis ) + body.Mass * tangent.Dot( tangent );
-		float torque = _move.TorqueForStep( SWMath.Limit( Torque, 10, 10000 ), inertia, spin, dt );
-		if ( float.IsFinite( torque ) && torque != 0 ) body.ApplyTorque( axis * torque );
+		// The hinge measures body two relative to body one. The rotor is body one.
+		float speed = _move.TargetSpeed( available, inertia, dt );
+		SWMotor.SetDrive( _hinge, -speed, available );
 	}
 
 	protected override void ReleaseOutputs()
