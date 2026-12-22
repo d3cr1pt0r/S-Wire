@@ -1277,9 +1277,9 @@ public sealed class SWGuide
 				Tip( "Mounting", "Choose Matte, Shiny or Metal. Use the 90° option to turn either segment or the station clock before placing it." );
 				break;
 			case "SWPlacePixel":
-				Start( "Set a single light’s color with a vector, three wires or one number.", "Send 255 to Red and 128 to Green for orange. Use just one color format at a time." );
+				Start( "Show a bright color on the model, even in shadow. It does not light the room.", "Send 255 to Red and 128 to Green for orange. The last wire to change wins. A single channel leaves the other two alone." );
 				In( "Red, Green, Blue", "Separate levels from 0 to 255." );
-				In( "Color", "A vector of red, green and blue values. It overrides the numeric wires." );
+				In( "Color", "Set all three channels at once. Values round down. Disconnecting Color clears all three." );
 				In( "RGB", "Six decimal digits. The first three add 24 per step of red, green and blue. The final three add gray to all channels." );
 				In( "PackedRGB", "Red × 65536 + green × 256 + blue. For example, 65280 gives pure green." );
 				break;

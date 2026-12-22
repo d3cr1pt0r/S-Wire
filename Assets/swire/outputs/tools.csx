@@ -48,7 +48,7 @@ public sealed class SWPlacePixel : SWPlacement
 	public override string Description => "Drive Red, Green and Blue from zero to 255. RGB uses three colour digits and three grey digits. PackedRGB accepts a 24-bit colour.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 326;
+	public override int DefaultHousing => 304;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWPixel>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWPixel>();

@@ -20,7 +20,7 @@
         "__guid": "0856baf5-49c8-582f-a675-47940f1bf085",
         "__enabled": true,
         "Flags": 0,
-        "DefaultHousing": 326
+        "DefaultHousing": 304
       },
       {
         "__type": "Sandbox.BoxCollider",

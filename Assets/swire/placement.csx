@@ -27,8 +27,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		if ( !device.IsValid() ) return;
 		CopyConfiguration( device );
-		// Old Indicators stored the Mini LED as their implicit default.
-		if ( this is SWPlaceIndicator && device is SWIndicator && device.BodyId != ModelId ) Housing = device.BodyId;
+		// Older saves can have an implicit Mini LED indicator or medium pixel.
+		if ( (this is SWPlaceIndicator && device is SWIndicator || this is SWPlacePixel && device is SWPixel) &&
+			device.BodyId != ModelId ) Housing = device.BodyId;
 	}
 	public virtual int DefaultHousing => ToolId=="SWPlacement" ? SWScreenFit.Auto : 0;
 	public virtual SWScreenFit ScreenFit() => ToolId=="SWPlacement"
@@ -36,7 +37,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual float Depth => 28f;
 	public virtual float Span => 40f;
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
-	public override string PrimaryAction => _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
+	public override string PrimaryAction => this is SWPlacePixel && _canCopy ? "" : _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
 	SWHudIndicator _aimedGauge;
 	public override string SecondaryAction => this is SWPlaceHudindicator ?
 		(_linking.IsValid() ? "Cancel linking" : _aimedGauge.IsValid() && _aimedGauge.Registered ? "Registered · Unregister" : "Register  ·  Shift + right-click copies") : _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
@@ -429,7 +430,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var existing = Match( obj );
 		_canCopy = existing != null;
 		bool force = Input.Down( "run" );
-		_updating = existing != null && !force;
+		_updating = existing != null && !force && !(this is SWPlacePixel);
+		bool blockPixel = this is SWPlacePixel && existing != null;
 		var aim = hit.WorldTransform();
 		if ( this is SWPlaceCdRay )
 		{
@@ -448,7 +450,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			}
 		}
 		if ( _updating && existing is SWVectorThruster jet ) SWVectorMount.Inspect( jet );
-		if ( _updating || _linking.IsValid() ) ClearPreview();
+		if ( blockPixel || _updating || _linking.IsValid() ) ClearPreview();
 		else if ( IsThruster ) Preview( obj, ThrustPose( aim.Position, aim.Forward, Angle ) );
 		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, MountAngle ) );
 
@@ -464,7 +466,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			Copy( existing );
 			ShootEffects( hit );
 		}
-		if ( !Input.Pressed( "attack1" ) ) return;
+		if ( blockPixel || !Input.Pressed( "attack1" ) ) return;
 		_linking = this is SWPlaceClutch ? existing : null;
 		_pairStart = null;
 		if ( IsThruster && !_updating )
@@ -696,6 +698,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( this is SWPlaceGate && !SWGate.ValidSettings( settings ) ) return null;
 		if ( this is SWPlaceBeacon && !SWBeacon.ValidSettings( settings ) ) return null;
 		if ( this is SWPlaceCdDisk && !SWPlaceCdDisk.Validate( settings ) ) return null;
+		if ( this is SWPlacePixel && Match(support) != null ) return null;
 		var existing = force ? null : Match( support );
 		if ( existing != null )
 		{

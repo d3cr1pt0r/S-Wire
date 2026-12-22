@@ -78,7 +78,7 @@ public sealed class SWModel
 		if ( tool is SWPlaceLamp ) return new int[] { 416, 417, 418, 419, 420 };
 		if ( tool is SWPlaceLight ) return new int[] { 421, 418, 422, 423, 420, 416 };
 		if ( tool is SWPlacePainter ) return new int[] { 304, 300, 302, 328, 430, 334 };
-		if ( tool is SWPlacePixel ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 431, 432, 328, 329 };
+		if ( tool is SWPlacePixel ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 415, 431, 432, 328, 329 };
 		if ( tool is SWPlaceTrail ) return new int[] { 300, 304, 334, 433 };
 		if ( tool is SWPlaceBalloondeployer ) return new int[] { 434, 335 };
 		if ( tool is SWPlaceClutch ) return new int[] { 304, 300, 334, 335 };

@@ -328,6 +328,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckOriginalSound( t );
     CheckOriginalEffects( t );
     CheckIndicator( t );
+    CheckPixel( t );
     CheckHudIndicator( t );
     CheckCameraPorts( t );
     CheckOriginalPhysics( t );

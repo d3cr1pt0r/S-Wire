@@ -133,39 +133,81 @@ public sealed class SWPixel : SWDevice
 	public float Blue { get; set; }
 	[Sync( SyncFlags.FromHost )] public Color Pixel { get; private set; }
 	public override string DeviceName => "RGB";
-	float Channel( float value ) => SWMath.Limit( SWMath.Clean( value ) / 255f, 0f, 1f );
+	static float Channel( float value ) => SWMath.Limit( value / 255f, 0f, 1f );
 	SWVectorSource _color;
+	Vector3 _sample;
+	ModelRenderer _face;
+	Color _displayed;
+
+	static float Linear( float c ) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+
+	// Reference wires bind once. Consume a changed vector before a later
+	// numeric write, even if both arrive between two pixel ticks.
+	void ReadColor( bool binding = false )
+	{
+		var rgb = _color.IsValid() ? _color.Sample : Vector3.Zero;
+		if ( !binding && rgb == _sample ) return;
+		_sample = rgb;
+		Red = MathF.Floor(rgb.x);
+		Green = MathF.Floor(rgb.y);
+		Blue = MathF.Floor(rgb.z);
+	}
+
 	protected override void Step( float dt )
 	{
-		var rgb = _color.IsValid() ? _color.Sample : new Vector3(Red,Green,Blue);
-		Pixel = new Color(Channel(rgb.x),Channel(rgb.y),Channel(rgb.z));
+		ReadColor();
+		Pixel = new Color(Channel(Red),Channel(Green),Channel(Blue));
 	}
-	protected override void OnUpdate() { var face = HousingRenderer ?? Lens; if ( face.IsValid() ) face.Tint = Pixel; }
+
+	protected override void OnUpdate()
+	{
+		var face = HousingRenderer ?? Lens;
+		if ( !face.IsValid() ) return;
+		if ( face == _face && Pixel == _displayed ) return;
+		if ( face != _face )
+		{
+			face.MaterialOverride = SWIndicator.Surface(false);
+			face.Attributes.Set( "PixelEmission", 0.35f );
+			_face = face;
+		}
+		// Wire channels are display bytes. The material expects linear RGB.
+		face.Tint = new Color(Linear(Pixel.r), Linear(Pixel.g), Linear(Pixel.b));
+		_displayed = Pixel;
+	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
 		base.DefinePorts( p );
-		if ( p.Link("Color", SWLink.Vector) ) _color = p.Source as SWVectorSource;
-		// Decimal RGB has three 24-step colour digits and a three-digit
-		// grey component. PackedRGB is the independent 24-bit format.
-		if ( p.Number("RGB") )
+		if ( !p.Registering )
 		{
-			float digits = MathF.Floor( p.Value / 1000f );
-			float grey = p.Value - digits * 1000f;
-			Red = grey + 24f * (MathF.Floor( digits / 100f ) % 10f);
-			Green = grey + 24f * (MathF.Floor( digits / 10f ) % 10f);
-			Blue = grey + 24f * (digits % 10f);
+			// Numeric sources can resend their level every tick.
+			if ( !p.Changed && !p.Releasing ) return;
+			ReadColor();
 		}
+		if ( p.Number( "Red" ) ) Red = MathF.Floor(SWMath.Clean(p.Value));
+		if ( p.Number( "Green" ) ) Green = MathF.Floor(SWMath.Clean(p.Value));
+		if ( p.Number( "Blue" ) ) Blue = MathF.Floor(SWMath.Clean(p.Value));
 		if ( p.Number("PackedRGB") )
 		{
-			int value = (int)MathF.Floor(p.Value);
+			int value = (int)(MathF.Floor(SWMath.Clean(p.Value)) % 16777216f);
 			Red = (value >> 16) & 255;
 			Green = (value >> 8) & 255;
 			Blue = value & 255;
 		}
-		if ( p.Number( "Red" ) ) Red = p.Value;
-		if ( p.Number( "Green" ) ) Green = p.Value;
-		if ( p.Number( "Blue" ) ) Blue = p.Value;
+		if ( p.Number("RGB") )
+		{
+			float value = MathF.Floor(SWMath.Clean(p.Value));
+			float digits = MathF.Floor( value / 1000f );
+			float grey = value - digits * 1000f;
+			Red = grey + 24f * (MathF.Floor( digits / 100f ) % 10f);
+			Green = grey + 24f * (MathF.Floor( digits / 10f ) % 10f);
+			Blue = grey + 24f * (digits % 10f);
+		}
+		if ( p.Link("Color", SWLink.Vector) )
+		{
+			_color = p.Source as SWVectorSource;
+			ReadColor( true );
+		}
 	}
 }
 
