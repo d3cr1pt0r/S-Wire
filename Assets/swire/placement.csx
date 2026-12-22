@@ -25,7 +25,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	}
 	public virtual void Copy( SWDevice device )
 	{
-		if ( device.IsValid() ) CopyConfiguration( device );
+		if ( !device.IsValid() ) return;
+		CopyConfiguration( device );
+		// Old Indicators stored the Mini LED as their implicit default.
+		if ( this is SWPlaceIndicator && device is SWIndicator && device.BodyId != ModelId ) Housing = device.BodyId;
 	}
 	public virtual int DefaultHousing => ToolId=="SWPlacement" ? SWScreenFit.Auto : 0;
 	public virtual SWScreenFit ScreenFit() => ToolId=="SWPlacement"
@@ -58,7 +61,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		set => _housing = this is SWPlaceCdRay && !SWDiskHead.Models.Contains(value) ? 0 :
 			IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
 	}
-	public int ModelId => SWModel.Select( Housing, DefaultHousing );
+	int SelectHousing( int id ) => SWModel.Select( id, DefaultHousing, this is SWPlaceIndicator );
+	public int ModelId => SelectHousing( Housing );
 	protected string ModelHint => DefaultHousing == 0 || this is SWPlaceCdDisk || this is SWPlaceCdLock ? "" : "   ·   Shift + R apply model";
 	SWModel _preview;
 	int _previewId;
@@ -125,7 +129,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() || device.Scene != Scene ) return;
 		if ( device is SWDisk || device is SWDiskLock || DefaultHousing == 0 || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
-		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != (IsThruster ? SWModel.ThrustHousing( id ) : SWModel.Select( id, DefaultHousing )) ) return;
+		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != (IsThruster ? SWModel.ThrustHousing( id ) : SelectHousing(id)) ) return;
 		if ( device is SWDiskHead && !SWDiskHead.Models.Contains(id) ) return;
 		if ( !FireToolAction(ToolInput.Primary,true) ) return;
 		if ( device is SWTurret turret && (id != device.BodyId || !string.IsNullOrEmpty(device.CustomModel)) )
@@ -191,7 +195,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_preview = new SWModel();
 				_previewId = previewId;
 				_previewPath = path;
-				_preview.Create( null, _previewId, path, IsThruster );
+				_preview.Create( null, _previewId, path, IsThruster, this is SWPlaceIndicator );
+				if ( this is SWPlaceIndicator ) _preview.Case.MaterialOverride = SWIndicator.Surface(true);
 			}
 			if ( disk != null )
 				_preview.Case.MaterialGroup = path != "" ? disk.SampleGroup : SWDiskShape.Group(disk.Finish);
@@ -202,6 +207,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			{
 				_preview.Case.MaterialOverride = SWHudIndicator.Surface(hud.Finish);
 				_preview.Case.Tint = hud.LowColour.WithAlpha(0.6f);
+			}
+			if ( this is SWPlaceIndicator indicator )
+			{
+				_preview.Case.Attributes.Set( "IndicatorFinish", (float)indicator.Finish );
+				_preview.Case.Tint = indicator.Low.WithAlpha(0.6f);
 			}
 			if ( this is SWPlaceButton button )
 				_preview.PreviewButton(button.Caption,Color.White);
@@ -389,7 +399,17 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		MountRequest( turn.Target, turn.Body, local, Attach, Settings(), MountToWorld );
 	}
 
-	public int MountAngle => this is SWPlaceHudindicator gauge && gauge.RotateSegment && (ModelId == 431 || ModelId == 432) ? Angle + 90 : Angle;
+	public int MountAngle
+	{
+		get
+		{
+			bool indicator = this is SWPlaceIndicator lamp && lamp.RotateSegment;
+			if ( !indicator && !(this is SWPlaceHudindicator gauge && gauge.RotateSegment) ) return Angle;
+			int id = ModelId;
+			if ( id == 431 || id == 432 || indicator && id == SWModel.StationClock ) return Angle + 90;
+			return Angle;
+		}
+	}
 
 	public override void OnControl()
 	{
@@ -590,7 +610,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 						{
 							case "Housing":
 								int housing = value.GetValue<int>();
-								if ( SWScreenFit.Known(DefaultHousing) && housing!=0 && SWModel.Select(housing,DefaultHousing)!=housing ) return false;
+								if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceIndicator) && housing != 0 && SelectHousing(housing) != housing ) return false;
 								if ( this is SWPlaceCdRay && housing != 0 && !SWDiskHead.Models.Contains(housing) ) return false;
 								if ( IsThruster && housing != 0 && housing != SWModel.ThrustHousing( housing ) ) return false;
 								break;
@@ -646,6 +666,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			case "Style": return Enum.TryParse<SWGaugeStyle>( name, out var style ) && Enum.IsDefined(style) && style.ToString() == name;
 			case "ShowValue": return Enum.TryParse<SWGaugeValue>( name, out var value ) && Enum.IsDefined(value) && value.ToString() == name;
 			case "Finish": return Enum.TryParse<SWGaugeFinish>( name, out var finish ) && Enum.IsDefined(finish) && finish.ToString() == name;
+			case "Low": case "High":
+				var color = Color.Parse( name );
+				return color.HasValue && float.IsFinite( color.Value.r ) && float.IsFinite( color.Value.g )
+					&& float.IsFinite( color.Value.b ) && float.IsFinite( color.Value.a );
 			case "LowColour": case "HighColour": case "Colour": case "PlayerColor": return Color.Parse( name ).HasValue;
 			default: return true;
 		}
@@ -661,7 +685,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
-			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHudindicator || this is SWPlaceHoloemitter || this is SWPlaceHologrid || this is SWPlaceRtScreen) &&
+			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceIndicator || this is SWPlaceHudindicator || this is SWPlaceHoloemitter || this is SWPlaceHologrid || this is SWPlaceRtScreen) &&
 			!ValidModeSettings( settings ) ) return null;
 		if ( (this is SWPlaceFunction || this is SWPlaceMulti || this is SWPlaceMeasure || this is SWPlaceCalendar ||
 			this is SWPlaceText || this is SWPlaceVectorGate || this is SWPlaceAngleGate || this is SWPlaceEntityGate) &&

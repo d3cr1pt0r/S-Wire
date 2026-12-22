@@ -1,0 +1,82 @@
+// Load once during fresh single-player swire_testing Play. Stop before removing.
+// Capture the logged camera without UI and the main camera with UI.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection(Connection.Local);
+		var inv = player.GetComponent<PlayerInventory>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		inv.SetToolMode("SWPlaceIndicator");
+		var tool = inv.GetWeapon<Toolgun>().GetMode<SWPlaceIndicator>();
+		var spec = new GameObject().AddComponent<SWPlaceIndicator>();
+		var eye = player.EyeTransform;
+		var center = eye.Position + Vector3.Up*210;
+		SWIndicator Place( int id, int column, int row, float alpha, SWGaugeFinish finish )
+		{
+			spec.Housing = id;
+			spec.Low = Color.Red.WithAlpha(alpha);
+			spec.Finish = finish;
+			var pos = center + Vector3.Right*column*12 + Vector3.Up*row*14;
+			var normal = -Vector3.Forward;
+			if ( row == 2 ) { pos = eye.Position + eye.Forward*50; normal = -eye.Forward; }
+			var aim = map.WorldTransform.ToLocal( new Transform(pos, Rotation.LookAt(normal)) );
+			tool.PlaceRequest(map,aim,spec.MountAngle,true,true,spec.Settings(),false);
+			return scene.GetAllComponents<SWIndicator>().Last();
+		}
+		spec.OffValue = -1;
+		var first = Place(0,-2,1,1,SWGaugeFinish.Matte);
+		spec.OffValue = 0;
+		spec.OnValue = 0.00005f;
+		var narrow = Place(0,-1,1,1,SWGaugeFinish.Shiny);
+		narrow.A = 0.00005f;
+		spec.OnValue = 1;
+		var metal = Place(0,0,1,1,SWGaugeFinish.Metal);
+		spec.OffValue = 1;
+		spec.OnValue = 0;
+		var reverse = Place(0,1,1,1,SWGaugeFinish.Shiny);
+		spec.OffValue = 0;
+		spec.OnValue = 1;
+		spec.RotateSegment = true;
+		Place(431,2,1,1,SWGaugeFinish.Matte).A = 1;
+		spec.RotateSegment = false;
+		for ( int i=0; i<5; i++ )
+		{
+			float input = i == 1 || i == 3 ? 0.5f : i == 2 ? 1f : 0f;
+			float alpha = i < 3 ? 1 : 0;
+			Place(0,i-2,0,alpha,SWGaugeFinish.Matte).A = input;
+			Place(431,i-2,-1,alpha,SWGaugeFinish.Matte).A = input;
+		}
+		spec.OffValue = 10;
+		spec.OnValue = 0;
+		var target = Place(0,0,2,1,SWGaugeFinish.Matte);
+		var source = new GameObject().AddComponent<SWValue>();
+		source.Value = 7.5f;
+		var cable = SWCable.Connect(source,"Out",target,"A");
+		var count = scene.GetAllComponents<SWIndicator>().Count();
+		var away = map.WorldTransform.ToLocal(new Transform(center+Vector3.Left*150,Rotation.LookAt(Vector3.Up)));
+		tool.PlaceRequest(map,away,0,false,true,spec.Settings(),false);
+		var loose = scene.GetAllComponents<SWIndicator>().Last();
+		bool placed = scene.GetAllComponents<SWIndicator>().Count() == count+1 && loose != target;
+		var housing = loose.GetComponentInChildren<ModelRenderer>();
+		bool free = placed && !loose.GetComponentInChildren<FixedJoint>().IsValid() && loose.GetComponent<Rigidbody>().MotionEnabled;
+		if ( placed ) Player.RunUndo(Connection.Local);
+		var cam = new GameObject().AddComponent<CameraComponent>();
+		cam.IsMainCamera = false;
+		cam.WorldPosition = center - Vector3.Forward*68;
+		cam.WorldRotation = Rotation.LookAt(Vector3.Forward,Vector3.Up);
+		cam.ZNear = 1;
+		cam.ZFar = 160;
+		int tick = 0;
+		IDisposable hook = null;
+		hook = scene.AddHook(GameObjectSystem.Stage.FinishFixedUpdate,0,()=>{
+			if ( ++tick < 30 ) return;
+			hook.Dispose();
+			bool ok = free && !loose.IsValid() && !housing.IsValid() && target.GetComponentInChildren<FixedJoint>().IsValid() &&
+				first.BodyId == 304 && first.A == -1 && first.Level == 0 && reverse.A == 1 && reverse.Level == 0 &&
+				narrow.Level == 1 && metal.Finish == SWGaugeFinish.Metal && cable.IsValid() && target.Level == 0.25f;
+			Log.Info("IndicatorPlay pass "+ok+" camera "+cam.GameObject.Id+" reading "+SWTipText.Body(target));
+		},"IndicatorPlay","Indicator");
+	}
+}

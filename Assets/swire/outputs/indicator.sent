@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/outputs/indicator.prefab",
   "Title": "Wire Indicator",
-  "Description": "Interpolate between two colors using A.",
+  "Description": "Blend two colors using input A. Aim at the indicator to see the reading on a color scale.",
   "Category": "Wire/Visuals/Indicators",
   "__references": [],
   "__version": 0

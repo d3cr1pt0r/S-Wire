@@ -78,7 +78,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `hudindicator` | Partial | [Five stacked gauges, guest registration, HideHUD preferences and linked seats](HudIndicator.md). Multiplayer verification remains open. |
 | `hydraulic` | Partial | [Three-click placement](Guide.md#hydraulic), independent controller, rope material and width, mass-based spring settings, winch, fixed axis, length feedback, rebuild and removal. |
 | `igniter` | Partial | Trace to ignite a controllable body for a duration or extinguish the timed fire. |
-| `indicator` | Partial | Indicator interpolates between two editable colors and thresholds. |
+| `indicator` | Partial | [Indicator](Indicator.md) blends two RGBA endpoints, with three materials and a marked color scale. |
 | `input` | Partial | Creator or driver bindings, analog and toggle modes, scale and idle level. |
 | `interactiveprop` | Partial | Configurable switches, knobs and buttons in a panel or physical face controls. |
 | `keyboard` | Partial | Focused text field, live output, character code, limited held keys, reset and kick. No global keyboard capture. |

@@ -19,20 +19,22 @@ public sealed class SWPlaceScreen : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Indicator" ), Group( "Wire / Visuals/Indicators" ), Icon( "memory" )]
+[Title( "Wire Indicator" ), Group( "Wire / Visuals/Indicators" ), Icon( "lightbulb" )]
 public sealed class SWPlaceIndicator : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/indicator.prefab";
 	public override string ToolId => "SWPlaceIndicator";
-	public override string Description => "Interpolate between two colors using A.";
+	public override string Description => "Blend two colors using input A. Aim at the indicator to see the reading on a color scale.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 328;
+	public override int DefaultHousing => 304;
+	[Property, Title( "Rotate segment or station clock 90°" )] public bool RotateSegment { get; set; }
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public Color Low { get; set; } = Color.Red;
-	[Property] public Color High { get; set; } = Color.Green;
-	[Property] public float OffValue { get; set; }
-	[Property] public float OnValue { get; set; } = 1f;
+	[Property, Title( "A value" )] public float OffValue { get; set; }
+	[Property, Title( "A color" )] public Color Low { get; set; } = Color.Red;
+	[Property, Title( "B value" )] public float OnValue { get; set; } = 1f;
+	[Property, Title( "B color" )] public Color High { get; set; } = Color.Green;
+	[Property, Title( "Material" )] public SWGaugeFinish Finish { get; set; }
 	public override string Settings() => WriteConfiguration<SWIndicator>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWIndicator>();
 }

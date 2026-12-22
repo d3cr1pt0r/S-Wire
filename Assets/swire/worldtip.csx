@@ -161,6 +161,7 @@ public sealed class SWTipHud
 	ScreenPanel _screen;
 	HighlightOutline _outline;
 	Sandbox.UI.Panel _card;
+	SWIndicatorScale _scale;
 	Sandbox.UI.Label _body, _name, _owner;
 	public bool Valid => _screen.IsValid() && _outline.IsValid() && _card.IsValid();
 
@@ -178,6 +179,8 @@ public sealed class SWTipHud
 		_card = root.AddChild<Sandbox.UI.Panel>();
 		_card.Classes = "swire-tip hidden";
 		_body = SWDebugHud.Label( _card, "reading hidden" );
+		_scale = _card.AddChild<SWIndicatorScale>();
+		_scale.SetClass( "hidden", true );
 		_name = SWDebugHud.Label( _card, "device" );
 		_owner = SWDebugHud.Label( _card, "owner" );
 	}
@@ -197,6 +200,7 @@ public sealed class SWTipHud
 
 	public void Show( bool visible )
 	{
+		_scale.SetClass( "hidden", true );
 		_card.SetClass( "hidden", !visible );
 		_card.SetClass( "ready", false );
 		Body( "" );
@@ -206,6 +210,12 @@ public sealed class SWTipHud
 	{
 		_name.Text = SWTipText.Title( target );
 		_owner.Text = SWTipText.Owner( target );
+		if ( target is SWIndicator lamp && lamp.OffValue != lamp.OnValue )
+		{
+			_scale.SetClass( "hidden", false );
+			_scale.Paint( lamp );
+		}
+		else _scale.SetClass( "hidden", true );
 	}
 
 	public void Body( string text )
@@ -289,6 +299,42 @@ public sealed class SWTipHud
 		.owner { color: #b6c7d9; font-size: 15px; font-weight: 500; }
 	}
 	""";
+}
+
+// One reusable scale per viewer. The host already replicates the normalized
+// level for tinting, so remote markers don't need to read a local input.
+public sealed class SWIndicatorScale : Sandbox.UI.Panel
+{
+	const int Steps = 50;
+	Sandbox.UI.Panel[] _bands;
+	Sandbox.UI.Panel _marker;
+	Color _low, _high;
+
+	void Build()
+	{
+		_bands = new Sandbox.UI.Panel[Steps];
+		Style.Set( "position:relative; width:300px; max-width:100%; height:16px; margin:4px 0 6px; background-color:#394155;" );
+		for ( int i=0; i<Steps; i++ )
+		{
+			_bands[i] = AddChild<Sandbox.UI.Panel>();
+			_bands[i].Style.Set( "height:100%; flex-grow:1;" );
+		}
+		_marker = AddChild<Sandbox.UI.Panel>();
+		_marker.Style.Set( "position:absolute; top:-4px; height:24px; width:8px; margin-left:-4px; border:2px solid #111622; background-color:white;" );
+	}
+
+	public void Paint( SWIndicator lamp )
+	{
+		if ( _bands == null || _low != lamp.Low || _high != lamp.High )
+		{
+			if ( _bands == null ) Build();
+			_low = lamp.Low;
+			_high = lamp.High;
+			for ( int i=0; i<Steps; i++ )
+				_bands[i].Style.BackgroundColor = Color.Lerp( _low, _high, i / (Steps-1f) );
+		}
+		_marker.Style.Left = Sandbox.UI.Length.Percent( lamp.Level * 100f );
+	}
 }
 
 // Personal settings, independent of the host's limits.

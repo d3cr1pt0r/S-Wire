@@ -225,8 +225,8 @@ public class SWModelPicker : Sandbox.UI.Panel
 	protected virtual void PreviewModel( int id, Vector3 center )
 	{
 		var model = new SWModel();
-		model.Create( null, id, "", _tool.IsValid() && _tool.IsThruster );
-		PositionModel(model.Root,SWModel.Size(id),model.Center,center);
+		model.Create( null, id, "", _tool.IsValid() && _tool.IsThruster, _tool is SWPlaceIndicator );
+		PositionModel(model.Root,model.Dimensions,model.Center,center);
 	}
 	protected void PositionModel( GameObject obj, Vector3 size, Vector3 pivot, Vector3 center )
 	{

@@ -1272,7 +1272,9 @@ public sealed class SWGuide
 				break;
 			case "SWPlaceIndicator":
 				Start( "Show a number as a color between two endpoints.", "With the Wiring Tool select A here, then Pressed on a Button. Press Use on the button to change the light from red to green." );
-				In( "A", "Off Value gives the low color and On Value gives the high color. Numbers in between blend them. Try 0.5 with the default 0 and 1." );
+				In( "A", "Send 0 for red, 1 for green or 0.5 for a halfway blend. Change the two values and colors to suit your sensor. Readings outside the range keep the nearest color." );
+				Tip( "Color scale", "Aim at the indicator to see the reading and percentage. Swap the values to reverse the scale. Equal values keep A color. Adjust either color’s alpha to fade the model." );
+				Tip( "Mounting", "Choose Matte, Shiny or Metal. Use the 90° option to turn either segment or the station clock before placing it." );
 				break;
 			case "SWPlacePixel":
 				Start( "Set a single light’s color with a vector, three wires or one number.", "Send 255 to Red and 128 to Green for orange. Use just one color format at a time." );

@@ -63,19 +63,58 @@ public sealed class SWScreen : SWDevice
 public sealed class SWIndicator : SWDevice
 {
 	[Property, Hide] public ModelRenderer Lens { get; set; }
-	[Property, ClientEditable] public Color Low { get; set; } = Color.Red;
-	[Property, ClientEditable] public Color High { get; set; } = Color.Green;
-	[Property, ClientEditable] public float OffValue { get; set; }
-	[Property, ClientEditable] public float OnValue { get; set; } = 1f;
-	public float A { get; set; }
+	Color _low = Color.Red, _high = Color.Green;
+	static float Channel( float value ) => Math.Clamp( SWMath.Clean(value), 0f, 1f );
+	static Color ClampColor( Color c ) => new Color( Channel(c.r), Channel(c.g), Channel(c.b), Channel(c.a) );
+	[Property, ClientEditable, Title( "A value" )] public float OffValue { get; set; }
+	[Property, ClientEditable, Title( "A color" )] public Color Low
+	{
+		get => _low;
+		set => _low = ClampColor(value);
+	}
+	[Property, ClientEditable, Title( "B value" )] public float OnValue { get; set; } = 1f;
+	[Property, ClientEditable, Title( "B color" )] public Color High
+	{
+		get => _high;
+		set => _high = ClampColor(value);
+	}
+	[Property, ClientEditable, Title( "Material" )] public SWGaugeFinish Finish { get; set; }
+	// No delivery yet is distinct from a wired zero, including zero on unlink.
+	float? _input;
+	public float A { get => _input ?? OffValue; set => _input = SWMath.Clean( value ); }
 	[Sync( SyncFlags.FromHost )] public float Level { get; private set; }
 	public override string DeviceName => "Indicator";
-	public float Fraction() => SWMath.Limit( SWMath.Divide( A - OffValue, OnValue - OffValue ), 0f, 1f );
+	public float Fraction()
+	{
+		// Subtract in double so even opposite large finite endpoints are valid.
+		if ( OnValue == OffValue ) return 0f;
+		return SWMath.Limit( (float)(((double)A - OffValue) / ((double)OnValue - OffValue)), 0f, 1f );
+	}
+
+	public static Material Surface( bool blend ) => Material.Load( blend
+		? "swire/outputs/indicator_blend.vmat" : "swire/outputs/indicator_solid.vmat" );
+
+	ModelRenderer _face;
+	SWGaugeFinish _finish;
+	bool _blend;
 
 	protected override void Step( float dt ) { Level = SWMath.Clean( Fraction() ); }
 	protected override void OnUpdate()
 	{
-		var face = HousingRenderer ?? Lens; if ( face.IsValid() ) face.Tint = Color.Lerp( Low, High, Level );
+		var face = HousingRenderer ?? Lens;
+		if ( !face.IsValid() ) return;
+		var color = Color.Lerp( Low, High, Level );
+		// The Counting Board has its own emissive lens.
+		if ( face != Lens )
+		{
+			bool blend = color.a < 1f;
+			if ( face != _face || blend != _blend ) face.MaterialOverride = Surface( blend );
+			if ( face != _face || Finish != _finish ) face.Attributes.Set( "IndicatorFinish", (float)Finish );
+			_face = face;
+			_blend = blend;
+			_finish = Finish;
+		}
+		if ( face.Tint != color ) face.Tint = color;
 	}
 
 	protected override void DefinePorts( SWPorts p )

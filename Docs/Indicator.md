@@ -1,0 +1,34 @@
+# Indicator
+
+Reference revision [7d8a345](https://github.com/wiremod/wire/tree/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua) was checked against Wiremod HEAD on 22 December 2026. This review covers the standalone Indicator. HUD Indicator and the seven-bar assembly have separate tools.
+
+## Inventory and acceptance
+
+| Wiremod source and behavior | S&Wire check |
+|---|---|
+| [Tool](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/wire/stools/indicator.lua) starts with Siren, Matte, 0 opaque red, 1 opaque green, rotation off and a limit of 21. The panel has presets, two numeric sliders, RGBA pickers, a model picker and Matte, Shiny and Metal. | Check fresh settings, named choices and a copied configuration. Test changing materials, including an invalid edit. Keep the existing limit and numeric fields for precise values. |
+| [Entity](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/entities/gmod_wire_indicator.lua) has numeric A and no outputs. Setup displays the first endpoint. Each input immediately clamps the signed fraction, blends all four channels and colors the whole model. No separate light, sound, Use action or timer. | Place unwired with −1 to 1 and 1 to 0. Drive below, between and above both endpoints, including descending and very narrow intervals. Check alpha at 0, 0.5 and 1 on Siren and Segment. Keep host fixed-step delivery and optional Wirelink. |
+| The entity and [base](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/entities/base_wire_entity.lua) show endpoint values, RGBA, current reading, percentage, gradient and marker on aim. Equal endpoints warn instead of drawing a gradient. | Inspect forward and reversed ranges, saturation, equal values and changing focus. Equal values select the first color deterministically. Check remote tip updates and leaving range. |
+| [Model list](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/wire/client/cl_modelplug.lua#L611) has 17 choices. Barrel and can mount inverted. Station clock and segments seat on their X face and accept a quarter turn. Other models use the Z face. | Check model selection, preview, mounted bounds and collider alignment on walls and floors. Adapt axes to the actual mesh and retain existing S&Wire lights. |
+| [Tool loader](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/wire/tool_loader.lua) updates via Setup, applies material on creation, previews the mount, welds or leaves loose, supports undo and cleanup. [WireLib](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/wire/server/wirelib.lua) restores duplication data and sends zero on unlink. | Edit a wired device while preserving its live reading and cable. Copy and reload configuration, disconnect, undo, check loose placement and verify that no housing or tip survives removal. S&Wire also allows changes of model and finish in place. |
+
+Before the fix, single-host Play showed an unwired −1 to 1 device at 50%, an unwired 1 to 0 device at 100%, and 0 to 0.00005 stuck at 0% at the second endpoint. Siren and Segment showed stippling at half alpha and residual dots at zero.
+
+## S&Wire adaptations
+
+The [device](../Assets/swire/outputs.csx) preserves the saved Low, High, OffValue and OnValue fields. In the tool and inspector these are labeled A color, B color, A value and B value. Only A is a wire input. The first configured value applies until the first signal. Unlinking sends zero. Reconfiguring a driven Indicator keeps its current input. The host samples the input on the fixed step and replicates the fraction. The [world tip](../Assets/swire/worldtip.csx) uses that fraction for its marker and the existing viewer-specific readout for text. The tool uses Sandbox settings, right-click copy and a visible translucent preview even if the first color is invisible. The quarter turn is a placement option.
+
+The [model picker](../Assets/swire/models.csx) offers all 17 roles and retains Bulb fitting and Wall light. Existing Mini LED saves keep their housing. Range sensor, Siren, three pixels and four LEDs use the existing imported models. The two segments use mounted meshes if available and local bars otherwise. Native Water barrel, Cola can and Traffic cone replace the original props. Clock and Station clock use the same s&box mesh at 24 and 64 units across, respectively. Station clock sits flat against the surface. The [gravestone](../Assets/swire/outputs/gravestone.obj) is an original mesh. The collider uses the mounted bounds. All finishes use the [Indicator shader](../Assets/shaders/swire_indicator.shader) with different roughness and metalness. It switches to alpha blending below full opacity. The Counting Board keeps its emissive lens.
+
+## Verification
+
+Run `python3 Tools/check.py --editor <sbox-install>` with the project open and Play stopped. [Focused checks](../Tests/indicator.csx) cover settings, ports, old defaults, color math, placement, model picking, cable retention, unlinking, serialization, tip transitions, preview and material switching.
+
+For [scripted Play](../Tests/Play/indicator.csx.in), load the fixture once as a temporary script in Assets during fresh single-player swire_testing. Capture the logged camera without UI and the main camera with UI. Stop Play before removing the temporary script. The top row should show red, green, red, red and a vertical green bar. The middle and bottom rows should show red, midpoint, green, a half-transparent midpoint and a completely invisible fifth device. The device under the crosshair should show 7.5 at 25% between 10 and 0.
+
+### Results on 22 December 2026
+
+- The Linux editor on s&box 26.12.18 passed 66,140 checks, including 93 focused Indicator checks. The first run exposed a stale compiled Mini LED prefab. Recompiling the generated Indicator prefab and spawn entry restored the Siren default before the passing run.
+- Scripted single-host Play passed the startup, narrow range, reversed input, world weld, loose placement and Undo checks. Undo removed the loose device and its renderer. The [player view](indicator-tip.png) shows the wired reading, endpoint RGBA, percentage and marker. The [material comparison](indicator-materials.png) shows all three finishes, quarter turn and blended transparency. Both zero-alpha models disappear. A separate [housing capture](indicator-props.png) shows the inverted barrel, small clock, gravestone, cone and face-out station clock.
+- The local publishing preview included the compiled model, both materials and the shader. It reported no errors or warnings and contained no test scripts or Markdown. No upload was made.
+- Physical input, remote clients, late join, native contraption duplication across a restart, the optional externally mounted segment meshes and a published Workshop installation remain unverified.

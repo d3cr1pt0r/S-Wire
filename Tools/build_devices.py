@@ -43,7 +43,7 @@ DEVICES = [
     ("clock", "SWClock", "Clock", "Time", "Choose a wave and its timing. Run overrides Free Running. Updating the wave disconnects inputs it no longer uses."),
     ("delay", "SWDelay", "Delay", "Time", "A pulse on Clk triggers the delay then the hold. Set zero delay for a one-shot."),
     ("screen", "SWScreen", "Screen", "Outputs", "Display A and optionally B. Hold freezes the reading."),
-    ("indicator", "SWIndicator", "Indicator", "Outputs", "Interpolate between two colors using A."),
+    ("indicator", "SWIndicator", "Indicator", "Outputs", "Blend two colors using input A. Aim at the indicator to see the reading on a color scale."),
     ("pixel", "SWPixel", "RGB Pixel", "Outputs", "Drive Red, Green and Blue from zero to 255. RGB uses three colour digits and three grey digits. PackedRGB accepts a 24-bit colour."),
     ("vector", "SWVector", "Vector", "Data", "Assemble X, Y and Z and an editable offset into a single vector."),
     ("vector_gate", "SWVectorGate", "Vector Gate", "Gates", "Connect vector sockets for arithmetic, rotation, latching, calculus and direction operations."),
@@ -299,12 +299,12 @@ def housing(key, category):
         136: "button", 250: "dynamic_button", 54: "expression2", 70: "value values", 71: "relay",
         300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter rt_camera",
-        303: "speed", 304: "spark hologrid hudindicator", 305: "input advanced dual_input switch textentry",
+        303: "speed", 304: "spark hologrid hudindicator indicator", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "signal_pop timed_pop explosive simple_explosive detonator", 308: "gps waypoint",
         309: "hydraulic motor servo clutch", 310: "target_finder", 311: "water buoyancy",
         312: "keyboard", 313: "numpad", 314: "gyro gimbal", 316: "bus extbus router dish gpulib_switcher",
         317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
-        326: "pixel", 328: "indicator", 332: "plug dataplug", 333: "socket datasocket",
+        326: "pixel", 332: "plug dataplug", 333: "socket datasocket",
         334: "emarker marker_list damage_detector exit_point weight", 335: "spawner teleporter",
         441: "cd_disk", 444: "cd_lock", 336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle cam",
         3: "timer clock delay", 5: "vector text", 43: "gate function range multi if measure vector_gate units",
@@ -604,7 +604,7 @@ def build_tools():
             depth, span = "Shape == null ? 0f : Shape.Model.Bounds.Size.x", "Shape == null ? 0f : Shape.Model.Bounds.Size.y"
         if kind in SCREENS:
             depth, span = "ScreenFit().Size.x", "ScreenFit().Size.y"
-        icon = {"SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
+        icon = {"SWIndicator": "lightbulb", "SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
         lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "{icon}" )]',
                       f'public sealed class {cls} : SWPlacement', '{',
                       f'\tpublic override string AssetPath => "{prefab}";',
@@ -638,8 +638,9 @@ def build_tools():
                     '\t\tUnderwaterEffect = AboveWater ? SWUnderwaterEffect.Same : SWUnderwaterEffect.Bubbles;',
                     '\t\tThrustSound = AboveWater ? SWThrustSound.Off : SWThrustSound.Machine;',
                     '\t}'])
-            if kind == "SWHudIndicator":
-                lines.append('\t[Property, Title( "Rotate segment 90°" )] public bool RotateSegment { get; set; }')
+            if kind in {"SWIndicator", "SWHudIndicator"}:
+                label = "Rotate segment or station clock 90°" if kind == "SWIndicator" else "Rotate segment 90°"
+                lines.append(f'\t[Property, Title( "{label}" )] public bool RotateSegment {{ get; set; }}')
             if kind == "SWWaypoint":
                 lines.append('\t[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }')
             if kind == "SWTrigger":
@@ -649,6 +650,8 @@ def build_tools():
                 lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',
                               '\t{', f'\t\tget => ({enum})ModelId;', '\t\tset => Housing = (int)value;', '\t}'])
             for attrs, tp, field, default in settings(kind):
+                if key == "indicator":
+                    default = {"Low": " = Color.Red;", "High": " = Color.Green;"}.get(field, default)
                 if key == "hudindicator" and field == "HudDescription":
                     default = ' = "";'
                 if key == "holoemitter" and field == "MaxFadeTime":

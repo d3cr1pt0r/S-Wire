@@ -1,0 +1,5 @@
+Layer0
+{
+	shader "shaders/swire_indicator.shader"
+	F_USE_TRANSLUCENT 0
+}

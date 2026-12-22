@@ -37,7 +37,9 @@ public static class SWTipText
 	static string N( float n ) => SWMath.Format( n );
 	static string XYZ( Vector3 v ) => v.x.ToString("F3") + ", " + v.y.ToString("F3") + ", " + v.z.ToString("F3");
 	static string Levels( float low, float high, float value ) => "(" + N(low) + " - " + N(high) + ") = " + N(value);
-	static string RGB( Color c ) => "RGB  " + MathF.Round(c.r*255) + "  " + MathF.Round(c.g*255) + "  " + MathF.Round(c.b*255);
+	static string Channels( Color c ) => MathF.Round(c.r*255) + "  " + MathF.Round(c.g*255) + "  " + MathF.Round(c.b*255);
+	static string RGB( Color c ) => "RGB  " + Channels(c);
+	static string RGBA( Color c ) => "RGBA  " + Channels(c) + "  " + MathF.Round(c.a*255);
 
 	static string Constants( SWConstants bank )
 	{
@@ -84,8 +86,13 @@ public static class SWTipText
 		if ( target is SWDigital digital ) return digital.PixelWidth + " × " + digital.PixelHeight + " pixels";
 		if ( target is SWHudIndicator gauge ) return (gauge.AllowGuests ? "(Hud) Color = " : "(Hud - Locked) Color = ") +
 			(gauge.Fraction(gauge.Reading)*100f).ToString("F1") + "%";
-		if ( target is SWIndicator indicator ) return Levels( indicator.OffValue, indicator.OnValue, indicator.A ) +
-			"\n" + RGB( Color.Lerp( indicator.Low, indicator.High, indicator.Level ) );
+		if ( target is SWIndicator indicator )
+		{
+			string reading = N(indicator.A) + "  (" + (indicator.Level * 100f).ToString("0.#") + "%)";
+			if ( indicator.OffValue == indicator.OnValue ) reading = N(indicator.A) + "  ·  A and B are equal";
+			return "A  " + N(indicator.OffValue) + "   " + RGBA(indicator.Low) +
+				"\nB  " + N(indicator.OnValue) + "   " + RGBA(indicator.High) + "\n" + reading;
+		}
 		if ( target is SWPixel pixel ) return RGB( pixel.Pixel );
 		if ( target is SWLight bulb ) return RGB( bulb.SpriteTint ) + "   Sprite = " + N( bulb.Diameter ) + (bulb.Glow ? "   Glow = " + N( bulb.GlowIntensity ) + " × " + N( bulb.GlowRadius ) : "");
 		if ( target is SWLightDriver light ) return (light.Beam == Color.Black ? "Off" : "On") + "   Distance = " + N(light.Radius) +

@@ -45,6 +45,19 @@ public sealed class SWModel
 		return id >= 400 && id < 400 + gunSounds.Length ? gunSounds[id-400] : gunSounds[0];
 	}
 
+	// Saved IDs 440–444 belong to the optical devices. The two clock sizes use
+	// the same native mesh with different mounting faces.
+	public const int IndicatorDrum = 445, IndicatorClock = 446, Gravestone = 447, TrafficCone = 448, StationClock = 449;
+	static readonly string[] indicatorNames = { "Water barrel", "Clock", "Gravestone", "Traffic cone", "Station clock" };
+	static readonly string[] indicatorPaths = {
+		"models/sbox/warehouse/water_drum/water_drum_01_base.vmdl",
+		"models/sbox/home/clock_01/clock_01.vmdl",
+		"swire/outputs/gravestone.vmdl",
+		"models/sbox/street/traffic_cone/traffic_cone.vmdl",
+		"models/sbox/home/clock_01/clock_01.vmdl"
+	};
+	static bool IndicatorProp( int id ) => id >= IndicatorDrum && id <= StationClock;
+
 	public static int[] Choices( SWPlacement tool )
 	{
 		if ( tool is SWPlaceCdRay ) return SWDiskHead.Models;
@@ -60,7 +73,8 @@ public sealed class SWModel
 		if ( tool is SWPlaceCam ) return new int[] { 304, 300, 429, 334, 335 };
 		if ( tool is SWPlaceColorer ) return new int[] { 300, 304, 302, 328, 430, 334 };
 		if ( tool is SWPlaceHudindicator ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 431, 432, 328, 329, 421, 423 };
-		if ( tool is SWPlaceIndicator ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 431, 432, 328, 329, 421, 423 };
+		if ( tool is SWPlaceIndicator ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 431, 432, 328, 329,
+			IndicatorDrum, IndicatorClock, Gravestone, 415, TrafficCone, StationClock, 421, 423 };
 		if ( tool is SWPlaceLamp ) return new int[] { 416, 417, 418, 419, 420 };
 		if ( tool is SWPlaceLight ) return new int[] { 421, 418, 422, 423, 420, 416 };
 		if ( tool is SWPlacePainter ) return new int[] { 304, 300, 302, 328, 430, 334 };
@@ -86,10 +100,11 @@ public sealed class SWModel
 	public static int ThrustHousing( int id ) => id >= 300 && id <= 336 || id >= 413 && id <= 415 ? id : 336;
 
 	public static bool Dedicated( int id ) => id == SWDiskShape.Medium || id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
-	public static int Select( int id, int preset )
+	public static int Select( int id, int preset, bool indicator = false )
 	{
 		if ( preset == 0 ) return 0;
 		if ( id == 0 ) return preset;
+		if ( indicator && IndicatorProp(id) ) return id;
 		if ( preset==SWScreenFit.Auto ) return SWScreenFit.Design(id);
 		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto ? id : preset;
 		if ( preset == SWDiskLock.Spindle ) return preset;
@@ -102,9 +117,10 @@ public sealed class SWModel
 		return Resolve( id, preset >= 100 && preset < 250, preset >= 250 && preset < 300 );
 	}
 	static bool LocalSegment( int id ) => (id == 431 || id == 432) && !FileSystem.Mounted.FileExists(stockPaths[id-400]+"_c");
-	static float ModelScale( int id ) => Fitting(id) ? 2f : id == 432 && LocalSegment(id) ? 0.5f : 1f;
+	static float ModelScale( int id ) => id == IndicatorClock ? 0.375f : Fitting(id) ? 2f : id == 432 && LocalSegment(id) ? 0.5f : 1f;
 	public static Model Stock( int id )
 	{
+		if ( IndicatorProp(id) ) return Model.Load( indicatorPaths[id-IndicatorDrum] );
 		// These two optional models are supplied by Wiremod Port. Standalone games
 		// use the S&Wire seven-segment mesh in two different sizes.
 		if ( id == SWDiskLock.Spindle ) return Model.Load("wiremodels/optical/lock.vmdl");
@@ -117,6 +133,7 @@ public sealed class SWModel
 	}
 	public static string Name( int id )
 	{
+		if ( IndicatorProp(id) ) return indicatorNames[id-IndicatorDrum];
 		if ( id == SWDiskLock.Spindle ) return "Disk spindle";
 		if ( SWDiskShape.Known(id) ) return SWDiskShape.Name(id);
 		if ( id == SWScreenFit.Auto ) return "Flat panel";
@@ -197,7 +214,7 @@ public sealed class SWModel
 		obj.LocalScale = Vector3.One;
 		return obj;
 	}
-	public void Create( GameObject parent, int id, string custom = "", bool thruster = false )
+	public void Create( GameObject parent, int id, string custom = "", bool thruster = false, bool indicator = false )
 	{
 		_id = id;
 		_size = Size(id);
@@ -251,6 +268,15 @@ public sealed class SWModel
 		{
 			if ( id == 427 || id == 428 ) _moving = body;
 			if ( Fitting(id) ) body.GameObject.LocalRotation = Rotation.FromPitch(-90);
+			// The local segment is already face-up. Mounted ports may supply the
+			// original X-facing mesh instead. Seat the rotated bounds in either case.
+			if ( indicator && (id == IndicatorDrum || id == 415) )
+				body.LocalRotation = Rotation.FromPitch(180);
+			if ( id == StationClock || indicator && (id == 431 || id == 432) && _size.x < _size.z )
+			{
+				body.LocalRotation = Rotation.LookAt( Vector3.Up, Vector3.Forward );
+				_size = new Vector3( _size.z, _size.y, _size.x );
+			}
 			body.GameObject.LocalScale = Vector3.One * ModelScale(id);
 			if ( id >= 400 && id <= 406 ) return;
 			body.GameObject.LocalPosition = Vector3.Up * (_size.z * 0.5f)

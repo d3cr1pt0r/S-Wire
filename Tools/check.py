@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
 WIRE = ASSETS / "swire"
 TESTS = ROOT / "Tests"
-SCREEN_ASSETS = ("swire/effects/holo.vmat", "shaders/swire_holo.shader",
+SCREEN_ASSETS = ("swire/outputs/indicator_solid.vmat", "swire/outputs/indicator_blend.vmat", "shaders/swire_indicator.shader",
+                 "swire/effects/holo.vmat", "shaders/swire_holo.shader",
                  "swire/lcd/glass.vmat", "shaders/swire_lcd.shader",
                  "swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader",
                  "swire/media/monitor.vmat", "shaders/swire_monitor.shader")
@@ -81,6 +82,7 @@ def check_model_sources():
     models.add(lock)
     sources = set(models)
     sources.update({WIRE / "gates/segment.vmdl", WIRE / "gates/segment.obj"})
+    sources.update({WIRE / "outputs/gravestone.vmdl", WIRE / "outputs/gravestone.obj"})
     for model in models:
         refs = re.findall(r'(?:filename|to) = "(wiremodels/[^"]+)"', model.read_text())
         if len(refs) < 2:
@@ -325,6 +327,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckOpticalDisk( t );
     CheckOriginalSound( t );
     CheckOriginalEffects( t );
+    CheckIndicator( t );
     CheckHudIndicator( t );
     CheckCameraPorts( t );
     CheckOriginalPhysics( t );
