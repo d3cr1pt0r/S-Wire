@@ -402,53 +402,188 @@ public sealed class SWDiskHead : SWNumber
 	}
 }
 
+// OnDisabled can run after a disappearing body's native joints are gone.
+// Break while both bodies still exist so the survivor drops its joint entry.
+public sealed class SWDiskJointCleanup : Component
+{
+	public FixedJoint Weld;
+	public override void OnParentDestroy()
+	{
+		if ( Weld.IsValid() && !Weld.IsBroken ) Weld.Break();
+	}
+}
+
 [Icon( "album" ), Title( "Wire Optical Disk Lock" )]
 public sealed class SWDiskLock : SWNumber
 {
+	public const int Spindle = 444;
+	// Source OBB, including the space below the visible base.
+	public const float MountOffset = 0.466389f;
 	public override string DeviceName => "Disk Lock";
 	SWDisk _disk;
 	FixedJoint _joint;
-	float _scan = 0.25f;
-	bool _disabled;
-	public override GameObject Marked => _disk.IsValid() && _joint.IsValid() ? _disk.GameObject : null;
+	GameObject _constraint, _guard;
+	float _wait = .25f;
+	bool _disabled, _release, _started, _locked;
+	public override GameObject Marked => _locked && _disk.IsValid() ? _disk.GameObject : null;
+	public string Summary() => _disabled ? "Disabled · Lower Disable below 1" : Marked.IsValid() ? "Locked · Raise Disable to release" :
+		_wait > 0 ? "Waiting to capture" : "Ready · Bring a loose disk within 16 units";
+
+	public void DiskRemoved( SWDisk disk )
+	{
+		if ( disk == _disk ) ReleaseOutputs();
+	}
 
 	void ReleaseDisk()
 	{
-		if ( _joint.IsValid() ) _joint.Destroy();
+		if ( _joint.IsValid() && !_joint.IsBroken ) _joint.Break();
 		if ( _disk.IsValid() && _disk.Dock == this ) _disk.Dock = null;
 		_disk = null;
-		_joint = null;
-		_scan = 2f;
-	}
-	public override float Evaluate( float dt )
-	{
-		if ( _disk != null || _joint != null )
+		if ( _constraint.IsValid() )
 		{
-			if ( !_disabled && _disk.IsValid() && _disk.Active && _joint.IsValid() && CanChange( _disk.GameObject ) ) return 1f;
-			ReleaseDisk();
+			_constraint.Enabled = false;
+			_constraint.Destroy();
 		}
-		_scan -= dt;
-		if ( _disabled || _scan > 0f ) return 0f;
-		_scan = 1f;
+		if ( _guard.IsValid() ) _guard.Destroy();
+		_guard = null;
+		_constraint = null;
+		_joint = null;
+		_started = _locked = _release = false;
+		_wait = 2f;
+	}
+
+	static bool LocalBody( Rigidbody body ) => body.IsValid() && body.Active && !body.IsProxy && body.PhysicsBody.IsValid();
+
+	bool InRange( SWDisk disk )
+	{
+		// ents.FindInSphere tests the oriented bounds, including the center opening.
+		var local = disk.WorldTransform.PointToLocal( WorldPosition );
+		var delta = (disk.Shape.Bounds.ClosestPoint(local) - local) * disk.WorldScale;
+		return delta.LengthSquared <= 16f*16f;
+	}
+
+	bool CanSeat( SWDisk disk, Rigidbody body )
+	{
+		if ( !LocalBody(body) || !body.MotionEnabled || body.Joints.Any() || !CanChange(disk.GameObject) ) return false;
+		// Test the destination, allowing only the spindle through the center.
+		var seat = new Transform( WorldPosition, WorldRotation, disk.WorldScale );
+		var hit = Scene.Trace.Body( body.PhysicsBody, seat, seat.Position )
+			.IgnoreGameObjectHierarchy( disk.GameObject ).IgnoreGameObjectHierarchy( GameObject ).Run();
+		return !hit.StartedSolid && !hit.Hit;
+	}
+
+	SWDisk Candidate()
+	{
+		SWDisk best = null;
+		float distance = float.MaxValue;
 		foreach ( var disk in Scene.GetAllComponents<SWDisk>() )
 		{
-			if ( !disk.Active || disk.Dock.IsValid() || (disk.WorldPosition - WorldPosition).Length > 16f ) continue;
-			var body = disk.GetComponent<Rigidbody>();
-			if ( !body.IsValid() || !body.MotionEnabled || body.IsProxy || !CanChange( disk.GameObject ) ) continue;
-			if ( disk.GetComponentInChildren<FixedJoint>().IsValid() ) continue;
-			disk.WorldRotation = WorldRotation;
-			disk.WorldPosition = WorldPosition;
-			_joint = disk.GameObject.AddComponent<FixedJoint>(false);
-			_joint.Body = GameObject;
-			_joint.EnableCollision = false;
-			_joint.BreakForce = 5000f;
-			_joint.Enabled = true;
-			_disk = disk;
-			disk.Dock = this;
-			return 1f;
+			if ( !disk.Active || disk.Dock.IsValid() || !InRange(disk) ) continue;
+			float d = (disk.WorldPosition - WorldPosition).LengthSquared;
+			if ( d > distance || d == distance && best != null && disk.GameObject.Id.CompareTo(best.GameObject.Id) >= 0 ) continue;
+			if ( !CanSeat(disk,disk.GetComponent<Rigidbody>()) ) continue;
+			best = disk;
+			distance = d;
 		}
-		return 0f;
+		return best;
 	}
+
+	bool Seated( Rigidbody anchor, Rigidbody body )
+	{
+		return LocalBody(anchor) && LocalBody(body) && body.MotionEnabled && _joint.IsValid() && _joint.Active &&
+			!_joint.IsBroken && _joint.Body == GameObject && body.Joints.Contains(_joint) && anchor.Joints.Contains(_joint);
+	}
+
+	// FixedJoint creates its native joint only after OnStart. Reserve the disk
+	// while it starts, without moving it or reporting a successful capture.
+	void Reserve( SWDisk disk )
+	{
+		_constraint = new GameObject(false, "Disk lock weld");
+		_constraint.NetworkMode = NetworkMode.Never;
+		_constraint.Flags = GameObjectFlags.NotSaved;
+		_constraint.Parent = disk.GameObject;
+		_constraint.LocalTransform = new Transform( Vector3.Zero, Rotation.Identity );
+		_constraint.Tags.Add("constraint");
+		_joint = _constraint.AddComponent<FixedJoint>();
+		_joint.Flags |= ComponentFlags.NotSaved | ComponentFlags.NotCloned | ComponentFlags.NotNetworked;
+		_joint.Attachment = Joint.AttachmentMode.LocalFrames;
+		_joint.LocalFrame1 = _constraint.LocalTransform;
+		_joint.LocalFrame2 = _constraint.LocalTransform;
+		_joint.Body = GameObject;
+		_joint.EnableCollision = false;
+		_joint.LinearFrequency = 0;
+		_joint.AngularFrequency = 0;
+		_joint.BreakForce = 5000f;
+		_guard = new GameObject(true, "Disk lock cleanup");
+		_guard.NetworkMode = NetworkMode.Never;
+		_guard.Flags = GameObjectFlags.NotSaved;
+		_guard.Parent = GameObject;
+		_guard.AddComponent<SWDiskJointCleanup>().Weld = _joint;
+		_constraint.AddComponent<SWDiskJointCleanup>().Weld = _joint;
+		_joint.StartBroken = true;
+		_joint.OnComponentStart = () => _started = true;
+		disk.Dock = this;
+		_disk = disk;
+		_constraint.Enabled = true;
+	}
+
+	void AttachDisk( Rigidbody anchor, Rigidbody body )
+	{
+		var before = _disk.WorldTransform;
+		var velocity = body.Velocity;
+		var spin = body.AngularVelocity;
+		try
+		{
+			_disk.WorldTransform = new Transform( WorldPosition, WorldRotation, before.Scale );
+			body.Velocity = anchor.Velocity;
+			body.AngularVelocity = anchor.AngularVelocity;
+			_joint.Unbreak();
+			_locked = Seated(anchor,body);
+			if ( _locked ) _disk.Transform.ClearInterpolation();
+		}
+		finally
+		{
+			if ( !_locked )
+			{
+				if ( _disk.IsValid() ) _disk.WorldTransform = before;
+				if ( LocalBody(body) ) { body.Velocity = velocity; body.AngularVelocity = spin; }
+				ReleaseDisk();
+			}
+		}
+	}
+
+	public override float Evaluate( float dt )
+	{
+		if ( !Networking.IsHost || !Active ) return 0;
+		var anchor = GetComponent<Rigidbody>();
+		if ( _constraint == null && _disk == null )
+		{
+			if ( _wait > 0 ) _wait -= dt;
+			if ( _disabled || _wait > .00001f || !LocalBody(anchor) ) return 0;
+			var disk = Candidate();
+			if ( disk.IsValid() ) Reserve(disk);
+			return 0;
+		}
+
+		if ( _release || _disabled || !_disk.IsValid() || !_disk.Active || _disk.Dock != this ||
+			!_joint.IsValid() || !_joint.Active || !LocalBody(anchor) )
+		{
+			ReleaseDisk();
+			return 0;
+		}
+		var body = _disk.GetComponent<Rigidbody>();
+		if ( _locked )
+		{
+			if ( !Seated(anchor,body) || !CanChange(_disk.GameObject) ) ReleaseDisk();
+		}
+		else if ( _started )
+		{
+			if ( InRange(_disk) && CanSeat(_disk,body) ) AttachDisk(anchor,body);
+			else ReleaseDisk();
+		}
+		return _locked ? 1 : 0;
+	}
+
 	protected override void ReleaseOutputs()
 	{
 		ReleaseDisk();
@@ -460,7 +595,8 @@ public sealed class SWDiskLock : SWNumber
 		if ( p.Number( "Disable" ) )
 		{
 			_disabled = p.Value >= 1f;
-			if ( _disabled && _disk.IsValid() ) ReleaseDisk();
+			// Latch even a short pulse. Change both outputs in the host step.
+			if ( _disabled && _disk != null ) _release = true;
 		}
 		p.Output( "Locked", Out );
 		p.Reference( "DiskEntity", SWLink.Entity );

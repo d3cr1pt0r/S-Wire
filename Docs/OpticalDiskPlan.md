@@ -2,12 +2,12 @@
 
 22 December 2026 · Implementation in progress · Starting revision `5aba70127ab4087d779021ee349684450ca8231a`
 
-## Handoff after stage 1
+## Handoff after stage 2
 
 - **Stage 1 implemented.** Four disk sizes, nine finishes, movable ring collision, placement and settings, sparse 512-slot blocks and duplication are in place. See [disk geometry and placement](../Assets/swire/disk.csx), [layout and storage](../Assets/swire/disklayout.csx) and [the verification report](OpticalDisk.md#verification). The editor suite passed 65,516 assertions. Scripted single-host Play passed with 19 disks.
-- **Still unverified.** Physical input and pickup, live ghost alignment, contact audio, the oversize paste notice, Garry’s Mod comparison, clean packaged mounting and two-client behavior remain open.
-- **Resume at [stage 2 — Optical Disk Lock](#2-optical-disk-lock).** Reproduce the current capture and seating behavior in [SWDiskLock](../Assets/swire/storage.csx) and extend [CheckDiskLock](../Tests/original.csx) before changing it. Use the disk’s spindle origin for seating. The placement offset accounts for the lower face. Turn off the local profile’s saved Weld preference for loose disks.
-- **Stage 3 pending.** The head already uses the new sector mapping. Its buffer, registers, controls and beam still need work. The E2 example uses disk Memory until the head has its own Memory port.
+- **Stage 2 implemented.** The original spindle model, both placement routes, host capture, paired signals, release and cleanup are in place. [Stage 2 verification](OpticalDiskLock.md) covers 65,557 editor assertions, single-host Play and a second local client. The local disk profile now has Weld off.
+- **Still open.** The late-joining client received the lock state but mounted an older Workshop copy missing the optical meshes. Retest visuals on a clean current package. Physical placement, pickup, live preview, contact audio, the oversize paste notice and Garry’s Mod comparison also remain open.
+- **Resume at [stage 3 — Optical Head](#3-optical-head).** Preserve right-click lock placement on surfaces and settings copy on heads. The head already uses the new sector mapping. Its buffer, registers, controls and beam still need work. The E2 example uses disk Memory until the head has its own Memory port.
 
 **Player goal.** Place a recognizable, removable optical disk on a spindle. Aim a head at the recording surface, write a number, move to another track, then return and read it back. Move the disk to a second reader and recover the same data. An E2 controller should also be able to transfer a whole block when a requested sector passes the head.
 
@@ -29,7 +29,7 @@ Keep all three Memory menu entries, tool IDs, prefab paths, existing server cont
 
 ## 1. Optical Disk
 
-**Stage 1 checkpoint.** [Implementation, evidence and open checks](OpticalDisk.md). The following gap describes the pre-implementation baseline. Stages 2 and 3 remain pending.
+**Stage 1 checkpoint.** [Implementation, evidence and open checks](OpticalDisk.md). The following gap describes the pre-implementation baseline. Stage 3 remains pending.
 
 **Original gap.** [Tool defaults](../Assets/swire/memory/tools.csx) and [model names](../Assets/swire/models.csx) identify housing 38 as RAM for both disk and lock. The [disk prefab](../Assets/swire/memory/cd_disk.prefab) starts with a rectangular box. [SWDisk](../Assets/swire/storage.csx) clamps radius to 16 tracks within seven units, assigns 64 sectors per track and stores 1,024 floats. The center is readable. There is no density, hole, stack geometry or disk-specific data copy. Upstream the disk itself has no ordinary Wire ports.
 
@@ -57,7 +57,9 @@ Derive geometry once per setup from source-space bounds. Call spacing `p`. Track
 
 ## 2. Optical Disk Lock
 
-**Current baseline.** [SWDiskLock](../Assets/swire/storage.csx) already has an initial 0.25 s delay, distance 16, fixed joint with collisions disabled, break force 5,000, two-second release delay, and ownership checks. It compares origins and waits one second between empty scans. Wiremod searches a sphere when empty, with the explicit one-second schedule on the occupied or disabled branch. Verify effective capture timing and candidate distance in motion. Do not equate the engines’ force scales.
+**Stage 2 checkpoint.** [Implementation, evidence and open checks](OpticalDiskLock.md).
+
+**Original baseline.** [SWDiskLock](../Assets/swire/storage.csx) already has an initial 0.25 s delay, distance 16, fixed joint with collisions disabled, break force 5,000, two-second release delay, and ownership checks. It compares origins and waits one second between empty scans. Wiremod searches a sphere when empty, with the explicit one-second schedule on the occupied or disabled branch. Verify effective capture timing and candidate distance in motion. Do not equate the engines’ force scales.
 
 - Import `wirecdlock.mdl` with its original spindle origin. Source hull Z spans about −0.47 to 5.83. Offset the mount from the support and snap disk origin and rotation to the spindle in source coordinates. Keep the beam clear of the hub outside the actual lock geometry. Validate seating before moving a disk and roll back failed joint creation.
 - Retain the standalone tool. Restore right-click lock placement from Optical Head on a valid surface, with normal preview, limit, permission, weld, undo and cleanup handling. Avoid duplicates on an existing lock. Keep right-click copy on an existing head and show both actions in context.

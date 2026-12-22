@@ -276,13 +276,15 @@ public sealed class SWGuide
 				Cell( "Find a sector", "On a default Medium disk, track 3 and local sector 9 start at slot 11264. Set AddrRead to that number to see slot zero on Out." );
 				break;
 			case "SWPlaceCdLock":
-				Start( "Hold an Optical Disk in place under a reader.", "Bring a disk close to the lock and watch Locked. Release it with Disable. There is a short delay before the lock can catch it again." );
-				In( "Disable", "Raise to release the disk and prevent another capture." );
+				Start( "Hold an Optical Disk under a reader.", "Weld the lock to a surface. Leave Weld off for the disk and bring it within 16 units. Keep the whole recording ring clear so it can snap into place." );
+				Tip( "Spin the disk", "Mount the lock on a rotating prop. A fixed lock holds the disk still." );
+				In( "Disable", "Wire a Button here. A value of 1 or more releases the disk and keeps the lock open. After a release or break the lock waits two seconds before it can catch another disk." );
 				Out( "Locked, Out", "Both read 1 while the lock holds a disk." );
-				Out( "DiskEntity", "The captured disk for an entity input." );
+				Out( "DiskEntity", "The seated disk for an Entity input. Empty when unlocked." );
 				break;
 			case "SWPlaceCdRay":
 				Start( "Read or write the spot under the beam on an Optical Disk.", "Aim at the disk face within 64 units. Rotate the disk to change sectors or move the head across it to change tracks. Enable Default Zero to clear readings on a miss." );
+				Tip( "Place a Disk Lock", "Hold right-click on a surface to preview a lock, then release to place it with this tool’s Weld settings. Right-click a head to copy its settings." );
 				In( "Read", "Starts on. Keep positive to read after any write." );
 				In( "Write, Value", "Hold Write high to store Value in each sector the beam touches." );
 				In( "Range", "Maximum distance the beam can reach." );

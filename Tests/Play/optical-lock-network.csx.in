@@ -1,0 +1,58 @@
+// Fresh swire_testing with Prop Protection on and a non-admin second player.
+// Inject STEP 0 on the host, then join a second local instance. Restore the original preference afterwards.
+// Inject steps 1 to 5 in order, waiting at least three seconds between steps.
+if ( Game.IsPlaying && Game.ActiveScene.IsValid() )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		int step = STEP;
+		var scene = Game.ActiveScene;
+		bool host = Networking.IsHost;
+		if ( step == 0 && host && !scene.GetAllComponents<SWDiskLock>().Any() )
+		{
+			var center = Player.FindForConnection(Connection.Local).EyeTransform.Position + Vector3.Up*300;
+			var mount = GameObject.Clone("swire/memory/cd_lock.prefab");
+			mount.WorldPosition = center;
+			mount.GetComponent<Rigidbody>().MotionEnabled = false;
+			Ownable.Set(mount,Connection.Local);
+			mount.NetworkSpawn(true,null);
+			var loose = GameObject.Clone("swire/memory/cd_disk.prefab");
+			loose.WorldPosition = center + Vector3.Up*12;
+			loose.GetComponent<Rigidbody>().Gravity = false;
+			loose.GetComponent<SWDisk>().WriteCell(11264,73);
+			Ownable.Set(loose,Connection.Local);
+			loose.NetworkSpawn(true,null);
+		}
+		var dock = scene.GetAllComponents<SWDiskLock>().FirstOrDefault();
+		var disk = scene.GetAllComponents<SWDisk>().FirstOrDefault();
+		if ( step > 0 && disk.IsValid() )
+		{
+			int joints = disk.GetComponent<Rigidbody>().Joints.Count();
+			bool seated = step == 1 || step == 3;
+			bool ok = (dock.IsValid() == (step < 4)) && disk.Finish == 0 && joints == (host && seated ? 1 : 0);
+			bool models = !disk.GetComponentInChildren<ModelRenderer>().Model.IsError;
+			if ( dock.IsValid() )
+			{
+				models = models && !dock.GetComponentInChildren<ModelRenderer>().Model.IsError;
+				ok = ok && dock.Reading == (seated ? 1 : 0) && dock.BodyId == 444;
+				if ( seated ) ok = ok && (dock.WorldPosition-disk.WorldPosition).Length < .05f;
+			}
+			if ( host ) ok = ok && disk.Read(11264) == 73 && (disk.Dock.IsValid() == seated);
+			Log.Info("LockNet step "+step+" host "+host+" state "+ok+" models "+models+" joints "+joints+" reading "+(dock.IsValid()?dock.Reading:-1)+" finish "+disk.Finish);
+			if ( step == 1 )
+			{
+				Log.Info("LockNet mount "+FileSystem.Mounted.GetFullPath("swire/memory/cd_lock.prefab_c"));
+				if ( !host )
+				{
+					Log.Info("LockNet remote can edit "+OwnableExtensions.HasAccess(disk.GameObject,Connection.Local));
+					disk.ChangeFinish(4);
+				}
+			}
+			if ( step == 1 && host ) Ownable.Set(dock.GameObject,Connection.All.First(c=>!c.IsHost));
+			if ( step == 2 && host ) Ownable.Set(dock.GameObject,Connection.Local);
+			if ( step == 3 && host ) dock.GameObject.Destroy();
+			if ( step == 4 && host ) disk.GameObject.Destroy();
+		}
+		else if ( step > 0 ) Log.Info("LockNet step "+step+" host "+host+" pass "+(step == 5 && !dock.IsValid()));
+	}
+}

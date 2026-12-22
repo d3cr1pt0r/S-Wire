@@ -43,7 +43,7 @@ If neither panel appears, release Q, check that **Wiring Tool** is active and en
 | With a placement tool | Action |
 | --- | --- |
 | Left-click | Place or update a device. **Weld** attaches devices to props. **Allow Weld to World** also fixes them to map surfaces such as walls and floors. Turn off **Weld** to place loose devices everywhere. Plugs and Optical Disks start loose unless a saved Weld preference overrides the default. |
-| Right-click | Copy settings. On tools that support direct linking, select a device and then its target. **Shift + right-click** copies settings on those tools. |
+| Right-click | Copy settings. With Optical Head, hold on a surface to preview a Disk Lock and release to place it. On tools that support direct linking, select a device and then its target. **Shift + right-click** copies settings on those tools. |
 | R | Rotate the next placement by 45 degrees. While linking, cancel selection. Aim at a linkable controller outside selection mode to clear links. |
 | Shift + R | Apply the selected model to a matching device without changing its settings or wiring. Optical Disk size applies only to new placements. |
 | Shift + left-click | Place another chip even when aiming at a matching chip. |
@@ -297,9 +297,11 @@ Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for R
 ### Optical Disk
 
 1. Choose **Memory → Optical Disk**, pick a size and finish, and leave **Weld** off. Check saved settings if the disk stays fixed. Right-click a physics prop to use its mounted model and finish. Pick a disk size to return to the standard shapes.
-2. Place the disk loose and move it within 16 units of an Optical Disk Lock. Check `Locked` and `DiskEntity`. Raise `Disable` to release it. The lock waits two seconds before capturing again.
-3. Aim an Optical Head at the ring. Raise `Write` to store `Value` in the first slot of the sector. Lower it to read. A default Medium disk has tracks 2–7 available, 172 sectors and one stack. On track 3, local sector 9, the head reports sector 22 and address 11264.
-4. To reach the other 511 slots, add an offset to the head's `Address`. Wire that number to the disk's `AddrRead` and read `Out`, or connect an E2 Wirelink input to `Memory`. See [Disk sector](Expression2-Examples.md#disk-sector). At addresses above 16,777,216, numeric wires can round adjacent slots to the same address. Sector starts stay exact.
+2. Weld an **Optical Disk Lock** to a surface. You can also use **Optical Head** and hold right-click to preview a lock, then release to place it using the head tool’s Weld settings. Right-clicking an existing head copies its settings.
+3. Bring the loose disk within 16 units of the spindle. Its edge can enter range first. Leave room for the whole disk to snap into place. A fixed lock holds it still. Use a rotating support to spin it.
+4. Watch `Locked` or `Out` for 1. `DiskEntity` gives you the seated disk. Connect `Disable` to a Button’s `Out`. A value of 1 or more releases the disk and prevents capture. The lock waits two seconds after release or a break before it can grab again.
+5. Aim an Optical Head at the ring. Raise `Write` to store `Value` in the first slot of the sector. Lower it to read. A default Medium disk has tracks 2–7 available, 172 sectors and one stack. On track 3, local sector 9, the head reports sector 22 and address 11264.
+6. To reach the other 511 slots, add an offset to the head's `Address`. Wire that number to the disk's `AddrRead` and read `Out`, or connect an E2 Wirelink input to `Memory`. See [Disk sector](Expression2-Examples.md#disk-sector). At addresses above 16,777,216, numeric wires can round adjacent slots to the same address. Sector starts stay exact.
 
 Smaller **Block spacing** fits more tracks and can create several layers. **Inner radius** skips whole tracks, starting at the radius divided by spacing and rounded down. It leaves the physical hole unchanged. The preview and world tip show usable capacity. If no tracks remain, reduce spacing or inner radius.
 

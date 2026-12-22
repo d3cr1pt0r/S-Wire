@@ -392,6 +392,7 @@ void CheckOptical( SWChecks t )
 	finally { scene.Destroy(); }
 }
 
+// Wiremod 7d8a345, cd_ray.RightClick and gmod_wire_cd_lock. See Docs/OpticalDiskLock.md.
 void CheckDiskLock( SWChecks t )
 {
 	var scene = new Scene();
@@ -399,21 +400,166 @@ void CheckDiskLock( SWChecks t )
 	{
 		using ( scene.Push() )
 		{
-			var dock = GameObject.Clone("swire/memory/cd_lock.prefab").GetComponent<SWDiskLock>();
-			var disk = GameObject.Clone("swire/memory/cd_disk.prefab").GetComponent<SWDisk>();
+			var tool = new GameObject().AddComponent<SWPlaceCdLock>();
+			var floor = new GameObject();
+			floor.Tags.Add("world");
+			tool.Housing = 38;
+			tool.Caption = "Reader";
+			t.Check( tool.Attach && tool.ModelId == 444 && SWModel.Name(tool.ModelId) == "Disk spindle", "dedicated lock model" );
+			var tx = new Transform( Vector3.Left*200, Rotation.From(90,35,0) );
+			var mount = tool.Build( floor, tx, true, false, tool.Settings() );
+			var model = mount.GetComponentInChildren<ModelRenderer>();
+			t.Check( model.IsValid() && !model.Model.IsError && (model.WorldPosition-tx.Position-tx.Up*0.466389f).Length < .001f, "lock surface offset" );
+			t.Check( !mount.GetComponent<Rigidbody>().MotionEnabled && mount.GetComponent<SWDiskLock>().Caption == "Reader", "lock world mount and label" );
+			tool.Preview( floor, tx );
+			var preview = scene.GetAllComponents<ModelRenderer>().FirstOrDefault(x => x != model && x.Model == model.Model);
+			t.Check( preview.IsValid() && (preview.WorldPosition-model.WorldPosition).Length < .001f && preview.WorldRotation.Up.Dot(tx.Up) > .999f, "lock ghost alignment" );
+			foreach ( float r in new float[] { 0, 8, 13 } )
+			{
+				var start = mount.WorldPosition + tx.Forward*r - tx.Up*3;
+				t.Check( (scene.Trace.FromTo(start,start+tx.Up*12).Run().GameObject == mount) == (r == 0), "spindle trace "+r );
+			}
+			var dock = GameObject.Clone(tool.AssetPath).GetComponent<SWDiskLock>();
 			dock.GetComponent<Rigidbody>().MotionEnabled = false;
-			disk.WorldPosition = Vector3.Up * 12f;
-			disk.GetComponent<Rigidbody>().Gravity = false;
-			t.Near( dock.Evaluate(.3f), 1f, "lock detects free disk" );
-			t.Check( dock.Marked == disk.GameObject && disk.GetComponent<FixedJoint>().Body == dock.GameObject, "disk joint and entity output" );
-			SWSendLevel( dock, "Disable", 1f );
-			t.Near( dock.Evaluate(.1f), 0f, "release disk" );
-			t.Check( !dock.Marked.IsValid() && !disk.GetComponent<FixedJoint>().IsValid(), "disk joint removed" );
-			SWSendLevel( dock, "Disable", 0f );
-			t.Near( dock.Evaluate(.1f), 0f, "release grace period" );
-			t.Near( dock.Evaluate(2.1f), 1f, "lock again after grace period" );
+			var disk = GameObject.Clone("swire/memory/cd_disk.prefab").GetComponent<SWDisk>();
+			var body = disk.GetComponent<Rigidbody>();
+			body.Gravity = false;
+			disk.WorldPosition = Vector3.Up*10;
+			dock.Evaluate(.24f);
+			t.Check( !disk.Dock.IsValid(), "initial wait" );
+			disk.WorldPosition = Vector3.Up*16.1f;
+			dock.Evaluate(.01f);
+			t.Check( !disk.Dock.IsValid(), "outside upper boundary" );
+			disk.WorldPosition = Vector3.Up*16;
+			body.Velocity = Vector3.Down*25;
+			dock.Evaluate(.02f);
+			t.Check( disk.Dock == dock && !dock.Marked.IsValid(), "moving disk reserved on boundary after empty scan" );
+			var gate = new GameObject().AddComponent<SWGate>();
+			var probe = new GameObject().AddComponent<SWEntityProbe>();
+			t.Check( SWCable.Connect(dock,"Locked",gate,"A").IsValid() && SWCable.Connect(dock,"Out",gate,"B").IsValid() &&
+				SWCable.Connect(dock,"DiskEntity",probe,"Entity").IsValid(), "lock downstream cables" );
+			for ( int i=0; i<4; i++ ) scene.GameTick(.02);
+			probe.Calculate(.02f);
+			t.Check( gate.A == 1 && gate.B == 1 && probe.Valid.Value == 1 && SWDevice.Resolve(probe.Marker) == disk.GameObject, "lock downstream signals" );
+			t.Check( (disk.WorldPosition-dock.WorldPosition).Length < .05f && disk.Dock == dock, "lock follows pivot" );
+			t.Check( !disk.GameObject.Serialize().ToJsonString().Contains("FixedJoint") &&
+				!dock.GameObject.Serialize().ToJsonString().Contains("SWDiskJointCleanup"), "capture excluded from duplication" );
+			t.Check( SWTipText.Body(dock).Contains("Locked"), "seated world tip" );
+			SWSendLevel( dock, "Disable", .99f );
+			t.Near( dock.Evaluate(.02f), 1, "fractional disable" );
+			SWSendLevel( dock, "Disable", 1 );
+			for ( int i=0; i<3; i++ ) scene.GameTick(.02);
+			probe.Calculate(.02f);
+			t.Check( gate.A == 0 && gate.B == 0 && probe.Valid.Value == 0 && !dock.Marked.IsValid() && !disk.Dock.IsValid() &&
+				!body.Joints.Any(), "release clears both receivers and pair collision override" );
+			dock.Evaluate(3);
+			t.Check( !disk.Dock.IsValid() && SWTipText.Body(dock).Contains("Disabled"), "held disable" );
+			SWSendLevel( dock, "Disable", 0 );
+			disk.WorldRotation = Rotation.FromYaw(90);
+			disk.WorldPosition = Vector3.Left*(disk.Shape.Bounds.Maxs.x+15.99f);
+			dock.Evaluate(.02f);
+			for ( int i=0; i<3; i++ ) scene.GameTick(.02);
+			t.Near( dock.Out.Value, 1, "rotated OBB enters with spindle outside sphere" );
+			var joint = disk.GetComponentInChildren<FixedJoint>();
+			t.Check( joint.IsValid() && joint.Body == dock.GameObject && joint.BreakForce == 5000 && !joint.EnableCollision, "lock joint settings" );
+			if ( joint.IsValid() ) joint.Break();
+			t.Near( dock.Evaluate(.02f), 0, "broken joint" );
+			t.Check( !disk.Dock.IsValid() && !dock.Marked.IsValid(), "break clears references" );
+			dock.Evaluate(1.99f);
+			t.Check( !disk.Dock.IsValid(), "full break delay" );
+			dock.Evaluate(.011f);
+			for ( int i=0; i<3; i++ ) scene.GameTick(.02);
+			t.Near( dock.Out.Value, 1, "reacquire after break" );
+			Ownable.Set( disk.GameObject, Connection.Local );
+			t.Near( dock.Evaluate(.02f), 0, "permission lost" );
+			t.Near( dock.Evaluate(3), 0, "foreign disk blocked" );
+			t.Check( !disk.Dock.IsValid() && !body.Joints.Any(), "permission cleanup" );
+		}
+	}
+	finally { scene.Destroy(); }
+	CheckDiskLockCandidates(t);
+}
+
+void CheckDiskLockCandidates( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var dock = GameObject.Clone("swire/memory/cd_lock.prefab").GetComponent<SWDiskLock>();
+			var other = GameObject.Clone("swire/memory/cd_lock.prefab").GetComponent<SWDiskLock>();
+			dock.GetComponent<Rigidbody>().MotionEnabled = false;
+			other.WorldPosition = Vector3.Down*10;
+			other.GetComponent<Rigidbody>().MotionEnabled = false;
+			var far = GameObject.Clone("swire/memory/cd_disk.prefab").GetComponent<SWDisk>();
+			var near = GameObject.Clone("swire/memory/cd_disk.prefab").GetComponent<SWDisk>();
+			far.WorldPosition = Vector3.Up*15;
+			near.WorldPosition = Vector3.Up*9;
+			var body = near.GetComponent<Rigidbody>();
+			body.MotionEnabled = false;
+			far.GetComponent<Rigidbody>().Gravity = false;
+			body.Gravity = false;
+			void TickLock() { for ( int i=0; i<3; i++ ) scene.GameTick(.02); }
+			var weld = SWPlacement.CreatePlacementWeld(other.GameObject,far.GameObject,Transform.Zero,Joint.GetBodyLocalFrame(far.GameObject,other.WorldTransform));
+			TickLock();
+			dock.Evaluate(.25f);
+			t.Check( !far.Dock.IsValid() && !near.Dock.IsValid(), "frozen and reverse welded candidates" );
+			weld.GameObject.DestroyImmediate();
+			body.MotionEnabled = true;
+			var block = new GameObject();
+			block.WorldPosition = new Vector3(12,0,2);
+			block.AddComponent<BoxCollider>().Scale = Vector3.One*3;
+			body.Velocity = Vector3.Forward*10;
+			dock.Evaluate(.02f);
+			t.Check( !near.Dock.IsValid() && !far.Dock.IsValid(), "obstructed seat" );
+			t.Check( near.WorldPosition == Vector3.Up*9 && body.Velocity == Vector3.Forward*10 && !body.Joints.Any(), "failed seat preserves state" );
+			block.DestroyImmediate();
+			var anchor = dock.GetComponent<Rigidbody>();
+			anchor.Enabled = false;
+			dock.Evaluate(.02f);
+			t.Check( !near.Dock.IsValid() && !far.Dock.IsValid(), "missing lock body cannot attach" );
+			anchor.Enabled = true;
+			body.Velocity = Vector3.Zero;
+			near.WorldRotation = Rotation.FromYaw(45);
+			var before = near.WorldTransform;
+			dock.Evaluate(.02f);
+			// A joint with both ends on one body cannot create a native constraint.
+			var pending = near.GetComponentInChildren<FixedJoint>();
+			t.Check( pending.IsValid() && !dock.Marked.IsValid(), "reserve before native joint startup" );
+			if ( pending.IsValid() ) pending.Body = near.GameObject;
+			TickLock();
+			t.Check( !near.Dock.IsValid() && !body.Joints.Any() && dock.Out.Value == 0 &&
+				(near.WorldPosition-before.Position).Length < .01f && near.WorldRotation.Forward.Dot(before.Forward) > .999f, "native joint failure rolls back pose" );
+			dock.Evaluate(2.01f);
+			TickLock();
+			t.Near( dock.Out.Value, 1, "capture after failed attempts" );
+			t.Check( dock.Marked == near.GameObject && !far.Dock.IsValid(), "nearest eligible disk wins" );
+			other.Evaluate(.25f);
+			t.Check( near.Dock == dock && !other.Marked.IsValid(), "second lock cannot take held disk" );
+			t.Check( body.Joints.Count() == 1, "single capture joint" );
+			SWSendLevel(dock,"Disable",1);
+			t.Near( dock.Evaluate(.02f), 0, "release" );
+			SWSendLevel(dock,"Disable",0);
+			dock.Evaluate(1.99f);
+			t.Check( !near.Dock.IsValid() && !far.Dock.IsValid(), "full release delay" );
+			dock.Evaluate(.011f);
+			TickLock();
+			t.Near( dock.Out.Value, 1, "reacquire after release" );
+			near.GameObject.DestroyImmediate();
+			t.Near( dock.Evaluate(.02f), 0, "disk deleted first" );
+			t.Check( !dock.Marked.IsValid() && !anchor.Joints.Any(), "disk deletion removes joint" );
+			dock.Evaluate(2.01f);
+			TickLock();
+			t.Near( dock.Out.Value, 1, "capture remaining disk" );
 			dock.Enabled = false;
-			t.Check( !disk.GetComponent<FixedJoint>().IsValid(), "lock disable cleanup" );
+			t.Check( !far.Dock.IsValid() && !far.GetComponent<Rigidbody>().Joints.Any(), "shutdown cleanup" );
+			dock.Enabled = true;
+			dock.Evaluate(2.01f);
+			TickLock();
+			t.Near( dock.Out.Value, 1, "capture on restart" );
+			dock.GameObject.DestroyImmediate();
+			t.Check( !far.Dock.IsValid() && !far.GetComponent<Rigidbody>().Joints.Any(), "lock deleted first" );
 		}
 	}
 	finally { scene.Destroy(); }

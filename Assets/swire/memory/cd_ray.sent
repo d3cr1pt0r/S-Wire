@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/memory/cd_ray.prefab",
   "Title": "Wire Optical Head",
-  "Description": "Read or write the disk sector under the ray. Moving or rotating the disk changes the address.",
+  "Description": "Read or write the sector under the beam. Right-click a surface to place a Disk Lock or a head to copy settings.",
   "Category": "Wire/Memory",
   "__references": [],
   "__version": 0

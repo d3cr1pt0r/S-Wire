@@ -1,23 +1,23 @@
-"""Read VenomPapa's four optical disks without moving the spindle origin."""
+"""Read VenomPapa's disks and lock without moving the spindle origin."""
 import math
 import re
 from struct import unpack_from as unpack
 
 
 def build(get, geometry, texture, mesh):
-    for key in ('small', 'medium', 'large', 'huge'):
-        base = 'models/venompapa/wirecd_' + key
+    for key in ('small', 'medium', 'large', 'huge', 'lock'):
+        base = 'models/venompapa/wirecd' + (key if key == 'lock' else '_' + key)
         mdl, phy = get(base + '.mdl'), get(base + '.phy')
         (material, _, vertices, indices), = geometry(base)
         count, start, _, _, refs, families, table = unpack('<7i', mdl, 204)
-        assert count == refs == families == 9
+        assert count == refs == families == (1 if key == 'lock' else 9)
         skins = []
         for i in range(families):
             slot = unpack('<H', mdl, table + i*refs*2)[0]
             entry = start + slot*64
             name = entry + unpack('<i', mdl, entry)[0]
             skins.append(texture(['venompapa/wirecd/'], mdl[name:mdl.index(b'\0', name)].decode().lower()))
-        assert skins[0] == material and len(set(skins)) == 9
+        assert skins[0] == material and len(set(skins)) == families
         mesh(key, [(material, vertices, indices)], (0, 0, 0), skins)
         # One IVP compact ledge. Its vertices follow the triangle list in metres.
         assert phy[20:24] == b'VPHY' and phy[92:96] == b'IVPS' and phy[12:16] == mdl[8:12]

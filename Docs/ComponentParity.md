@@ -50,7 +50,7 @@ Compared the primary and additional categories of every mapped tool against the 
 | `gps` | Changed | Save, next, delete, cursor, world vector and recall outputs. Verified the first slot in Play. Local storage holds 256 points. | [Navigation](../Tests/original.csx#L55) |
 | `gyroscope` | Changed | Unsigned by default. Verified wrapping, signed mode and angle output. | [Navigation](../Tests/original.csx#L55) |
 | `speedometer` | Changed | Independent angular option, pitch, yaw, roll, local axes and Wiremod speed conversion. Vehicle calibration remains unverified. | [Navigation](../Tests/original.csx#L55) |
-| `watersensor` | Changed | Sampled every 0.125 seconds. Checked volume entry, depth and leaving water in Play. Depth is an extension for box volumes. | [Water](../Tests/original.csx#L469) |
+| `watersensor` | Changed | Sampled every 0.125 seconds. Checked volume entry, depth and leaving water in Play. Depth is an extension for box volumes. | [Water](../Tests/original.csx#L618) |
 | `las_receiver` | Changed | Wire Pointer sends a typed trace that expires on release. The activation and channel interface is specific to Sandbox. | [TraceLinks](../Tests/original.csx#L1) |
 | `value` | Adapted | Value and Value Bank provide constant signals. Tested numeric wiring. Bank size and supported types are bounded. | [Links](../Tests/links.csx#L1) |
 | `relay` | Changed | One pole and two positions by default. Position precedes pole, so 1A feeds A on position one. Play routed 5 through this path. | [OriginalControls](../Tests/original.csx#L118) |
@@ -82,8 +82,8 @@ Compared the primary and additional categories of every mapped tool against the 
 | `hdd` | Changed | Data output and owner-scoped persistent flash storage. Size limits differ. Host restart and remote access remain unverified. | [Storage](../Tests/storage.csx#L2) |
 | `dhdd` | Changed | Writable by default including address zero. Numeric snapshots and write protection. Size and serialization differ from GMod. | [OriginalStorage](../Tests/original.csx#L162) |
 | `rom` | Changed | Upstream uses the dupe drive entity. Local ROM accepts arrays, addressed writes and Clear under AllowWrite. Prefill and capacity are bounded. | [OriginalStorage](../Tests/original.csx#L162) |
-| `cd_disk` | Changed | Four sizes, nine finishes, movable rings, layout-dependent sparse blocks and duplication. S&Wire adds direct numeric and Memory ports. [Stage 1 evidence](OpticalDisk.md). | [Disk](../Tests/disk.csx), [DiskLock](../Tests/original.csx#L392) |
-| `cd_ray` | Changed | Range 64, hold on miss and variable track, sector, stack and address reporting. The scalar head reads and writes slot zero. Buffered head work is pending. | [Optical](../Tests/original.csx#L365) |
+| `cd_disk` | Changed | Four sizes, nine finishes, movable rings, layout-dependent sparse blocks and duplication. S&Wire adds direct numeric and Memory ports. [Stage 1 evidence](OpticalDisk.md). | [Disk](../Tests/disk.csx), [DiskLock](../Tests/original.csx#L396) |
+| `cd_ray` | Changed | [Right-click lock placement, spindle capture and release](OpticalDiskLock.md). Range 64, hold on miss and variable track, sector, stack and address reporting. The scalar head reads and writes slot zero. Buffered head work is pending. | [Optical](../Tests/original.csx#L365) |
 | `motor` | Checked | Local Play held the wheel through physics-gun release before and after controller placement. Editor checks covered reversal and zero drive. Native torque units differ. | [Motor checks and limits](Motor.md) |
 | `hydraulic` | Checked | Tested elastic and pull-only motion, guided travel and link cleanup. Play measured loaded travel, reversal and removal. | [Hydraulics](../Tests/hydraulic.csx#L261) |
 | `clutch` | Adapted | Pairs, marked bodies and single hinges use Sandbox joint friction. Verify heavy loads and repeated relinking. | [Mechanics](../Tests/mechanics.csx#L38) |
@@ -94,7 +94,7 @@ Compared the primary and additional categories of every mapped tool against the 
 | `forcer` | Changed | Reach 100. Force, offset force, velocity and reaction use native rigid bodies. Magnitude equivalence across engines remains open. | [OriginalPhysics](../Tests/original.csx#L214) |
 | `gimbal` | Adapted | World target, direction, angle and offset control. Check a moving mount through a full revolution. | [Mechanics](../Tests/mechanics.csx#L38) |
 | `weight` | Changed | Weight input and output. Nonpositive values leave the last positive setting intact. Restores the previous override on disable. | [OriginalPhysics](../Tests/original.csx#L214) |
-| `buoyancy` | Changed | Percent is a ratio clamped to −10 through 10. Normal lift at 1. Play confirmed sinking and extra lift. Uses gravity-scaled adjustment on top of native water simulation. | [Water](../Tests/original.csx#L469) |
+| `buoyancy` | Changed | Percent is a ratio clamped to −10 through 10. Normal lift at 1. Play confirmed sinking and extra lift. Uses gravity-scaled adjustment on top of native water simulation. | [Water](../Tests/original.csx#L618) |
 | `balloondeployer` | Changed | Force 500 and length 64. Tested tether and weld modes. Native balloon lift uses a different force scale. | [World](../Tests/world.csx#L2) |
 | `thruster` | Adapted | Signed thrust, upper load, partial immersion and reversing exhaust. [Results and remaining checks](Thruster.md). | [PickerControls](../Tests/parity.csx#L156) |
 | `vthruster` | Adapted | Quick or staged rotation, upper load, local, mixed and world frames, angle control, held pause and water overrides. [Results and remaining checks](Thruster.md). | [PickerControls](../Tests/parity.csx#L156) |
@@ -113,7 +113,7 @@ Compared the primary and additional categories of every mapped tool against the 
 | `hudindicator` | Changed | Owner visibility, 0–1 default range and placement offsets. Multi-client audience and overlap checks remain open. | [OriginalEffects](../Tests/original.csx#L288) |
 | `holoemitter` | Adapted | Local points, lines and retained history. Check long trails, expiry and remote viewers. | [World](../Tests/world.csx#L2) |
 | `hologrid` | Adapted | Grid-relative points and transforms. Compare moving and rotated references in Play. | [World](../Tests/world.csx#L2) |
-| `lamp` | Changed | Brightness 4, FOV 90, projected texture picker and Texture input. A selected texture loaded in Play. Rope placement is absent. | [LiveOptions](../Tests/original.csx#L419) |
+| `lamp` | Changed | Brightness 4, FOV 90, projected texture picker and Texture input. A selected texture loaded in Play. Rope placement is absent. | [LiveOptions](../Tests/original.csx#L568) |
 | `light` | Changed | Starts off and black with brightness 2 and distance 256. Point light implementation lacks the full directional, glow and rope options. | [OriginalEffects](../Tests/original.csx#L288) |
 | `colorer` | Changed | Range 2,000 and colour readback off initially. Reads model tint and respects write permissions. | [World](../Tests/world.csx#L2) |
 | `materializer` | Changed | Range 2,048. Preset materials replace the unrestricted material list. | [World](../Tests/world.csx#L2) |
@@ -136,7 +136,7 @@ These local devices have no separate original placement tool to claim parity aga
 
 | Devices | Focus | Relevant check |
 |---|---|---|
-| `clock`, `delay`, `latch`, `timer`, `switch`, `spark`, `signal_pop`, `serverinfo` | Timing, edges and server data | [LocalUtilities](../Tests/original.csx#L509) |
+| `clock`, `delay`, `latch`, `timer`, `switch`, `spark`, `signal_pop`, `serverinfo` | Timing, edges and server data | [LocalUtilities](../Tests/original.csx#L658) |
 | `counter` | Entry and exit counting | [Beacons](../Tests/beacons.csx#L1) |
 | `probe` | Numbered entity source | [Finder](../Tests/beacons.csx#L54) |
 | `vector` | Vector routing | [Tools](../Tests/tools.csx#L56) |

@@ -66,6 +66,7 @@ public class SWDevice : Component
 		}
 		if ( _ready && _lastHousing == Housing && _lastCustom == CustomModel ) return;
 		// These prefabs originally used a generic casing or a fixed handle.
+		if ( this is SWDiskLock ) DefaultHousing = SWDiskLock.Spindle;
 		if ( this is SWTurret ) DefaultHousing = 400;
 		if ( this is SWLever ) DefaultHousing = 424;
 		if ( !_ready && DefaultHousing == 0 ) UpgradeCase();
@@ -73,7 +74,7 @@ public class SWDevice : Component
 		_lastHousing = Housing;
 		_lastCustom = CustomModel;
 		int id = BodyId;
-		if ( id == 0 || !(this is SWDisk) && !GetComponent<BoxCollider>(true).IsValid() ) return;
+		if ( id == 0 || !(this is SWDisk || this is SWDiskLock) && !GetComponent<BoxCollider>(true).IsValid() ) return;
 		if ( this is SWLever lever && lever.Handle.IsValid() )
 		{
 			foreach ( var child in lever.Handle.GameObject.Children )
@@ -84,6 +85,7 @@ public class SWDevice : Component
 		_body = new SWModel();
 		_body.Create( GameObject, id, CustomModel, this is SWThrust );
 		if ( this is SWDisk disk ) { disk.FitBody(); return; }
+		if ( this is SWDiskLock ) return;
 		var size = _body.Dimensions;
 		var box = GetComponent<BoxCollider>(true);
 		box.Scale = size;
@@ -364,7 +366,7 @@ public class SWDevice : Component
 			_adapter.Flags |= ComponentFlags.NotNetworked | ComponentFlags.NotSaved | ComponentFlags.NotCloned | ComponentFlags.Hidden;
 			_adapter.Enabled = true;
 		}
-		if ( this is SWDisk || GetComponent<BoxCollider>(true).IsValid() ) RefreshBody();
+		if ( this is SWDisk || this is SWDiskLock || GetComponent<BoxCollider>(true).IsValid() ) RefreshBody();
 	}
 
 	protected override void OnFixedUpdate()

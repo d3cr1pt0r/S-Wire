@@ -319,10 +319,10 @@ public sealed class SWPlaceCdLock : SWPlacement
 {
 	public override string AssetPath => "swire/memory/cd_lock.prefab";
 	public override string ToolId => "SWPlaceCdLock";
-	public override string Description => "Bring a loose Optical Disk within 16 units to seat it. Raise Disable to release. Locked and DiskEntity report the attached disk.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 38;
+	public override string Description => "Mount the spindle and bring a loose Optical Disk within 16 units. Set Disable to 1 to release it.";
+	public override float Depth => 14.39688f;
+	public override float Span => 14.38598f;
+	public override int DefaultHousing => 444;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWDiskLock>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDiskLock>();
@@ -334,7 +334,7 @@ public sealed class SWPlaceCdRay : SWPlacement
 {
 	public override string AssetPath => "swire/memory/cd_ray.prefab";
 	public override string ToolId => "SWPlaceCdRay";
-	public override string Description => "Read or write the disk sector under the ray. Moving or rotating the disk changes the address.";
+	public override string Description => "Read or write the sector under the beam. Right-click a surface to place a Disk Lock or a head to copy settings.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 302;

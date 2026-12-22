@@ -68,13 +68,15 @@ def check_model_sources():
     models.update(cases)
     optical = folder / "optical"
     disks = {optical / f"{size}.vmdl" for size in ("small", "medium", "large", "huge")}
-    if disks != set(optical.glob("*.vmdl")):
+    lock = optical / "lock.vmdl"
+    if disks | {lock} != set(optical.glob("*.vmdl")) or "venompapa_wirecd_wirecdlock.vmat" not in lock.read_text():
         raise ValueError("Check optical disk housings")
     for disk in disks:
         finishes = re.findall(r'to = "wiremodels/optical/venompapa_wirecd_(\w+).vmat"', disk.read_text())
         if finishes != ["wirecd", "wirecd_blank", "wirecd_blank2"] + [f"wirecd{i}" for i in range(2, 8)]:
             raise ValueError(f"Check Wiremod skin order in {disk}")
     models.update(disks)
+    models.add(lock)
     sources = set(models)
     sources.update({WIRE / "gates/segment.vmdl", WIRE / "gates/segment.obj"})
     for model in models:

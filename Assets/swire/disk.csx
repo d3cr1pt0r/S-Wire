@@ -144,8 +144,8 @@ public sealed class SWDisk : SWMemoryEndpoint
 	{
 		string text = Geometry.Summary;
 		var body = GetComponent<Rigidbody>();
-		if ( !Dock.IsValid() && body.IsValid() && (!body.MotionEnabled || GetComponentInChildren<FixedJoint>().IsValid()) )
-			text += "\nUnfreeze or remove the weld to seat this disk.";
+		if ( !Dock.IsValid() && body.IsValid() && (!body.MotionEnabled || body.Joints.Any()) )
+			text += "\nUnfreeze this disk and remove welds or other constraints to seat it.";
 		if ( _contents.IsValid() && _contents.Used > SWDiskContents.CopyLimit ) text += "\nToo much data to duplicate. Clear some slots.";
 		return text;
 	}
@@ -188,6 +188,12 @@ public sealed class SWDisk : SWMemoryEndpoint
 	{
 		base.OnFixedUpdate();
 		if ( _finish != Math.Clamp(Finish,0,8) ) Paint();
+	}
+
+	protected override void ReleaseOutputs()
+	{
+		if ( Dock.IsValid() ) Dock.DiskRemoved(this);
+		base.ReleaseOutputs();
 	}
 
 	public int AddressAt( Vector3 point ) => Geometry.AddressAt( WorldTransform.PointToLocal( point ) );

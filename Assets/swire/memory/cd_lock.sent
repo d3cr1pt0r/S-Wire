@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/memory/cd_lock.prefab",
   "Title": "Wire Optical Disk Lock",
-  "Description": "Bring a loose Optical Disk within 16 units to seat it. Raise Disable to release. Locked and DiskEntity report the attached disk.",
+  "Description": "Mount the spindle and bring a loose Optical Disk within 16 units. Set Disable to 1 to release it.",
   "Category": "Wire/Memory",
   "__references": [],
   "__version": 0

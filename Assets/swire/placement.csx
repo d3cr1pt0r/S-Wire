@@ -35,12 +35,14 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
 	public override string PrimaryAction => _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
 	public override string SecondaryAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
-		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : this is SWPlaceCdDisk ? "Sample physics prop" : null;
+		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : this is SWPlaceCdDisk ? "Sample physics prop" :
+		_canPlaceLock ? (_placingLock ? "Release to place Disk Lock" : "Place Disk Lock · Hold to preview") : null;
 	public override string ReloadAction => _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" : CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
 	public override bool UseSnapGrid => true;
 	[Property, Title( "Spawn angle" ), Range( -180, 180 ), Step( 15 )] public int Angle { get; set; }
 	bool _updating;
 	bool _canCopy;
+	bool _canPlaceLock, _placingLock;
 	SWLine _ghost = new SWLine();
 	public bool IsThruster => this is SWPlaceThruster || this is SWPlaceVthruster;
 	int _housing;
@@ -50,7 +52,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		set => _housing = IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
 	}
 	public int ModelId => SWModel.Select( Housing, DefaultHousing );
-	protected string ModelHint => DefaultHousing == 0 || this is SWPlaceCdDisk ? "" : "   ·   Shift + R apply model";
+	protected string ModelHint => DefaultHousing == 0 || this is SWPlaceCdDisk || this is SWPlaceCdLock ? "" : "   ·   Shift + R apply model";
 	SWModel _preview;
 	int _previewId;
 	string _previewPath;
@@ -61,7 +63,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		if ( this is SWPlaceMultiSegmentLcd lcd ) body.AddChild<SWGlassPicker>().Bind(lcd);
 		if ( this is SWPlaceCdDisk disk ) body.AddChild<SWDiskPicker>().Setup( disk, null );
-		else if ( DefaultHousing != 0 )
+		else if ( DefaultHousing != 0 && !(this is SWPlaceCdLock) )
 		{
 			var picker = body.AddChild<SWModelPicker>();
 			picker.Bind(this);
@@ -94,7 +96,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	}
 	protected bool ApplySelectedModel()
 	{
-		if ( this is SWPlaceCdDisk || DefaultHousing == 0 || !Input.Down("run") || !Input.Pressed("reload") ) return false;
+		if ( this is SWPlaceCdDisk || this is SWPlaceCdLock || DefaultHousing == 0 || !Input.Down("run") || !Input.Pressed("reload") ) return false;
 		var hit = TraceSelect();
 		var device = hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) : null;
 		if ( !device.IsValid() ) return false;
@@ -106,7 +108,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public void ChangeModel( SWDevice device, int id )
 	{
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() || device.Scene != Scene ) return;
-		if ( device is SWDisk || DefaultHousing == 0 || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
+		if ( device is SWDisk || device is SWDiskLock || DefaultHousing == 0 || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
 		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != (IsThruster ? SWModel.ThrustHousing( id ) : SWModel.Select( id, DefaultHousing )) ) return;
 		if ( !FireToolAction(ToolInput.Primary,true) ) return;
 		if ( device is SWTurret turret && (id != device.BodyId || !string.IsNullOrEmpty(device.CustomModel)) )
@@ -160,16 +162,17 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			SWDecoder.Paint( _bars, decoder.Manual ? 0 : SWDecoder.ZeroDigit, decoder.Ink, decoder.OffColor );
 			return;
 		}
-		if ( ModelId != 0 )
+		int previewId = _placingLock ? SWDiskLock.Spindle : ModelId;
+		if ( previewId != 0 )
 		{
 			var disk = this as SWPlaceCdDisk;
 			if ( disk != null && disk.Shape == null ) { ClearPreview(); return; }
 			string path = disk == null ? "" : disk.SamplePath;
-			if ( _preview == null || _previewId != ModelId || _previewPath != path )
+			if ( _preview == null || _previewId != previewId || _previewPath != path )
 			{
 				ClearPreview();
 				_preview = new SWModel();
-				_previewId = ModelId;
+				_previewId = previewId;
 				_previewPath = path;
 				_preview.Create( null, _previewId, path, IsThruster );
 			}
@@ -322,13 +325,31 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		IsValidState = hit.IsValid() && !hit.IsPlayer;
 		_updating = false;
 		_canCopy = false;
-		if ( !IsValidState ) { ClearPreview(); return; }
+		_canPlaceLock = false;
+		if ( !IsValidState ) { _placingLock = false; ClearPreview(); return; }
 		var obj = hit.GameObject;
 		var existing = Match( obj );
 		_canCopy = existing != null;
 		bool force = Input.Down( "run" );
 		_updating = existing != null && !force;
 		var aim = hit.WorldTransform();
+		if ( this is SWPlaceCdRay )
+		{
+			_canPlaceLock = !obj.GetComponentInParent<SWDiskHead>().IsValid() && !obj.GetComponentInParent<SWDiskLock>().IsValid();
+			if ( Input.Pressed("attack2") ) _placingLock = _canPlaceLock;
+			if ( _placingLock )
+			{
+				if ( !_canPlaceLock ) { _placingLock = false; ClearPreview(); return; }
+				Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, Angle ) );
+				if ( Input.Down("attack2") ) return;
+				_placingLock = false;
+				ClearPreview();
+				bool fixedSurface = hit.IsWorld || !obj.GetComponentInParent<Rigidbody>().IsValid();
+				PlaceLockRequest( obj, hit.LocalTransform, (Angle+360)%360, Attach && (!fixedSurface || MountToWorld) );
+				ShootEffects( hit );
+				return;
+			}
+		}
 		if ( _updating && existing is SWVectorThruster jet ) SWVectorMount.Inspect( jet );
 		if ( _updating || _linking.IsValid() ) ClearPreview();
 		else if ( IsThruster ) Preview( obj, ThrustPose( aim.Position, aim.Forward, Angle ) );
@@ -371,6 +392,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	protected override void OnDisabled()
 	{
 		_turn = null;
+		_canPlaceLock = _placingLock = false;
 		ClearPreview();
 		_linking = null;
 		_pairStart = null;
@@ -389,7 +411,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	static Transform SeatModel( Transform tx, int id, Vector3 center, Vector3 size )
 	{
-		if ( SWDiskShape.Known(id) || id >= 400 && id <= 406 )
+		if ( id == SWDiskLock.Spindle ) tx.Position += tx.Up * SWDiskLock.MountOffset;
+		else if ( SWDiskShape.Known(id) || id >= 400 && id <= 406 )
 			tx.Position -= tx.Rotation.Up * (center.z - size.z*0.5f);
 		return tx;
 	}
@@ -577,6 +600,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			if ( device is SWDisk optical ) SWPlaceCdDisk.Seat( optical, tx, settings );
 			device.RefreshBody();
 			if ( device is SWDisk placed ) placed.Paint();
+			if ( device is SWDiskLock ) obj.WorldTransform = SeatModel( tx, SWDiskLock.Spindle, Vector3.Zero, Vector3.Zero );
 			if ( device.BodyId >= 400 && device.BodyId <= 406 )
 			{
 				var box = device.GetComponent<BoxCollider>(true);
@@ -653,13 +677,32 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		Submit( support, placement, attach, force, settings, autoLink );
 	}
 
-	void Submit( GameObject support, Transform placement, bool attach, bool force, string settings, bool autoLink )
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void PlaceLockRequest( GameObject support, Transform local, int angle, bool attach )
 	{
-		bool update = !force && Match( support ) != null;
-		if ( !FireToolAction( ToolInput.Primary, update ) ) return;
-		var spawn = update ? null : SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, placement );
+		if ( !(this is SWPlaceCdRay) || !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
+		if ( !support.IsValid() || support.Scene != Scene || !CanTarget(support) || support.GetComponentInParent<Player>().IsValid() ) return;
+		if ( support.GetComponentInParent<SWDiskLock>().IsValid() || support.GetComponentInParent<SWDiskHead>().IsValid() ) return;
+		var body = support.GetComponentInParent<Rigidbody>();
+		if ( body.IsValid() && !CanTarget(body.GameObject) ) return;
+		var aim = support.WorldTransform.ToWorld(local);
+		if ( angle < 0 || angle >= 360 || !(MathF.Abs(aim.Forward.Length-1) < .001f) ||
+			!((aim.Position - Player.EyeTransform.Position).Length <= ToolTraceDistance) ) return;
+		var tool = GetComponent<SWPlaceCdLock>(true);
+		if ( !tool.IsValid() ) return;
+		var tx = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
+		Submit( support, tx, attach, true, "{}", false, tool );
+	}
+
+	void Submit( GameObject support, Transform placement, bool attach, bool force, string settings, bool autoLink, SWPlaceCdLock shortcut = null )
+	{
+		SWPlacement tool = shortcut == null ? this : shortcut;
+		var input = shortcut == null ? ToolInput.Primary : ToolInput.Secondary;
+		bool update = !force && tool.Match( support ) != null;
+		if ( !FireToolAction( input, update ) ) return;
+		var spawn = update ? null : SWSpawn.Begin( Scene, Player.Network.Owner, tool.AssetPath, placement );
 		if ( !update && spawn == null ) return;
-		var obj = Build( support, placement, attach, force, settings );
+		var obj = tool.Build( support, placement, attach, force, settings );
 		if ( !obj.IsValid() ) return;
 		if ( update ) obj.Network.Refresh();
 		else
@@ -673,9 +716,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			}
 			Track( obj );
 			if ( this is SWPlaceClutch ) SelectClutch(obj);
-			AddUndoObject( obj, Name );
+			AddUndoObject( obj, tool.Name );
 		}
-		FirePostToolAction( ToolInput.Primary );
+		FirePostToolAction( input );
 	}
 }
 

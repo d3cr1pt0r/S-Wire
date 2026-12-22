@@ -24,8 +24,10 @@ Run `python3 Tools/import_device_models.py /path/to/steamapps/workshop/content/5
 
 Sandbox supplies the modular pipe plug, socket base, valve lever, two junction boxes and small thruster through mounted `models/sbox/industrial` paths. S&Wire references those resources directly.
 
-## Optical disks
+## Optical disks and lock
 
-VenomPapa's four disk models and nine finishes come from [Wiremod 7d8a345](https://github.com/wiremod/wire/tree/7d8a34522d78a290c43dc7dd3929e67682ecb65c), under `models/venompapa/wirecd_*.mdl` and `materials/venompapa/wirecd/`. The archive LICENSE matches [Wiremod-LICENSE.txt](Wiremod-LICENSE.txt).
+VenomPapa's four disk models, nine finishes and disk lock come from [Wiremod 7d8a345](https://github.com/wiremod/wire/tree/7d8a34522d78a290c43dc7dd3929e67682ecb65c), under `models/venompapa/wirecd_*.mdl`, `models/venompapa/wirecdlock.mdl` and `materials/venompapa/wirecd/`. The archive LICENSE matches [Wiremod-LICENSE.txt](Wiremod-LICENSE.txt).
 
 Run `python3 Tools/import_wire_models.py --optical /path/to/checkout` with Pillow. The [optical importer](../Tools/optical_models.py) preserves the source spindle pivot, converts LOD 0 at unit scale, maps the MDL skin table to ModelDoc material groups and prints hull, mesh and mass measurements. It uses the original base textures with s&box standard shading. Original Phong and reflection settings may differ. The single solid PHY ledge would obstruct the center. S&Wire uses 32 convex wedges fitted to each visible ring. See [measurements and checks](../Docs/OpticalDisk.md).
+
+The lock uses the original `wirecdlock` texture and spindle coordinates. Its collision radius is reduced for clearance on release. See [lock measurements](../Docs/OpticalDiskLock.md#implementation-and-differences).

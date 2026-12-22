@@ -1,0 +1,181 @@
+// Load once during fresh single-player swire_testing Play. Stop before removing.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection(Connection.Local);
+		var inventory = player.GetComponent<PlayerInventory>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		int failures = 0;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning("LockPlay failed "+description);
+		}
+		inventory.SetToolMode("SWPlaceCdLock");
+		var gun = inventory.GetWeapon<Toolgun>();
+		var tool = gun.GetMode<SWPlaceCdLock>();
+		var center = player.EyeTransform.Position + Vector3.Up*400;
+		Transform Aim( Vector3 p, Vector3 normal ) => map.WorldTransform.ToLocal(new Transform(p,Rotation.LookAt(normal)));
+		var locks = new List<SWDiskLock>();
+		var disks = new List<SWDisk>();
+		for ( int i=0; i<3; i++ )
+		{
+			var pos = center + Vector3.Left*(250*i);
+			tool.PlaceRequest(map,Aim(pos,i == 2 ? Vector3.Forward : Vector3.Up),45,true,false,tool.Settings(),false);
+			locks.Add(scene.GetAllComponents<SWDiskLock>().Last());
+		}
+		inventory.SetToolMode("SWPlaceCdRay");
+		var head = gun.GetMode<SWPlaceCdRay>();
+		var support = new GameObject();
+		support.WorldPosition = center + Vector3.Left*750;
+		support.WorldRotation = Rotation.From(23,0,16);
+		support.AddComponent<BoxCollider>().Scale = new Vector3(40,40,4);
+		var drive = support.AddComponent<Rigidbody>();
+		drive.Gravity = false;
+		Ownable.Set(support,Connection.Local);
+		support.NetworkSpawn(true,null);
+		var contact = new Transform( Vector3.Up*2, Rotation.LookAt(Vector3.Up) );
+		var limits = SWLimits.Current();
+		var saved = limits.Rules;
+		try
+		{
+			limits.Rules = new SWLimits().Rules;
+			limits.Rules["limit_host"].Value = 1;
+			limits.Rules["max_cd_lock"].Value = 0;
+			head.PlaceLockRequest(support,contact,0,true);
+			Expect(scene.GetAllComponents<SWDiskLock>().Count() == 3,"lock limit on shortcut");
+		}
+		finally { limits.Rules = saved; }
+		head.PlaceLockRequest(support,contact,0,true);
+		var driven = scene.GetAllComponents<SWDiskLock>().Last();
+		locks.Add(driven);
+		Expect(driven.GetComponentInChildren<FixedJoint>().IsValid() && driven.Support == support,"shortcut weld");
+		driven.GetComponent<Rigidbody>().Gravity = false;
+		head.PlaceLockRequest(driven.GameObject,Transform.Zero,0,true);
+		head.PlaceLockRequest(player.GameObject,Transform.Zero,0,true);
+		Expect(scene.GetAllComponents<SWDiskLock>().Count() == 4,"duplicate and player refused");
+		head.PlaceRequest(map,Aim(center+Vector3.Forward*150,Vector3.Up),0,true,false,head.Settings(),false);
+		var reader = scene.GetAllComponents<SWDiskHead>().Last();
+		reader.Range = 125;
+		var copy = new GameObject().AddComponent<SWPlaceCdRay>();
+		copy.Copy(reader);
+		head.PlaceLockRequest(reader.GameObject,Transform.Zero,0,true);
+		Expect(copy.Range == 125 && scene.GetAllComponents<SWDiskLock>().Count() == 4,"copy on head");
+		head.PlaceLockRequest(map,Aim(center+Vector3.Right*250,Vector3.Up),0,true);
+		var undo = scene.GetAllComponents<SWDiskLock>().Last();
+		Expect(undo != driven,"shortcut world placement");
+		Player.RunUndo(Connection.Local);
+
+		inventory.SetToolMode("SWPlaceCdDisk");
+		var diskTool = gun.GetMode<SWPlaceCdDisk>();
+		Log.Info("LockPlay saved Weld "+diskTool.Attach);
+		diskTool.Attach = false;
+		var spec = new GameObject().AddComponent<SWPlaceCdDisk>();
+		for ( int i=0; i<4; i++ )
+		{
+			var dock = locks[i];
+			var up = dock.WorldRotation.Up;
+			spec.Housing = 440+i;
+			diskTool.PlaceRequest(map,Aim(dock.WorldPosition+up*12,up),0,diskTool.Attach,true,spec.Settings(),false);
+			var disk = scene.GetAllComponents<SWDisk>().Last();
+			disks.Add(disk);
+			disk.GetComponent<Rigidbody>().Gravity = false;
+			disk.WriteCell(11264,42+i);
+			Expect(disk.BodyId == spec.Housing,"size "+i);
+		}
+		inventory.SetToolMode("SWPlaceCdRay");
+		var button = GameObject.Clone("swire/inputs/button.prefab").GetComponent<SWButton>();
+		button.WorldPosition = center + Vector3.Right*100;
+		button.GetComponent<Rigidbody>().MotionEnabled = false;
+		Expect(SWCable.Connect(button,"Out",locks[0],"Disable").IsValid(),"button cable");
+		var cam = new GameObject().AddComponent<CameraComponent>();
+		cam.IsMainCamera = false;
+		cam.WorldPosition = center + Vector3.Up*42 - Vector3.Forward*47;
+		cam.WorldRotation = Rotation.LookAt(center-cam.WorldPosition,Vector3.Up);
+		cam.ZNear = 1;
+		cam.ZFar = 180;
+		Log.Info("LockPlay camera "+cam.GameObject.Id);
+
+		int step = 0;
+		float next = 0;
+		int frames = 0;
+		float drift = 0;
+		var initial = driven.WorldTransform;
+		bool broken = false;
+		IDisposable hook = null;
+		hook = scene.AddHook(GameObjectSystem.Stage.StartUpdate,0,()=>{
+			// Start the timer in Play, after the script hotload frame.
+			if ( ++frames < 5 ) return;
+			if ( next == 0 ) { next = Time.Now+1; return; }
+			if ( step > 0 && step < 3 )
+			{
+				drift = MathF.Max(drift,(disks[1].WorldPosition-locks[1].WorldPosition).Length);
+				broken = broken || !locks[2].Marked.IsValid();
+			}
+			if ( Time.Now < next ) return;
+			next = Time.Now+.6f;
+			step++;
+			if ( step == 1 )
+			{
+				Expect(!undo.IsValid(),"undo shortcut");
+				for ( int i=0; i<4; i++ )
+				{
+					var disk = disks[i];
+					var dock = locks[i];
+					Log.Info("LockPlay seat "+i+" "+dock.Summary()+" delta "+(disk.WorldPosition-dock.WorldPosition).Length);
+					Expect(dock.Marked == disk.GameObject && disk.GetComponent<Rigidbody>().Joints.Count() == 1 &&
+						(disk.WorldPosition-dock.WorldPosition).Length < .05f && disk.WorldRotation.Forward.Dot(dock.WorldRotation.Forward) > .999f,"seat "+i);
+					var ray = dock.WorldPosition + dock.WorldRotation.Forward * 13;
+					var up = dock.WorldRotation.Up;
+					Expect(scene.Trace.FromTo(ray+up*20,ray-up*3).Run().GameObject == disk.GameObject,"annulus "+i);
+				}
+				var basis = locks[1].WorldTransform;
+				var data = DuplicationData.CreateFromObjects(new GameObject[]{locks[1].GameObject,disks[1].GameObject},basis);
+				basis.Position += Vector3.Forward*350;
+				new DuplicatorSpawner(data,null).Spawn(basis,player);
+				drive.AngularVelocity = support.WorldRotation.Up*1.5f;
+				drive.Velocity = Vector3.Left*45;
+				button.SetState(1);
+				disks[2].GetComponent<Rigidbody>().ApplyImpulse(Vector3.Up*30000);
+				return;
+			}
+			if ( step == 2 )
+			{
+				Expect(!locks[0].Marked.IsValid() && !disks[0].GetComponent<Rigidbody>().Joints.Any(),"Button release");
+				Expect((disks[0].WorldPosition-locks[0].WorldPosition).Length < .1f,"no kick");
+				button.SetState(0);
+				var pasted = scene.GetAllComponents<SWDisk>().FirstOrDefault(d=>!disks.Contains(d));
+				var lockCopy = scene.GetAllComponents<SWDiskLock>().FirstOrDefault(d=>!locks.Contains(d));
+				Expect(pasted.IsValid() && lockCopy.IsValid() && pasted.Read(11264)==43,"paste data");
+				if ( pasted.IsValid() && lockCopy.IsValid() )
+				{
+					var body = pasted.GetComponent<Rigidbody>();
+					Log.Info("LockPlay paste motion "+body.MotionEnabled+" joints "+body.Joints.Count());
+					body.Gravity = false;
+					body.MotionEnabled = true;
+				}
+				return;
+			}
+			if ( step == 3 )
+			{
+				Expect(!locks[0].Marked.IsValid(),"two second cooldown");
+				Expect(broken,"physical break");
+				Expect(drift < .05f,"fixed drift");
+				Log.Info("LockPlay drift "+drift+" drive displacement "+(driven.WorldPosition-initial.Position).Length+" forward dot "+driven.WorldRotation.Forward.Dot(initial.Forward));
+				Expect(driven.Marked == disks[3].GameObject && (driven.WorldPosition-initial.Position).Length > 1 &&
+					driven.WorldRotation.Forward.Dot(initial.Forward)<.99f && (driven.WorldPosition-disks[3].WorldPosition).Length < .1f,"driven mount");
+				next = Time.Now+1.5f;
+				return;
+			}
+			hook.Dispose();
+			var pastedDisk = scene.GetAllComponents<SWDisk>().FirstOrDefault(d=>!disks.Contains(d));
+			Expect(pastedDisk.IsValid() && pastedDisk.Dock.IsValid() && !locks.Contains(pastedDisk.Dock) &&
+				pastedDisk.GetComponent<Rigidbody>().Joints.Count()==1 && pastedDisk.Read(11264)==43,"fresh paste capture");
+			Expect(locks[0].Marked == disks[0].GameObject && disks[0].Read(11264)==42,"reacquire after Button");
+			Log.Info("LockPlay failures "+failures);
+		},"LockPlay","OpticalDiskLock");
+	}
+}

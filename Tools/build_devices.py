@@ -85,8 +85,8 @@ DEVICES = [
     ("hdd", "SWDrive", "Flash Drive", "Memory", "Address a host data file scoped to the creator and drive ID. Drive capacity is measured in cells."),
     ("extbus", "SWExtendedBus", "Extended Bus", "Memory", "Configure eight inclusive address ranges through registers 0 to 15. User data starts at register 32 by default."),
     ("cd_disk", "SWDisk", "Optical Disk", "Memory", "Place loose to use a lock. Right-click a disk to copy settings or a physics prop to sample its shape. Size applies to new disks."),
-    ("cd_lock", "SWDiskLock", "Optical Disk Lock", "Memory", "Bring a loose Optical Disk within 16 units to seat it. Raise Disable to release. Locked and DiskEntity report the attached disk."),
-    ("cd_ray", "SWDiskHead", "Optical Head", "Memory", "Read or write the disk sector under the ray. Moving or rotating the disk changes the address."),
+    ("cd_lock", "SWDiskLock", "Optical Disk Lock", "Memory", "Mount the spindle and bring a loose Optical Disk within 16 units. Set Disable to 1 to release it."),
+    ("cd_ray", "SWDiskHead", "Optical Head", "Memory", "Read or write the sector under the beam. Right-click a surface to place a Disk Lock or a head to copy settings."),
     # end storage
     # connectors
     ("plug", "SWPlug", "Plug", "Connectors", "Bring this plug within range of a Socket on the same channel for eight bidirectional lines or an array on In and Out."),
@@ -305,7 +305,7 @@ def housing(key, category):
         317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
         326: "pixel", 328: "indicator", 332: "plug dataplug", 333: "socket datasocket",
         334: "emarker marker_list damage_detector exit_point weight", 335: "spawner teleporter hologrid",
-        441: "cd_disk", 336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle cam",
+        441: "cd_disk", 444: "cd_lock", 336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle cam",
         3: "timer clock delay", 5: "vector text", 43: "gate function range multi if measure vector_gate units",
     }
     for model, keys in defaults.items():
@@ -497,9 +497,18 @@ def save(key, root, width=20, depth=14):
                     for r in (6.1634, 35.0705):
                         points.append(f"{r*math.cos(a):.6f},{r*math.sin(a):.6f},{z:.6f}")
             add(root, "Sandbox.HullCollider", suffix=f"/{i}", Type="Points", Points=points)
+    elif key == "cd_lock":
+        # The source PHY has 18 sides and radius 6.505, wider than every disk bore.
+        # Leave clearance after pair collision is restored on release.
+        points = []
+        for i in range(18):
+            a = i * math.tau / 18
+            for z in (-0.21639, 5.44216):
+                points.append(f"{5.85*math.cos(a):.6f},{5.85*math.sin(a):.6f},{z:.6f}")
+        add(root, "Sandbox.HullCollider", Type="Points", Points=points)
     elif key != "decoder":
         add(root, "Sandbox.BoxCollider", Center=f"0,0,{height/2:g}", Scale=f"{depth},{width},{height:g}")
-    add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride={"cd_disk": 14, "turret": 10, "hoverball": 1, "vthruster": 3}.get(key, 4))
+    add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride={"cd_disk": 14, "cd_lock": 20, "turret": 10, "hoverball": 1, "vthruster": 3}.get(key, 4))
     root["__variables"] = []
     write(key + ".prefab", dict(RootObject=root, ResourceVersion=2, ShowInMenu=False,
                                 DontBreakAsTemplate=False, __references=[], __version=2))
@@ -592,6 +601,8 @@ def build_tools():
         span = "14f" if kind == "SWKeypad" else "18f" if kind == "SWLever" else "20f"
         if kind == "SWDecoder":
             span = "12f"
+        if kind == "SWDiskLock":
+            depth, span = "14.39688f", "14.38598f"
         if kind == "SWDisk":
             depth, span = "Shape == null ? 0f : Shape.Model.Bounds.Size.x", "Shape == null ? 0f : Shape.Model.Bounds.Size.y"
         if kind in SCREENS:
