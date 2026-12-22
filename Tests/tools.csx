@@ -53,8 +53,45 @@ public sealed class SWTestSpawnListener : Component, Global.ISpawnEvents
 	}
 }
 
+void CheckCableBlink( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var value = new GameObject().AddComponent<SWValue>();
+			var screen = new GameObject().AddComponent<SWScreen>();
+			screen.WorldPosition = Vector3.Up * 40f;
+			var cable = SWCable.Connect( value, "Out", screen, "A" );
+			scene.GameTick( 0.02 );
+			var line = scene.GetAllComponents<LineRenderer>().First( x => x.GameObject.Name == "Wire cable" );
+			cable.Blinking = true;
+			bool hidden = false;
+			bool shown = false;
+			for ( int i = 0; i < 30; i++ )
+			{
+				scene.GameTick( 0.02 );
+				if ( line.Enabled ) shown = true;
+				else
+				{
+					hidden = true;
+					value.Out.Emit( value, 42f );
+					t.Near( screen.A, 42f, "hidden cable still delivers" );
+				}
+			}
+			t.Check( shown && hidden, "blink toggles the local line renderer" );
+			cable.Blinking = false;
+			scene.GameTick( 0.02 );
+			t.Check( line.Enabled, "ending blink restores the same line" );
+		}
+	}
+	finally { scene.Destroy(); }
+}
+
 void CheckTools( SWChecks t )
 {
+	CheckCableBlink( t );
 	var scene = new Scene();
 	try
 	{
@@ -226,6 +263,31 @@ void CheckTools( SWChecks t )
 			t.Near( screen.A, 16f, "selected output reaches input" );
 			tool.ConnectRequest( gps, "Vector", Vector3.Zero, screen, "A", Vector3.Zero, new GameObject[0], new Vector3[0], 1f, Color.White, 0 );
 			t.Near( screen.A, 16f, "incompatible replacement preserves wire" );
+			var gpsPosition = gps.WorldPosition;
+			gps.WorldPosition = value.WorldPosition;
+			tool.OnControl();
+			var original = SWCable.At( screen, "A" );
+			t.Check( original.Blinking && SWPortVisible( hud, "A", "wired" ), "hover blinks the connected input" );
+			SWPress( tool, "attack2" );
+			t.Check( !original.Blinking, "cycling away stops blinking" );
+			tool.Cycle( -1 );
+			SWPress( tool, "attack1" );
+			t.Check( !original.Blinking, "source selection ends input blink" );
+			var otherGps = GameObject.Clone( "swire/sensors/gps.prefab" ).GetComponent<SWGps>();
+			otherGps.WorldPosition = gpsPosition;
+			tool.OnControl();
+			t.Check( SWPortVisible( hud, "X", "current" ) && !SWPortVisible( hud, "Y", "wired" ), "different GPS keeps normal fallback" );
+			otherGps.WorldPosition = Vector3.Left * 5000f;
+			gps.WorldPosition = gpsPosition;
+			tool.OnControl();
+			t.Check( SWPortVisible( hud, "Y", "current" ) && SWPortVisible( hud, "Y", "wired" ), "hover finds existing GPS Y instead of X" );
+			SWPress( tool, "attack1" );
+			t.Check( tool.Stage == SWStage.Output && tool.SelectedPort == "Y", "lock existing output" );
+			SWPress( tool, "attack2" );
+			t.Check( tool.SelectedPort != "Y" && SWPortVisible( hud, "Y", "wired" ), "manual choice keeps old output marked" );
+			SWPress( tool, "reload" );
+			t.Check( SWCable.At( screen, "A" ) == original && original.Output == "Y", "inspection leaves original cable intact" );
+			otherGps.GameObject.Destroy();
 			var gate = aimed;
 			gate.Operation = SWBinaryOp.Add;
 			gate.WorldPosition = screen.WorldPosition + Vector3.Up * 100f;

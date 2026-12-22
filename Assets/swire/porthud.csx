@@ -173,8 +173,9 @@ public sealed class SWPortHud
 			bool blocked = stage != SWStage.Input;
 			foreach ( var pick in selected )
 				if ( pick.Pin.Compatible( port.Pin, port.Device ) ) blocked = false;
-			string state = blocked ? "Incompatible" : (port.Pin.Reference ? "Link" : "");
-			_right.Row( i - first, port.Pin.Label( port.Device ), chip == "" ? port.DeviceLabel() + "  " + state : state, i == index, false, false, blocked );
+			bool wired = stage != SWStage.Input && port.ConnectedToSelection;
+			string state = wired ? "Connected" : blocked ? "Incompatible" : (port.Pin.Reference ? "Link" : "");
+			_right.Row( i - first, port.Pin.Label( port.Device ), chip == "" ? port.DeviceLabel() + "  " + state : state, i == index, false, wired, blocked );
 		}
 	}
 
@@ -262,11 +263,14 @@ public sealed class SWPortHud
 		.title, .port { flex-shrink: 0; }
 		.hint { padding: 8px 10px 0 10px; }
 		.row { border-radius: 5px; }
-		.row.wired .state { color: #ffc184; }
+		&.left .row.wired, &.left .row.wired .state { color: #ff8585; }
+		&.right .row.wired, &.right .row.wired .state { color: #70efd0; }
 		.row.picked { background-color: #204e48; }
 		.row.blocked { color: #94a1b0; }
 		.row.current { background-color: #68e4c4; }
 		&.right .row.current { background-color: #81caff; }
+		&.left .row.current.wired, &.left .row.current.wired .state { color: #801121; }
+		&.right .row.current.wired, &.right .row.current.wired .state { color: #0a1c26; background-color: #70efd0; }
 		.row.current.blocked { background-color: #ffc184; }
 		.row.current, .row.current .state { color: #0a1c26; }
 	}

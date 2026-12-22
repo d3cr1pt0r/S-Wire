@@ -28,11 +28,11 @@ For a ready-made circuit, choose **Other → Counting Board**. Place it on a fla
 
 ### Tool controls
 
-Aim at a receiving chip to see its inputs. The green row is the current selection. **Wired** means that choosing another source will replace the old connection. An output-only chip such as Value shows **Select an input first**.
+Aim at a receiving chip to see its inputs. The green row is the current selection. Connected inputs appear in red with **Wired** beside them. Highlight one to blink its cable twice per second. Cycle to another input or look away to stop tracing it. An output-only chip such as Value shows **Select an input first**.
 
 ![Wiring Tool with the Screen input list visible before clicking](Docs/wire-inputs.png)
 
-After you choose an input, the left panel keeps that selection visible. Aim at a source to see its outputs on the right. Click the source to lock its list, cycle to the blue row you want and click again. Incompatible links are dimmed. A source with one compatible output and no other outputs connects on the first click.
+After you choose an input, the left panel keeps that selection visible. Aim at a source to see its outputs on the right. If the input is already wired to that source, its current output is highlighted in teal and labeled **Connected**. Click a multi-output source to lock the list with that output selected. Cycle to another output and click again to replace the wire, or press **R** to cancel. The original output stays marked while you browse. Incompatible links are dimmed. A source with one compatible output and no other outputs connects on the first click.
 
 ![Wiring Tool showing the selected destination and the GPS output choices](Docs/wire-outputs.png)
 

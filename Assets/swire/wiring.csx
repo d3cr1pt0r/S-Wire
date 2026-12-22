@@ -6,6 +6,7 @@ public sealed class SWSocket
 	public SWPin Pin;
 	public Vector3 Point;
 	public int Revision;
+	public bool ConnectedToSelection;
 	public string DeviceLabel()
 	{
 		var chip = Device as SWDevice;
@@ -32,6 +33,15 @@ public sealed class SWWiringTool : ToolMode
 	List<SWSocket> _outputs = new List<SWSocket>();
 	List<GameObject> _anchors = new List<GameObject>();
 	List<Vector3> _offsets = new List<Vector3>();
+	SWCable _blinking;
+	void Blink( SWCable cable )
+	{
+		if ( _blinking == cable ) return;
+		if ( _blinking.IsValid() ) _blinking.Blinking = false;
+		_blinking = cable;
+		if ( cable.IsValid() ) cable.Blinking = true;
+	}
+
 	SWLine _preview = new SWLine();
 	SWPortHud _hud = new SWPortHud();
 	public Rect PortBounds( bool left ) => _hud.Bounds( left );
@@ -43,7 +53,7 @@ public sealed class SWWiringTool : ToolMode
 	int _outputIndex;
 	SWSocket Current => Stage == SWStage.Output ? Output : Receiver;
 	SWSocket Receiver => _inputs.Count == 0 ? null : _inputs[_index];
-	SWSocket Output => _outputs.Count == 0 ? null : _outputs[_outputIndex];
+	SWSocket Output => _outputIndex < 0 || _outputIndex >= _outputs.Count ? null : _outputs[_outputIndex];
 	string _info = "Aim at the receiving chip";
 	string _screen = "Wire";
 
@@ -187,7 +197,9 @@ public sealed class SWWiringTool : ToolMode
 
 	public void FinishInputs()
 	{
-		if ( Stage == SWStage.Input && _selected.Count > 0 ) Stage = SWStage.Source;
+		if ( Stage != SWStage.Input || _selected.Count == 0 ) return;
+		Blink( null );
+		Stage = SWStage.Source;
 	}
 
 	public void Bend( GameObject obj, Vector3 point )
@@ -219,8 +231,33 @@ public sealed class SWWiringTool : ToolMode
 		return strict && matches != 1 ? -1 : first;
 	}
 
+	// Mark every existing driver in a batch. The first selected input with
+	// a driver on this device determines the initial cursor, never Alt matching.
+	int ConnectedOutput()
+	{
+		foreach ( var output in _outputs ) output.ConnectedToSelection = false;
+		int first = -1;
+		foreach ( var item in _selected )
+		{
+			var cable = SWCable.At( item.Device, item.Pin.Name );
+			if ( cable == null || !cable.Source.IsValid() ) continue;
+			for ( int i = 0; i < _outputs.Count; i++ )
+			{
+				var output = _outputs[i];
+				if ( output.Device != cable.Source || output.Pin.Name != cable.Output ) continue;
+				if ( !item.Pin.Compatible( output.Pin, output.Device ) ) continue;
+				output.ConnectedToSelection = true;
+				if ( first < 0 ) first = i;
+				break;
+			}
+		}
+		return first;
+	}
+
 	int PreferredOutput()
 	{
+		int existing = ConnectedOutput();
+		if ( existing >= 0 ) return existing;
 		foreach ( var item in _selected )
 		{
 			int match = Preferred( item, false );
@@ -248,6 +285,7 @@ public sealed class SWWiringTool : ToolMode
 
 	public void Cancel()
 	{
+		Blink( null );
 		Stage = SWStage.Input;
 		_selected.Clear();
 		_anchors.Clear();
@@ -340,8 +378,9 @@ public sealed class SWWiringTool : ToolMode
 			IsValidState = Receiver != null;
 			_screen = IsValidState ? "IN " + Receiver.Pin.Name : "Wire";
 			_info = _outputs.Count > 0 ? "Output only. Select an input first" : "Aim at the receiving chip";
+			var cable = Receiver == null ? null : SWCable.At( Receiver.Device, Receiver.Pin.Name );
+			Blink( SpawnMenuHost.IsOpen ? null : cable );
 			if ( !IsValidState ) return;
-			var cable = SWCable.At( Receiver.Device, Receiver.Pin.Name );
 			_info = "IN " + (_index + 1) + "/" + _inputs.Count + "  " + Receiver.Label();
 			if ( cable != null && cable.Source.IsValid() ) _info += "  ←  " + cable.Source.GameObject.Name + " / " + cable.Output;
 			if ( SelectedCount > 0 ) _info += "  ·  " + SelectedCount + " selected";
@@ -350,7 +389,8 @@ public sealed class SWWiringTool : ToolMode
 
 		if ( Stage == SWStage.Source )
 		{
-			IsValidState = PreferredOutput() >= 0;
+			_outputIndex = PreferredOutput();
+			IsValidState = _outputIndex >= 0;
 			_screen = _selected[0].Pin.Name + " <- ?";
 			_info = "To " + _selected[0].Label() + (SelectedCount > 1 ? "  +" + (SelectedCount - 1) : "");
 			if ( _outputs.Count > 0 && !IsValidState ) _info += "  ·  Incompatible";
@@ -367,7 +407,8 @@ public sealed class SWWiringTool : ToolMode
 
 	void ShowPorts( bool inspecting = false )
 	{
-		int output = Stage == SWStage.Output ? _outputIndex : PreferredOutput();
+		if ( Stage == SWStage.Output ) ConnectedOutput();
+		int output = Stage == SWStage.Input ? -1 : _outputIndex;
 		_hud.Update( Scene.Camera, Stage, _inputs, _index, _outputs, output, _selected, inspecting );
 	}
 
@@ -375,7 +416,9 @@ public sealed class SWWiringTool : ToolMode
 	{
 		// Sandbox suspends tool controls while editing. Keep the existing aim
 		// and refresh the HUD without treating menu clicks as wiring actions.
-		if ( !SpawnMenuHost.IsOpen || !(_dynamic.IsValid() && (_dynamic.TracksInputChanges || _dynamic.TracksOutputChanges) || _selected.Any( x => x.Device is SWDevice d && d.TracksInputChanges )) ) return;
+		if ( !SpawnMenuHost.IsOpen ) return;
+		Blink( null );
+		if ( !(_dynamic.IsValid() && (_dynamic.TracksInputChanges || _dynamic.TracksOutputChanges) || _selected.Any( x => x.Device is SWDevice d && d.TracksInputChanges )) ) return;
 		Focus( _focus );
 		Readout();
 		ShowPorts( SpawnMenuHost.GetActiveMode() is ContextMenuHost );

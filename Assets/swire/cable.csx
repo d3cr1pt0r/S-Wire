@@ -2,6 +2,11 @@
 public sealed class SWLine
 {
 	LineRenderer _line;
+	public void SetVisible( bool visible )
+	{
+		if ( _line.IsValid() && _line.Enabled != visible ) _line.Enabled = visible;
+	}
+
 	public void Draw( Vector3 start, Vector3 end, List<GameObject> anchors, List<Vector3> offsets, Color tint, float width )
 	{
 		if ( !_line.IsValid() )
@@ -63,6 +68,8 @@ public sealed class SWCable : Component
 	SWOutput _output;
 	bool _down;
 	SWLine _line = new SWLine();
+	// Local tool feedback only. Never disable the cable or interrupt delivery.
+	public bool Blinking { get; set; }
 
 	public static SWCable At( Component target, string input )
 	{
@@ -328,6 +335,7 @@ public sealed class SWCable : Component
 	{
 		if ( !Source.IsValid() || !Target.IsValid() ) { _line.Clear(); return; }
 		_line.Draw( Endpoint( Target, To ), Endpoint( Source, From ), Anchors, Offsets, Tint, Width );
+		_line.SetVisible( !Blinking || Time.Now % 0.5f < 0.25f );
 	}
 
 	public void Rebind()
