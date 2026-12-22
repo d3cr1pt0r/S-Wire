@@ -66,6 +66,11 @@ public class SWModelPicker : Sandbox.UI.Panel
 				SelectModel(id);
 				return;
 			}
+			if ( tool is SWPlaceLcd )
+			{
+				Tab(bar,"Controls",523,529);
+				Tab(bar,"Modules",530,534);
+			}
 			Tab(bar,"Flat panel",501,503);
 			Tab(bar,"Framed monitor",504,505);
 			Tab(bar,"PCB",506,514);

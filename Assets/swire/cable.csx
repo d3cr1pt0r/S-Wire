@@ -189,6 +189,11 @@ public sealed class SWCable : Component
 	void Bind()
 	{
 		if ( _input != null || !Source.IsValid() || !Target.IsValid() || Target.GameObject != GameObject ) return;
+		if ( Target is SWLcd )
+		{
+			if ( InputName=="Character" ) InputName="Char";
+			if ( InputName=="Clear" ) InputName="Reset";
+		}
 		if ( !ModePorts )
 		{
 			if ( !Source.Active || !Target.Active ) return;

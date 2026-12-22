@@ -170,7 +170,9 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 		var picker=sheet.Descendants.OfType<SWModelPicker>().First();
 		var tabs=picker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tab")).ToList();
 		bool resized=tool.DefaultHousing==SWScreenFit.Auto;
-		t.Check(tabs.Count==(resized?1:4),name+" screen families");
+		bool character=tool is SWPlaceLcd;
+		if ( tool is SWPlaceLcd lcdTool ) lcdTool.CreateFlat=true;
+		t.Check(tabs.Count==(resized?1:character?6:4),name+" screen families");
 		var obj=tool.Build(new GameObject(),tx,false,true,tool.Settings());
 		t.Check(obj.IsValid(),name+" initial build");
 		if ( !obj.IsValid() ) continue;
@@ -192,11 +194,16 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 				t.Check(tile.Preview.IsValid() && tool.ModelId==id,check+" pick");
 				t.Check(tool.Build(obj,tx,false,false,tool.Settings())==obj && device.BodyId==id,check+" apply");
 				var spec=SWScreenFit.Body(id);
+				if ( character )
+				{
+					SWCheckGuide(t,tool.ToolId,tool,device.Pins());
+					SWCheckGuide(t,tool.ToolId,device,device.Pins());
+				}
 				t.Check(body.Model==Model.Load(spec.Path) && !body.Model.IsError,check+" housing");
 				t.Check((box.Scale-spec.Size*body.LocalScale).Length<0.001f && (box.Center-Vector3.Up*spec.Size.z*0.5f).Length<0.001f,check+" collider");
 				t.Check(MathF.Abs(tool.Depth-box.Scale.x)<0.001f && MathF.Abs(tool.Span-box.Scale.y)<0.001f,check+" preview");
 				var area=surface.LocalScale*50;
-				float w=device is SWConsole?area.x:area.y,h=device is SWConsole?area.y:area.x;
+				float w=device is SWConsole || character?area.x:area.y,h=device is SWConsole || character?area.y:area.x;
 				t.Check(w>0 && MathF.Abs(w-spec.Width*body.LocalScale.y)<0.001f && h>0 && MathF.Abs(h-spec.Height*body.LocalScale.x)<0.001f &&
 					(surface.LocalPosition+Vector3.Up*area.z*0.5f-spec.Center).Length<0.001f,check+" glass inset");
 				if ( device is SWGraphics egp )
@@ -236,7 +243,7 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 				t.Check(tool.ModelId==id,check+" copied");
 			}
 		}
-		t.Check(count==(resized?4:22),name+" complete model list");
+		t.Check(count==(resized?4:character?34:22),name+" complete model list");
 		t.Check(tool.Build(obj,tx,false,false,"{\"Housing\":42}")==null && device.BodyId==(resized?519:522),name+" reject chip");
 		obj.Destroy();
 	}

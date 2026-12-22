@@ -56,7 +56,8 @@ public class SWDevice : Component
 		}
 		if ( SWScreenFit.Known(DefaultHousing) )
 		{
-			if ( this is SWConsole console ) console.ResizeCase();
+			if ( this is SWLcd lcd ) lcd.ResizeCase();
+			else if ( this is SWConsole console ) console.ResizeCase();
 			else if ( this is SWDigital digital ) digital.ResizeCase();
 			else if ( this is SWTablet tablet ) tablet.ResizeCase();
 			else if ( this is SWClock ) FitScreen(SWScreenFit.Panel(BodyId,new Vector2(28,40)));

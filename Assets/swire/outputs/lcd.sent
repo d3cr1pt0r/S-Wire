@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/outputs/lcd.prefab",
   "Title": "Wire Character LCD",
-  "Description": "Choose up to 56 columns and 16 rows. Write with CharAddress, Character and Clk or connect Memory for colors, scrolling and cursor control.",
+  "Description": "Write text with Char and pulse Clk to display it. Use Memory for scrolling, colors and the cursor. Press Use on supported models for controls.",
   "Category": "Wire/Visuals/Screens",
   "__references": [],
   "__version": 0

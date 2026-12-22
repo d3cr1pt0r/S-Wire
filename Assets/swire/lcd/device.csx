@@ -1,5 +1,5 @@
 [Icon("display_settings"), Title("Wire Multi-segment LCD")]
-public sealed class SWMultiSegmentLcd : SWMemoryEndpoint
+public sealed class SWMultiSegmentLcd : SWLcdPanel
 {
 	// Only configuration is saved by the duplicator. State, user leases and
 	// compiled geometry are rebuilt for each new root.
@@ -7,17 +7,13 @@ public sealed class SWMultiSegmentLcd : SWMemoryEndpoint
 	[Property, Hide] public string CaseKey { get; set; } = "monitor";
 	[Property, Hide] public float ScaleFactor { get; set; } = 1;
 	[Property, Hide] public bool Upright { get; set; } = true;
-	[Property, Hide] public bool Interactive { get; set; } = true;
-	[Sync(SyncFlags.FromHost)] public override NetDictionary<string,int> RetiredOutputs { get; set; } = new NetDictionary<string,int>();
+	[Property, Hide] public override bool Interactive { get; set; } = true;
 	[Sync(SyncFlags.FromHost)] public NetDictionary<int,string> Blocks { get; set; } = new NetDictionary<int,string>();
-	[Sync(SyncFlags.FromHost)] public NetDictionary<string,float> Values { get; set; } = new NetDictionary<string,float>();
-	[Sync(SyncFlags.FromHost)] public Player User { get; private set; }
-	[Sync(SyncFlags.FromHost)] public int Session { get; private set; }
 	public int Revision { get; private set; }
 	public SWGlassPlan Plan;
 	public override string DeviceName => "Multi-segment LCD";
 	SWLcdCase _case;
-	public SWLcdCase Body
+	public override SWLcdCase Body
 	{
 		get
 		{
@@ -25,18 +21,10 @@ public sealed class SWMultiSegmentLcd : SWMemoryEndpoint
 			return _case;
 		}
 	}
-	protected override int Layout => Body.Buttons+16*Body.Knobs+(CaseKey=="keypad"?256:0);
-	Dictionary<string,SWOutput> _pins=new Dictionary<string,SWOutput>();
 	protected override void DefinePorts( SWPorts p )
 	{
 		p.Reference("Memory");
-		if ( !p.Registering ) return;
-		for ( int i=0;i<Body.Buttons+Body.Knobs;i++ )
-		{
-			string name=Body.Port(i);
-			if ( !_pins.ContainsKey(name) ) _pins[name]=new SWOutput();
-			p.Output(name,_pins[name]);
-		}
+		ControlPorts(p);
 	}
 	public bool CanEdit( Connection player )
 	{
@@ -83,12 +71,7 @@ public sealed class SWMultiSegmentLcd : SWMemoryEndpoint
 		if ( change || !interactive ) Unlock();
 		CaseKey=key; ScaleFactor=scale; Upright=upright; Interactive=interactive;
 		Design=data; Plan=next; Revision++;
-		if ( change )
-		{
-			if ( old!=null ) OutputsChanged(old);
-			foreach ( var pair in _pins )
-				if ( !Pins().Outputs.Any(p=>p.Name==pair.Key) ) { Send(pair.Value,0); Values.Remove(pair.Key); }
-		}
+		if ( change ) ReconcileControls(old);
 		Resize();
 		Publish();
 		return true;
@@ -239,66 +222,6 @@ public sealed class SWMultiSegmentLcd : SWMemoryEndpoint
 	protected override void Step( float dt )
 	{
 		Flush(false);
-		if ( _locked && (!Near(User) || !Interactive || Time.Now>_expires) ) Unlock();
-		foreach ( var pair in _pins ) if ( Values.ContainsKey(pair.Key) ) Send(pair.Value,Values[pair.Key]);
-	}
-	protected override void ReleaseOutputs()
-	{
-		Unlock();
-		foreach ( var pair in _pins ) Send(pair.Value,0);
-	}
-	protected override Component CreateAdapter()
-	{
-		var a=GameObject.AddComponent<SWLcdPress>();
-		a.Device=this;
-		return a;
-	}
-	bool _locked;
-	float _expires,_next;
-	bool Near( Player p ) => p.IsValid() && p.Active && p.Scene==Scene && p.Network.Owner!=null &&
-		Player.FindForConnection(p.Network.Owner)==p && (p.EyeTransform.Position-WorldPosition).Length<=192;
-	void Unlock()
-	{
-		_locked=false; User=null;
-		for ( int i=0;i<Body.Buttons;i++ )
-		{
-			string name=Body.Port(i);
-			if ( Values.ContainsKey(name) ) Values[name]=0;
-			if ( _pins.ContainsKey(name) ) Send(_pins[name],0);
-		}
-	}
-	[Rpc.Host]
-	public void OpenControls( Player player )
-	{
-		if ( !Active || !Interactive || !Near(player) || player.Network.Owner!=Rpc.Caller || _locked ||
-			Time.Now<_next || Body.Buttons+Body.Knobs==0 ) return;
-		_next=Time.Now+0.1f; _expires=Time.Now+2; User=player; Session++; _locked=true;
-	}
-	[Rpc.Host]
-	public void Control( int session, int slot, float value )
-	{
-		if ( !_locked || session!=Session || !User.IsValid() || User.Network.Owner!=Rpc.Caller ) return;
-		if ( slot==-1 || !Near(User) || !Interactive || !Active ) { Unlock(); return; }
-		if ( slot==-2 ) { _expires=Time.Now+2; return; }
-		if ( slot<0 || slot>=Body.Buttons+Body.Knobs || !(value>=-1 && value<=1) || slot<Body.Buttons && value!=0 && value!=1 ) return;
-		Values[Body.Port(slot)]=MathF.Round(value*10000f)/10000f;
-	}
-	SWLcdControls _controls;
-	int _closed;
-	public void CloseControls()
-	{
-		if ( _controls==null ) return;
-		_closed=_controls.Session;
-		_controls.Dispose();
-		_controls=null;
-		if ( Active ) Control(_closed,-1,0f);
-	}
-	void PanelTick()
-	{
-		if ( _controls!=null && (Session!=_controls.Session || !Near(User) || User.IsProxy || SpawnMenuHost.IsOpen || !Interactive || Input.EscapePressed) )
-			CloseControls();
-		if ( _controls==null && User.IsValid() && !User.IsProxy && Session!=_closed && Near(User) )
-			_controls=new SWLcdControls(this);
-		if ( _controls!=null ) _controls.Tick();
+		StepControls();
 	}
 }

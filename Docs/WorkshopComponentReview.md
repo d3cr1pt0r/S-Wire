@@ -36,7 +36,7 @@ Signal Pop, Timed Pop, Spark Light and FX Emitter remain available for cosmetic 
 | [RT Camera and RT Screen](../Assets/swire/views.csx) | Under Visuals, link the screen’s `Camera` to `Video`. Set `Active` and camera `FOV`. On the screen, `Scale X` and `Scale Y` define the visible fraction. `Scroll X` and `Scroll Y` set its origin. Try scale 0.5 and scroll 0.25 on both axes to see the central quarter. |
 | [HUD Indicator](../Assets/swire/media.csx) | Select bar, number, gradient, circle or semicircle. Show it to the owner, guests opting in with Use or linked seat occupants. |
 | [Holo Emitter](../Assets/swire/effects.csx) | Change position or pulse `Draw` to add a dot. `LineBeam` draws to the next dot and `GroundBeam` draws from the origin. Set both `FadeTime` and **Max fade time** to zero for a persistent drawing. See [Holo Emitter](HoloEmitter.md). |
-| [Character LCD](../Assets/swire/displays.csx) | Choose 1–56 columns and 1–16 rows. The default is 16 × 2. Set `CharAddress` and `Character` and pulse `Clk`, or connect a Write Port to `Memory`. |
+| [Character LCD](../Assets/swire/displays.csx) | Choose 1–56 columns and 1–16 rows. The default is 16 × 2. Set `CharAddress` and `Char` and pulse `Clk`, or connect a Write Port to `Memory` and finish with a refresh at 1023. |
 | [Clutch](../Assets/swire/mechanics.csx) | Link `Pairs` to an Advanced Marker’s `Entities`. Entries 1–2 and 3–4 form two ball joints with common `Friction`. The original single hinge works without a list. |
 | [Hydraulic](../Assets/swire/mechanics.csx) | Use the [Hydraulic tool](Guide.md#hydraulic) to pick two surface points and a separate controller. The spring uses mass-based defaults, pull-only Winch and optional Fixed Axis. [Editor checks](../Tests/hydraulic.csx) cover load response, placement, wiring and cleanup. |
 | [Teleporter](../Assets/swire/mechanics.csx) | `Jump` moves the joint-connected bodies together by default. Relative offsets, rotation, velocity and spin move with the assembly. A denied body aborts the whole move. Disable **Move Assembly** for the old single-body action. |
@@ -53,13 +53,13 @@ Enable **Listen To Chat**, **Ignore Case** and **Lua Patterns**, then enter `^go
 |---|---|
 | 0–1002 | Character storage in row order. The visible address is `row × columns + column`, starting at zero. |
 | 1003–1005, 1006–1008 | Background RGB and text RGB, each 0–255 |
-| 1009, 1010 | Columns and rows |
+| 1009, 1010 | Up to 56 columns, 42 rows and 1,003 cells via memory |
 | 1011 | Write at the cursor and advance. In shift mode, shift each row and write at the fixed cursor. |
 | 1014, 1015 | Reverse direction and enable shift mode |
-| 1016 | Text contrast from 0 to 1 |
+| 1016 | Contrast starts at 1. Higher values darken the cells and background |
 | 1017, 1018 | Clear the specified zero-based row or clear all visible cells |
 | 1019–1022 | Blink, cursor height fraction, wrapped address and cursor enable |
-| 1023 | Request a redraw. Changed cells also refresh on the next host step. |
+| 1023 | Write 1 to display buffered changes without copying Char to CharAddress |
 
 ## Gates
 

@@ -82,7 +82,11 @@ public static class SWTipText
 		if ( target is SWDiskLock dock ) return dock.Summary();
 		if ( target is SWDisk disk ) return disk.Summary();
 		if ( target is SWMultiSegmentLcd glass ) return glass.Summary();
-		if ( target is SWLcd lcd ) return lcd.Columns + " × " + lcd.Rows + " characters";
+		if ( target is SWLcd lcd )
+		{
+			string usage=lcd.User.IsValid() && lcd.User.Network.Owner!=null ? " · In use by "+lcd.User.Network.Owner.DisplayName : "";
+			return lcd.Columns + " × " + lcd.Rows + " characters" + usage;
+		}
 		if ( target is SWDigital digital ) return digital.PixelWidth + " × " + digital.PixelHeight + " pixels";
 		if ( target is SWHudIndicator gauge ) return (gauge.AllowGuests ? "(Hud) Color = " : "(Hud - Locked) Color = ") +
 			(gauge.Fraction(gauge.Reading)*100f).ToString("F1") + "%";

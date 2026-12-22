@@ -465,6 +465,7 @@ void OnInterval()
     Sign[1008] = 190;
     Sign[1021] = w - 1;
     Sign[1022] = 0;
+    Sign[1023] = 1; // Refresh after writing the row.
     offset = (offset + 1) % banner.Length;
 }
 ```
@@ -1660,7 +1661,11 @@ void OnTouch(Entity other)
     last = CurTime();
     Parcels++;
     Mass = Round(other.Mass(), 1);
-    if (Label.IsValid()) Label.WriteString(0, "Mass " + Mass + " kg   ");
+    if (Label.IsValid())
+    {
+        Label.WriteString(0, "Mass " + Mass + " kg   ");
+        Label[1023] = 1; // Display the new reading.
+    }
 }
 void OnUse() { Parcels = 0; }
 ```

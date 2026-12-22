@@ -106,7 +106,7 @@ public sealed class SWModel
 		if ( id == 0 ) return preset;
 		if ( indicator && IndicatorProp(id) ) return id;
 		if ( preset==SWScreenFit.Auto ) return SWScreenFit.Design(id);
-		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto ? id : preset;
+		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto && (id<=SWScreenFit.Last || preset==SWScreenFit.Monitor) ? id : preset;
 		if ( preset == SWDiskLock.Spindle ) return preset;
 		if ( preset == SWDiskShape.Medium ) return SWDiskShape.Known(id) ? id : preset;
 		if ( preset == 400 ) return id >= 400 && id <= 406 ? id : preset;

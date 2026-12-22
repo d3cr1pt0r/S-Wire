@@ -786,55 +786,114 @@ public sealed class SWScope : SWRaster
 }
 
 [Icon( "abc" ), Title( "Wire Character LCD" )]
-public sealed class SWLcd : SWMemoryEndpoint
+public sealed class SWLcd : SWLcdPanel
 {
 	[Property, ClientEditable, Range(1,56)] public int Columns { get; set; } = 16;
 	[Property, ClientEditable, Range(1,16)] public int Rows { get; set; } = 2;
+	[Sync(SyncFlags.FromHost)]
+	[Property, ClientEditable, Title("Create flat to surface")] public bool CreateFlat { get; set; }
+	[Sync(SyncFlags.FromHost), Property, ClientEditable, Title("Interactive (if available)")]
+	public override bool Interactive { get; set; } = true;
+	[Property, ClientEditable] public Color BackgroundColour { get; set; } = new Color(148f/255f,178f/255f,15f/255f);
+	[Property, ClientEditable] public Color TextColour { get; set; } = new Color(45f/255f,91f/255f,45f/255f);
+	[Property, Hide] public ModelRenderer Lens { get; set; }
 	public float CharAddress { get; set; }
 	public float Character { get; set; }
-	[Sync( SyncFlags.FromHost )] public string Lines { get; private set; } = "";
-	[Sync( SyncFlags.FromHost )] public Color Ink { get; private set; }
-	[Sync( SyncFlags.FromHost )] public Color Paper { get; private set; }
-	[Sync( SyncFlags.FromHost )] public Vector3 Cursor { get; private set; }
+	[Sync(SyncFlags.FromHost)] public string Lines { get; private set; } = "";
+	[Sync(SyncFlags.FromHost)] public Color Ink { get; private set; }
+	[Sync(SyncFlags.FromHost)] public Color Paper { get; private set; }
+	[Sync(SyncFlags.FromHost)] public Color Shade { get; private set; }
+	[Sync(SyncFlags.FromHost)] public Vector3 Cursor { get; private set; }
+	[Sync(SyncFlags.FromHost)] public int PageWidth { get; private set; }
 	float[] _cells = new float[1024];
 	int _columns, _rows;
-	bool _held, _changed;
-	ModelRenderer _glass;
+	bool _refresh, _changed;
 	public override string DeviceName => "LCD";
-	[Property, ClientEditable] public Color BackgroundColour { get; set; } = new Color(4f/255f,12f/255f,18f/255f);
-	[Property, ClientEditable] public Color TextColour { get; set; } = new Color(80f/255f,1f,190f/255f);
+	SWLcdCase _case;
+	public override SWLcdCase Body => _case ?? base.Body;
+	bool _flat;
+	public void ResizeCase()
+	{
+		// Saved text-based panels already have a glass mesh. Reuse it as the lens.
+		if ( !Lens.IsValid() && Display.IsValid() )
+		{
+			Display.Enabled=false;
+			Lens=GameObject.Children.FirstOrDefault(x=>x.Name=="Glass")?.GetComponent<ModelRenderer>(true);
+			if ( Lens.IsValid() )
+			{
+				if ( Networking.IsHost )
+				{
+					if ( Housing==0 ) Housing=SWScreenFit.Landscape;
+					CreateFlat=true;
+				}
+				Lens.GameObject.Name="Lens";
+				Lens.Tint=Color.White;
+			}
+		}
+		var next=SWScreenFit.Body(BodyId);
+		if ( next!=_case )
+		{
+			var old=_case==null ? null : BeforePortEdit();
+			if ( Networking.IsHost && _case!=null ) Unlock();
+			_case=next;
+			if ( Networking.IsHost ) ReconcileControls(old);
+		}
+		_flat=CreateFlat;
+		FitScreen(SWScreenFit.Fixed(BodyId));
+		var box=GetComponent<BoxCollider>(true);
+		if ( !box.IsValid() ) return;
+		var tilt=CreateFlat ? Rotation.Identity : Rotation.FromPitch(-90);
+		var lift=CreateFlat ? Vector3.Zero : Vector3.Up*(Body.Size.x*0.5f);
+		if ( !CreateFlat ) box.Scale=new Vector3(Body.Size.z,Body.Size.y,Body.Size.x);
+		box.Center=lift+tilt*box.Center;
+		foreach ( var part in GameObject.Children )
+		{
+			if ( part.Name!="Case" && part.Name!="Lens" ) continue;
+			part.LocalPosition=lift+tilt*part.LocalPosition;
+			part.LocalRotation=part.Name=="Lens" ? tilt*Rotation.FromYaw(-90) : tilt;
+		}
+	}
 	Color _background, _foreground;
 	int Width => (int)_cells[1009];
 	int Height => (int)_cells[1010];
 	int Size => Width * Height;
 	int Wrap( float value ) => ((int)MathF.Floor( value % Size ) + Size) % Size;
-	void Configure()
+	void Palette( int first, Color color )
 	{
-		if ( _columns == Columns && _rows == Rows && Width > 0 && _background == BackgroundColour && _foreground == TextColour ) return;
-		if ( Width == 0 || _background != BackgroundColour )
-		{
-			_background = BackgroundColour;
-			_cells[1003] = _background.r*255; _cells[1004] = _background.g*255; _cells[1005] = _background.b*255;
-		}
-		if ( Width == 0 || _foreground != TextColour )
-		{
-			_foreground = TextColour;
-			_cells[1006] = _foreground.r*255; _cells[1007] = _foreground.g*255; _cells[1008] = _foreground.b*255;
-		}
+		// Tool colors are serialized as normalized floats. Restore byte channels.
+		_cells[first]=MathF.Round(Math.Clamp(color.r,0f,1f)*255);
+		_cells[first+1]=MathF.Round(Math.Clamp(color.g,0f,1f)*255);
+		_cells[first+2]=MathF.Round(Math.Clamp(color.b,0f,1f)*255);
+	}
+	public void Configure( bool applyTool=false )
+	{
+		if ( !applyTool && _columns == Columns && _rows == Rows && Width > 0 && _background == BackgroundColour && _foreground == TextColour ) return;
+		if ( applyTool || Width == 0 || _background != BackgroundColour ) Palette(1003,BackgroundColour);
+		if ( applyTool || Width == 0 || _foreground != TextColour ) Palette(1006,TextColour);
+		_background=BackgroundColour;
+		_foreground=TextColour;
 		if ( Width == 0 )
 		{
-			_cells[1016] = 1f; _cells[1020] = 1f;
+			_cells[1016] = 1f;
+			_cells[1019] = 0.5f;
+			_cells[1020] = 0.25f;
+			_cells[1022] = 1f;
 		}
 		_columns = Columns;
 		_rows = Rows;
 		_cells[1009] = Math.Clamp( Columns, 1, 56 );
 		_cells[1010] = Math.Clamp( Rows, 1, 16 );
 		_cells[1021] = Wrap( _cells[1021] );
-		_changed = true;
+		_cells[1023] = 1;
+		_changed = _refresh = true;
 	}
 	public void Clear()
 	{
-		Configure();
+		WriteCell(1018,0);
+		WriteCell(1023,1);
+	}
+	void Erase()
+	{
 		for ( int i = 0; i < Size; i++ ) _cells[i] = 0f;
 		_changed = true;
 	}
@@ -859,14 +918,20 @@ public sealed class SWLcd : SWMemoryEndpoint
 	}
 	public override bool WriteCell( float address, float value )
 	{
-		if ( !float.IsFinite(value) || !(address >= 0 && address < 1024) ) return false;
+		if ( !Networking.IsHost || !float.IsFinite(value) || !(address >= 0 && address < 1024) ) return false;
 		Configure();
 		int a = (int)address;
-		if ( a < 1003 && _cells[a] == value ) return true;
+		if ( a == 1023 )
+		{
+			_cells[a]=value;
+			if ( value>=1 ) _refresh=true;
+			return true;
+		}
+		if ( _cells[a]==value && a!=1011 && a!=1017 && a!=1018 ) return true;
 		if ( a == 1009 || a == 1010 )
 		{
 			value = MathF.Floor( value );
-			if ( value < 1 || value > (a == 1009 ? 56 : 16) ) return false;
+			if ( value < 1 || value > (a == 1009 ? 56 : 42) || value*(a==1009 ? Height : Width)>1003 ) return false;
 		}
 		if ( a == 1011 )
 		{
@@ -881,7 +946,7 @@ public sealed class SWLcd : SWMemoryEndpoint
 			if ( value < 0 || value >= Height ) return false;
 			for ( int i = 0; i < Width; i++ ) _cells[(int)value * Width + i] = 0f;
 		}
-		if ( a == 1018 ) Clear();
+		if ( a == 1018 ) Erase();
 		_cells[a] = value;
 		if ( a == 1021 || a == 1009 || a == 1010 ) _cells[1021] = Wrap( _cells[1021] );
 		_changed = true;
@@ -889,61 +954,77 @@ public sealed class SWLcd : SWMemoryEndpoint
 	}
 	public void Clk( float value )
 	{
-		Configure();
-		_held = value > 0f;
-		if ( _held && CharAddress >= 0f && CharAddress < Size ) WriteCell( CharAddress, Character );
+		if ( !WriteCell(1023,value) ) return;
+		if ( value != 0 && CharAddress >= 0f && CharAddress < Size ) WriteCell( CharAddress, Character );
 	}
 	public override float Evaluate( float dt )
 	{
 		Configure();
-		if ( _held ) Clk( 1f );
-		if ( !_changed ) return Read(AddrRead);
-		_changed = false;
-		var text = new char[Size + Height - 1];
-		int cursor = Wrap( _cells[1021] );
-		for ( int i = 0; i < Size; i++ )
+		// The host clock is readable. A refresh request is consumed separately
+		// so a held clock cannot overwrite a subsequent Wirelink write.
+		if ( _refresh )
 		{
-			int index = i + i / Width;
-			if ( i > 0 && i % Width == 0 ) text[index-1] = '\n';
-			int code = (int)_cells[i];
-			text[index] = code < 32 || code > 65535 || (code >= 55296 && code <= 57343) ? ' ' : (char)code;
+			_refresh=false;
+			if ( _changed ) Publish();
 		}
-		Lines = new string( text );
-		Cursor = new Vector3( cursor + cursor / Width, _cells[1022] > 0 ? _cells[1020] : 0, _cells[1019] );
-		Paper = SWColor.Make( _cells[1003], _cells[1004], _cells[1005], 255 );
-		Ink = SWColor.Make( _cells[1006], _cells[1007], _cells[1008], _cells[1016] * 255f );
-		return Read( AddrRead );
+		Cursor = new Vector3( Wrap(_cells[1021]), _cells[1022]>=1 ? Math.Clamp(_cells[1020],0f,1f) : 0, _cells[1019] );
+		return Read(AddrRead);
 	}
-	string _shown;
-	Vector3 _lastCursor;
-	bool _blink;
+	void Publish()
+	{
+		_changed=false;
+		PageWidth=Width;
+		var text=new char[Size*2+Height];
+		int n=0;
+		for ( int i=0;i<Size;i++ )
+		{
+			if ( i>0 && i%Width==0 ) text[n++]='\n';
+			int code=(int)_cells[i];
+			if ( code<32 || code>0x10ffff || (code>=0xd800 && code<=0xdfff) ) code=32;
+			if ( code<=65535 ) text[n++]=(char)code;
+			else { var pair=char.ConvertFromUtf32(code); text[n++]=pair[0]; text[n++]=pair[1]; }
+		}
+		Lines=new string(text,0,n);
+		var bg=SWColor.Make(_cells[1003],_cells[1004],_cells[1005],255);
+		var fg=SWColor.Make(_cells[1006],_cells[1007],_cells[1008],255);
+		Color Blend(float offset)
+		{
+			float f=Math.Clamp(_cells[1016]-offset,0f,1f);
+			return bg*(1-f)+fg*f;
+		}
+		Paper=Blend(1.8f);
+		Shade=Blend(0.9f);
+		Ink=Blend(0);
+	}
+	SWCharacterView _view=new SWCharacterView();
+	public Bitmap Picture => _view.Picture;
 	protected override void OnUpdate()
 	{
-		if ( !Display.IsValid() ) return;
-		if ( !_glass.IsValid() ) _glass = GameObject.GetComponentsInChildren<ModelRenderer>().FirstOrDefault( x => x.GameObject.Name == "Glass" );
-		if ( _glass.IsValid() ) _glass.Tint = Paper;
-		Display.Color = Ink;
-		bool visible = Cursor.y > 0 && (Cursor.z <= 0 || Time.Now % 1f < 0.5f);
-		if ( _shown == Lines && _lastCursor == Cursor && visible == _blink ) return;
-		_shown = Lines;
-		_lastCursor = Cursor;
-		_blink = visible;
-		int i = (int)Cursor.x;
-		if ( visible && i >= 0 && i < Lines.Length )
-		{
-			int level = Math.Clamp( (int)MathF.Ceiling( Cursor.y * 8f ), 1, 8 );
-			Show( Lines.Substring(0,i) + (char)(0x2580 + level) + Lines.Substring(i+1), 0.028f );
-		}
-		else Show( Lines, 0.028f );
+		if ( _flat!=CreateFlat ) ResizeCase();
+		PanelTick();
+		if ( Lens.IsValid() && PageWidth>0 ) _view.Draw(this);
+	}
+	protected override void Step( float dt )
+	{
+		base.Step(dt);
+		StepControls();
+	}
+	protected override void OnDisabled()
+	{
+		_view.Release();
+		CloseControls();
+		base.OnDisabled();
 	}
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		if ( p.Number( "CharAddress" ) ) { CharAddress = p.Value; WriteCell( 1021, p.Value ); }
-		if ( p.Number( "Character" ) ) Character = p.Value;
-		if ( p.Number( "Contrast" ) ) WriteCell( 1016, p.Value );
-		if ( p.Pulse( "Clear" ) ) Clear();
-		if ( p.Number( "Clk" ) ) Clk( p.Value );
-		p.Reference( "Memory" );
+		base.DefinePorts(p);
+		// Numeric cables resend their current level every fixed step.
+		if ( p.Number("CharAddress") && p.Changed ) { CharAddress=p.Value; WriteCell(1021,p.Value); }
+		if ( p.Number("Char") && p.Changed ) { Character=p.Value; WriteCell(1011,p.Value); }
+		if ( p.Number("Contrast") && p.Changed ) WriteCell(1016,p.Value);
+		if ( p.Number("Clk") && p.Changed ) Clk(p.Value);
+		if ( p.Number("Reset") && p.Changed ) WriteCell(1018,0);
+		p.Reference("Memory");
+		ControlPorts(p);
 	}
 }

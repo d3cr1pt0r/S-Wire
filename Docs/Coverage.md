@@ -6,7 +6,7 @@ The original catalog counts were based on [Wiremod revision db3e56d88d30](https:
 
 Of 106 upstream tools, **102** have partial S&Wire implementations and **4** programmable tools are deferred. A partial mapping describes the behavior available here. It does not imply matching ports, models or all original settings.
 
-[Multi-segment LCD](MultiSegmentLCD.md) follows [Wiremod PR 3621](https://github.com/wiremod/wire/pull/3621) outside the 106-tool inventory. It adds editable polygon and matrix layouts, shared bits, a memory endpoint and optional case controls. Character LCD and physical Seven Segment keep their existing workflows. See the [verification record](MultiSegmentLCD.md#verification) for the tested scope.
+[Multi-segment LCD](MultiSegmentLCD.md) follows [Wiremod PR 3621](https://github.com/wiremod/wire/pull/3621) outside the 106-tool inventory. It adds editable polygon and matrix layouts, shared bits, a memory endpoint and optional case controls. See the [verification record](MultiSegmentLCD.md#verification) for the tested scope.
 
 [Servo](Servo.md) adds the Wire Extras Servo 2 controls outside the main Wiremod inventory. It uses Motor’s three-click controller placement, the placed pose as zero, a mass-compensated hinge and an optional angular stop. [Play checks](../Tests/Play/Servo.md) cover physical accuracy and multiplayer.
 
@@ -34,7 +34,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `cam` | Partial | Owner and seat views, FOV, distance, direction, parent-relative position, trace, filters and a viewer-local infrared effect. |
 | `cd_disk` | Partial | [Variable tracks and stacks](OpticalDisk.md), 512 numeric slots per sector, four ring models and nine finishes. [Lock seating and release](OpticalDiskLock.md) tested in Play. Current package client visuals remain open. |
 | `cd_ray` | Partial | [Optical Head](OpticalDiskHead.md) places locks and transfers 512-slot blocks via wires, Memory and E2. Position, waits, ownership and moving sectors tested. See the report for client asset and manual checks. |
-| `characterlcd` | Partial | Configurable 1–56 columns and 1–16 rows. Addressed characters, cursor, colors and horizontal scrolling. |
+| `characterlcd` | Partial | [Character LCD](CharacterLCD.md) has clocked redraw, cursor writes, scrolling, contrast, original glyphs and 34 housings. Seven offer controls. Remote interaction remains unverified. |
 | `clutch` | Partial | Select object pairs directly, use an Advanced Marker list or brake a single hinge. |
 | `colorer` | Partial | Colorer reads RGBA from an aimed surface or tints it from four numeric channels or a vector. |
 | `consolescreen` | Partial | Console Screen has up to 120 × 60 characters, adjustable physical character size, legacy registers and a linear page at 2048, foreground and background colors, scrolling, viewport clearing and a blinking cursor. Register-controlled scaling and rotation are omitted. |

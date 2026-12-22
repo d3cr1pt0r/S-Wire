@@ -69,7 +69,7 @@ DEVICES = [
     ("graphics", "SWGraphics", "Graphics Screen", "Outputs", "Connect an Expression 2 Graphics input to this screen’s EGP output. Try the Dial example."),
     ("scope", "SWScope", "Oscilloscope", "Outputs", "Sweep Y across the display or disable Sweep to plot X and Y. Hold pauses sampling."),
     ("multisegmentlcd", "SWMultiSegmentLcd", "Multi-segment LCD", "Outputs", "Right-click to design and test a layout. Connect a Write Port or E2 to Memory. Each bit lights a segment."),
-    ("lcd", "SWLcd", "Character LCD", "Outputs", "Choose up to 56 columns and 16 rows. Write with CharAddress, Character and Clk or connect Memory for colors, scrolling and cursor control."),
+    ("lcd", "SWLcd", "Character LCD", "Outputs", "Write text with Char and pulse Clk to display it. Use Memory for scrolling, colors and the cursor. Press Use on supported models for controls."),
     ("write_port", "SWWritePort", "Write Port", "Memory", "Supply Address and Data and pulse Clk to write into a linked memory. Out confirms success."),
     ("store", "SWDataStore", "Data Store", "Data", "Retain eight values for a Data Transferer to read or write. Also accepts memory links."),
     ("transfer", "SWTransfer", "Data Transferer", "Data", "Aim at another transferer, a satellite dish or a data store. Raise Send to write to the store."),
@@ -381,12 +381,12 @@ def seven_segment(go):
 
 # Screen defaults match SWScreenFit.Preset. Keep the existing child IDs for saved builds.
 SCREENS = {"SWConsole": 500, "SWDigital": 500, "SWGraphics": 505, "SWTextScreen": 505,
-           "SWScope": 502, "SWLcd": 502, "SWScreen": 502, "SWRenderScreen": 505,
+           "SWScope": 502, "SWLcd": 523, "SWScreen": 502, "SWRenderScreen": 505,
            "SWTablet": 500, "SWInteractiveProp": 502}
 
 
 def screen_geometry(kind):
-    key = "big" if SCREENS[kind] == 505 else "wide"
+    key = "monitor" if kind == "SWLcd" else "big" if SCREENS[kind] == 505 else "wide"
     source = (OUT / "lcd/cases.csx").read_text()
     record = next(line for line in source.splitlines() if f'new SWLcdCase("{key}",' in line)
     w, h, depth, width, height, z = [float(v.rstrip("f")) for v in record.split(", ")[3:9]]
@@ -405,16 +405,16 @@ def screen_module(go, key, kind, name, color, config):
     case = obj(go["__guid"] + "/Case", "Case", scale=",".join(f"{v:.9g}" for v in scale))
     go["Children"].append(case)
     body = add(case, "Sandbox.ModelRenderer", Model=f"wiremodels/lcd/{model}.vmdl")
-    text = kind in ("SWTextScreen", "SWLcd", "SWScreen", "SWInteractiveProp")
+    text = kind in ("SWTextScreen", "SWScreen", "SWInteractiveProp")
     if text:
         box(go, "Glass", f"0,0,{z-0.005:g}", (*area, 0.01), "0.009,0.014,0.022,1")
         label = obj(key + "/label", "Display", f"0,0,{z+0.01:g}")
         label["Rotation"] = "0,0.70710678,0,0.70710678"
         go["Children"].append(label)
         config["Display"] = add(label, "Sandbox.TextRenderer", __version=2,
-                                Scale=0.028 if kind == "SWLcd" else 0.035,
+                                Scale=0.035,
                                 HorizontalAlignment="Center", VerticalAlignment="Center",
-                                TextScope=dict(Text=name, FontName="Inconsolata" if kind == "SWLcd" else "Poppins",
+                                TextScope=dict(Text=name, FontName="Poppins",
                                                FontSize=56, FontWeight=700, TextColor=color, LineHeight=1))
     elif kind == "SWTablet":
         config["Case"] = body
@@ -426,10 +426,10 @@ def screen_module(go, key, kind, name, color, config):
             config["Case"] = body
         # Clamp the outermost pixels so the opposite edge never repeats.
         material = "swire/outputs/digital_screen.vmat"
-        if kind == "SWConsole":
+        if kind in ("SWConsole", "SWLcd"):
             area = area[::-1]
         config["Lens"] = box(go, "Lens", f"0,0,{z-0.005:g}", (*area, 0.01), "1,1,1,1", material)
-        if kind == "SWConsole":
+        if kind in ("SWConsole", "SWLcd"):
             go["Children"][-1]["Rotation"] = "0,0,-0.70710678,0.70710678"
     return go, add(go, kind, **config)
 
@@ -649,6 +649,8 @@ def build_tools():
                 enum = kind + "Model"
                 lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',
                               '\t{', f'\t\tget => ({enum})ModelId;', '\t\tset => Housing = (int)value;', '\t}'])
+            if key == "lcd":
+                lines.append('\t[Property, Title( "Interactive (if available)" )] public bool Interactive { get; set; } = true;')
             for attrs, tp, field, default in settings(kind):
                 if key == "indicator":
                     default = {"Low": " = Color.Red;", "High": " = Color.Green;"}.get(field, default)

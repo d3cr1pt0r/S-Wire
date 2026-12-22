@@ -20,12 +20,12 @@
         "__guid": "967e5285-4e4f-5631-9ca3-19563e100551",
         "__enabled": true,
         "Flags": 0,
-        "DefaultHousing": 502,
-        "Display": {
+        "DefaultHousing": 523,
+        "Lens": {
           "_type": "component",
-          "component_id": "7b378aa6-f198-5b9b-9fea-86bd28c4b391",
-          "go": "6b33f59f-1f93-593a-900a-4d08defca171",
-          "component_type": "TextRenderer"
+          "component_id": "d95fec70-e740-549b-9d1a-a9163d7f3f62",
+          "go": "78b88d53-a92a-5167-8342-6dca808389ac",
+          "component_type": "ModelRenderer"
         }
       },
       {
@@ -33,8 +33,8 @@
         "__guid": "50f7685d-d202-5385-989c-481a019770bf",
         "__enabled": true,
         "Flags": 0,
-        "Center": "0,0,0.32",
-        "Scale": "16.0,28.0,0.64"
+        "Center": "0,0,2.79",
+        "Scale": "16.0,20.0,5.58"
       },
       {
         "__type": "Sandbox.Rigidbody",
@@ -68,19 +68,19 @@
             "__guid": "b2120725-db70-55c8-b1fc-d594664f194c",
             "__enabled": true,
             "Flags": 0,
-            "Model": "wiremodels/lcd/wide.vmdl"
+            "Model": "wiremodels/lcd/monitor.vmdl"
           }
         ],
         "Children": []
       },
       {
-        "__guid": "3926f20e-eba4-5cd7-b332-0ca8974ddf60",
+        "__guid": "78b88d53-a92a-5167-8342-6dca808389ac",
         "__version": 2,
         "Flags": 0,
-        "Name": "Glass",
-        "Position": "0,0,0.655",
-        "Rotation": "0,0,0,1",
-        "Scale": "0.294,0.534,0.0002",
+        "Name": "Lens",
+        "Position": "0,0,5.055",
+        "Rotation": "0,0,-0.70710678,0.70710678",
+        "Scale": "0.374,0.234,0.0002",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -91,49 +91,12 @@
         "Components": [
           {
             "__type": "Sandbox.ModelRenderer",
-            "__guid": "bec7a59d-17e7-5e3d-ae38-feb93178d1d8",
+            "__guid": "d95fec70-e740-549b-9d1a-a9163d7f3f62",
             "__enabled": true,
             "Flags": 0,
             "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.009,0.014,0.022,1"
-          }
-        ],
-        "Children": []
-      },
-      {
-        "__guid": "6b33f59f-1f93-593a-900a-4d08defca171",
-        "__version": 2,
-        "Flags": 0,
-        "Name": "Display",
-        "Position": "0,0,0.67",
-        "Rotation": "0,0.70710678,0,0.70710678",
-        "Scale": "1,1,1",
-        "Tags": "",
-        "Enabled": true,
-        "NetworkMode": 2,
-        "NetworkFlags": 0,
-        "NetworkOrphaned": 0,
-        "NetworkTransmit": true,
-        "OwnerTransfer": 1,
-        "Components": [
-          {
-            "__type": "Sandbox.TextRenderer",
-            "__guid": "7b378aa6-f198-5b9b-9fea-86bd28c4b391",
-            "__enabled": true,
-            "Flags": 0,
-            "__version": 2,
-            "Scale": 0.028,
-            "HorizontalAlignment": "Center",
-            "VerticalAlignment": "Center",
-            "TextScope": {
-              "Text": "Character LCD",
-              "FontName": "Inconsolata",
-              "FontSize": 56,
-              "FontWeight": 700,
-              "TextColor": "1,0.34,0.44,1",
-              "LineHeight": 1
-            }
+            "MaterialOverride": "swire/outputs/digital_screen.vmat",
+            "Tint": "1,1,1,1"
           }
         ],
         "Children": []

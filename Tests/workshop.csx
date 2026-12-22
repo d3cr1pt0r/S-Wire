@@ -109,7 +109,7 @@ void CheckWorkshop( SWChecks t )
 			t.Check( lcd.Read(0) == 66 && lcd.Read(894) == 65 && lcd.Read(895) == 0, "LCD shift does not cross rows" );
 			lcd.WriteCell(1017,15f);
 			t.Check( lcd.Read(894) == 0 && !lcd.WriteCell(1009,57f) && !lcd.WriteCell(1024,23f), "LCD row clear and address bounds" );
-			lcd.WriteCell(1009,12f); lcd.WriteCell(1010,3f); lcd.WriteCell(1022,1f);
+			lcd.WriteCell(1009,12f); lcd.WriteCell(1010,3f); lcd.WriteCell(1022,1f); lcd.WriteCell(1023,1f);
 			lcd.Evaluate(0f);
 			t.Check( lcd.Lines.Length == 38 && lcd.Cursor.y > 0f, "LCD wired dimensions override initial settings" );
 

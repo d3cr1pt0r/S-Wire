@@ -313,6 +313,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckConsoleScreen( t );
     CheckDigitalScreen( t );
     CheckMultiSegmentLcd( t );
+    CheckCharacterLcd( t );
     CheckGuide( t );
     CheckComponentHelp( t );
     CheckTransfer( t );

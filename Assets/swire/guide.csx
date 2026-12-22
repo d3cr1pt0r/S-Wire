@@ -128,23 +128,24 @@ public sealed class SWGuide
 				break;
 
 			case "SWPlaceLcd":
-				Start( "Display a short message with one memory cell per character.", "Set Character to 65 and CharAddress to 0. Pulse Clk for an A. On the default 16 × 2 display the next row begins at 16." );
-				Tip( "Screen model", "The full character grid fits inside the glass. Use a wider model for long rows." );
+				Start( "Display a short message with one memory cell per character.", "Set CharAddress to 0, send 65 to Char and pulse Clk to display A. On the default 16 × 2 display the next row begins at 16." );
+				Tip( "Placement", "Stand the display upright or choose Create flat to surface for a wall. Save a named preset to reuse the housing, grid, colors and controls. Default restores the green 16 × 2 monitor." );
+				Tip( "Changing models", "Choose a housing and press Shift + R to swap it. Wires to missing controls are removed. Matching outputs keep their wires. Module names suggest a grid size. Set Columns and Rows separately." );
 				In( "CharAddress", "Choose a cell from 0, counting across the rows. This also moves the cursor." );
-				In( "Character", "Character code to write. Try 48 for the digit zero." );
-				In( "Clk", "Writes while positive. Lower it before moving to another cell." );
-				In( "Contrast", "Text opacity from 0 for invisible to 1 for solid." );
-				In( "Clear", "Pulse to erase the visible cells." );
-				ScreenMemory( "Write HI", "The first two cells hold the letters H and I. Read Screen[0] to get the code for H.",
-					"void OnTick()\n{\n    Screen[0] = 72;\n    Screen[1] = 73;\n}" );
-				Cell( "0 onward  ·  Text", "Use y × columns + x. Consecutive writes spell a word. The display has up to 56 columns and 16 rows." );
+				In( "Char", "Each new character code writes immediately at the cursor and advances it. Try 48 for zero or 146 for a solid block." );
+				In( "Clk", "A nonzero change also copies the last Char to CharAddress. Pulse 1 to redraw. For a whole message use Memory and finish with 1 at 1023." );
+				In( "Contrast", "Start at 1. Lower it to fade the letters or raise it to darken the cells and then the whole panel." );
+				In( "Reset", "Every change, including the return to zero, clears visible memory. Write 1 to 1023 to display the cleared page." );
+				ScreenMemory( "Write HI", "The first two cells hold H and I. The final write refreshes the panel.",
+					"void OnTick()\n{\n    Screen[0] = 72;\n    Screen[1] = 73;\n    Screen[1023] = 1;\n}" );
+				Cell( "0–1002  ·  Text", "Use row × columns + column. Codes 128–160 draw triangles, blocks, lines and dots. WriteString adds a zero, so leave a spare cell after the last letter." );
 				Cell( "1003–1008  ·  Colors", "Set background red, green and blue at 1003–1005 and text at 1006–1008. Use 0–255 per channel." );
-				Cell( "1009, 1010  ·  Grid", "Read or set columns (1–56) and rows (1–16)." );
+				Cell( "1009, 1010  ·  Grid", "Set 1–56 columns and 1–42 rows with at most 1,003 visible cells. The placement tool offers up to 16 rows." );
 				Cell( "1011  ·  Type at cursor", "Write a code here to print and advance. The cursor wraps around the page." );
 				Cell( "1014, 1015  ·  Direction and scroll", "Set 1014 to 1 to go backwards. Set 1015 to 1 to shift the rows instead of moving the cursor when writing to 1011." );
-				Cell( "1016–1018  ·  Contrast and erase", "Set opacity at 1016, write a row number to 1017 to erase it or write anything to 1018 to clear the display." );
-				Cell( "1019–1022  ·  Cursor", "Set blink on or off, height from 0 to 1, cell address and visibility in that order. Write 1 to 1022 to show it." );
-				Cell( "Write a line", "WriteString adds a zero after the last letter. Leave a spare cell so you don’t erase the first letter of the next row." );
+				Cell( "1016–1018  ·  Contrast and erase", "Set contrast at 1016, write a row number to 1017 to erase it or write anything to 1018 to clear the display." );
+				Cell( "1019–1022  ·  Cursor", "Set seconds per blink phase, height from 0 to 1, address and visibility. The cursor starts on at quarter height and blinks every half second. Set 1022 to 0 to hide it." );
+				Cell( "1023  ·  Refresh", "Write 1 after editing the page to show it. This refreshes without copying Char. Read it to get the last clock value." );
 				break;
 
 			case "SWPlaceSound":
@@ -2349,6 +2350,17 @@ public sealed class SWGuide
 		var guide = new SWGuide();
 		guide.Tools( id, subject );
 		guide.Displays( id );
+		if ( id=="SWPlaceLcd" )
+		{
+			var lcd=subject as SWLcd;
+			var tool=subject as SWPlaceLcd;
+			var body=lcd!=null ? lcd.Body : SWScreenFit.Body(tool!=null ? tool.ModelId : SWScreenFit.Monitor);
+			bool enabled=lcd!=null ? lcd.Interactive : tool==null || tool.Interactive;
+			if ( body.Buttons+body.Knobs==0 ) guide.Tip("Controls","This housing has no controls. Choose a model under Controls to add them.");
+			else guide.Tip("Controls",enabled ? "Press Use to open this panel. Only one player can adjust it at a time." : "Interaction is disabled. Control outputs stay connected. Enable Interactive to use them again.");
+			if ( body.Buttons>0 ) guide.Out(guide.Series(body.Key=="keypad"?"":"Button",body.Buttons),"Hold a key for 1. Release it or close the controls for 0.");
+			if ( body.Knobs>0 ) guide.Out(guide.Series("Knob",body.Knobs),"Drag a knob from −1 to +1. It stays there after you close the controls.");
+		}
 		if ( id=="SWPlaceMultiSegmentLcd" || subject is SWMultiSegmentLcd )
 		{
 			guide.Out("Knob1–Knob8","Use the panel and drag a knob from −1 to +1. It stays there when you close the controls.",guide.Series("Knob",8));

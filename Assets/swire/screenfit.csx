@@ -2,8 +2,8 @@
 // Housing numbers are serialized. Keep this order independent of the LCD picker.
 public sealed class SWScreenFit
 {
-	public const int Auto=500, Landscape=502, Large=505, Last=522;
-	static readonly string[] Keys="wide square wide tall small big pcb_0 pcb_1 pcb_2 pcb_3 pcb_4 pcb_5 pcb_6 pcb_7 pcb_8 pcb2_1 pcb2_2 pcb2_3 pcb2_4 pcb2_5 pcb2_6 pcb2_7 pcb2_8".Split(' ');
+	public const int Auto=500, Landscape=502, Large=505, Last=522, Monitor=523, LastLcd=534;
+	static readonly string[] Keys="wide square wide tall small big pcb_0 pcb_1 pcb_2 pcb_3 pcb_4 pcb_5 pcb_6 pcb_7 pcb_8 pcb2_1 pcb2_2 pcb2_3 pcb2_4 pcb2_5 pcb2_6 pcb2_7 pcb2_8 monitor scope receiver receiver2 radio keypad printer lcd1 lcd2 lcd3 lcd5 lcd4".Split(' ');
 	static readonly SWLcdCase[] Cases=IndexCases();
 	static SWLcdCase[] IndexCases()
 	{
@@ -12,7 +12,7 @@ public sealed class SWScreenFit
 		for ( int i=0;i<Keys.Length;i++ ) cases[i]=all.First(c=>c.Key==Keys[i]);
 		return cases;
 	}
-	public static bool Known( int id ) => id>=Auto && id<=Last;
+	public static bool Known( int id ) => id>=Auto && id<=LastLcd;
 	public static SWLcdCase Body( int id ) => Cases[id-Auto];
 	public static int Preset( SWDevice d )
 	{
@@ -21,7 +21,8 @@ public sealed class SWScreenFit
 		if ( d is SWRenderScreen ) return Large;
 		if ( d is SWScreen || d is SWInteractiveProp ) return Landscape;
 		if ( d is SWTextScreen || d is SWGraphics && !(d is SWGraphicsEmitter) && !(d is SWGraphicsHud) ) return Large;
-		if ( d is SWScope || d is SWLcd ) return Landscape;
+		if ( d is SWLcd ) return Monitor;
+		if ( d is SWScope ) return Landscape;
 		return 0;
 	}
 
@@ -43,7 +44,7 @@ public sealed class SWScreenFit
 	// size-specific settings to the same family when opening a saved build.
 	public static int Design( int id )
 	{
-		if ( !Known(id) || id<=503 ) return Auto;
+		if ( !Known(id) || id>Last || id<=503 ) return Auto;
 		if ( id<=505 ) return Large;
 		return id<=514 ? 508 : 519;
 	}
@@ -109,7 +110,7 @@ public sealed class SWScreenFit
 						lens.MaterialOverride=Material.Load("swire/outputs/digital_screen.vmat");
 				}
 				var area=part.Name=="Glass"?Opening:Face;
-				if ( device is SWConsole && part.Name=="Lens" ) area=new Vector2(area.y,area.x);
+				if ( (device is SWConsole || device is SWLcd) && part.Name=="Lens" ) area=new Vector2(area.y,area.x);
 				part.LocalPosition=Center-Vector3.Up*0.005f;
 				part.LocalScale=new Vector3(area.x,area.y,0.01f)/50;
 			}

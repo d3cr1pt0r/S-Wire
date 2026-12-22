@@ -1,0 +1,95 @@
+// Inject once in an empty swire_testing host. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count==1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene=Game.ActiveScene;
+		var player=Player.FindForConnection(Connection.Local);
+		var inventory=player.GetComponent<PlayerInventory>();
+		var gun=inventory.GetWeapon<Toolgun>();
+		var map=scene.GetAllComponents<MapInstance>().First().GameObject;
+		var aim=player.EyeTransform;
+		inventory.SetToolMode("SWPlaceLcd");
+		var tool=gun.GetMode<SWPlaceLcd>();
+		var saved=SWCharacterPreset.From(tool);
+		int failed=0;
+		void Check(bool ok,string name)
+		{
+			if ( ok ) return;
+			failed++; Log.Warning("CharPlay failed "+name);
+		}
+		SWLcd Place( int id, float right, float up, bool flat )
+		{
+			new SWCharacterPreset().Apply(tool);
+			tool.CreateFlat=flat;
+			tool.Housing=id;
+			var at=aim.Position+aim.Forward*36+aim.Right*right+aim.Up*up;
+			var t=new Transform(at,Rotation.LookAt(flat ? -aim.Forward : Vector3.Up));
+			tool.PlaceRequest(map,map.WorldTransform.ToLocal(t),0,true,true,tool.Settings(),false);
+			return scene.GetAllComponents<SWLcd>().First(d=>d.BodyId==id);
+		}
+		SWLcd monitor=null,module=null;
+		try
+		{
+			monitor=Place(523,-9,-6,false);
+			module=Place(531,11,2,true);
+		}
+		finally { saved.Apply(tool); }
+		void Write(SWLcd d,string s)
+		{
+			for(int i=0;i<s.Length;i++) d.WriteCell(i,(int)s[i]);
+			d.WriteCell(1022,0);
+			d.WriteCell(1023,1);
+		}
+		Write(monitor,"CHARACTER LCD   ");
+		for ( int i=0;i<16;i++ ) monitor.WriteCell(16+i,131+i);
+		monitor.WriteCell(1023,1);
+		Write(module,"S&Wire  16 x 2  Temperature  21"+(char)176);
+		var read=new GameObject().AddComponent<SWReadPort>();
+		SWCable.Connect(monitor,"Memory",read,"Memory");
+		var display=new GameObject().AddComponent<SWScreen>();
+		SWCable.Connect(monitor,"Knob1",display,"A");
+		float next=Time.Now+0.5f;
+		int step=0;
+		IDisposable hook=null;
+		hook=scene.AddHook(GameObjectSystem.Stage.StartUpdate,-500,()=>{
+			if ( Time.Now<next ) return;
+			next=Time.Now+0.4f;
+			step++;
+			if ( step==1 )
+			{
+				Check(read.Reading==67 && module.Lines.StartsWith("S&Wire"),"wired read and module");
+				monitor.OpenControls(player);
+				monitor.Control(monitor.Session,0,0.75f);
+			}
+			if ( step==2 )
+			{
+				Check(monitor.User==player && display.A==0.75f,"knob delivery");
+				monitor.CloseControls();
+				tool.ChangeModel(monitor,524);
+			}
+			if ( step==3 )
+			{
+				Check(monitor.Body.Key=="scope" && display.A==0.75f && read.Memory==monitor,"swap and retain");
+				monitor.OpenControls(player);
+				monitor.Control(monitor.Session,0,1f);
+			}
+			if ( step==4 )
+			{
+				Check(SWPorts.Find(monitor,"Button1",true).Port.Value==1,"button held");
+				monitor.CloseControls();
+			}
+			if ( step==5 )
+			{
+				Check(!monitor.User.IsValid() && SWPorts.Find(monitor,"Button1",true).Port.Value==0,"button released");
+				tool.ChangeModel(monitor,523);
+			}
+			if ( step==6 )
+			{
+				Check(monitor.Body.Key=="monitor" && monitor.Read(0)==67 && monitor.Picture!=null,"return to monitor");
+				hook.Dispose();
+				Log.Info("CharPlay failures "+failed);
+			}
+		},"CharacterLCD","CharacterLCD");
+	}
+}

@@ -1,6 +1,6 @@
 public sealed class SWLcdPress : Component, Component.IPressable
 {
-	public SWMultiSegmentLcd Device;
+	public SWLcdPanel Device;
 	public bool CanPress( Component.IPressable.Event e ) => Device.IsValid() && Device.Active && Device.Interactive &&
 		Device.Body.Buttons+Device.Body.Knobs>0;
 	public bool Press( Component.IPressable.Event e )
@@ -21,26 +21,26 @@ public sealed class SWLcdButton : Sandbox.UI.Label
 	{
 		if ( e.Button!="mouseleft" ) return;
 		SetMouseCapture(true);
-		PanelOwner.Send(Slot,1);
+		PanelOwner.Send(Slot,1f);
 	}
 	protected override void OnMouseUp( Sandbox.UI.MousePanelEvent e )
 	{
 		if ( !HasMouseCapture ) return;
 		SetMouseCapture(false);
-		PanelOwner.Send(Slot,0);
+		PanelOwner.Send(Slot,0f);
 	}
 }
 
 public sealed class SWLcdControls
 {
-	SWMultiSegmentLcd _device;
+	SWLcdPanel _device;
 	GameObject _window;
 	List<Sandbox.UI.SliderControl> _sliders=new List<Sandbox.UI.SliderControl>();
 	List<Sandbox.UI.Label> _labels=new List<Sandbox.UI.Label>();
 	float[] _last=new float[8];
 	float _next,_keep;
 	public int Session;
-	public SWLcdControls( SWMultiSegmentLcd device )
+	public SWLcdControls( SWLcdPanel device )
 	{
 		_device=device;
 		Session=device.Session;
@@ -83,7 +83,7 @@ public sealed class SWLcdControls
 	{
 		if ( Time.Now<_next ) return;
 		_next=Time.Now+0.04f;
-		if ( Time.Now>=_keep ) { Send(-2,0); _keep=Time.Now+0.5f; }
+		if ( Time.Now>=_keep ) { Send(-2,0f); _keep=Time.Now+0.5f; }
 		for ( int i=0;i<_sliders.Count;i++ )
 		{
 			float v=_sliders[i].Value;

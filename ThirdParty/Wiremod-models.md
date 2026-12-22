@@ -8,7 +8,11 @@ Button caps and switch parts are separated for scripted motion. Dynamic buttons 
 
 To rebuild, run `python3 Tools/import_wire_models.py /path/to/wire-master.zip` with Pillow installed. Reopen S&Wire in the editor to compile the generated sources. Run `python3 Tools/check.py` to validate the model references and metadata.
 
-## Multi-segment LCD housings
+## Character LCD font and symbols
+
+[Wiremod 7d8a345](https://github.com/wiremod/wire/tree/7d8a34522d78a290c43dc7dd3929e67682ecb65c) supplies `resource/fonts/alphalcd.ttf` and the special character polygons in `lua/entities/gmod_wire_characterlcd/cl_init.lua`. S&Wire converts these to monochrome masks in [characterfont.csx](../Assets/swire/lcd/characterfont.csx). Credit belongs to the Wiremod contributors. See the [included license](Wiremod-LICENSE.txt). To regenerate with Pillow and fontTools run `python3 Tools/character_lcd.py /path/to/wire`.
+
+## Character LCD and Multi-segment LCD housings
 
 The LCD conversion uses the [Wiremod tree at 3c19825](https://github.com/whatsavalue3/wire/tree/3c19825b9c0e38ce258daadbbabe01b402dfbff7/models), the revision of PR 3621 used for the display. Its LICENSE matches the included [Apache 2.0 text](Wiremod-LICENSE.txt). Credit for the converted assets belongs to the Wiremod contributors, including Fasteroid, Bull and Beer (five LCD modules), Kobilica (two framed monitors) and Cheeze (17 boards in the PCB and PCB2 families).
 

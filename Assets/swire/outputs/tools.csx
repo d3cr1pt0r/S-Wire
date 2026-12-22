@@ -134,15 +134,17 @@ public sealed class SWPlaceLcd : SWPlacement
 {
 	public override string AssetPath => "swire/outputs/lcd.prefab";
 	public override string ToolId => "SWPlaceLcd";
-	public override string Description => "Choose up to 56 columns and 16 rows. Write with CharAddress, Character and Clk or connect Memory for colors, scrolling and cursor control.";
+	public override string Description => "Write text with Char and pulse Clk to display it. Use Memory for scrolling, colors and the cursor. Press Use on supported models for controls.";
 	public override float Depth => ScreenFit().Size.x;
 	public override float Span => ScreenFit().Size.y;
-	public override int DefaultHousing => 502;
+	public override int DefaultHousing => 523;
+	[Property, Title( "Interactive (if available)" )] public bool Interactive { get; set; } = true;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range(1,56)] public int Columns { get; set; } = 16;
 	[Property, Range(1,16)] public int Rows { get; set; } = 2;
-	[Property] public Color BackgroundColour { get; set; } = new Color(4f/255f,12f/255f,18f/255f);
-	[Property] public Color TextColour { get; set; } = new Color(80f/255f,1f,190f/255f);
+	[Property, Title("Create flat to surface")] public bool CreateFlat { get; set; }
+	[Property] public Color BackgroundColour { get; set; } = new Color(148f/255f,178f/255f,15f/255f);
+	[Property] public Color TextColour { get; set; } = new Color(45f/255f,91f/255f,45f/255f);
 	public override string Settings() => WriteConfiguration<SWLcd>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLcd>();
 }

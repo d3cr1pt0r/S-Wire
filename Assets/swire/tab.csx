@@ -350,6 +350,8 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		if ( _subject is SWScreen screenDevice ) return $"{screenDevice.TwoRows}|{screenDevice.Caption}|{screenDevice.SecondLabel}|{screenDevice.RoundDown}";
 		if ( _subject is SWPlaceRelay relayTool ) return $"{relayTool.Poles}|{relayTool.Throws}|{relayTool.NormalPosition}|{relayTool.Toggle}|{relayTool.NoKeySwitching}";
 		if ( _subject is SWRelay relayDevice ) return $"{relayDevice.Poles}|{relayDevice.Throws}|{relayDevice.NormalPosition}|{relayDevice.Toggle}|{relayDevice.NoKeySwitching}";
+		if ( _subject is SWPlaceLcd lcdTool ) return $"{lcdTool.ModelId}|{lcdTool.Interactive}";
+		if ( _subject is SWLcd lcd ) return $"{lcd.Body.Key}|{lcd.Interactive}";
 		if ( _subject is SWPlaceRadio radioTool ) return $"{radioTool.Signals}|{radioTool.Channel}|{radioTool.Secure}";
 		if ( _subject is SWRadio radioDevice ) return $"{radioDevice.Signals}|{radioDevice.Channel}|{radioDevice.Secure}";
 		if ( _subject is SWPlaceTargetFinder finderTool ) return $"{finderTool.MaxTargets}|{finderTool.Shape}|{finderTool.ScanInterval}";

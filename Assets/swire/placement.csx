@@ -80,6 +80,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			var picker = body.AddChild<SWModelPicker>();
 			picker.Bind(this);
 		}
+		if ( this is SWPlaceLcd character ) body.AddChild<SWCharacterPresets>().Bind(character);
 		if ( IsThruster )
 		{
 			var row = body.AddChild<Sandbox.UI.Panel>();
@@ -218,6 +219,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_preview.PreviewButton(button.Caption,Color.White);
 			else if ( this is SWPlaceDynamicButton variable )
 				_preview.PreviewButton(variable.Caption,variable.OffColor);
+			if ( this is SWPlaceLcd character && !character.CreateFlat )
+				tx = new Transform( tx.Position + tx.Rotation.Up * (ScreenFit().Size.x * 0.5f), tx.Rotation * Rotation.FromPitch(-90) );
 			_preview.Root.WorldTransform = tx;
 			if ( SWScreenFit.Known(_previewId) ) _preview.Root.LocalScale=ScreenFit().Scale;
 			return;
@@ -608,6 +611,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 								pair.Key == "Friction" && setting > SWMotor.MaxFriction || pair.Key == "ForceLimit" && setting > 50000 ||
 								pair.Key == "PositionOffset" && setting > 512 ) return false;
 						}
+						if ( this is SWPlaceLcd && (pair.Key=="Columns" || pair.Key=="Rows") )
+						{
+							int n=value.GetValue<int>();
+							if ( n<1 || n>(pair.Key=="Columns"?56:16) ) return false;
+						}
 						switch ( pair.Key )
 						{
 							case "Housing":
@@ -668,7 +676,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			case "Style": return Enum.TryParse<SWGaugeStyle>( name, out var style ) && Enum.IsDefined(style) && style.ToString() == name;
 			case "ShowValue": return Enum.TryParse<SWGaugeValue>( name, out var value ) && Enum.IsDefined(value) && value.ToString() == name;
 			case "Finish": return Enum.TryParse<SWGaugeFinish>( name, out var finish ) && Enum.IsDefined(finish) && finish.ToString() == name;
-			case "Low": case "High":
+			case "Low": case "High": case "BackgroundColour": case "TextColour":
 				var color = Color.Parse( name );
 				return color.HasValue && float.IsFinite( color.Value.r ) && float.IsFinite( color.Value.g )
 					&& float.IsFinite( color.Value.b ) && float.IsFinite( color.Value.a );
@@ -713,6 +721,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			try { ApplyConfiguration( existing, settings ); }
 			finally { if ( batch ) existing.EndConfiguration(); }
 			if ( function != null && !SWLimits.On(SWLimits.UnaryGroup(function.Operation)) ) function.Operation = unary;
+			if ( existing is SWLcd lcd ) lcd.Configure(true);
 			if ( previous != existing.BodyId ) existing.CustomModel = "";
 			existing.RefreshBody();
 			return existing.GameObject;
