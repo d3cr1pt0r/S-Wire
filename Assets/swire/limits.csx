@@ -27,7 +27,7 @@ public sealed class SWLimits
 	public Dictionary<string,SWLimitRule> Rules = new Dictionary<string,SWLimitRule>();
 	bool _host;
 	// Breen preserves static objects on hot reload. Bump when changing the schema.
-	const int Version = 6;
+	const int Version = 7;
 	int _version;
 
 	public static SWLimits Current()
@@ -155,7 +155,7 @@ public sealed class SWLimits
 		Add( "clutch_rate", "Clutch friction changes per second", 40, 1, 200 );
 		Add( "clutch_links", "Clutch links", 10, 1, 10 );
 		Switch( "pod_lock", "Allow locking occupied pods", false );
-		Add( "emitter_ms", "Holo emitter point interval (ms)", 0, 0, 5000 );
+		Add( "emitter_ms", "Holo emitter batch interval (ms)", 300, 0, 5000 );
 		Add( "pod_distance", "Pod exit distance", 1000, 1, 1000 );
 		Add( "finder_targets", "Target Finder targets", 10, 1, 10 );
 		Add( "finder_bogeys", "Target Finder extra candidates", 30, 0, 30 );

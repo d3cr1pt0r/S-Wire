@@ -227,7 +227,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !AllowedLink(device.GameObject) || Match(device.GameObject) != device ) return;
 		if ( !clear && !AllowedLink(target) ) return;
 		if ( !FireToolAction(ToolInput.Secondary,true) ) return;
-		if ( clear )
+		if ( clear || device is SWHolo && (target == device.GameObject || IsWorldObject(target)) )
 		{
 			if ( device is SWClutch clutch && target.IsValid() && AllowedLink(target) ) clutch.UnlinkProp(target);
 			else if ( device is SWMarkerList list ) list.Clear();
@@ -238,6 +238,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		{
 			if ( !AllowedLink(first) || !pair.AddPair(first,target) ) return;
 		}
+		else if ( device is SWHolo && device.LinkedObject == target ) return;
 		else if ( !device.ToggleLink(target) ) return;
 		device.GameObject.Network.Refresh();
 		FirePostToolAction(ToolInput.Secondary);
@@ -267,9 +268,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			_linking = existing;
 			_pairStart = null;
 		}
-		else if ( !hit.IsValid() || hit.IsPlayer || _linking == existing )
+		else if ( !hit.IsValid() || hit.IsPlayer || _linking == existing || _linking is SWHolo && hit.IsWorld )
 		{
-			if ( _linking is SWHolo && _linking == existing ) LinkRequest( _linking, null, null, true );
+			if ( _linking is SWHolo && (_linking == existing || hit.IsValid() && hit.IsWorld) ) LinkRequest( _linking, null, null, true );
 			_linking = null;
 			_pairStart = null;
 		}
@@ -519,6 +520,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 								if ( SWScreenFit.Known(DefaultHousing) && housing!=0 && SWModel.Select(housing,DefaultHousing)!=housing ) return false;
 								if ( this is SWPlaceCdRay && housing != 0 && !SWDiskHead.Models.Contains(housing) ) return false;
 								if ( IsThruster && housing != 0 && housing != SWModel.ThrustHousing( housing ) ) return false;
+								break;
+							case "MaxFadeTime":
+								float cutoff = value.GetValue<float>();
+								if ( !float.IsFinite(cutoff) || cutoff < 0 || cutoff > 100 ) return false;
 								break;
 							case "Range":
 								float range = value.GetValue<float>();

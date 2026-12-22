@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Assets"
 WIRE = ASSETS / "swire"
 TESTS = ROOT / "Tests"
-SCREEN_ASSETS = ("swire/lcd/glass.vmat", "shaders/swire_lcd.shader",
+SCREEN_ASSETS = ("swire/effects/holo.vmat", "shaders/swire_holo.shader",
+                 "swire/lcd/glass.vmat", "shaders/swire_lcd.shader",
                  "swire/outputs/digital_screen.vmat", "shaders/swire_digital.shader",
                  "swire/media/monitor.vmat", "shaders/swire_monitor.shader")
 EMITTER_ASSETS = [p.relative_to(ASSETS).as_posix() for p in sorted(WIRE.rglob("*.semit"))]
@@ -351,6 +352,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckControls( t );
     CheckDevices( t );
     CheckFxEmitter( t );
+    CheckHoloEmitter( t );
     CheckWorld( t );
     CheckWorkshop( t );
     CheckOrdnance( t );

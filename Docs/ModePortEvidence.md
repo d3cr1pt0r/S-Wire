@@ -257,6 +257,8 @@ Check both layouts, copy, wired zero and clamps, On, RGB priority and continuing
 
 ## 29 Holo Emitter
 
+The [Holo Emitter rework](HoloEmitter.md) supersedes the point defaults, retention, rendering and tool behavior recorded below.
+
 `wire/stools/{holoemitter,hologrid}.lua`, `entities/gmod_wire_{holoemitter,hologrid}.lua`. Range model, limit 10. Place, right-click emitter then object, self/world unlinks, reload cancels. Duplicate saves link. Holo Grid (limit 20) toggles on Use, UseGPS nonzero selects world, otherwise Reference entity or grid. Valid grid removes Local even for GPS. Losing grid or linking another entity restores it. Source order Pos vector, X Y Z (changes append), Local (off), Color vector (white), FadeTime 1, LineBeam and GroundBeam off, Size 1, Clear, Active on. Memory numeric compatibility output. Cells 0 draw, 1–3 coordinates, 4 local, 5–7 colour, 8–11 style, 12 clear, 13 active. Server batches at 0.3 s. Client projects relative points on draw, draws sprites, consecutive/ground beams, fade, optional keep-latest, max 5 s. No audio.
 
 Check direct and wired Grid, replacement, deletion, ordinary entity, GPS, reference, reload, common cables, actual coordinates, stale Local removal and no recursive edits. Local tool uses Reload to clear, direct link takes priority, typed Grid and Draw inputs, Out active and Memory count plus optional Wirelink. Retain S&Wire defaults (unwired XYZ local, Pos world, teal, size 2, no fade, max 600), continuous or Keep Points (150, rate limited), emissive dots and synced snapshots. Test both help contexts separately since Q previews a new unlinked emitter.

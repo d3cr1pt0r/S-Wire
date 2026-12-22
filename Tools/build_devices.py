@@ -155,7 +155,7 @@ DEVICES = [
     # end media
     # effects
     ("hologrid", "SWHoloGrid", "Holo Grid", "Effects", "Transform Holo Emitter coordinates relative to the grid, a marked prop, or world coordinates."),
-    ("holoemitter", "SWHolo", "Holo Emitter", "Effects", "Use XYZ, Pos or Grid. Enable Keep Points to retain a sequence of colored points with fading and connecting beams."),
+    ("holoemitter", "SWHolo", "Holo Emitter", "Effects", "Project colored dots and light beams. Change Pos or an axis to draw, or send a whole shape through Wirelink."),
     ("fx_emitter", "SWEffects", "FX Emitter", "Effects", "Pick an effect and wire On to play it. Wiring Effect overrides the selection. Delay sets the interval and Direction aims the particles."),
     ("signal_pop", "SWSignalPop", "Signal Pop", "Effects", "Pulse Trigger for a cosmetic pop at the marked position. Has no effect on props or players."),
     ("timed_pop", "SWTimedPop", "Timed Pop", "Effects", "Cosmetic countdown with Start, Delay and Cancel. Out pulses when the effect plays."),
@@ -297,8 +297,8 @@ def housing(key, category):
     # Prefer dedicated housings, retaining the original board families for arithmetic and storage.
     defaults = {
         136: "button", 250: "dynamic_button", 54: "expression2", 70: "value values", 71: "relay",
-        300: "ranger probe locator beacon trigger", 301: "grabber forcer latch_joint nailer",
-        302: "user cd_ray transfer colorer materializer painter holoemitter fx_emitter igniter rt_camera",
+        300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
+        302: "user cd_ray transfer colorer materializer painter fx_emitter igniter rt_camera",
         303: "speed", 304: "spark", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "signal_pop timed_pop explosive simple_explosive detonator", 308: "gps waypoint",
         309: "hydraulic motor servo clutch", 310: "target_finder", 311: "water buoyancy",
@@ -645,6 +645,16 @@ def build_tools():
                 lines.extend(['\t[Property, Hide]', f'\tpublic {enum} ButtonModel',
                               '\t{', f'\t\tget => ({enum})ModelId;', '\t\tset => Housing = (int)value;', '\t}'])
             for attrs, tp, field, default in settings(kind):
+                if key == "holoemitter" and field == "MaxFadeTime":
+                    # Sandbox restores the previous tool's 600-second default from cookies.
+                    # Normalize before the sheet or placement serializes the setting.
+                    lines.extend([f'\tfloat _maxFadeTime{default}',
+                                  f'\t[Property{attrs}] public float MaxFadeTime',
+                                  '\t{',
+                                  '\t\tget => _maxFadeTime;',
+                                  '\t\tset => _maxFadeTime = value == 600f || !float.IsFinite( value ) ? 5f : SWMath.Limit( value, 0, 100 );',
+                                  '\t}'])
+                    continue
                 if field == "ShootSound":
                     # The native sound picker reads the current selection even before placement.
                     lines.extend(['\tstring _shootSound;',

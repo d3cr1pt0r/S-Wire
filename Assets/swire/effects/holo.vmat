@@ -1,0 +1,6 @@
+Layer0
+{
+	shader "shaders/swire_holo.shader"
+	F_GLOW 1
+	F_DOUBLE_SIDED 1
+}

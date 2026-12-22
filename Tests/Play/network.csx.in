@@ -165,7 +165,7 @@ if ( Game.IsPlaying )
 		Row( light, "GlowSize" );
 		Select( "SWPlaceHoloemitter" );
 		var holoemitter = gun.GetMode<SWPlaceHoloemitter>();
-		holoemitter.KeepPoints = on;
+		holoemitter.KeepLatestDot = on;
 		Row( holoemitter, "Local" );
 		Select( "SWPlaceRtScreen" );
 		var rtScreen = gun.GetMode<SWPlaceRtScreen>();

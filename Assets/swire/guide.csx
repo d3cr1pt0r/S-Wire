@@ -1419,22 +1419,24 @@ public sealed class SWGuide
 				var emitter = subject as SWHolo;
 				var holoTool = subject as SWPlaceHoloemitter;
 				int frame = emitter?.FrameMode ?? 0;
-				bool keep = emitter?.KeepPoints ?? holoTool?.KeepPoints ?? false;
-				string projection = frame == 3 ? "Grid GPS uses world coordinates." : frame == 2 ? "Grid uses its reference or its own axes." : frame == 1 ? "Local follows the directly linked object." : "Local follows the emitter.";
-				Start( projection + (keep ? " Retain up to 150 points." : " Show one moving point."),
-					"Set Z to 50 and Active to 1. " + (frame == 3 ? "The point stays at world height 50 when the grid moves." : "With XYZ alone the point sits 50 units along the frame’s up axis.") );
-				Tip( "Link", "Right-click the emitter then the new reference. Reload clears that link. A direct link takes priority over wired Grid." );
-				In( "Active", "Nonzero shows the drawing and enables sampling." );
-				In( "X, Y, Z, Pos", "Position as three numbers or one vector. Pos overrides the numbers." );
-				if ( frame < 2 ) In( "Local", "Nonzero uses the local frame, zero uses world coordinates. Unwired XYZ is local. Pos starts in world space unless directly linked." );
-				In( "Grid", "Connect a Holo Grid to control the coordinate frame. A grid disconnects Local. Other wires survive. Press Use on the grid to toggle GPS." );
-				In( "Color, Size", "Red, green and blue as a vector from 0 to 255 per channel, and point size from 0.1 to 32." );
-				In( "Draw, Clear", "Pulse Draw to repeat a sample. Clear hides the drawing and removes retained points until released." );
-				In( "FadeTime", keep ? $"Lifetime in seconds, limited to {emitter?.MaxFadeTime ?? holoTool?.MaxFadeTime ?? 600}. Zero keeps points until cleared or replaced." : "Trail lifetime in seconds when LineBeam is on." );
-				In( "LineBeam, GroundBeam", "Connect successive points or draw a beam from the origin to the point." );
+				bool keep = emitter?.KeepLatestDot ?? holoTool?.KeepLatestDot ?? false;
+				float cutoff = emitter?.MaxFadeTime ?? holoTool?.MaxFadeTime ?? 5;
+				string projection = frame == 3 ? "Grid GPS uses world coordinates." : frame == 2 ? "Grid uses its reference or its own axes." : frame == 1 ? "Local follows the linked object." : "Local follows the emitter.";
+				Start( projection + (keep ? " The latest dot stays bright." : " Each dot has its own lifetime."),
+					(frame < 2 ? "Set Local to 1, then change Z to 50." : "Change Z to 50.") + " Turn on LineBeam before drawing two points to connect them." );
+				Tip( "Link", "Right-click the emitter then a prop or grid. Choose the emitter again or the world to unlink. Reload cancels selection. A direct link takes priority over wired Grid." );
+				Tip( "Max fade time", cutoff == 0 ? "No extra time limit. Set FadeTime to zero for a persistent drawing." : $"Dots disappear after {cutoff} seconds even if still bright. Set this limit to zero to disable it." );
+				In( "Active", "Zero hides the drawing. New points still arrive and older ones keep aging." );
+				In( "X, Y, Z, Pos", "Each changed axis adds a dot. Use Pos to change all three at once without drawing intermediate dots." );
+				if ( frame < 2 ) In( "Local", "World coordinates by default. Use a nonzero value to attach new dots to the moving frame." );
+				In( "Grid", "A Holo Grid disconnects Local. Other wires survive. Press Use on the grid to toggle GPS." );
+				In( "Color, Size", "Set RGB from 0 to 255 per channel and a size from 0 to 100. New dots start white at size 1." );
+				In( "Draw, Clear", "Pulse Draw to repeat the current dot. Hold Clear to erase the drawing and block new dots." );
+				In( "FadeTime", "Seconds for a new dot to fade, from 0 to 100. Default 1. Zero stops fading. Max fade time still applies." );
+				In( "LineBeam, GroundBeam", "LineBeam connects this dot to the next using this dot’s color and twice its size. GroundBeam shines from the frame origin to this dot." );
 				Out( "Out", "1 while active and clear is low." );
-				Out( "Memory", "Number of retained points." );
-				Cell( "Wirelink", "Write 0 to sample. Cells 1–3 set XYZ, 4 selects relative coordinates without a grid, 5–7 set colour, 8–11 set fade, line, ground and size. Cells 12 and 13 control clearing and visibility." );
+				Out( "Memory", "Number of retained dots. Use the Wirelink tool for register access." );
+				Cell( "Wirelink", "Stage XYZ at 1–3, Local at 4, RGB at 5–7, fade at 8, line at 9, ground at 10 and size at 11. Write any value to cell 0 for each dot. Cells 12 and 13 control Clear and Active." );
 				break;
 			case "SWPlaceFxEmitter":
 				Start( "Repeat a particle effect at a chosen interval.", "Pick a thumbnail, wire On to a Switch and set Delay to 1 for one burst per second." );

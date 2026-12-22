@@ -1369,7 +1369,7 @@ void CheckModeSaves( SWChecks t )
 			Save( tools.AddComponent<SWPlacePlug>(), "In", false, "{\"ArrayInput\":true}", "{\"ArrayInput\":false}" );
 			Save( tools.AddComponent<SWPlaceSocket>(), "Out", true, "{\"ArrayInput\":true}", "{\"ArrayInput\":false}" );
 			Save( tools.AddComponent<SWPlaceLight>(), "GlowSize", false, "{\"Glow\":true}", "{\"Glow\":false}" );
-			Save( tools.AddComponent<SWPlaceHoloemitter>(), "Local", false, "{\"KeepPoints\":true}", "{\"KeepPoints\":false}" );
+			Save( tools.AddComponent<SWPlaceHoloemitter>(), "Local", false, "{\"KeepLatestDot\":true}", "{\"KeepLatestDot\":false}" );
 			Save( tools.AddComponent<SWPlaceRtScreen>(), "Param NoiseScale", false, "{\"Effect\":\"Projector\"}", "{\"Effect\":\"Normal\"}" );
 		}
 	}

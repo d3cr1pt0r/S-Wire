@@ -82,10 +82,7 @@ public sealed class SWHolo : SWMemory
 	[Sync( SyncFlags.FromHost )] public Rotation Facing { get; set; } = Rotation.Identity;
 	[Sync( SyncFlags.FromHost )] public Vector3 FrameScale { get; set; } = Vector3.One;
 	protected override int Layout => FrameMode >= 2 ? 1 : 0;
-	bool _refreshing, _explicitLocal, _clear;
-	Vector3 _coordinates;
-	Vector3 _color = new Vector3( 50, 245, 200 );
-	bool Relative => _explicitLocal ? _local != 0 : FrameMode == 1 || !Pos.IsValid();
+	bool _refreshing;
 
 	public void RefreshFrame()
 	{
@@ -94,227 +91,260 @@ public sealed class SWHolo : SWMemory
 		var grid = direct.IsValid() ? direct.GetComponentInParent<SWHoloGrid>() : Grid;
 		bool linked = grid.IsValid() && grid.Active;
 		int mode = linked ? (grid.WorldMode ? 3 : 2) : direct.IsValid() ? 1 : 0;
-		var frame = linked ? Resolve( grid.Reference ) : direct;
+		var frame = linked ? (grid.WorldMode ? grid.GameObject : Resolve( grid.Reference )) : direct;
 		if ( !frame.IsValid() ) frame = linked ? grid.GameObject : GameObject;
-		Origin = (mode == 3 ? grid.GameObject : frame).WorldPosition;
+		Origin = frame.WorldPosition;
 		Facing = frame.WorldRotation;
 		FrameScale = frame.WorldScale;
 		if ( FrameMode == mode ) return;
 		var previous = mode >= 2 && FrameMode < 2 ? BeforePortEdit() : null;
 		FrameMode = mode;
 		if ( previous == null ) return;
-		_explicitLocal = false;
-		_local = 0;
+		_local = false;
 		_refreshing = true;
 		try { InputsChanged( previous ); }
 		finally { _refreshing = false; }
 	}
 
-	Vector3 Project( Vector3 value, bool relative ) => FrameMode == 3 || FrameMode != 2 && !relative ?
-		value : Origin + Facing * (value * FrameScale);
-	Vector3 StoredPoint( Vector4 dot ) => Project( new Vector3( dot.x, dot.y, dot.z ), dot.w > 0 );
+	public Vector3 Project( Vector3 value, bool relative ) => FrameMode == 2 || relative ?
+		Origin + Facing * (value * FrameScale) : value;
+
+	protected override void OnHousingChanged( BoxCollider box )
+	{
+		if ( HousingRenderer.IsValid() ) HousingRenderer.RenderType = ModelRenderer.ShadowRenderType.Off;
+	}
 
 	public override string DeviceName => "Holo Emitter";
-	public float X { get; set; }
-	public float Y { get; set; }
-	public float Z { get; set; }
-	public float Size { get; set; } = 2f;
-	public float FadeTime { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Range( 0, 100 ), Title( "Max fade time (seconds)" )] public float MaxFadeTime { get; set; } = 5f;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Keep latest dot" )] public bool KeepLatestDot { get; set; }
+	[Sync( SyncFlags.FromHost )] public bool Visible { get; set; } = true;
+	public SWHoloGrid Grid { get; set; }
+	public Vector3 Point => Project( _coordinates, _local );
+	public float X { get => _coordinates.x; set => Move( new Vector3( value, Y, Z ) ); }
+	public float Y { get => _coordinates.y; set => Move( new Vector3( X, value, Z ) ); }
+	public float Z { get => _coordinates.z; set => Move( new Vector3( X, Y, value ) ); }
+	public float Size { get; set; } = 1f;
+	public float FadeTime { get; set; } = 1f;
 	public float LineBeam { get; set; }
 	public float GroundBeam { get; set; }
 	public float EnabledInput { get; set; } = 1f;
-	public SWHoloGrid Grid { get; set; }
-	[Property, ClientEditable] public float MaxFadeTime { get; set; } = 600f;
-	float _local;
 	SWOutput _memory = new SWOutput();
-	public SWVectorSource Pos { get; set; }
-	public SWVectorSource RGB { get; set; }
+	SWVectorSource _pos, _rgb;
+	Vector3 _lastPos, _lastColor;
+	Vector3 _coordinates;
+	Vector3 _color = Vector3.One * 255f;
+	bool _local, _clear;
 
-	[Sync( SyncFlags.FromHost )] public Vector3 Point { get; set; }
-	[Sync( SyncFlags.FromHost )] public Vector3 Shape { get; set; }
-	[Sync( SyncFlags.FromHost )] public Color Ink { get; set; }
-	[Sync( SyncFlags.FromHost )] public int ResetId { get; set; }
-	float _time;
-	bool _visible;
-	int _seen;
-	GameObject _dot;
-	ModelRenderer _pixel;
-	TrailRenderer _tail;
-	SWLine _beam = new SWLine();
-	List<GameObject> _empty = new List<GameObject>();
-	List<Vector3> _points = new List<Vector3>();
-
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public bool KeepPoints { get; set; }
-	[Sync( SyncFlags.FromHost )] public NetDictionary<int,Vector4> Dots { get; set; } = new NetDictionary<int,Vector4>();
-	[Sync( SyncFlags.FromHost )] public NetDictionary<int,Color> Colors { get; set; } = new NetDictionary<int,Color>();
-	[Sync( SyncFlags.FromHost )] public NetDictionary<int,Vector4> Styles { get; set; } = new NetDictionary<int,Vector4>();
-	[Sync( SyncFlags.FromHost )] public int LastPoint { get; set; }
-	const int Limit = 150;
-	SWHoloPoint[] _drawn = new SWHoloPoint[Limit];
-	bool _recording;
-	bool _sample;
-	void Forget( int id )
+	// Reference ports publish once on connection. Compare their actual samples
+	// thereafter, so a stationary vector never overwrites later scalar/cell edits.
+	void PollVectors()
 	{
-		Dots.Remove( id );
-		Colors.Remove( id );
-		Styles.Remove( id );
-	}
-	float _nextPoint;
-	void Record( bool active )
-	{
-		if ( !KeepPoints )
+		if ( _rgb.IsValid() )
 		{
-			if ( _recording ) Clear();
-			_recording = false;
+			var rgb = SWVectorSource.Read( _rgb );
+			if ( rgb != _lastColor ) _color = _lastColor = rgb;
+		}
+		if ( _pos.IsValid() )
+		{
+			var pos = SWVectorSource.Read( _pos );
+			if ( pos != _lastPos ) Move( _lastPos = pos );
+		}
+	}
+
+	void Move( Vector3 value )
+	{
+		if ( value == _coordinates ) return;
+		_coordinates = value;
+		Sample();
+	}
+
+	// Two vectors per draw. The RGB integer fits exactly in a float. Keep
+	// event order even when a chip draws its entire shape in a single step.
+	const int BatchLimit = 1024;
+	public const int Limit = 2048;
+	List<Vector4> _batch = new List<Vector4>();
+	float _untilBatch;
+	static int Channel( float value ) => (int)SWMath.Limit( value, 0, 255 );
+	static float Quantize( float value ) => MathF.Floor( SWMath.Limit( value, 0, 100 ) * 100 ) / 100;
+	void Sample()
+	{
+		if ( !Networking.IsHost || _clear ) return;
+		if ( _batch.Count >= BatchLimit * 2 )
+		{
+			// A truncated curve must not connect across missing samples.
+			var last = _batch[_batch.Count-2];
+			last.w = (int)last.w & ~2;
+			_batch[_batch.Count-2] = last;
 			return;
 		}
-		_recording = true;
-		for ( int i = LastPoint; i > 0 && i > LastPoint-Limit; i-- )
-		{
-			if ( !Styles.ContainsKey(i) ) continue;
-			var style = Styles[i];
-			if ( style.y > 0 && Time.Now - style.x >= style.y ) Forget(i);
-		}
-		if ( !active ) { _sample = false; return; }
-		if ( Time.Now < _nextPoint ) return;
-		_nextPoint = Time.Now + SWLimits.Get("emitter_ms") / 1000f;
-		if ( LastPoint >= Limit ) Forget( LastPoint - Limit + 1 );
-		LastPoint++;
-		Dots[LastPoint] = new Vector4( _coordinates.x, _coordinates.y, _coordinates.z, Relative ? Shape.x : -Shape.x );
-		Colors[LastPoint] = Ink;
-		Styles[LastPoint] = new Vector4( Time.Now, SWMath.Limit(FadeTime,0f,SWMath.Limit(MaxFadeTime,0,600)), LineBeam, GroundBeam );
-		_sample = false;
+		int flags = (_local ? 1 : 0) + (LineBeam != 0 ? 2 : 0) + (GroundBeam != 0 ? 4 : 0);
+		int rgb = Channel( _color.x ) * 65536 + Channel( _color.y ) * 256 + Channel( _color.z );
+		_batch.Add( new Vector4( X, Y, Z, flags ) );
+		_batch.Add( new Vector4( rgb, Quantize( Size ), Quantize( FadeTime ), 0 ) );
 	}
-	void PaintPoints()
+
+	List<SWHoloPoint> _points = new List<SWHoloPoint>();
+	public int Count { get; private set; }
+	public SWHoloPoint SampleAt( int index ) => _points[index];
+	SWHoloView _view = new SWHoloView();
+	public bool HasProjection => _view.Active;
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void Playback( Vector4[] batch, float interval )
 	{
-		for ( int i = 0; i < Limit; i++ )
+		_dirty = true;
+		_wake = 0;
+		if ( batch.Length == 0 )
 		{
-			int id = LastPoint - i;
-			int slot = (id + Limit) % Limit;
-			if ( id <= 0 || !Dots.ContainsKey(id) || !Colors.ContainsKey(id) || !Styles.ContainsKey(id) )
+			_points.Clear();
+			Count = 0;
+			return;
+		}
+		int drop = _points.Count + batch.Length / 2 - Limit;
+		if ( drop > 0 ) _points.RemoveRange( 0, drop );
+		for ( int i = 0; i < batch.Length; i += 2 )
+		{
+			var a = batch[i];
+			var b = batch[i+1];
+			int flags = (int)a.w;
+			int rgb = (int)b.x;
+			_points.Add( new SWHoloPoint {
+				Position = new Vector3( a.x, a.y, a.z ),
+				Local = (flags & 1) != 0, Line = (flags & 2) != 0, Ground = (flags & 4) != 0,
+				Ink = SWColor.Make( rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255 ),
+				Size = b.y, Fade = b.z, Start = Time.Now + interval * (i+2) / batch.Length
+			} );
+		}
+	}
+
+	bool _dirty;
+	float _wake;
+	bool _lastPin;
+	float _lastCutoff;
+	void Advance()
+	{
+		float now = Time.Now;
+		// Static projections need no scan or upload until a point starts,
+		// expires, or the user changes the lifetime policy.
+		if ( now < _wake && _lastPin == KeepLatestDot && _lastCutoff == MaxFadeTime ) return;
+		_lastPin = KeepLatestDot;
+		_lastCutoff = MaxFadeTime;
+		int ready = 0;
+		while ( ready < _points.Count && _points[ready].Start <= now ) ready++;
+		_wake = ready < _points.Count ? _points[ready].Start : float.MaxValue;
+		int kept = 0;
+		float cutoff = SWMath.Limit( MaxFadeTime, 0, 100 );
+		for ( int i = 0; i < ready; i++ )
+		{
+			var p = _points[i];
+			float age = now - p.Start;
+			bool pin = KeepLatestDot && i == ready-1;
+			if ( !pin && (p.Fade > 0 && age >= p.Fade || cutoff > 0 && age >= cutoff) )
 			{
-				if ( _drawn[slot] != null ) { _drawn[slot].Clear(); _drawn[slot] = null; }
+				if ( kept > 0 ) _points[kept-1].Line = false;
 				continue;
 			}
-			var style = Styles[id];
-			var dot = Dots[id];
-			var point = StoredPoint( dot );
-			float fade = style.y <= 0 ? 1f : SWMath.Limit( 1f - (Time.Now-style.x)/style.y, 0f, 1f );
-			if ( _drawn[slot] == null ) _drawn[slot] = new SWHoloPoint();
-			var draw = _drawn[slot];
-			draw.Show( point, MathF.Abs( dot.w ), Colors[id].WithAlpha(fade) );
-			if ( style.z > 0 && Dots.ContainsKey(id-1) )
-			{
-				var last = Dots[id-1];
-				draw.Link.Draw( StoredPoint( last ), point, null, null, Colors[id].WithAlpha(fade), 0.24f );
-			}
-			else draw.Link.Clear();
-			if ( style.w > 0 ) draw.Ground.Draw( Origin, point, null, null, Colors[id].WithAlpha(fade), 0.24f );
-			else draw.Ground.Clear();
+			float alpha = pin || p.Fade == 0 ? 1 : 1 - age / p.Fade;
+			if ( alpha != p.Alpha ) _dirty = true;
+			p.Alpha = alpha;
+			if ( !pin && p.Fade > 0 ) _wake = now;
+			else if ( !pin && cutoff > 0 ) _wake = MathF.Min( _wake, p.Start + cutoff );
+			_points[kept++] = p;
 		}
+		if ( kept < ready ) _points.RemoveRange( kept, ready-kept );
+		if ( Count != kept || ready != kept ) _dirty = true;
+		Count = kept;
 	}
-	void ClearDrawings()
-	{
-		for ( int i = 0; i < Limit; i++ ) if ( _drawn[i] != null ) { _drawn[i].Clear(); _drawn[i] = null; }
-	}
+
 	public void Clear()
 	{
-		ResetId++;
-		Dots.Clear(); Colors.Clear(); Styles.Clear();
-		LastPoint = 0;
-		_sample = false;
-		_visible = false;
+		_batch.Clear();
+		Playback( new Vector4[0], 0 );
 	}
+
 	public override float Evaluate( float dt )
 	{
 		RefreshFrame();
-		var local = Pos.IsValid() ? SWVectorSource.Read( Pos ) : new Vector3( X, Y, Z );
-		var point = Project( local, Relative );
-		Send(_memory,Dots.Count);
-		if ( EnabledInput == 0f || _clear ) { _visible = false; Shape = Vector3.Zero; Record(false); return 0f; }
-		bool sample = _sample || !_visible || local != _coordinates;
-		_coordinates = local;
-		Point = point;
-		_time -= dt;
-		if ( sample || _time <= 0f )
+		PollVectors();
+		Visible = EnabledInput != 0 && !_clear;
+		float interval = SWLimits.Get( "emitter_ms" ) / 1000f;
+		_untilBatch = MathF.Min( interval, _untilBatch ) - dt;
+		if ( _untilBatch <= 0.00001f )
 		{
-			_visible = true;
-			_time = 0.1f;
-			var c = RGB.IsValid() ? SWVectorSource.Read( RGB ) : _color;
-			Ink = SWColor.Make( c.x, c.y, c.z, 255f );
-			Shape = new Vector3( SWMath.Limit( Size, 0.1f, 32f ), LineBeam > 0f ? SWMath.Limit( FadeTime, 0.1f, 10f ) : 0f, GroundBeam );
+			_untilBatch = interval;
+			if ( _batch.Count > 0 )
+			{
+				Playback( _batch.ToArray(), interval );
+				_batch.Clear();
+			}
 		}
-		Record( sample );
-		return 1f;
+		Advance();
+		Send( _memory, Count );
+		return Visible ? 1f : 0f;
 	}
-	void RemoveDot()
-	{
-		_beam.Clear();
-		if ( _dot.IsValid() ) _dot.Destroy();
-		_dot = null;
-	}
+
+	Vector3 _drawOrigin, _drawScale;
+	Rotation _drawFacing;
+	int _drawMode, _drawCount;
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
-		if ( _seen != ResetId ) { _seen = ResetId; RemoveDot(); ClearDrawings(); }
-		if ( KeepPoints ) { RemoveDot(); if ( Shape.x > 0 ) PaintPoints(); else ClearDrawings(); return; }
-		if ( Shape.x <= 0f ) { RemoveDot(); return; }
-		if ( !_dot.IsValid() )
-		{
-			_dot = new GameObject( true, "Wire hologram" );
-			_dot.NetworkMode = NetworkMode.Never;
-			_dot.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
-			_dot.WorldPosition = Point;
-			_pixel = _dot.AddComponent<ModelRenderer>();
-			_pixel.Model = Model.Load( "models/dev/box.vmdl" );
-			_pixel.MaterialOverride = Material.Load( "materials/dev/primary_white_emissive.vmat" );
-			_tail = _dot.AddComponent<TrailRenderer>();
-			_tail.MaxPoints = 128;
-		}
-		_dot.WorldPosition = Point;
-		_dot.WorldScale = Vector3.One * Shape.x / 50f;
-		_pixel.Tint = Ink;
-		_tail.Emitting = Shape.y > 0f;
-		if ( Shape.y > 0f ) { _tail.Width = Shape.x; _tail.Color = Ink; _tail.LifeTime = Shape.y; }
-		if ( Shape.z > 0f ) _beam.Draw( Origin, Point, _empty, _points, Ink, 0.24f );
-		else _beam.Clear();
+		Advance();
+		int count = Visible ? Count : 0;
+		if ( count == _drawCount && (count == 0 || !_dirty && _drawMode == FrameMode &&
+			_drawOrigin == Origin && _drawFacing == Facing && _drawScale == FrameScale) ) return;
+		_view.Draw( this, _points, count );
+		_drawOrigin = Origin;
+		_drawFacing = Facing;
+		_drawScale = FrameScale;
+		_drawMode = FrameMode;
+		_drawCount = count;
+		_dirty = false;
 	}
-	protected override void OnDisabled() { RemoveDot(); ClearDrawings(); base.OnDisabled(); }
+	protected override void OnDisabled()
+	{
+		_view.Clear();
+		_drawCount = 0;
+		_points.Clear();
+		_batch.Clear();
+		Count = 0;
+		base.OnDisabled();
+	}
 
 	public override float Read( float address )
 	{
-		var c = RGB.IsValid() ? SWVectorSource.Read( RGB ) : _color;
-		var xyz = Pos.IsValid() ? SWVectorSource.Read( Pos ) : new Vector3( X, Y, Z );
 		switch ( (int)MathF.Floor( address ) )
 		{
 			case 0: return 1;
-			case 1: return xyz.x;
-			case 2: return xyz.y;
-			case 3: return xyz.z;
-			case 4: return Relative ? 1 : 0;
-			case 5: return c.x;
-			case 6: return c.y;
-			case 7: return c.z;
+			case 1: return X;
+			case 2: return Y;
+			case 3: return Z;
+			case 4: return _local ? 1 : 0;
+			case 5: return _color.x;
+			case 6: return _color.y;
+			case 7: return _color.z;
 			case 8: return FadeTime;
-			case 9: return LineBeam;
-			case 10: return GroundBeam;
+			case 9: return LineBeam != 0 ? 1 : 0;
+			case 10: return GroundBeam != 0 ? 1 : 0;
 			case 11: return Size;
 			case 12: return _clear ? 1 : 0;
-			case 13: return EnabledInput;
+			case 13: return EnabledInput != 0 ? 1 : 0;
 		}
 		return 0;
 	}
 
 	public override bool WriteCell( float address, float value )
 	{
+		if ( !Networking.IsHost || !float.IsFinite( value ) ) return false;
 		switch ( (int)MathF.Floor( address ) )
 		{
-			case 0: _sample = true; break;
-			case 1: X = value; break;
-			case 2: Y = value; break;
-			case 3: Z = value; break;
-			case 4: if ( FrameMode >= 2 ) return false; _explicitLocal = true; _local = value; break;
+			case 0: Sample(); break;
+			case 1: _coordinates.x = value; break;
+			case 2: _coordinates.y = value; break;
+			case 3: _coordinates.z = value; break;
+			case 4: _local = value != 0; break;
 			case 5: _color.x = value; break;
 			case 6: _color.y = value; break;
 			case 7: _color.z = value; break;
@@ -322,7 +352,10 @@ public sealed class SWHolo : SWMemory
 			case 9: LineBeam = value; break;
 			case 10: GroundBeam = value; break;
 			case 11: Size = value; break;
-			case 12: _clear = value != 0; if ( _clear ) Clear(); break;
+			case 12:
+				if ( !_clear && value != 0 ) Clear();
+				_clear = value != 0;
+				break;
 			case 13: EnabledInput = value; break;
 			default: return false;
 		}
@@ -331,23 +364,39 @@ public sealed class SWHolo : SWMemory
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		if ( p.Link( "Pos", SWLink.Vector ) ) Pos = p.Source as SWVectorSource;
-		if ( p.Number( "X" ) ) X = p.Value;
-		if ( p.Number( "Y" ) ) Y = p.Value;
-		if ( p.Number( "Z" ) ) Z = p.Value;
-		if ( (FrameMode < 2 || p.Releasing) && p.Number( "Local" ) ) { _local = p.Value; _explicitLocal = !p.Releasing; }
-		if ( p.Link( "Color", SWLink.Vector ) ) RGB = p.Source as SWVectorSource;
-		if ( p.Number( "FadeTime" ) ) FadeTime = p.Value;
-		if ( p.Number( "LineBeam" ) ) LineBeam = p.Value;
-		if ( p.Number( "GroundBeam" ) ) GroundBeam = p.Value;
-		if ( p.Number( "Size" ) ) Size = p.Value;
-		if ( p.Number( "Clear" ) ) WriteCell( 12, p.Value );
-		if ( p.Number( "Active" ) ) EnabledInput = p.Value;
+		if ( p.Link( "Pos", SWLink.Vector ) )
+		{
+			_pos = p.Source as SWVectorSource;
+			Move( _lastPos = SWVectorSource.Read( _pos ) );
+		}
+		if ( p.Number( "X" ) && p.Changed ) X = p.Value;
+		if ( p.Number( "Y" ) && p.Changed ) Y = p.Value;
+		if ( p.Number( "Z" ) && p.Changed ) Z = p.Value;
+		if ( (FrameMode < 2 || p.Releasing) && p.Number( "Local" ) && p.Changed ) _local = p.Value != 0;
+		if ( p.Link( "Color", SWLink.Vector ) )
+		{
+			_rgb = p.Source as SWVectorSource;
+			_color = _lastColor = SWVectorSource.Read( _rgb );
+		}
+		if ( p.Number( "FadeTime" ) && p.Changed ) FadeTime = p.Value;
+		if ( p.Number( "LineBeam" ) && p.Changed ) LineBeam = p.Value;
+		if ( p.Number( "GroundBeam" ) && p.Changed ) GroundBeam = p.Value;
+		if ( p.Number( "Size" ) && p.Changed ) Size = p.Value;
+		if ( p.Number( "Clear" ) && p.Changed ) WriteCell( 12, p.Value );
+		if ( p.Number( "Active" ) && p.Changed ) EnabledInput = p.Value;
 		if ( p.Link( "Grid", SWLink.Grid ) ) { Grid = p.Source as SWHoloGrid; RefreshFrame(); }
-		if ( p.Pulse( "Draw" ) ) _sample = true;
+		if ( p.Pulse( "Draw" ) ) Sample();
 		p.Output( "Out", Out );
 		p.Output( "Memory", _memory );
 	}
+}
+
+public sealed class SWHoloPoint
+{
+	public Vector3 Position;
+	public Color Ink;
+	public float Fade, Size, Start, Alpha;
+	public bool Line, Ground, Local;
 }
 
 [Icon( "memory" ), Title( "Wire FX Emitter" )]
@@ -489,33 +538,5 @@ public sealed class SWSpark : SWBurst
 	{
 		base.DefinePorts( p );
 		if ( p.Number( "Lit" ) ) Lit = p.Value;
-	}
-}
-
-public sealed class SWHoloPoint
-{
-	public SWLine Link = new SWLine();
-	public SWLine Ground = new SWLine();
-	ModelRenderer _dot;
-	public void Show( Vector3 point, float size, Color ink )
-	{
-		if ( !_dot.IsValid() )
-		{
-			var obj = new GameObject( true, "Wire point" );
-			obj.NetworkMode = NetworkMode.Never;
-			obj.Flags = GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
-			_dot = obj.AddComponent<ModelRenderer>();
-			_dot.Model = Model.Load( "models/dev/box.vmdl" );
-			_dot.MaterialOverride = Material.Load( "materials/dev/primary_white_emissive.vmat" );
-		}
-		_dot.WorldPosition = point;
-		_dot.WorldScale = Vector3.One * size / 50f;
-		_dot.Tint = ink;
-	}
-	public void Clear()
-	{
-		Link.Clear();
-		Ground.Clear();
-		if ( _dot.IsValid() ) _dot.GameObject.Destroy();
 	}
 }

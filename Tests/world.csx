@@ -97,7 +97,10 @@ void CheckWorld( SWChecks t )
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
 			t.Check( balloon.Balloon.IsValid() && balloon.Balloon.GetComponent<SpringJoint>().Body == balloon.GameObject, "deploy tethered balloon" );
 			t.Check( fx.Sequence == 1 && timer.Sequence == 1, "effects fire once" );
-			t.Check( scene.GetAllComponents<TrailRenderer>().Count() >= 2, "trails created locally" );
+			t.Check( trail.GetComponentsInChildren<TrailRenderer>().Count() == 1, "trail created locally" );
+			for ( int i = 0; i < 8; i++ ) scene.GameTick( 0.02 );
+			t.Check( holo.HasProjection &&
+				scene.GetAllComponents<TrailRenderer>().Count() == 1, "hologram uses its own mesh" );
 			var listener = new GameObject().AddComponent<SWTestSpawnListener>();
 			listener.Deny = true;
 			var spawner = new GameObject().AddComponent<SWSpawner>();
@@ -139,7 +142,7 @@ void CheckWorld( SWChecks t )
 			trail.Enabled = false;
 			holo.Enabled = false;
 			for ( int i = 0; i < 3; i++ ) scene.GameTick( 0.02 );
-			t.Check( scene.GetAllComponents<TrailRenderer>().Count() == 0, "trails cleaned up" );
+			t.Check( scene.GetAllComponents<TrailRenderer>().Count() == 0 && !holo.HasProjection, "trail and projection cleaned up" );
 		}
 	}
 	finally { scene.Destroy(); }

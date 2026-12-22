@@ -97,13 +97,18 @@ public sealed class SWPlaceHoloemitter : SWPlacement
 {
 	public override string AssetPath => "swire/effects/holoemitter.prefab";
 	public override string ToolId => "SWPlaceHoloemitter";
-	public override string Description => "Use XYZ, Pos or Grid. Enable Keep Points to retain a sequence of colored points with fading and connecting beams.";
+	public override string Description => "Project colored dots and light beams. Change Pos or an axis to draw, or send a whole shape through Wirelink.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 302;
+	public override int DefaultHousing => 300;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public float MaxFadeTime { get; set; } = 600f;
-	[Property] public bool KeepPoints { get; set; }
+	float _maxFadeTime = 5f;
+	[Property, Range( 0, 100 ), Title( "Max fade time (seconds)" )] public float MaxFadeTime
+	{
+		get => _maxFadeTime;
+		set => _maxFadeTime = value == 600f || !float.IsFinite( value ) ? 5f : SWMath.Limit( value, 0, 100 );
+	}
+	[Property, Title( "Keep latest dot" )] public bool KeepLatestDot { get; set; }
 	public override string Settings() => WriteConfiguration<SWHolo>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWHolo>();
 }

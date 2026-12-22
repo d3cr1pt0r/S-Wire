@@ -118,15 +118,6 @@ void CheckWorkshop( SWChecks t )
 			panel.Contact( panel.WorldPosition, true );
 			panel.Contact( panel.WorldPosition, false );
 			t.Check( SWPorts.Find(panel,"Button16",true) != null && SWPorts.Find(panel,"Button17",true) == null && SWPorts.Find(panel,"Knob3",true) != null, "panel configurable controls and limits" );
-			var holo = new GameObject().AddComponent<SWHolo>();
-			holo.KeepPoints = true; holo.LineBeam = 1f;
-			for ( int i = 0; i < 155; i++ ) { holo.X = i; holo.Evaluate(0.02f); }
-			t.Check( holo.Dots.Count == 150 && !holo.Dots.ContainsKey(5) && holo.Dots.ContainsKey(155), "retained point cap" );
-			holo.Clear();
-			t.Check( holo.Dots.Count == 0 && holo.Styles.Count == 0 && holo.Colors.Count == 0, "point cleanup" );
-			holo.FadeTime = 0.05f;
-			holo.Evaluate(0.02f);
-			holo.EnabledInput = 0f;
 			var camera = GameObject.Clone( "swire/media/rt_camera.prefab" ).GetComponent<SWRenderCamera>();
 			var screen = GameObject.Clone( "swire/media/rt_screen.prefab" ).GetComponent<SWRenderScreen>();
 			camera.FieldOfView = 102f;
@@ -142,7 +133,6 @@ void CheckWorkshop( SWChecks t )
 			for ( int i = 0; i < 10; i++ ) scene.GameTick(0.02);
 			t.Check( camera.Feed.IsValid() && camera.Feed.Camera.IsValid() && screen.SourceCamera == camera.GameObject && screen.Crop.x == 0.5f, "RT camera prefab and screen crop" );
 			t.Near( camera.Feed.Camera.FieldOfView, 102f, "RT lens FOV" );
-			t.Check( holo.Dots.Count == 0, "retained points expire independently" );
 			t.Check( hud.Visible() && hud.HasObject(2) && emitter.HasObject(1) && scene.GetAllComponents<WorldPanel>().Any(), "HUD opt in and world graphics projection" );
 			hud.Toggle();
 			t.Check( !hud.Visible(), "HUD opt out" );

@@ -6,13 +6,13 @@ Spawn( "SWPlaceHologrid", 68, 0 );
 var direct = scene.GetAllComponents<SWHoloGrid>().First( x => x != grid );
 direct.StartGPS = false;
 // SOURCES
-place.KeepPoints = false;
+place.KeepLatestDot = false;
 // PREVIEW
-place.KeepPoints = true;
+place.KeepLatestDot = true;
 Verify( help, place );
-place.KeepPoints = false;
+place.KeepLatestDot = false;
 Verify( help, place );
-Expect( !d.KeepPoints, "preview" );
+Expect( !d.KeepLatestDot, "preview" );
 // ACTIONS
 if ( n == 41 )
 {

@@ -111,7 +111,7 @@ Compared the primary and additional categories of every mapped tool against the 
 | `pixel` | Changed | Decimal RGB with brightness and separate packed RGB handling. Verify lens appearance in differing lighting. | [OriginalEffects](../Tests/original.csx#L288) |
 | `indicator` | Changed | Red and green endpoints. Native tint and lens differ from the original materials. | [OriginalEffects](../Tests/original.csx#L288) |
 | `hudindicator` | Changed | Owner visibility, 0–1 default range and placement offsets. Multi-client audience and overlap checks remain open. | [OriginalEffects](../Tests/original.csx#L288) |
-| `holoemitter` | Adapted | Local points, lines and retained history. Check long trails, expiry and remote viewers. | [World](../Tests/world.csx#L2) |
+| `holoemitter` | Adapted | [Point and beam behavior](HoloEmitter.md), batch timing, fading and Wirelink. Remote viewing pending. | [Holo Emitter](../Tests/holo.csx) |
 | `hologrid` | Adapted | Grid-relative points and transforms. Compare moving and rotated references in Play. | [World](../Tests/world.csx#L2) |
 | `lamp` | Changed | Brightness 4, FOV 90, projected texture picker and Texture input. A selected texture loaded in Play. Rope placement is absent. | [LiveOptions](../Tests/original.csx#L568) |
 | `light` | Changed | Starts off and black with brightness 2 and distance 256. Point light implementation lacks the full directional, glow and rope options. | [OriginalEffects](../Tests/original.csx#L288) |

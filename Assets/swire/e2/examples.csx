@@ -957,6 +957,58 @@ void OnRemote(Entity sender)
     if (sender == Peer.Entity()) Report = ""Range "" + DsGetTable().GetNumber(""distance"");
 }
 ", " dsgetsender dsgettable dsgetvector dssenddirect entity getnumber isvalid length ondatasignal onremote onsignal onuse pos round sendremoteevent setnumber signalsenddirect signalsender table " ) );
+		items.Add( new SW2Example( "Graphics and HUD", "Holographic atom", @"// Place a Holo Emitter facing up. Set Max fade time to 0.
+// Add a Wirelink output with Tools → Wirelink.
+// H <- Holo Emitter.Wirelink. Aim at the chip and press Use to draw.
+[Input] Wirelink H;
+int remaining;
+int i;
+
+void OnUse()
+{
+    if (!H.IsValid()) return;
+    H[12] = 1; H[12] = 0; // Clear the old projection.
+    H[13] = 1; H[4] = 1; H[8] = 0; // Active, local, no fade.
+    H[1] = 0; H[2] = 0; H[3] = 25; // XYZ above the housing.
+    H[5] = 255; H[6] = 140; H[7] = 15; // Gold nucleus in RGB.
+    H[9] = 0; H[10] = 0; H[11] = 7; // Line, ground beam, size.
+    H[0] = 1; // Each write to cell 0 stamps one dot.
+
+    i = 0;
+    remaining = 3;
+}
+
+void OnTick()
+{
+    // A few points per tick keeps the drawing within the chip budget.
+    if (remaining == 0 || !H.IsValid()) return;
+    int ring = 3 - remaining;
+    float a = ring * 120;
+    H[5] = ring == 2 ? 186 : 10;
+    H[6] = ring == 2 ? 45 : 220;
+    H[7] = 255;
+    for (int n = 0; n < 6; n++)
+    {
+        float x = 8 * sin(i * 10);
+        float y = 22 * cos(i * 10);
+        H[1] = x;
+        H[2] = y * cos(a) - x * sin(a);
+        H[3] = 25 + y * sin(a) + x * cos(a);
+        // End each orbit with a large dot and a beam to the base.
+        H[9] = i == 36 ? 0 : 1;
+        H[10] = i == 36 ? 1 : 0;
+        H[11] = i == 36 ? 3.7f : 0.6f;
+        H[0] = 1;
+        i++;
+        if (i == 37)
+        {
+            i = 0;
+            remaining--;
+            return;
+        }
+    }
+}
+", " cos isvalid ontick onuse sin " ) );
 		items.Add( new SW2Example( "Graphics and HUD", "Dial", @"// Display <- Graphics Screen.EGP. Leave Degrees open for a six-second sweep.
 // Connect Degrees <- Value.Out to hold the needle, including at zero.
 [Input] float Degrees;

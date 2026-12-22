@@ -247,6 +247,7 @@ Left-click an existing controller to rebuild at the same attachment points with 
 
 ### Media and effects
 
+- [Try the Holographic atom](HoloEmitter.md) for a complete Wirelink projection. For a single local dot, enable **Keep latest dot**, set `Local` to 1, then change `Z` to 50. With `Local` off the coordinates are world positions.
 - Select Holo Emitter’s `Pos` input and then a Pointer Receiver’s `Pos` output. Choose **Q → S&Wire → Tools → Pointer**, match the channel and hold the primary button over the world. The receiver’s `Active` drops when updates stop. For a local coordinate system, link a Holo Grid to the emitter’s `Grid` and feed X, Y and Z instead. A valid grid removes `Local`. A direct link overrides a wired grid. Clear both to restore `Local` unwired.
 - Connect RT Screen’s `Camera` to RT Camera’s `Video`. Select **Screen effect** to change the picture. **Projector** adds `Param NoiseScale`. **Combine display** and **Combine hologram** share two vector tints and a period in seconds. Switching between those two keeps all three wires.
 - Place Display Switcher on Camera Monitor. Link `A` and `B` to two Camera `Video` outputs. Connect `Select` to a Switch. Camera Controller can move a camera’s view and change its field of view while `Activated` is high.
