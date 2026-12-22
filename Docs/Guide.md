@@ -14,7 +14,7 @@ Hosts can open **Q → Utilities → S&Wire** to set [server limits](ServerLimit
 
 ## First circuit
 
-Press **Play** in the s&box editor. Hold **Q** and open **S&Wire** beside Tools. Use the first group for wiring, debugging and the pointer. Select a device and expand **How it works**. Release Q to aim in the world.
+Press **Play** in the s&box editor. Hold **Q** and open **S&Wire** beside Tools. Open **Tools** for the Wiring Tool, Debugging Tool, Wirelink and Pointer. Select a device and expand **How it works**. Release Q to aim in the world.
 
 Start with **Setup** for a circuit to try. **Inputs** and **Outputs** use the names you see while wiring. A pulse means sending 1 and then returning to 0. For devices with special registers, open **Memory** to find addresses and commands. Digital Screen, Console Screen and Character LCD include short programs you can copy directly into an E2 chip. Connect the chip’s **Screen** input to the display’s **Memory** output.
 
@@ -98,30 +98,34 @@ Choose **S&Wire → Tools → Debugging Tool** or press **Shift + F** with the W
 
 ## Devices
 
-Find each category under **Q → S&Wire**. The tab follows [Wiremod tool categories](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/wire/stools). Camera Controller, Keyboard and Weight each appear in two groups. Both entries open the same tool. S&Wire extensions use their closest functional group. The **Entities** tab also retains prefab entries for direct spawning.
+In **Q → S&Wire**, click a category to open or close it. For example, open **Visuals → Screens** and choose **Digital Screen**. Clicking a folder keeps your current tool equipped. The checkmark shows the active tool. Use **Expand all** to browse the full list and **Collapse all** to return to the top level.
+
+Use the search icon above the tree to find a component or category. Matching branches open automatically. Clear the search to restore your open folders. If you picked a new tool, its branch opens too.
+
+The tree follows [Wiremod’s menu](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/wire/client/customspawnmenu.lua). Camera Controller, Keyboard and Weight each appear in two groups. Both entries open the same tool. S&Wire extensions use their closest functional group. The **Entities** tab also retains prefab entries for direct spawning.
 
 | Category | Devices |
 | --- | --- |
 | Chips, Gates | Clock, Counter, Delay, Expression 2, Gate, Latch, Timer, Vector |
+| Visuals | Camera, Camera Controller, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
+| Visuals/Holographic | Holo Emitter, Holo Grid |
+| Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
+| Visuals/Lights | Lamp, Light |
+| Visuals/Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Multi-segment LCD, Oscilloscope, Screen, Text Screen |
+| Detection | Advanced Marker, Damage Detector, Entity Marker, Entity Probe, GPS, Gyroscope, Pointer Receiver, Ranger, Speedometer, Trigger, Water Sensor, Weight |
+| Detection/Beacon | Beacon Sensor, Locator, Target Finder, Waypoint |
 | Input, Output | Button, Dynamic Button, Friends List, Interactive Panel, Keypad, Lever, Switch, Value, Value Bank |
 | Input, Output/Data Transfer | Plug, Radio, Relay, Signal Bridge, Socket, Two-way Radio |
 | Input, Output/Keyboard Interaction | Advanced Input, Dual Input, Key Input, Keyboard, Numpad, Numpad Output, Text Entry, Text Receiver |
 | Input, Output/Mouse Interaction | Graphics Tablet |
-| Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, RAM, ROM, Read Port, Write Port |
-| Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Disk Lock, Optical Head, Satellite Dish |
-| Detection | Advanced Marker, Damage Detector, Entity Marker, Entity Probe, GPS, Gyroscope, Pointer Receiver, Ranger, Speedometer, Trigger, Water Sensor, Weight |
-| Detection/Beacon | Beacon Sensor, Locator, Target Finder, Waypoint |
+| Vehicle Control | Camera Controller, Exit Point, Eye Pod, Keyboard, Pod Controller, Vehicle Controller |
 | Physics | Balloon Deployer, Clutch, Detonator, Explosive, Gimbal, Igniter, Prop Spawner, Signal Pop, Simple Explosive, Spark Light, Teleporter, Timed Pop, Weight |
 | Physics/Constraints | Constraint Latch, Fastener, Freezer, Grabber, Hydraulic |
 | Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Servo, Thruster, Vector Thruster, Wheel |
-| Vehicle Control | Camera Controller, Exit Point, Eye Pod, Keyboard, Pod Controller, Vehicle Controller |
-| Visuals | Camera, Camera Controller, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
-| Visuals/Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Multi-segment LCD, Oscilloscope, Screen, Text Screen |
-| Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
-| Visuals/Lights | Lamp, Light |
-| Visuals/Holographic | Holo Emitter, Holo Grid |
 | Other | Counting Board, Server Info, Turret, User |
 | Other/Sound | Sound Emitter |
+| Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Disk Lock, Optical Head, Satellite Dish |
+| Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, RAM, ROM, Read Port, Write Port |
 
 Camera, Camera Monitor and Wheel reference Sandbox prefabs. For a mounted wheel with suspension and Wiremod controls, use **S&Wire → Physics / Force → Wheel**. The Entities entry spawns a loose Basic wheel. You can also apply the Wire Wheel tool to a mounted Sandbox wheel.
 

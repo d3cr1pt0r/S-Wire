@@ -1,48 +1,35 @@
-// This page lives in the spawn and context menus. UIGroupedList integrates
-// with Sandbox's sidebar search, while the toolgun retains its normal settings.
 [Title( "S&Wire" ), Icon( "cable" ), Order( -99 )]
 public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 {
-	UIGroupedList _list;
+	UIGroupedList _search;
+	SWComponentTree _components;
 	Sandbox.UI.Panel _body;
 	ToolMode _mode;
 	UISheet _settings;
 	SWGatePicker _picker;
 	SWHelp _help;
 	GameObject _inspected;
-	string _group;
-	List<UIGroupedList.ListItem> _items;
 	string _pending;
 	int _index;
 	float _timeout;
 	PlayerInventory _inventory;
 
+	const string BrowseHint = "Open a category to choose a tool or device. Use the search icon to find a name or category.";
+
 	public SWTab()
 	{
 		Classes = "tab swtab";
 		StyleSheet.AddInline( Sheet, "swire/tab" );
-		_list = AddChild<UIGroupedList>();
-		_list.OnSelect = obj => Choose( (string)obj );
-		Entry( "Tools", "Wiring Tool", "SWWiringTool" );
-		Entry( "Tools", "Debugging Tool", "SWDebugger" );
-		Entry( "Tools", "Wirelink", "SWWirelinkTool" );
-		Entry( "Tools", "Pointer", "SWPointer" );
-		SWCatalog.Fill( this );
+		// Sandbox ToolsMenu binds its search button to a direct UIGroupedList
+		// child. Use only its Filter, leaving all visible rows to the tree.
+		_search = AddChild<UIGroupedList>();
+		_search.Style.Display = Sandbox.UI.DisplayMode.None;
+		_components = AddChild<SWComponentTree>();
+		_components.Build( this );
 		_body = AddChild<Sandbox.UI.Panel>();
 		_body.Classes = "swdetails";
 		TitleRow( "S&Wire" );
-		Note( "Select a tool or device. Use the search icon to filter the list." );
-	}
-
-	public void Entry( string group, string title, string id )
-	{
-		if ( group != _group )
-		{
-			_group = group;
-			_items = new List<UIGroupedList.ListItem>();
-			_list.Groups.Add( new UIGroupedList.ListGroup( group.Replace( "/", " / " ), _items ) );
-		}
-		_items.Add( new UIGroupedList.ListItem( title, id, false ) );
+		Note( BrowseHint );
 	}
 
 	void TitleRow( string text )
@@ -116,7 +103,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		if ( _mode == mode && !_inspected.IsValid() && (!gate || _picker.IsValid()) ) return;
 		_inspected = null;
 		_mode = mode;
-		_list.Selected = gate ? "SWPlaceGate" : id;
+		_components.Present( gate ? "SWPlaceGate" : id );
 		// Different gate types have different settings sheets. Keep the tree,
 		// search field and scroll position alive while those sheets change.
 		string page = "";
@@ -130,7 +117,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 			_body.DeleteChildren( true );
 			_body.ScrollOffset = Vector2.Zero;
 			TitleRow( id == "" ? "S&Wire" : gate ? "Wire Gate" : mode.Name );
-			if ( id == "" ) { Note( "Select a device from the list to configure it." ); return; }
+			if ( id == "" ) { Note( BrowseHint ); return; }
 			if ( gate ) _picker = _body.AddChild<SWGatePicker>();
 		}
 		if ( gate ) _picker.Bind( this, tool );
@@ -145,8 +132,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 	{
 		base.Tick();
 		if ( !IsVisible && _pending == null ) return;
-		// Breen invalidates stored callbacks on script reload, including in an open menu.
-		_list.OnSelect = obj => Choose( (string)obj );
+		_components.UpdateFilter( _search.Filter );
 		var inventory = Local();
 		if ( !inventory.IsValid() ) return;
 		var gun = inventory.GetWeapon<Toolgun>();

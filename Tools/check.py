@@ -47,7 +47,8 @@ def check_overlap(root, other):
 
 def check_ui(assets):
     for script, selector in (("lcd/editor.csx", ".swglass"), ("e2/editor.csx", ".sw2"), ("porthud.csx", ".swire-ports"),
-                             ("worldtip.csx", ".swire-tip"), ("tab.csx", ".swhelp")):
+                             ("worldtip.csx", ".swire-tip"), ("tab.csx", ".swhelp"),
+                             ("componenttree.csx", ".swcomponents")):
         path = assets / "swire" / script
         source = path.read_text()
         if "StyleSheet.AddInline(" not in source or selector not in source or "StyleSheet.Load(" in source:

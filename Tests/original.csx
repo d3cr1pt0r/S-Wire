@@ -600,15 +600,36 @@ void CheckMenuCategories( SWChecks t )
 		{
 			var panel = new GameObject().AddComponent<ScreenPanel>().GetPanel();
 			var tab = panel.AddChild<SWTab>();
-			var menu = tab.Descendants.OfType<UIGroupedList>().First();
+			var menu = tab.Descendants.OfType<SWComponentTree>().First();
+			var roots = menu.Tree.Roots.ToList();
+			t.Check( string.Join( "|", roots.Select( x => x.Title ) ) == "Chips, Gates|Visuals|Detection|Input, Output|Vehicle Control|Physics|Other|Memory|Advanced|Tools", "Wiremod root order" );
 			var locations = new List<string>();
-			foreach ( var group in menu.Groups )
-				foreach ( var item in group.Items )
-					if ( item.Title == "Turret" || item.Title == "Camera Controller" || item.Title == "Keyboard" || item.Title == "Weight" )
-						locations.Add( group.Title + "/" + item.Value.ToString() );
+			var entries = new List<SWToolNode>();
+			foreach ( var root in roots )
+			{
+				bool seenLeaf = false;
+				foreach ( var child in root.Children )
+				{
+					if ( child.Tool != null ) { seenLeaf = true; entries.Add( child ); continue; }
+					t.Check( !seenLeaf && child.Parent == root, "folders before tools in " + root.Title );
+					entries.AddRange( child.Children );
+				}
+			}
+			t.Check( entries.Count == 136 && menu.Primary.Count == 133 && roots.Sum( x => x.Count ) == entries.Count, "all tools plus three aliases" );
+			t.Check( entries.Count( x => x.Title == "Gate" ) == 1 && !entries.Any( x => x.Title == "Quadratic" || x.Title == "NOT" || x.Title == "AND" || x.Title == "If" ), "single Gate entry" );
+			foreach ( var item in entries )
+			{
+				t.Check( menu.Primary[item.Tool].Title == item.Title, "same tool for every location of " + item.Title );
+				if ( item.Title == "Turret" || item.Title == "Camera Controller" || item.Title == "Keyboard" || item.Title == "Weight" )
+				{
+					var parent = item.Parent;
+					string path = parent.Parent == null ? parent.Title : parent.Parent.Title + "/" + parent.Title;
+					locations.Add( path + "/" + item.Tool );
+				}
+			}
 			t.Check( locations.Contains( "Other/SWPlaceTurret" ) && !locations.Contains( "Physics/SWPlaceTurret" ), "turret in Other" );
 			t.Check( locations.Contains( "Visuals/SWPlaceCam" ) && locations.Contains( "Vehicle Control/SWPlaceCam" ), "camera controller in both groups" );
-			t.Check( locations.Contains( "Vehicle Control/SWPlaceKeyboard" ) && locations.Contains( "Input, Output / Keyboard Interaction/SWPlaceKeyboard" ), "keyboard in both groups" );
+			t.Check( locations.Contains( "Vehicle Control/SWPlaceKeyboard" ) && locations.Contains( "Input, Output/Keyboard Interaction/SWPlaceKeyboard" ), "keyboard in both groups" );
 			t.Check( locations.Contains( "Detection/SWPlaceWeight" ) && locations.Contains( "Physics/SWPlaceWeight" ), "weight in both groups" );
 			t.Check( locations.Count == 7, "one entry per menu location" );
 		}

@@ -14,18 +14,70 @@ void CheckWireTab( SWChecks t )
 			var tabs = menu.TabBar.Tabs.ToList();
 			menu.TabBar.SelectTab( tabs.First( x => x.UserData is SWTab ) );
 			var tab = menu.Descendants.OfType<SWTab>().First();
-			var list = tab.Descendants.OfType<UIGroupedList>().First();
-			int gates = 0;
-			foreach ( var group in list.Groups )
-				foreach ( var item in group.Items )
-				{
-					if ( item.Title == "Gate" ) gates++;
-					t.Check( item.Title != "Quadratic" && item.Title != "NOT" && item.Title != "AND" && item.Title != "If", "single gate entry" );
-				}
-			t.Check( gates == 1, "one Gate" );
-			list.OnSelect( "SWPlaceGate" );
+			var list = tab.Descendants.OfType<SWComponentTree>().First();
+			var sidebar = list.Tree;
+			var filter = tab.Children.OfType<UIGroupedList>().First();
+			var devices = list.Primary;
+			var physics = sidebar.Roots.First( x => x.Title == "Physics" );
+			var force = physics.Children.First( x => x.Title == "Force" );
+			var thruster = devices["SWPlaceThruster"];
+			t.Check( thruster.Parent == force && !sidebar.OpenItems.Any(), "nested tools start collapsed" );
+			sidebar.Select( devices["SWPlaceGate"] );
 			var gun = player.GetComponent<PlayerInventory>().GetWeapon<Toolgun>();
 			t.Check( gun.IsValid() && gun.GetCurrentMode() is SWPlaceGate, "equip Gate from sidebar" );
+			tab.Tick();
+			sidebar.Select( physics );
+			sidebar.Select( force );
+			t.Check( sidebar.OpenItems.Contains( physics ) && sidebar.OpenItems.Contains( force )
+				&& gun.GetCurrentMode() is SWPlaceGate, "opening nested branches keeps equipped tool" );
+			sidebar.Select( physics );
+			t.Check( !sidebar.OpenItems.Contains( physics ) && sidebar.OpenItems.Contains( force ), "closing a parent remembers nested choices" );
+			sidebar.Select( physics );
+			var saved = sidebar.OpenItems.ToList();
+			filter.Filter = "  CAMERA CONTROLLER ";
+			tab.Tick();
+			t.Check( sidebar.Roots.Count() == 1 && sidebar.Roots.First().Title == "Vehicle Control"
+				&& sidebar.Roots.First().Matches.First() == devices["SWPlaceCam"], "name search skips aliases" );
+			filter.Filter = "detection";
+			tab.Tick();
+			t.Check( sidebar.Roots.First().Matches.Any( x => x.Tool == "SWPlaceWeight" ), "category search keeps alternate locations" );
+			filter.Filter = "screens";
+			tab.Tick();
+			var visuals = sidebar.Roots.First();
+			var screens = visuals.Matches.First();
+			t.Check( visuals.Title == "Visuals" && screens.Title == "Screens" && screens.Matches.Count == screens.Count
+				&& sidebar.OpenItems.Contains( visuals ) && sidebar.OpenItems.Contains( screens ), "folder search shows nested tools" );
+			filter.Filter = "unmatched term";
+			tab.Tick();
+			t.Check( !sidebar.Roots.Any() && sidebar.Style.Display == Sandbox.UI.DisplayMode.None, "no results" );
+			filter.Filter = null;
+			tab.Tick();
+			t.Check( sidebar.OpenItems.Count == saved.Count && saved.All( x => sidebar.OpenItems.Contains( x ) ), "restore browsing after search" );
+			list.SetExpanded( true );
+			t.Check( sidebar.OpenItems.Count == 21, "expand every nested category" );
+			list.SetExpanded( false );
+			t.Check( !sidebar.OpenItems.Any(), "collapse every nested category" );
+			filter.Filter = "thruster";
+			tab.Tick();
+			sidebar.Select( thruster );
+			tab.Tick();
+			filter.Filter = "";
+			tab.Tick();
+			t.Check( gun.GetCurrentMode() is SWPlaceThruster && sidebar.OpenItems.Contains( physics )
+				&& sidebar.OpenItems.Contains( force ), "reveal a tool picked in search" );
+			var recycled = new Sandbox.UI.TreeRow();
+			sidebar.OnRow( recycled, force );
+			t.Check( recycled.HasClass( "current-group" ) && recycled.HasClass( "folder" ), "active folder" );
+			sidebar.OnRow( recycled, thruster );
+			t.Check( recycled.HasClass( "chosen" ) && !recycled.HasClass( "folder" ), "active device" );
+			sidebar.OnRow( recycled, devices["SWPlaceWheel"] );
+			t.Check( !recycled.HasClass( "chosen" ) && (recycled.UserData as Sandbox.UI.Label).Text == "", "pooled device row clears check" );
+			recycled.Delete( true );
+			var camAlias = visuals.Children.First( x => x.Tool == "SWPlaceCam" );
+			sidebar.Select( camAlias );
+			tab.Tick();
+			t.Check( gun.GetCurrentMode() is SWPlaceCam && !sidebar.OpenItems.Contains( devices["SWPlaceCam"].Parent ), "alias keeps the clicked path" );
+			sidebar.Select( devices["SWPlaceGate"] );
 			tab.Tick();
 			tab.Descendants.OfType<UISheet>().First().Rebuild();
 			var picker = tab.Descendants.OfType<SWGatePicker>().First();
@@ -96,11 +148,11 @@ void CheckWireTab( SWChecks t )
 			help.Toggle();
 			tab.Inspect( obj );
 			t.Check( tab.Descendants.OfType<SWHelp>().Count() == 1 && panel.Descendants.OfType<SWHelp>().Count() == 1, "help stays in the S&Wire tab" );
-			list.OnSelect( "SWPlaceRanger" );
+			sidebar.Select( devices["SWPlaceRanger"] );
 			tab.Tick();
 			tab.Descendants.OfType<UISheet>().First().Rebuild();
 			t.Check( tab.Descendants.OfType<SWModelTile>().Any( x => x.ModelId == 300 && x.HasClass("selected") ), "ranger enters correct model page" );
-			list.OnSelect( "SWPlaceNumpad" );
+			sidebar.Select( devices["SWPlaceNumpad"] );
 			tab.Tick();
 			tab.Descendants.OfType<UISheet>().First().Rebuild();
 			t.Check( tab.Descendants.OfType<SWModelTile>().Count( x => x.ModelId == 313 && x.HasClass("selected") ) == 1
@@ -108,7 +160,7 @@ void CheckWireTab( SWChecks t )
 			t.Check( !gun.GetMode<SWPlaceDataplug>().Attach && gun.GetMode<SWPlaceDatasocket>().Attach, "socket mounts and plug moves" );
 			foreach ( string id in new string[] { "SWWiringTool", "SWDebugger", "SWPointer", "SWPlaceGate" } )
 			{
-				list.OnSelect( id );
+				sidebar.Select( devices[id] );
 				tab.Tick();
 				tab.Descendants.OfType<UISheet>().First().Rebuild();
 				t.Check( tab.Descendants.OfType<SWGatePicker>().Count() == (id == "SWPlaceGate" ? 1 : 0), "tree lifecycle " + id );
