@@ -1,6 +1,6 @@
 # Expression 2 for S&Wire
 
-**Wire Expression 2** runs player programs on the host using a constrained C# subset compiled to [Breen](https://sbox.game/dev/doc/code/scripting/). Use the [API reference](Expression2-API.md) to check a call or the [Wiremod comparison](Expression2-Wiremod.csv) to look up an upstream help entry. For a working gauge, try the [Dial example](../README.md#drawing-on-a-graphics-screen).
+**Wire Expression 2** runs player programs on the host using a constrained C# subset compiled to [Breen](https://sbox.game/dev/doc/code/scripting/). Use the [API reference](Expression2-API.md) to check a call or the [Wiremod comparison](Expression2-Wiremod.csv) to look up an upstream help entry. For a working gauge, try the [Dial example](Guide.md#drawing-on-a-graphics-screen).
 
 ## Build a circuit
 

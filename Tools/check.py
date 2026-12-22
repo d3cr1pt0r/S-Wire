@@ -193,7 +193,7 @@ def check_files(game):
     expected_help = {cls for _, _, cls in tools.values()} | {"SWWiringTool", "SWDebugger", "SWPointer", "SWWirelinkTool"}
     if help_ids != expected_help:
         raise ValueError(f"Component guide mismatch {help_ids ^ expected_help}")
-    guide = (ROOT / "README.md").read_text(encoding="utf-8")
+    guide = (ROOT / "Docs/Guide.md").read_text(encoding="utf-8")
     documented = set()
     device_section = guide.split("## Devices", 1)[1].split("### ", 1)[0]
     for category, names in re.findall(r"^\| ([^|]+?) \| (.+?) \|$", device_section, re.MULTILINE):
@@ -251,7 +251,7 @@ def check_files(game):
     if set(paths) != set(tools):
         raise ValueError("Placement tool catalog differs from the prefab catalog")
     if f"The {len(catalog)} spawn entries include {len(owned)-len(variants)} addon prefabs" not in guide:
-        raise ValueError("Update the spawn entry and prefab totals in README.md")
+        raise ValueError("Update the spawn entry and prefab totals in Docs/Guide.md")
     coverage = (ROOT / "Docs/Coverage.md").read_text(encoding="utf-8")
     tools_section, gates_section = coverage.split("## Gate families")
     for section, total in ((tools_section, 106), (gates_section, 18)):

@@ -4,7 +4,7 @@ For the latest results and current port names see the [component comparison](Com
 
 **Approved scope · 55 of 106 upstream tools · Basic component pass**
 
-The 55 rows count tools. Plug and Socket share a row, and Gates covers the basic subset below. The reference for this pass is [Wiremod d2535e0](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua). [Coverage](Coverage.md) records the current mapping. [The player guide](../README.md#player-tracking-spotlight) shows how to wire a spotlight.
+The 55 rows count tools. Plug and Socket share a row, and Gates covers the basic subset below. The reference for this pass is [Wiremod d2535e0](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua). [Coverage](Coverage.md) records the current mapping. [The player guide](Guide.md#player-tracking-spotlight) shows how to wire a spotlight.
 
 ## Implementation and verification
 

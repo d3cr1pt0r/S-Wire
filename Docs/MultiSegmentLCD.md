@@ -4,7 +4,7 @@ Choose **S&Wire → Visuals / Screens → Multi-segment LCD**. Pick a housing, t
 
 ## Try a layout
 
-**Test** starts with local example bytes. Click a shape, type a cell and byte with Enter, step through bits, or use **All on** and **Clear**. **Place** returns to the tool. Left-click a surface to place the working layout with clear memory. See the [Write Port walkthrough](../README.md#multi-segment-lcd) or use the [four E2 programs](Expression2-Examples.md#multi-segment-lcd) with **Screen ← Multi-segment LCD.Memory**.
+**Test** starts with local example bytes. Click a shape, type a cell and byte with Enter, step through bits, or use **All on** and **Clear**. **Place** returns to the tool. Left-click a surface to place the working layout with clear memory. See the [Write Port walkthrough](Guide.md#multi-segment-lcd) or use the [four E2 programs](Expression2-Examples.md#multi-segment-lcd) with **Screen ← Multi-segment LCD.Memory**.
 
 | Layout | What to write with Low bit first |
 | --- | --- |

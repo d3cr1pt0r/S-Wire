@@ -8,7 +8,7 @@ For the subsequent mode changes and current tests, see the [30-row review](ModeP
 
 Of 106 upstream placement tools, 14 were excluded. **89 of the other 92 have a local implementation.** CPU, SPU and FPGA are still missing. The 89 tools correspond to 93 local devices because Value has a separate bank, both kinds of plugs have separate sockets, and Optical Disk also has a lock. Another 16 local utilities bring the behavior pass to **109 addon devices**. No row certifies full equivalence.
 
-The most visible changes are the separate disk lock, named sound and lamp resources, restored inputs and typed outputs, direct beacon links, public numbered radio channels, physical defaults, camera controls and explosive health. Renamed ports require rewiring existing builds. See the [player guide](../README.md#devices) for current controls.
+The most visible changes are the separate disk lock, named sound and lamp resources, restored inputs and typed outputs, direct beacon links, public numbered radio channels, physical defaults, camera controls and explosive health. Renamed ports require rewiring existing builds. See the [player guide](Guide.md#devices) for current controls.
 
 ### Evidence and limits
 

@@ -2,7 +2,7 @@
 
 ## Implementation follow-up
 
-Use [Garry’s Mod Wiremod](https://github.com/wiremod/wire) as the behavioral reference. The Workshop item is a secondary comparison. The comparison below records S&Wire `3115c56` on 2026-12-20 against the installed Workshop item `3856907985/wire`. Its findings, counts and source line numbers describe the **pre-change build**. Expression 2 is excluded. See the [placement guide](../README.md#tool-controls) and [Wheel, Motor and Turret instructions](../README.md#wheel-motor-and-turret) for the updated controls.
+Use [Garry’s Mod Wiremod](https://github.com/wiremod/wire) as the behavioral reference. The Workshop item is a secondary comparison. The comparison below records S&Wire `3115c56` on 2026-12-20 against the installed Workshop item `3856907985/wire`. Its findings, counts and source line numbers describe the **pre-change build**. Expression 2 is excluded. See the [placement guide](Guide.md#tool-controls) and [Wheel, Motor and Turret instructions](Guide.md#wheel-motor-servo-and-turret) for the updated controls.
 
 | Area | Implementation and checks |
 |---|---|
