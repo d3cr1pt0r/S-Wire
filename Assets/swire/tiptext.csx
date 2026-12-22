@@ -112,10 +112,10 @@ public static class SWTipText
 			"\nConstant = " + N(ram.SpringConstant) + "   Damping = " + N(ram.SpringDamping);
 		if ( target is SWServo servo )
 		{
-			if ( !servo.Mounted ) return "Use the Servo tool to select a rotating prop and its base.";
+			if ( !servo.Mounted ) return "Use the Servo tool to pick an arm and its base, then place the controller.";
 			return "Angle = " + N(servo.Measured) + "°   Target = " + N(servo.Target) + "°\n" +
-				(servo.Locked ? "Locked" : servo.Moving ? "Seeking" : "Free") + "   Torque = " + N(servo.Torque) +
-				"\nDrive = " + N(servo.Drive) + "   SpeedMod = " + N(servo.SpeedMod) + "%";
+				(servo.Locked ? "Locked" : servo.Moving ? "Seeking" : "Free") + "   Acceleration = " + N(servo.Torque) + "°/s²" +
+				"\nMax Speed = " + N(servo.MaxSpeed) + "°/s   SpeedMod = " + N(servo.SpeedMod) + "%";
 		}
 		if ( target is SWMotor motor )
 		{

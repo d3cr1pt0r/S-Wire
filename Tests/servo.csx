@@ -20,6 +20,9 @@ void CheckServoRoutes( SWChecks t )
 	m.Command( 10, 350, 0, 100 );
 	t.Check( m.Drive == -2 && !m.Advance( 355, -1 ) && m.Remaining == -5 &&
 		!m.Advance( 350, -1 ) && m.Advance( 350, 0 ), "wait for relative stop on decreasing turn" );
+	m.Command( 0, 90, 0, 100 );
+	t.Near( m.TargetSpeed( 300, 90, 0, 0.02f ), 6, "speed modifier leaves acceleration unchanged" );
+	t.Check( m.Advance( 90.1f, 2, true ), "locked turn catches a moving arm within tolerance" );
 	m.Command( 0, 90, 0, -100 );
 	t.Check( m.Drive == 0 && !m.Advance( 0, 0 ), "cut torque" );
 	m.Command( 0, 180, 0, 0 );
@@ -35,20 +38,22 @@ void CheckServo( SWChecks t )
 	CheckServoRoutes( t );
 	CheckServoPhysics( t );
 	var defaults = new SWPlaceServo();
-	t.Check( defaults.Torque == 3000 && defaults.Friction == 1 && defaults.ForceLimit == 0 &&
+	t.Check( defaults.Torque == 3000 && defaults.MaxSpeed == 360 && defaults.Friction == 1 && defaults.ForceLimit == 0 &&
 		defaults.DisableCollision && defaults.StartLocked && !defaults.LockAtTarget, "fresh Wire Extras settings" );
 	defaults.StartLocked = false;
 	defaults.LockAtTarget = true;
 	defaults.ForceLimit = 200;
 	defaults.DisableCollision = false;
 	defaults.Torque = 55;
+	defaults.MaxSpeed = 40;
 	defaults.WireExtrasDefault();
-	t.Check( defaults.Torque == 3000 && defaults.Friction == 0 && defaults.ForceLimit == 0 &&
+	t.Check( defaults.Torque == 3000 && defaults.MaxSpeed == 360 && defaults.Friction == 0 && defaults.ForceLimit == 0 &&
 		defaults.DisableCollision && !defaults.StartLocked && defaults.LockAtTarget, "servo preset leaves locks alone" );
 	var scene = new Scene();
 	var rules = SWLimits.Current().Rules;
 	SWPlaceServo tool = null;
-	var saved = new SWServo();
+	SWServo saved = null;
+	bool weld = true;
 	try
 	{
 		SWLimits.Current().Rules = new SWLimits().Rules;
@@ -66,12 +71,18 @@ void CheckServo( SWChecks t )
 			avatar.GetComponent<Rigidbody>().MotionEnabled = false;
 			gun.SetToolMode( "SWPlaceServo" );
 			tool = gun.GetMode<SWPlaceServo>();
-			tool.Store( saved );
+			saved = tool.Build( avatar, new Transform( Vector3.Down * 600 ), false, true, tool.Settings() ).GetComponent<SWServo>();
+			weld = tool.Attach;
 			var sheet = new GameObject().AddComponent<ScreenPanel>().GetPanel().AddChild<UISheet>();
 			sheet.Target = Game.TypeLibrary.GetSerializedObject( tool ).Where( p => UISheet.PropertiesAndButtons( p ) ).ToList();
 			sheet.Rebuild();
-			t.Check( sheet.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wire Extras default" ), "servo preset button" );
-			tool.Copy( new SWServo() );
+			var labels = sheet.Descendants.OfType<Sandbox.UI.Label>().Select( l => l.Text ).ToList();
+			t.Check( labels.Contains( "Wire Extras default" ), "servo preset button" );
+			t.Check( labels.Contains( "Acceleration" ) && labels.Contains( "Max Speed" ) && !labels.Contains( "Torque" ), "player facing motion settings" );
+			var fresh = new GameObject().AddComponent<SWServo>();
+			tool.Copy( fresh );
+			fresh.GameObject.Destroy();
+			tool.Attach = true;
 			var eye = player.EyeTransform;
 			var rotor = RamProp( eye.Position + eye.Forward * 100, false );
 			var body = rotor.GetComponent<Rigidbody>();
@@ -83,46 +94,74 @@ void CheckServo( SWChecks t )
 			t.Check( tool.Stage == 1 && listener.Before == 0, "servo rejects same body" );
 			SWPress( tool, "reload" );
 			t.Check( tool.Stage == 0, "cancel before mounting" );
+			var original = rotor.WorldTransform;
 			var a = tool.TraceSelect();
 			SWPress( tool, "attack1" );
 			rotor.WorldPosition += Vector3.Left * 50;
-			var original = rotor.WorldTransform;
 			var b = tool.TraceSelect();
-			tool.Mount( a, b, 0, 1, 0, true, true, false );
-			tool.Mount( a, b, 3000, 101, 0, true, true, false );
+			tool.MountAxle( a, b, 101, 0, true, true );
 			var fake = new ToolMode.SelectionPoint { GameObject = support, LocalTransform = new Transform( Vector3.Up * 9000 ) };
-			tool.Mount( a, fake, 3000, 1, 0, true, true, false );
-			t.Check( listener.Before == 0, "servo rejects invalid settings and reach" );
+			tool.MountAxle( a, fake, 1, 0, true, true );
+			t.Check( !rotor.GetComponentInChildren<HingeJoint>().IsValid(), "servo rejects invalid settings and reach" );
+			SWPress( tool, "attack1" );
+			t.Check( tool.Stage == 2 && listener.Before == 0 && rotor.GetComponentInChildren<HingeJoint>().IsValid(), "axle before controller" );
+			SWPress( tool, "reload" );
+			scene.GameTick( 0.02 );
+			t.Check( tool.Stage == 0 && !scene.GetAllComponents<SWMotorEnd>().Any(), "cancel clears temporary servo axle" );
+			rotor.WorldTransform = original;
+			SWPress( tool, "attack1" );
+			rotor.WorldPosition += Vector3.Left * 50;
+			SWPress( tool, "attack1" );
+			var hinge = rotor.GetComponentInChildren<HingeJoint>();
+			t.Check( tool.Stage == 2 && hinge.IsValid() && hinge.LimitEnabled == true, "second click locks axle" );
+			tool.Copy( saved );
+			tool.Attach = weld;
+			gun.SetToolMode( "SWPlaceEmarker" );
+			scene.GameTick( 0.02 );
+			gun.SetToolMode( "SWPlaceServo" );
+			t.Check( tool.Stage == 2 && hinge.IsValid(), "resume servo after holstering" );
+			tool.WireExtrasDefault();
+			tool.Friction = 1;
+			tool.Housing = 0;
+			tool.LockAtTarget = false;
+			tool.Attach = true;
+			var plate = RamProp( eye.Position + eye.Forward * 60, false );
 			listener.Deny = true;
 			SWPress( tool, "attack1" );
-			t.Check( listener.Before == 1 && !rotor.GetComponentInChildren<SWServo>().IsValid() &&
-				rotor.WorldPosition == original.Position && rotor.WorldRotation == original.Rotation, "denied servo preserves prop" );
+			t.Check( listener.Before == 1 && tool.Stage == 2 && hinge.IsValid(), "denied servo controller can retry" );
 			listener.Deny = false;
 			var config = SWLimits.Current().Rules;
 			t.Check( config["max_servo"].Value == 30, "servo limit" );
 			config["limit_host"].Value = 1;
 			config["max_servo"].Value = 0;
-			tool.Mount( a, b, 3000, 1, 0, true, true, false );
-			t.Check( !rotor.GetComponentInChildren<SWServo>().IsValid() && rotor.WorldPosition == original.Position, "zero limit" );
+			SWPress( tool, "attack1" );
+			t.Check( tool.Stage == 2 && listener.After == 0, "zero limit" );
 			config["max_servo"].Value = 1;
-			tool.Mount( a, b, 3000, 1, 0, true, true, false );
-			var servo = rotor.GetComponentInChildren<SWServo>();
-			t.Check( servo.IsValid() && listener.After == 1 && listener.Created == servo.GameObject, "publish servo only" );
+			SWPress( tool, "attack1" );
+			var servo = listener.Created.IsValid() ? listener.Created.GetComponent<SWServo>() : null;
+			t.Check( servo.IsValid() && listener.After == 1 && tool.Stage == 0, "third click publishes servo controller" );
 			if ( !servo.IsValid() ) return;
 			t.Check( SWSpawn.Begin( scene, Connection.Local, tool.AssetPath, Transform.Zero ) == null, "full servo limit" );
 			t.Check( a.WorldTransform().Forward.Dot( b.WorldTransform().Forward ) < -0.999f &&
 				MathF.Abs( (a.WorldPosition() - b.WorldPosition()).Length - 1 ) < 0.001f, "face alignment and gap" );
-			t.Check( rotor.GetComponent<BoxCollider>() == shape && servo.Support == support &&
-				SWTipText.Target( rotor ) == servo && SWCatalog.ToolFor( rotor ) == "SWPlaceServo", "servo lives on original prop" );
+			t.Check( rotor.GetComponent<BoxCollider>() == shape && servo.HasAxle && servo.Support == plate &&
+				servo.First.Parent == rotor && servo.Second.Parent == support &&
+				servo.GetComponentInChildren<FixedJoint>().Body == plate && servo.First.GetComponent<HingeJoint>() == hinge &&
+				SWTipText.Target( servo.GameObject ) == servo && !SWTipText.Target( rotor ).IsValid() &&
+				SWCatalog.ToolFor( servo.GameObject ) == "SWPlaceServo", "independent controller keeps the axle" );
+			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
+			var builder = new LinkedGameObjectBuilder();
+			builder.AddConnected( rotor );
+			Log.Info( "SWire Servo links " + builder.Objects.Count + " controller " + builder.Objects.Contains( servo.GameObject ) + " support " + builder.Objects.Contains( support ) + " manual " + rotor.GetComponentsInChildren<ManualLink>().Count() );
+			t.Check( builder.Objects.Contains( servo.GameObject ) && builder.Objects.Contains( support ), "duplicator finds controller from arm" );
 			var wiring = gun.GetMode<SWWiringTool>();
-			wiring.Focus( rotor );
+			wiring.Focus( servo.GameObject );
 			foreach ( var pin in new string[] { "A: Angle", "B: Direction", "C: SpeedMod" } )
 			{
 				t.Check( wiring.SelectedPort == pin, "servo wiring order " + pin );
 				wiring.Cycle( 1 );
 			}
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
-			var hinge = servo.GetComponent<HingeJoint>();
 			t.Check( hinge.IsValid() && !hinge.EnableCollision && servo.Locked && !servo.Moving, "unwired start lock" );
 			var control = new GameObject().AddComponent<SWValue>();
 			control.Value = 90;
@@ -135,30 +174,54 @@ void CheckServo( SWChecks t )
 			SWSendLevel( servo, "C: SpeedMod", 0 );
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
 			t.Check( servo.Drive == -0.5f, "repeated A leaves drive latched" );
-			tool.Edit( a, 1500, 4, 0, false, true, true );
-			t.Check( servo.Torque == 1500 && hinge.EnableCollision && servo.Friction == 4 &&
+			tool.UpdateController( tool.TraceSelect(), "{\"Torque\":1500,\"MaxSpeed\":0}" );
+			t.Check( servo.Torque == 3000 && servo.MaxSpeed == 360, "reject partial invalid speed edit" );
+			tool.Torque = 1500;
+			tool.MaxSpeed = 180;
+			tool.Friction = 4;
+			tool.DisableCollision = false;
+			tool.LockAtTarget = true;
+			SWPress( tool, "attack1" );
+			t.Check( servo.Torque == 1500 && servo.MaxSpeed == 180 && hinge.EnableCollision && servo.Friction == 4 &&
 				!servo.Locked && SWCable.At( servo, "A: Angle" ) == cable, "settings preserve hinge, command and cable" );
-			tool.Copy( servo );
-			t.Check( tool.Torque == 1500 && tool.LockAtTarget && !tool.DisableCollision, "copy servo settings" );
+			tool.WireExtrasDefault();
+			SWPress( tool, "attack2" );
+			t.Check( tool.Torque == 1500 && tool.MaxSpeed == 180 && tool.LockAtTarget && !tool.DisableCollision, "copy servo settings" );
 			SWCable.Unlink( servo, "A: Angle" );
 			for ( int i=0; i<3; i++ ) scene.GameTick( 0.02 );
 			t.Check( servo.Target == 0 && !servo.Moving, "disconnect commands zero" );
+			t.Check( servo.Locked, "explicit zero at rest engages target lock" );
+			servo.DisableCollision = true;
+			servo.ForceLimit = 45000;
+			scene.GameTick( 0.02 );
+			t.Check( !hinge.EnableCollision && hinge.BreakForce == 45000, "direct inspector settings reach the axle" );
+			servo.ForceLimit = 0;
 			SWCable.Connect( control, "Out", servo, "A: Angle" );
 			body.MotionEnabled = true;
 			for ( int i=0; i<150; i++ ) scene.GameTick( 0.02 );
 			t.Check( servo.Locked && MathF.Abs( servo.Angle.Value - 90 ) <= 2 && body.AngularVelocity.Length < 0.1f, "unloaded quarter turn" );
 			servo.Enabled = false;
 			scene.GameTick( 0.02 );
-			t.Check( !servo.GetComponent<HingeJoint>().IsValid() && !servo.Moving, "disable removes drive and lock" );
+			t.Check( hinge.Motor == HingeJoint.MotorMode.Disabled && hinge.LimitEnabled == false && !servo.Moving, "disable removes drive and lock" );
 			servo.Enabled = true;
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
-			t.Check( servo.GetComponents<HingeJoint>().Count() == 1, "resume once" );
+			t.Check( servo.First.GetComponents<HingeJoint>().Count() == 1 && servo.First.GetComponent<HingeJoint>() == hinge, "resume once" );
 			Player.RunUndo( Connection.Local );
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
 			t.Check( !servo.IsValid() && rotor.IsValid() && support.IsValid() && !rotor.GetComponentInChildren<HingeJoint>().IsValid(), "undo preserves both props" );
-			tool.Mount( a, b, 3000, 1, 0, true, true, false );
-			servo = rotor.GetComponentInChildren<SWServo>();
+			body.MotionEnabled = false;
+			tool.MountAxle( a, b, 1, 0, true, true );
+			tool.PlaceController( tool.TraceSelect(), 0, true, true, tool.Settings() );
+			servo = listener.Created.GetComponent<SWServo>();
 			t.Check( servo.IsValid(), "undo returns the servo limit slot" );
+			for ( int i=0; i<3; i++ ) scene.GameTick( 0.02 );
+			SWPress( tool, "reload" );
+			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
+			t.Check( !servo.IsValid() && !scene.GetAllComponents<SWMotorEnd>().Any() && plate.IsValid(), "reload removes controller and pivots" );
+			tool.MountAxle( a, b, 1, 0, true, true );
+			tool.PlaceController( tool.TraceSelect(), 0, true, true, tool.Settings() );
+			servo = listener.Created.GetComponent<SWServo>();
+			t.Check( servo.IsValid(), "fresh servo before deleting base" );
 			support.Destroy();
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
 			t.Check( !servo.IsValid() && rotor.IsValid() && !rotor.GetComponentInChildren<HingeJoint>().IsValid(), "base deletion keeps rotor" );
@@ -166,7 +229,7 @@ void CheckServo( SWChecks t )
 	}
 	finally
 	{
-		if ( tool.IsValid() ) tool.Copy( saved );
+		if ( tool.IsValid() && saved.IsValid() ) { tool.Copy( saved ); tool.Attach = weld; }
 		SWLimits.Current().Rules = rules;
 		scene.Destroy();
 	}
@@ -186,7 +249,7 @@ void CheckServoMotor( SWChecks t, Scene scene )
 	mount.Parent = rotor;
 	var servo = mount.AddComponent<SWServo>();
 	servo.StartLocked = false;
-	servo.Torque = 100;
+	servo.Torque = 900;
 	servo.Friction = 0;
 	servo.Attach( support, SWServo.Frame( Vector3.Up * 404, Vector3.Up ) );
 	mount.Enabled = true;
@@ -195,7 +258,7 @@ void CheckServoMotor( SWChecks t, Scene scene )
 	SWSendLevel( servo, "A: Angle", 90 );
 	Tick( 3 );
 	Log.Info( "SWire Servo movable rotor/base " + body.AngularVelocity.z + " / " + axle.AngularVelocity.z );
-	t.Check( hinge.Motor == HingeJoint.MotorMode.TargetVelocity && hinge.TargetVelocity < 0 && hinge.MaxTorque == 20000,
+	t.Check( hinge.Motor == HingeJoint.MotorMode.TargetVelocity && hinge.TargetVelocity < 0 && hinge.MaxTorque > 0,
 		"servo drives body one using a torque-limited hinge motor" );
 	t.Check( body.AngularVelocity.z > 0 && axle.AngularVelocity.z < 0 &&
 		MathF.Abs( body.AngularVelocity.z + axle.AngularVelocity.z ) < 0.01f, "servo reaction on equal free base" );
@@ -223,7 +286,7 @@ void CheckServoMotor( SWChecks t, Scene scene )
 
 	// Force a crossing faster than the motor can arrest in one step.
 	servo.Friction = 0;
-	servo.Torque = 10;
+	servo.Torque = 120;
 	servo.Configure();
 	body.AngularVelocity = Vector3.Up * 2;
 	float target = SWServoMove.Wrap( servo.Measured + 5 );
@@ -235,7 +298,7 @@ void CheckServoMotor( SWChecks t, Scene scene )
 	t.Check( !servo.Moving && MathF.Abs( SWMath.Wrap( servo.Measured - target, 360 ) ) < 2 &&
 		MathF.Abs( body.AngularVelocity.z ) < 0.05f, "servo recovers from overshoot without a full revolution" );
 
-	servo.Torque = 100;
+	servo.Torque = 900;
 	SWSendLevel( servo, "A: Angle", target + 90 );
 	Tick( 4 );
 	SWSendLevel( servo, "C: SpeedMod", -100 );
@@ -253,10 +316,51 @@ void CheckServoMotor( SWChecks t, Scene scene )
 	SWSendLevel( servo, "C: SpeedMod", -50 );
 	SWSendLevel( servo, "A: Angle", target + 130 );
 	Tick( 3 );
-	t.Check( hinge.MaxTorque == 8000 && hinge.TargetVelocity < 0, "subtract friction after scaling torque" );
+	t.Check( hinge.MaxTorque > 0 && hinge.TargetVelocity < 0, "resume a powered turn after coasting" );
 	rotor.Destroy();
 	support.Destroy();
 	Tick( 2 );
+}
+
+// Same shape and horizontal axle. Gravity opposes the last part of the lift.
+void CheckServoLift( SWChecks t, Scene scene )
+{
+	void Tick( int n ) { for ( int i=0; i<n; i++ ) scene.GameTick( 0.02 ); }
+	float light = 0;
+	foreach ( float mass in new float[] { 10, 1000 } )
+	{
+		var pivot = Vector3.Up * 400;
+		var support = RamProp( pivot - Vector3.Forward * 4, false );
+		var arm = RamProp( pivot + Vector3.Forward * 5 + Vector3.Down * 16, true );
+		arm.GetComponent<BoxCollider>().Scale = new Vector3( 6, 6, 36 );
+		var body = arm.GetComponent<Rigidbody>();
+		body.MassOverride = mass;
+		body.Gravity = true;
+		var mount = new GameObject( false, "Wire Servo" );
+		mount.Parent = arm;
+		var servo = mount.AddComponent<SWServo>();
+		servo.LockAtTarget = true;
+		servo.Attach( support, SWServo.Frame( pivot, Vector3.Forward ) );
+		mount.Enabled = true;
+		Tick( 4 );
+		SWSendLevel( servo, "A: Angle", 90 );
+		Tick( 10 );
+		float mid = servo.Measured;
+		if ( mass == 10 ) light = mid;
+		Tick( 60 );
+		Log.Info( "SWire Servo lift " + mass + " kg mid " + mid + " final " + servo.Measured + " lock " + servo.Locked );
+		t.Check( mid > 5 && mid < 90 && MathF.Abs( mid - light ) < 2, "same lift profile " + mass );
+		t.Check( servo.Locked && MathF.Abs( servo.Measured - 90 ) <= 0.25f, "lift horizontal " + mass );
+		body.MassOverride = mass * 2;
+		Tick( 25 );
+		t.Check( servo.Locked && MathF.Abs( servo.Measured - 90 ) <= 0.25f, "hold changed load " + mass );
+		SWSendLevel( servo, "A: Angle", 0 );
+		Tick( 70 );
+		t.Check( servo.Locked && MathF.Abs( SWMath.Wrap( servo.Measured, 360 ) ) <= 0.25f, "lower changed load " + mass );
+		arm.Destroy();
+		support.Destroy();
+		Tick( 2 );
+	}
 }
 
 void CheckServoPhysics( SWChecks t )
@@ -269,6 +373,7 @@ void CheckServoPhysics( SWChecks t )
 			new GameObject().AddComponent<CameraComponent>();
 			void Tick( int n ) { for ( int i=0; i<n; i++ ) scene.GameTick( 0.02 ); }
 			CheckServoMotor( t, scene );
+			CheckServoLift( t, scene );
 			foreach ( var axis in new Vector3[] { Vector3.Up, Vector3.Down, Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Backward } )
 			{
 				var frame = SWServo.Frame( Vector3.Zero, axis );
@@ -297,12 +402,13 @@ void CheckServoPhysics( SWChecks t )
 			SWCable.Connect( zero, "Out", sensor, "A: Angle" );
 			Tick( 3 );
 			t.Check( sensor.Moving && sensor.Drive == -1, "wired zero starts a turn" );
+			t.Check( SWTipText.Target( disc ) == sensor && SWCatalog.ToolFor( disc ) == "SWPlaceServo", "legacy rotor resolves its servo" );
 			disc.Destroy();
 			Tick( 3 );
 			t.Check( reference.IsValid() && !sensor.IsValid(), "rotor deletion preserves base" );
 			reference.Destroy();
 
-			// Compare acceleration under the same inertial load, below the speed cap.
+			// Measure steady signed speeds with enough travel to reach the cap.
 			float normal = 0;
 			foreach ( float modifier in new float[] { 0, -50, 100, -100, -150 } )
 			{
@@ -313,22 +419,22 @@ void CheckServoPhysics( SWChecks t )
 				var point = new GameObject( false, "Wire Servo" );
 				point.Parent = wheel;
 				var driver = point.AddComponent<SWServo>();
-				driver.Torque = 100;
+				driver.MaxSpeed = 90;
 				driver.Friction = 0;
 				driver.Attach( wall, SWServo.Frame( Vector3.Up * 404, Vector3.Up ) );
 				point.Enabled = true;
 				Tick( 3 );
 				SWSendLevel( driver, "C: SpeedMod", modifier );
 				SWSendLevel( driver, "A: Angle", 90 );
-				Tick( 3 );
+				Tick( 12 );
 				float speed = mass.AngularVelocity.z;
 				if ( modifier == 0 ) normal = speed;
 				Log.Info( "SWire Servo load " + modifier + " spin " + speed );
-				t.Check( normal > 0 && MathF.Abs( speed/normal - (1 + modifier/100) ) < 0.06f, "servo torque scaling " + modifier );
+				t.Check( MathF.Abs( normal - MathF.PI/2 ) < 0.02f && MathF.Abs( speed/normal - (1 + modifier/100) ) < 0.06f, "servo speed scaling " + modifier );
 				if ( modifier == -150 )
 				{
 					float travel = 0, last = 0;
-					for ( int j=0; j<170; j++ )
+					for ( int j=0; j<340; j++ )
 					{
 						Tick( 1 );
 						travel += SWMath.Wrap( driver.Measured - last, 360 );

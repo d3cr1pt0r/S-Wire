@@ -307,51 +307,74 @@ public sealed class SWPlaceMotor : SWPlacement
 
 [HiddenToolMode]
 [Title( "Wire Servo" ), Group( "Wire / Physics/Force" ), Icon( "rotate_right" )]
-public sealed class SWPlaceServo : ToolMode
+public sealed class SWPlaceServo : SWPlacement
 {
-	public string AssetPath => "swire/mechanics/servo.prefab";
-	public override bool UseSnapGrid => true;
-	[Property, Range( 10, 10000 )] public float Torque { get; set; } = 3000f;
+	public override string AssetPath => "swire/mechanics/servo.prefab";
+	public override string ToolId => "SWPlaceServo";
+	public override string Description => "Click the pivot on the rotating prop, then the base, then place the controller. Wire A: Angle on the controller.";
+	public override float Depth => 14f;
+	public override float Span => 20f;
+	public override int DefaultHousing => 309;
+	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Title( "Acceleration" ), Range( 10, 10000 ), Description( "How quickly speed changes in degrees per second squared." )] public float Torque { get; set; } = 3000f;
+	[Property, Title( "Max Speed" ), Range( 1, 1440 ), Description( "Degrees per second before SpeedMod." )] public float MaxSpeed { get; set; } = 360f;
 	[Property, Range( 0, 100 )] public float Friction { get; set; } = 1f;
-	[Property, Title( "Force limit" ), Range( 0, 50000 ), Description( "Zero disables breakage." )] public float ForceLimit { get; set; }
+	[Property, Title( "Force limit" ), Description( "Zero disables breakage." ), Range( 0, 50000 )] public float ForceLimit { get; set; }
 	[Property, Title( "No collision with base" )] public bool DisableCollision { get; set; } = true;
 	[Property, Title( "Start locked" ), Description( "Hold the initial pose until the first turn." )] public bool StartLocked { get; set; } = true;
 	[Property, Title( "Lock at target" ), Description( "Hold the arm after each move. Otherwise it can be pushed." )] public bool LockAtTarget { get; set; }
-	[Button( "Wire Extras default" ), Description( "Resets torque, force limit and collision. Sets friction to 0 instead of the initial 1. Keeps both lock settings." )]
+	public override string Settings() => WriteConfiguration<SWServo>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponentInParent<SWServo>();
+
+	// Placement behavior from Tools/templates/servotool.csx.in
+	[Button( "Wire Extras default" ), Description( "Resets acceleration, speed, force limit and collision. Sets friction to 0 instead of the initial 1. Keeps both lock settings." )]
 	public void WireExtrasDefault()
 	{
 		Torque = 3000;
+		MaxSpeed = 360;
 		Friction = 0;
 		ForceLimit = 0;
 		DisableCollision = true;
 	}
 
-	SelectionPoint _first;
-	SWServo _hover;
+	SelectionPoint _first, _second;
 	SWLine _axle = new SWLine();
 	SWLine _zero = new SWLine();
 	SWLine _arrow = new SWLine();
 	List<GameObject> _anchors = new List<GameObject>();
 	List<Vector3> _points = new List<Vector3>();
-	public int Stage => _first.IsValid() ? 1 : 0;
-	public override string Description => "Click the pivot on the rotating prop, then the base. Wire A: Angle on the prop. Shift starts another placement.";
-	public override string PrimaryAction => Stage == 1 ? "Select base" : _hover.IsValid() ? "Update Servo" : "Select rotating prop";
-	public override string SecondaryAction => _hover.IsValid() ? "Copy settings" : null;
-	public override string ReloadAction => Stage == 1 ? "Cancel" : null;
-
-	public void Copy( SWServo servo )
+	SWServo _controller;
+	SWMotorEnd _pending;
+	bool _startLocked;
+	bool _waiting;
+	bool Updating => _controller.IsValid();
+	public int Stage { get; private set; }
+	public override string PrimaryAction => Stage == 2 ? "Place controller" : Stage == 1 ? "Select base or map" : Updating ? "Update Servo" : "Select driven prop";
+	public override string SecondaryAction => Stage != 0 ? null : Updating ? "Copy settings" : null;
+	public override string ReloadAction => Stage != 0 ? "Cancel" : "Remove Servos" + ModelHint;
+	void Cancel()
 	{
-		Torque = servo.Torque;
-		Friction = servo.Friction;
-		ForceLimit = servo.ForceLimit;
-		DisableCollision = servo.DisableCollision;
-		StartLocked = servo.StartLocked;
-		LockAtTarget = servo.LockAtTarget;
+		_waiting = false;
+		Stage = 0;
+		_first = new SelectionPoint();
+		_second = new SelectionPoint();
+		_controller = null;
+		ClearLines();
+		ClearPreview();
 	}
 
-	public void Store( SWServo servo )
+	protected override void OnDisabled()
 	{
-		servo.Settings( Torque, Friction, ForceLimit, DisableCollision, StartLocked, LockAtTarget );
+		// Holstering the tool to unfreeze the wheel must not remove its axle.
+		ClearLines();
+		if ( Stage != 2 && !_waiting ) Cancel();
+		base.OnDisabled();
+	}
+
+	protected override void OnDestroy()
+	{
+		if ( Networking.IsHost ) DiscardAxle();
+		base.OnDestroy();
 	}
 
 	void ClearLines()
@@ -363,15 +386,7 @@ public sealed class SWPlaceServo : ToolMode
 		_points.Clear();
 	}
 
-	protected override void OnDisabled()
-	{
-		_first = new SelectionPoint();
-		_hover = null;
-		ClearLines();
-		base.OnDisabled();
-	}
-
-	void Preview( SelectionPoint hit )
+	void PreviewAxle( SelectionPoint hit )
 	{
 		var aim = hit.WorldTransform();
 		var frame = SWServo.Frame( aim.Position, aim.Forward );
@@ -407,23 +422,60 @@ public sealed class SWPlaceServo : ToolMode
 
 	public override void OnControl()
 	{
+		if ( Stage > 0 && (!_first.IsValid() || Stage == 2 && !_second.IsValid()) )
+		{
+			CancelAxle();
+			Cancel();
+		}
+		if ( Stage == 0 && ApplySelectedModel() ) return;
 		var hit = TraceSelect();
 		bool valid = Surface( hit );
-		_hover = valid && Stage == 0 && !Input.Down( "run" ) ? SWServo.Find( hit.GameObject ) : null;
-		IsValidState = Stage == 1 ? Pair( _first, hit ) : valid && !hit.IsWorld && hit.GameObject.GetComponentInParent<Rigidbody>().IsValid();
-		if ( Input.Pressed( "reload" ) ) { _first = new SelectionPoint(); ClearLines(); return; }
-		if ( Stage == 1 && IsValidState ) Preview( hit );
+		_controller = valid && Stage == 0 && !Input.Down( "run" ) ? FindServo( hit.GameObject ) : null;
+		IsValidState = valid;
+		if ( Stage == 0 && valid && !Updating ) IsValidState = hit.GameObject.GetComponentInParent<Rigidbody>().IsValid();
+		if ( Stage == 1 ) IsValidState = Pair( _first, hit );
+
+		if ( Input.Pressed( "reload" ) )
+		{
+			if ( Stage != 0 ) { CancelAxle(); Cancel(); }
+			else if ( valid && !hit.IsWorld && !Input.Down( "run" ) )
+			{
+				Remove( hit );
+				ShootEffects( hit );
+			}
+			return;
+		}
+
+		if ( Stage == 2 && valid )
+		{
+			var aim = hit.WorldTransform();
+			Preview( hit.GameObject, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, Angle ) );
+		}
+		else ClearPreview();
+
+		if ( Stage == 1 && valid ) PreviewAxle( hit );
 		else ClearLines();
-		if ( !IsValidState ) return;
-		if ( _hover.IsValid() && Input.Pressed( "attack2" ) ) Copy( _hover );
-		else if ( !Input.Pressed( "attack1" ) ) return;
-		else if ( _hover.IsValid() ) Edit( hit, Torque, Friction, ForceLimit, DisableCollision, StartLocked, LockAtTarget );
-		else if ( Stage == 0 ) _first = hit;
+		if ( !IsValidState || _waiting ) return;
+
+		if ( Updating && Input.Pressed("attack2") )
+		{
+			Copy(_controller);
+			ShootEffects(hit);
+			return;
+		}
+		if ( !Input.Pressed( "attack1" ) ) return;
+		if ( Updating ) UpdateController( hit, Settings() );
+		else if ( Stage == 0 ) { _first = hit; Stage = 1; }
+		else if ( Stage == 1 )
+		{
+			_second = hit;
+			_waiting = true;
+			MountAxle( _first, hit, Friction, ForceLimit, DisableCollision, StartLocked );
+		}
 		else
 		{
-			Mount( _first, hit, Torque, Friction, ForceLimit, DisableCollision, StartLocked, LockAtTarget );
-			_first = new SelectionPoint();
-			ClearLines();
+			_waiting = true;
+			PlaceController( hit, Angle, Attach, MountToWorld, Settings() );
 		}
 		ShootEffects( hit );
 	}
@@ -444,16 +496,44 @@ public sealed class SWPlaceServo : ToolMode
 			MathF.Abs( aim.Forward.Length - 1 ) < 0.001f && MathF.Abs( aim.Rotation.Up.Length - 1 ) < 0.001f;
 	}
 
-	static bool SettingsValid( float torque, float friction, float limit ) =>
-		torque >= 10 && torque <= 10000 && friction >= 0 && friction <= 100 && limit >= 0 && limit <= 50000;
+	void DiscardAxle()
+	{
+		if ( _pending.IsValid() && !_pending.ServoPaired ) _pending.GameObject.Destroy();
+		_pending = null;
+	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void Mount( SelectionPoint a, SelectionPoint b, float torque, float friction, float limit, bool noCollision, bool start, bool hold )
+	public void CancelAxle()
 	{
-		if ( !SettingsValid( torque, friction, limit ) || !Allowed( a ) || !Allowed( b ) || !Pair( a, b ) ) return;
+		if ( Networking.IsHost && Player.IsValid() && Player.Network.Owner == Rpc.Caller ) DiscardAxle();
+	}
+
+	[Rpc.Owner( NetFlags.HostOnly )]
+	public void PlacementResult( bool mounted, bool failed )
+	{
+		if ( !_waiting ) return;
+		_waiting = false;
+		if ( mounted ) Stage = 2;
+		else Cancel();
+		if ( failed ) Notices.AddNotice( "info", mounted ? "Controller placement failed. Try another surface or press R to cancel." : "Servo axle could not be attached.", 3f );
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void MountAxle( SelectionPoint a, SelectionPoint b, float friction, float limit, bool noCollision, bool start )
+	{
+		if ( !Networking.IsHost || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
+		DiscardAxle();
+		bool mounted = TryMountAxle( a, b, friction, limit, noCollision, start );
+		PlacementResult( mounted, !mounted );
+	}
+
+	bool TryMountAxle( SelectionPoint a, SelectionPoint b, float friction, float limit, bool noCollision, bool start )
+	{
+		if ( !(friction >= 0 && friction <= 100 && limit >= 0 && limit <= 50000) ||
+			!Allowed( a ) || !Allowed( b ) || !Pair( a, b ) ) return false;
 		var body = a.GameObject.GetComponentInParent<Rigidbody>();
 		var rotor = body.GameObject;
-		if ( IsWorldObject( rotor ) || !FireToolAction( ToolInput.Primary ) ) return;
+		if ( IsWorldObject( rotor ) || !FireToolAction( ToolInput.Primary ) ) return false;
 		var original = rotor.WorldTransform;
 		var face = a.WorldTransform();
 		var target = b.WorldTransform();
@@ -462,52 +542,108 @@ public sealed class SWPlaceServo : ToolMode
 		var mount = original;
 		mount.Rotation = turn * original.Rotation;
 		mount.Position = target.Position + axis + turn * (original.Position - face.Position);
-		if ( !float.IsFinite( mount.Position.Length ) ) return;
-		var frame = SWServo.Frame( target.Position, axis );
-		var obj = new GameObject( false, "Wire Servo" );
-		obj.Tags.Add( "constraint" );
-		var servo = obj.AddComponent<SWServo>();
-		servo.Settings( torque, friction, limit, noCollision, start, hold );
-		bool mounted = false;
-		try
+		if ( !float.IsFinite( mount.Position.Length ) ) return false;
+		rotor.WorldTransform = mount;
+		_pending = SWMotorEnd.Mount( rotor, b.GameObject, target.Position, axis, Player.Network.Owner,
+			start ? 0 : friction, limit, noCollision );
+		if ( !_pending.IsValid() )
 		{
-			var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, frame, obj );
-			if ( spawn == null ) return;
-			rotor.WorldTransform = mount;
-			obj.Parent = rotor;
-			servo.Attach( b.GameObject, frame );
-			mounted = spawn.Publish( obj );
-			if ( !mounted ) return;
-			body.Velocity = Vector3.Zero;
-			body.AngularVelocity = Vector3.Zero;
-			Track( obj );
-			AddUndoObject( obj, Name );
-			FirePostToolAction( ToolInput.Primary );
+			rotor.WorldTransform = original;
+			return false;
 		}
-		finally
-		{
-			if ( !mounted )
-			{
-				if ( obj.IsValid() ) obj.Destroy();
-				if ( rotor.IsValid() ) rotor.WorldTransform = original;
-			}
-		}
+		_startLocked = start;
+		var hinge = _pending.GetComponent<HingeJoint>();
+		hinge.MinAngle = hinge.MaxAngle = 0;
+		hinge.LimitEnabled = start;
+		body.Velocity = Vector3.Zero;
+		body.AngularVelocity = Vector3.Zero;
+		Track( _pending.GameObject, _pending.Other.GameObject );
+		AddUndoObject( _pending.GameObject, Name );
+		FirePostToolAction( ToolInput.Primary );
+		return true;
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void Edit( SelectionPoint hit, float torque, float friction, float limit, bool noCollision, bool start, bool hold )
+	public void PlaceController( SelectionPoint hit, int angle, bool attach, bool mountToWorld, string settings )
 	{
-		if ( !SettingsValid( torque, friction, limit ) || !Allowed( hit ) ) return;
-		var servo = SWServo.Find( hit.GameObject );
-		if ( !servo.IsValid() || !CanTarget( servo.GameObject ) || !servo.Support.IsValid() || !CanTarget( servo.Support ) ) return;
-		var support = servo.Support.GetComponentInParent<Rigidbody>();
-		if ( support.IsValid() && (support.IsProxy || !CanTarget( support.GameObject )) ) return;
+		if ( !Networking.IsHost || !Player.IsValid() || Player.Network.Owner != Rpc.Caller ) return;
+		bool placed = TryPlaceController( hit, angle, attach, mountToWorld, settings );
+		PlacementResult( _pending.IsValid(), !placed );
+	}
+
+	bool TryPlaceController( SelectionPoint hit, int angle, bool attach, bool mountToWorld, string settings )
+	{
+		if ( !_pending.IsValid() || !_pending.Other.IsValid() || !CanTarget( _pending.GameObject.Parent ) ||
+			!CanTarget( _pending.Other.GameObject.Parent ) ) { DiscardAxle(); return false; }
+		if ( !Allowed( hit ) || settings == null || settings.Length > 16384 || angle < -180 || angle > 180 ) return false;
+		if ( !FireToolAction( ToolInput.Primary ) ) return false;
+		var aim = hit.WorldTransform();
+		var tx = Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
+		var spawn = SWSpawn.Begin( Scene, Player.Network.Owner, AssetPath, tx );
+		if ( spawn == null ) return false;
+		var obj = Build( hit.GameObject, tx, attach, true, settings, mountToWorld );
+		if ( !obj.IsValid() ) return false;
+		var servo = obj.GetComponent<SWServo>();
+		if ( !servo.IsValid() || !servo.Adopt( _pending ) )
+		{
+			obj.Destroy();
+			DiscardAxle();
+			return false;
+		}
+		servo.StartLocked = _startLocked;
+		_pending = null;
+		if ( !spawn.Publish( obj ) ) return false;
+		Track( obj );
+		AddUndoObject( obj, Name );
+		FirePostToolAction( ToolInput.Primary );
+		return true;
+	}
+
+	SWServo FindServo( GameObject hit )
+	{
+		var direct = Match( hit ) as SWServo;
+		return direct.IsValid() ? direct : SWServo.Find( hit );
+	}
+
+	bool CanEdit( SWServo servo )
+	{
+		if ( !servo.IsValid() || !CanTarget( servo.GameObject ) ) return false;
 		var owner = servo.GetComponent<Ownable>();
-		if ( owner.IsValid() && owner.Owner != Rpc.Caller ) return;
-		if ( !FireToolAction( ToolInput.Primary, true ) ) return;
-		servo.Settings( torque, friction, limit, noCollision, start, hold );
+		if ( owner.IsValid() && owner.Owner != Rpc.Caller ) return false;
+		if ( servo.Paired && !servo.HasAxle ) return false;
+		var rotor = servo.Paired ? servo.First.Parent : servo.GameObject.Parent;
+		var support = servo.Paired ? servo.Second.Parent : servo.Support;
+		return rotor.IsValid() && support.IsValid() && CanTarget( rotor ) && CanTarget( support );
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void UpdateController( SelectionPoint hit, string settings )
+	{
+		if ( !Allowed( hit ) || settings == null || settings.Length > 16384 || !ValidModeSettings( settings ) ) return;
+		var servo = FindServo( hit.GameObject );
+		if ( !CanEdit( servo ) || !FireToolAction( ToolInput.Primary, true ) ) return;
+		ApplyConfiguration( servo, settings );
+		servo.Configure();
+		servo.RefreshBody();
 		servo.GameObject.Network.Refresh();
 		FirePostToolAction( ToolInput.Primary );
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void Remove( SelectionPoint hit )
+	{
+		if ( !Allowed( hit ) || hit.IsWorld || !FireToolAction( ToolInput.Reload ) ) return;
+		var controllers = new HashSet<SWServo>();
+		var direct = FindServo( hit.GameObject );
+		if ( direct.IsValid() ) controllers.Add( direct );
+		var body = hit.GameObject.GetComponentInParent<Rigidbody>();
+		var root = body.IsValid() ? body.GameObject : hit.GameObject;
+		foreach ( var end in root.GetComponentsInChildren<SWMotorEnd>( true ) )
+			if ( end.Servo.IsValid() && (end.Servo.First == end.GameObject || end.Servo.Second == end.GameObject) )
+				controllers.Add( end.Servo );
+		foreach ( var servo in controllers )
+			if ( CanEdit( servo ) ) servo.GameObject.Destroy();
+		FirePostToolAction( ToolInput.Reload );
 	}
 }
 

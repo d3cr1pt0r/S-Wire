@@ -73,7 +73,7 @@ public sealed class SWModel
 		if ( tool is SWPlaceSimpleExplosive ) return new int[] { 435, 434 };
 		if ( tool is SWPlaceHoverball ) return new int[] { 411, 412 };
 		if ( tool is SWPlaceHydraulic ) return new int[] { 309, 304, 334, 335 };
-		if ( tool is SWPlaceMotor ) return new int[] { 304, 42, 48, 334, 335 };
+		if ( tool is SWPlaceMotor || tool is SWPlaceServo ) return new int[] { 304, 42, 48, 334, 335 };
 		if ( tool is SWPlaceThruster ) return new int[] { 336, 413, 414, 415 };
 		if ( tool is SWPlaceTurret ) return new int[] { 400, 401, 402, 403, 404, 405, 406 };
 		if ( tool is SWPlaceVthruster ) return new int[] { 336, 413, 414, 415, 303 };

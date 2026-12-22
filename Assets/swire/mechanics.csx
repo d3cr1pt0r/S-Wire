@@ -163,12 +163,25 @@ public sealed class SWGrabber : SWConstraint
 public sealed class SWMotorEnd : Component
 {
 	[Property, Hide] public SWMotor Controller { get; set; }
+	[Property, Hide] public GameObject ServoController { get; set; }
+	[Property, Hide] public bool ServoPaired { get; set; }
+	public SWServo Servo => ServoController.IsValid() ? ServoController.GetComponent<SWServo>( true ) : null;
 	[Property, Hide] public SWMotorEnd Other { get; set; }
+
+	protected override void OnStart()
+	{
+		base.OnStart();
+		// Incomplete pastes must not leave a powered or locked axle behind.
+		if ( Networking.IsHost && ServoPaired && (!Servo.IsValid() ||
+			Servo.First != GameObject && Servo.Second != GameObject) ) GameObject.Destroy();
+	}
 
 	protected override void OnDestroy()
 	{
 		if ( Networking.IsHost )
 		{
+			if ( Servo.IsValid() && (Servo.First == GameObject || Servo.Second == GameObject) )
+				Servo.GameObject.Destroy();
 			if ( Controller.IsValid() && (Controller.First == this || Controller.Second == this) )
 				Controller.GameObject.Destroy();
 			if ( Other.IsValid() && Other.Other == this )
@@ -302,7 +315,7 @@ public sealed class SWMotor : SWConstraint
 
 	public bool Adopt( SWMotorEnd pivot )
 	{
-		if ( !Networking.IsHost || !pivot.IsValid() || !pivot.Other.IsValid() || pivot.Controller.IsValid() ) return false;
+		if ( !Networking.IsHost || !pivot.IsValid() || !pivot.Other.IsValid() || pivot.Controller.IsValid() || pivot.ServoPaired ) return false;
 		var hinge = pivot.GetComponent<HingeJoint>();
 		if ( !hinge.IsValid() || hinge.IsBroken || hinge.Body != pivot.Other.GameObject ) return false;
 		if ( !Paired && Link.IsValid() ) Link.Destroy();

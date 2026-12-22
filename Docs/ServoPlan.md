@@ -1,5 +1,26 @@
 # Servo implementation plan
 
+## 22 December 2026 · Heavy arm revision
+
+The original inventory below still applies to placement, wiring, route selection, output sampling, lock defaults, sound, ownership and cleanup. This revision supersedes its drive settings and stop rules. Wire Extras 5cb91c2 passes the Torque setting through the [tool](https://github.com/wiremod/wire-extras/blob/5cb91c2b66750e8e7f195fcad3204f3aa9a2d13f/lua/weapons/gmod_tool/stools/wire_servo.lua#L49-L106) to [constraint.Motor](https://github.com/Facepunch/garrysmod/blob/master/garrysmod/lua/includes/modules/constraint.lua#L1069-L1123). Source [phys_torque](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/server/phys_controller.cpp#L405-L430) specifies angular acceleration on the wheel. Servo 2 scales that drive on A and stops or welds at a crossing. S&Wire 86a9f76 used a fixed torque ceiling, so increasing mass reduced acceleration and a horizontal axle could stall under gravity.
+
+Acceptance checks for the requested S&Wire changes
+
+- Lift identical 10 kg and 1000 kg offset arms from hanging to horizontal, lock within 0.25°, hold under gravity and return. Compare their travel during the lift. Repeat with a changed mass. Keep one physical hinge, base reaction, breakage and obstruction recovery.
+- Acceleration defaults to 3000°/s². Max Speed defaults to 360°/s. Check the preset, copy, host validation, edit and save. Preserve existing Torque values as acceleration. Check a lower acceleration and a speed cap independently.
+- C scales the next speed limit. Measure cruise at −50, 0, +100 and −150, test coast at −100, and preserve the inverted route. Verify a locked arrival can catch a moving arm within tolerance. Free arrivals still brake and release. Friction applies when idle.
+- Run the local editor checks and scripted Play with a heavy arm. Record evidence and retain remote, physical input and audio limitations.
+
+## 22 December 2026 · Controller placement revision
+
+After verifying the drive, replace new two-click placements with [Motor’s three-click workflow](Motor.md). At Wiremod 7d8a345, lua/wire/stools/motor.lua mounts an undoable axle on click two. lua/wire/tool_loader.lua places the controller on click three. lua/entities/gmod_wire_motor.lua associates it with the constraint and removes the constraint on deletion. This intentionally departs from the one-click Wire Extras wheel. Keep the existing Servo zero preview, one-unit gap, settings, lock behavior and ports.
+
+- Exercise both cancellations, same-body rejection, host validation and holstering. Click two must hold the arm before a controller exists. A denied third click must permit retry. Count the published controller once under max_servo.
+- Click a separate plate, verify its placement weld and the original hinge. Aim at the controller to wire, edit and copy. Reject invalid settings without altering the assembly. Verify the controller, rotor and support are discoverable together by the duplicator.
+- Check undo, R removal and endpoint deletion preserve the props. Check a full and incomplete paste. Existing mounted two-click saves must still resolve their rotor wires, read their original zero and clean up their own hinge.
+
+## Original design
+
 21 December 2026 · S&Wire base `d0cb48d` · Proposal for review
 
 Add **Servo** immediately after **Motor** in **S&Wire → Physics / Force**. Use Wire Extras’ **Servo 2** for the physical joint and controls. Keep Motor, Wheel and Gimbal unchanged. Simple Servo’s direct yaw adjustment is outside this scope.

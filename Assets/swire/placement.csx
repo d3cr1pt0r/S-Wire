@@ -501,10 +501,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				{
 					case "True": case "False": value.GetValue<bool>(); break;
 					case "Number":
-						if ( this is SWPlaceMotor )
+						if ( this is SWPlaceMotor || this is SWPlaceServo )
 						{
 							float setting = value.GetValue<float>();
 							if ( !float.IsFinite( setting ) || setting < 0f ) return false;
+							if ( this is SWPlaceServo && (pair.Key == "Torque" && setting < 10 ||
+								pair.Key == "MaxSpeed" && (setting < 1 || setting > 1440) ||
+								pair.Key == "Friction" && setting > 100) ) return false;
 							if ( pair.Key == "RPM" && setting > 120 || pair.Key == "Torque" && setting > 10000 ||
 								pair.Key == "Friction" && setting > SWMotor.MaxFriction || pair.Key == "ForceLimit" && setting > 50000 ||
 								pair.Key == "PositionOffset" && setting > 512 ) return false;
@@ -574,7 +577,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
 		// Validate the whole edit before a mode setter can disconnect anything.
-		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceMotor || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
+		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
 			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceRtScreen) &&
@@ -693,7 +696,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings, bool autoLink, bool mountToWorld = true )
 	{
 		// Paired controllers require validation of both attachment points.
-		if ( this is SWPlaceHydraulic || this is SWPlaceMotor || this is SWPlaceMultiSegmentLcd ) return;
+		if ( this is SWPlaceHydraulic || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceMultiSegmentLcd ) return;
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || !support.IsValid() || support.Scene != Scene ) return;
 		if ( IsThruster && Player.Network.Owner != Rpc.Caller ) return;
 		if ( !CanTarget( support ) || support.GetComponentInParent<Player>() != null ) return;

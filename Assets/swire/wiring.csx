@@ -129,7 +129,7 @@ public sealed class SWWiringTool : ToolMode
 		_outputs.Clear();
 		if ( !obj.IsValid() ) return;
 		var chip = _dynamic;
-		if ( chip is SWServo servo && servo.Mounted )
+		if ( chip is SWServo servo && servo.Mounted && !servo.Paired )
 		{
 			var rotor = servo.GameObject.Parent;
 			foreach ( var child in rotor.Children )

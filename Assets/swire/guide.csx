@@ -1013,13 +1013,13 @@ public sealed class SWGuide
 				Out( "Out", "1 when the axle is connected, even while stationary." );
 				break;
 			case "SWPlaceServo":
-				Start( "Swing a lever to a chosen angle.", "Click its pivot end, then the base. The orange mark is zero. Green shows increasing angles. Unfreeze the arm and wire a 0/90 switch to A: Angle on the arm. Connect Angle to a screen." );
-				Tip( "Mounting", "R cancels. Left-click the arm to update, right-click to copy or Shift-click to start another placement. The placed pose stays zero." );
+				Start( "Swing a lever to a chosen angle.", "Click the pivot on the arm, then the base, then place the controller. Unfreeze the arm. Wire a 0/90 switch to A: Angle on the controller and connect its Angle output to a screen." );
+				Tip( "Mounting", "Orange marks zero and green shows increasing angles. R cancels either step or removes a finished Servo. Left-click the controller to update, right-click to copy or Shift-click to start another placement. Older two-click builds still use the arm." );
 				Tip( "Holding a load", "Start locked holds the initial pose until a turn. Lock at target holds after each turn. Leave it off to brake once and allow pushing." );
-				Tip( "Tuning", "Raise torque for heavy arms. Friction slows a free arm. Drive torque must exceed friction to turn. A nonzero force limit lets the axle break. Allow collision with the base only if the arm can clear it. Wire Extras default sets friction to 0 instead of 1 and leaves both locks alone." );
+				Tip( "Tuning", "Acceleration controls how quickly the arm reaches Max Speed. The servo compensates for the arm’s mass. Friction slows a free arm. A nonzero force limit lets the axle break. Allow collision with the base only if the arm can clear it. Wire Extras default sets friction to 0 instead of 1 and leaves both locks alone." );
 				In( "A: Angle", "Target degrees from the base. −10 means 350°. A changed target replaces the move. Disconnect to return to zero." );
 				In( "B: Direction", "For the next target, use 0 for the shorter turn, negative for increasing angles or positive for decreasing. A tie goes increasing." );
-				In( "C: SpeedMod", "Adjust torque on the next turn. −50 halves it, +100 doubles it, −100 cuts drive and lower values reverse the route." );
+				In( "C: SpeedMod", "Scale Max Speed on the next turn. −50 halves it and +100 doubles it, up to 1440°/s. −100 cuts drive and lower values reverse the route." );
 				Out( "Angle", "Measured degrees from 0 up to 360, sampled every 0.3 seconds even if blocked or pushed." );
 				break;
 			case "SWPlaceHydraulic":

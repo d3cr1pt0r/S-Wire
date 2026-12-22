@@ -34,7 +34,7 @@ public sealed class SWServoMove
 		Drive = sign * MathF.Abs( 1f + modifier / 100f );
 	}
 
-	public bool Advance( float angle, float spin )
+	public bool Advance( float angle, float spin, bool lockAtTarget = false )
 	{
 		if ( !Moving ) return false;
 		float delta = angle - _previous;
@@ -48,7 +48,7 @@ public sealed class SWServoMove
 			// A cut drive can still be pushed through its target.
 			if ( sign * Remaining > Tolerance ) return false;
 		}
-		else if ( MathF.Abs( Remaining ) > Tolerance || MathF.Abs( spin ) > 0.01f )
+		else if ( MathF.Abs( Remaining ) > Tolerance || !lockAtTarget && MathF.Abs( spin ) > 0.01f )
 		{
 			// Correct overshoot along the same arc, even across zero.
 			if ( Remaining != 0 ) Drive = MathF.Sign( Remaining ) * MathF.Abs( Drive );
@@ -59,15 +59,16 @@ public sealed class SWServoMove
 		return true;
 	}
 
-	// Estimate a conservative approach speed from the rotor alone. The solver
-	// supplies the actual acceleration and reaction torque on both bodies.
-	public float TargetSpeed( float torque, float inertia, float dt )
+	// The command specifies a speed profile in degrees, independent of mass.
+	// Ramp from actual relative spin so a blockage cannot wind up the drive.
+	public float TargetSpeed( float acceleration, float maxSpeed, float spin, float dt )
 	{
-		if ( MathF.Abs( Remaining ) <= Tolerance || !float.IsFinite( inertia ) || inertia <= 0 || dt <= 0 ) return 0;
-		float distance = MathF.Abs( Remaining ) * (MathF.PI / 180f);
-		float speed = MathF.Min( 6f, MathF.Sqrt( torque * SWMotor.TorqueScale / inertia * distance ) );
-		speed = MathF.Min( speed, distance * MathF.Min( 12f, 0.75f / dt ) );
-		return MathF.Sign( Remaining ) * speed * (180f / MathF.PI);
+		float distance = MathF.Abs( Remaining );
+		float cruise = MathF.Min( 1440f, maxSpeed * MathF.Abs( Drive ) );
+		float speed = distance <= Tolerance ? 0f : MathF.Min( cruise, MathF.Sqrt( acceleration * distance ) );
+		float goal = MathF.Sign( Remaining ) * MathF.Min( speed, distance * 12f );
+		float current = spin * (180f / MathF.PI);
+		return current + SWMath.Limit( goal - current, -acceleration * dt, acceleration * dt );
 	}
 }
 
@@ -75,13 +76,27 @@ public sealed class SWServoMove
 public sealed class SWServo : SWDevice
 {
 	public override string DeviceName => "Servo";
-	[Property, Range( 10, 10000 )] public float Torque { get; set; } = 3000f;
-	[Property, Range( 0, 100 )] public float Friction { get; set; } = 1f;
-	[Property, Title( "Force limit" ), Range( 0, 50000 )] public float ForceLimit { get; set; }
-	[Property, Title( "No collision with base" )] public bool DisableCollision { get; set; } = true;
-	[Property, Title( "Start locked" )] public bool StartLocked { get; set; } = true;
-	[Property, Title( "Lock at target" )] public bool LockAtTarget { get; set; }
+	// Keep the serialized Torque key for existing saves and tool settings.
+	[Property, ClientEditable, Title( "Acceleration" ), Range( 10, 10000 ), Description( "How quickly speed changes in degrees per second squared." )] public float Torque { get; set; } = 3000f;
+	[Property, ClientEditable, Title( "Max Speed" ), Range( 1, 1440 ), Description( "Degrees per second before SpeedMod." )] public float MaxSpeed { get; set; } = 360f;
+	[Property, ClientEditable, Range( 0, 100 )] public float Friction { get; set; } = 1f;
+	[Property, ClientEditable, Title( "Force limit" ), Description( "Zero disables breakage." ), Range( 0, 50000 )] public float ForceLimit { get; set; }
+	[Property, ClientEditable, Title( "No collision with base" )] public bool DisableCollision { get; set; } = true;
+	[Property, ClientEditable, Title( "Start locked" ), Description( "Hold the initial pose until the first turn." )] public bool StartLocked { get; set; } = true;
+	[Property, ClientEditable, Title( "Lock at target" ), Description( "Hold the arm after each move. Otherwise it can be pushed." )] public bool LockAtTarget { get; set; }
 
+	// Paired controllers have their own placement weld. Older saves use
+	// Support and the two local frames on a child of the rotating prop.
+	[Property, Hide] public bool Paired { get; set; }
+	[Property, Hide] public GameObject First { get; set; }
+	[Property, Hide] public GameObject Second { get; set; }
+	public bool HasAxle => Owns( First ) && Owns( Second );
+
+	bool Owns( GameObject pivot )
+	{
+		var end = pivot.IsValid() ? pivot.GetComponent<SWMotorEnd>( true ) : null;
+		return end.IsValid() && end.ServoController == GameObject;
+	}
 	[Property, Hide] public bool Mounted { get; set; }
 	[Property, Hide] public Transform RotorFrame { get; set; }
 	[Property, Hide] public Transform BaseFrame { get; set; }
@@ -107,7 +122,7 @@ public sealed class SWServo : SWDevice
 		foreach ( var child in body.GameObject.Children )
 		{
 			var servo = child.GetComponent<SWServo>();
-			if ( servo.IsValid() && servo.Mounted ) return servo;
+			if ( servo.IsValid() && servo.Mounted && !servo.Paired ) return servo;
 		}
 		return null;
 	}
@@ -144,22 +159,52 @@ public sealed class SWServo : SWDevice
 		_built = true;
 	}
 
-	public void Settings( float torque, float friction, float limit, bool noCollision, bool start, bool hold )
+	public bool Adopt( SWMotorEnd pivot )
 	{
-		Torque = torque;
-		Friction = friction;
-		ForceLimit = limit;
-		DisableCollision = noCollision;
-		StartLocked = start;
-		LockAtTarget = hold;
+		if ( !Networking.IsHost || Mounted || !pivot.IsValid() || !pivot.Other.IsValid() || pivot.Other.Other != pivot ||
+			pivot.Controller.IsValid() || pivot.ServoPaired || pivot.Scene != Scene ) return false;
+		var hinge = pivot.GetComponent<HingeJoint>();
+		if ( !hinge.IsValid() || !hinge.Enabled || hinge.IsBroken || hinge.Body != pivot.Other.GameObject ) return false;
+		// Transfer cleanup from the pending pair to this controller. Store
+		// GameObject links so partial dupes can clear a missing endpoint.
+		var other = pivot.Other;
+		First = pivot.GameObject;
+		Second = other.GameObject;
+		pivot.ServoController = other.ServoController = GameObject;
+		pivot.ServoPaired = other.ServoPaired = true;
+		pivot.Other = other.Other = null;
+		Paired = Mounted = true;
+		_hinge = hinge;
+		_built = true;
 		Configure();
+		SetLock( hinge.LimitEnabled == true, 0 );
+
+		// The duplicator follows joints and ManualLinks. Link disposable
+		// children because destroying a ManualLink also destroys its peer.
+		var a = new GameObject( GameObject, false, "Servo link" );
+		var b = new GameObject( First, false, "Servo link" );
+		a.AddComponent<ManualLink>().Body = b;
+		b.AddComponent<ManualLink>().Body = a;
+		a.Enabled = b.Enabled = true;
+		return true;
+	}
+
+	protected override void OnDestroy()
+	{
+		if ( Networking.IsHost && Paired )
+		{
+			if ( Owns( First ) ) First.Destroy();
+			if ( Owns( Second ) ) Second.Destroy();
+		}
+		base.OnDestroy();
 	}
 
 	public void Configure()
 	{
 		if ( !_hinge.IsValid() ) return;
-		_hinge.EnableCollision = !DisableCollision;
-		_hinge.BreakForce = SWMath.Limit( ForceLimit, 0, 50000 );
+		if ( _hinge.EnableCollision == DisableCollision ) _hinge.EnableCollision = !DisableCollision;
+		float limit = SWMath.Limit( ForceLimit, 0, 50000 );
+		if ( _hinge.BreakForce != limit ) _hinge.BreakForce = limit;
 	}
 
 	// Use a zero-width angular stop on the existing hinge. A second weld
@@ -184,11 +229,27 @@ public sealed class SWServo : SWDevice
 	protected override void Step( float dt )
 	{
 		if ( !Mounted ) return;
-		var rotor = GameObject.Parent;
+		if ( Paired && !HasAxle )
+		{
+			GameObject.Destroy();
+			return;
+		}
+		var rotor = Paired ? First.Parent : GameObject.Parent;
+		var axleBase = Paired ? Second : Support;
+		if ( Paired && !_built )
+		{
+			_hinge = First.GetComponent<HingeJoint>();
+			_built = true;
+			if ( _hinge.IsValid() )
+			{
+				Configure();
+				SetLock( Locked, LockAngle );
+			}
+		}
 		var body = rotor.IsValid() ? rotor.GetComponent<Rigidbody>() : null;
-		var support = Support.IsValid() ? Support.GetComponentInParent<Rigidbody>() : null;
-		if ( !body.IsValid() || !Support.IsValid() || Support.Scene != Scene || body == support ||
-			(_built && (!_hinge.IsValid() || !_hinge.Enabled || _hinge.IsBroken || _hinge.Body != Support)) )
+		var support = axleBase.IsValid() ? axleBase.GetComponentInParent<Rigidbody>() : null;
+		if ( !body.IsValid() || !axleBase.IsValid() || axleBase.Scene != Scene || body == support ||
+			(_built && (!_hinge.IsValid() || !_hinge.Enabled || _hinge.IsBroken || _hinge.Body != axleBase)) )
 		{
 			GameObject.Destroy();
 			return;
@@ -201,6 +262,7 @@ public sealed class SWServo : SWDevice
 			return;
 		}
 		if ( !_built ) Build( rotor );
+		else Configure(); // Also apply direct inspector edits to the existing joint.
 		if ( !_hinge.Body1.IsValid() || !_hinge.Body2.IsValid() || _hinge.Body1 != body.PhysicsBody ||
 			support.IsValid() && _hinge.Body2 != support.PhysicsBody )
 		{
@@ -208,8 +270,8 @@ public sealed class SWServo : SWDevice
 			return;
 		}
 
-		var frame = Support.WorldTransform.ToWorld( BaseFrame );
-		Measured = Measure( frame.Rotation, rotor.WorldRotation * RotorFrame.Rotation );
+		var frame = Paired ? Second.WorldTransform : Support.WorldTransform.ToWorld( BaseFrame );
+		Measured = Measure( frame.Rotation, Paired ? First.WorldRotation : rotor.WorldRotation * RotorFrame.Rotation );
 		_sampleIn -= dt;
 		if ( _sampleIn <= 0.00001f )
 		{
@@ -218,6 +280,7 @@ public sealed class SWServo : SWDevice
 		}
 
 		var axis = frame.Rotation.Up;
+		float spin = (body.AngularVelocity - (support.IsValid() ? support.AngularVelocity : Vector3.Zero)).Dot( axis );
 		CollectCommand();
 		if ( _ready )
 		{
@@ -225,17 +288,20 @@ public sealed class SWServo : SWDevice
 			Target = SWServoMove.Wrap( _chosenAngle );
 			_move.Command( Measured, Target, _chosenDirection, _chosenModifier );
 			if ( Moving && Locked ) SetLock( false, 0 );
+			else if ( !Moving && !Locked && LockAtTarget && _chosenModifier != -100 )
+				SetLock( true, SWMath.Wrap( -Target, 360 ) );
 		}
-		else if ( Moving )
+		else if ( Moving && _move.Advance( Measured, spin, LockAtTarget ) && LockAtTarget )
 		{
-			float spin = (body.AngularVelocity - (support.IsValid() ? support.AngularVelocity : Vector3.Zero)).Dot( axis );
-			if ( _move.Advance( Measured, spin ) && LockAtTarget ) SetLock( true, _hinge.Angle );
+			// A coasting arm can be pushed well past the target. Catch it where
+			// it crossed instead of pulling it back with an unpowered joint.
+			SetLock( true, _chosenModifier == -100 ? _hinge.Angle : SWMath.Wrap( -Target, 360 ) );
 		}
 
-		UpdateMotor( body, frame.Position, axis, dt );
+		UpdateMotor( body, frame.Position, axis, spin, dt );
 	}
 
-	void UpdateMotor( Rigidbody body, Vector3 pivot, Vector3 axis, float dt )
+	void UpdateMotor( Rigidbody body, Vector3 pivot, Vector3 axis, float spin, float dt )
 	{
 		if ( Locked || !body.MotionEnabled )
 		{
@@ -243,29 +309,39 @@ public sealed class SWServo : SWDevice
 			return;
 		}
 
-		// The hinge has one motor. Reserve friction from powered torque and
-		// use it as a limited zero-speed brake when idle or stalled by friction.
-		float friction = SWMath.Limit( Friction, 0, 100 );
-		float torque = MathF.Abs( Drive ) * SWMath.Limit( Torque, 10, 10000 );
-		float available = MathF.Min( torque - friction, 1e9f / SWMotor.TorqueScale );
-		if ( available <= 0 )
+		if ( Drive == 0 )
 		{
-			SWMotor.SetDrive( _hinge, 0, friction );
+			SWMotor.SetDrive( _hinge, 0, SWMath.Limit( Friction, 0, 100 ) );
 			return;
 		}
 
+		// Project the current inertia tensor onto the axle and shift it from
+		// the centre of mass to the pivot (parallel axis theorem).
 		var physics = body.PhysicsBody;
 		var tangent = Vector3.Cross( axis, physics.MassCenter - pivot );
 		var localAxis = (body.WorldRotation * physics.InertiaRotation).Inverse * axis;
 		float inertia = physics.Inertia.Dot( localAxis * localAxis ) + body.Mass * tangent.Dot( tangent );
+		float acceleration = SWMath.Limit( Torque, 10, 10000 );
+		float torque = inertia * acceleration * (MathF.PI / 180f);
+		// Budget the moment of gravity as well, including when braking downhill.
+		if ( physics.GravityEnabled )
+			torque += body.Mass * MathF.Abs( tangent.Dot( Scene.PhysicsWorld.Gravity ) * physics.GravityScale );
+		float speed = _move.TargetSpeed( acceleration, SWMath.Limit( MaxSpeed, 1, 1440 ), spin, dt );
 		// The hinge measures body two relative to body one. The rotor is body one.
-		float speed = _move.TargetSpeed( available, inertia, dt );
-		SWMotor.SetDrive( _hinge, -speed, available );
+		SWMotor.SetDrive( _hinge, -speed, SWMath.Clean( torque ) / SWMotor.TorqueScale );
 	}
 
 	protected override void ReleaseOutputs()
 	{
-		if ( _hinge.IsValid() ) _hinge.Destroy();
+		if ( _hinge.IsValid() )
+		{
+			if ( Paired )
+			{
+				SWMotor.SetDrive( _hinge, 0, 0 );
+				_hinge.LimitEnabled = false;
+			}
+			else _hinge.Destroy();
+		}
 		_built = false;
 		_move = new SWServoMove();
 		_ready = _pending = _received = false;
