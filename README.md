@@ -74,6 +74,8 @@ Select one device in the context menu, open the **S&Wire** tab and expand **How 
 
 Open **Q → S&Wire → Input, Output → Button**. Select a thumbnail above the button settings. The tabs group normal, small and classic buttons and switches. Scroll inside the grid to see more. Hover for names. The M, N and S badges mark Mini, Nano and Small variants. **Input, Output → Dynamic Button**, chips and gates use the same inline grid.
 
+Choose **Flat panel**, **Framed monitor**, **PCB** or **PCB2** under **Models** on Console Screen, Digital Screen, Graphics Tablet and Counting Board. Console and Digital size the opening to your grid. The tablet keeps its selected outside dimensions and the board keeps its footprint. Screen, Text Screen, Graphics Screen, Oscilloscope, Character LCD, RT Screen and Interactive Panel also offer individual sizes in each family.
+
 Release Q to preview the selected model at its actual size. To change only the model on an existing device, aim at it with the matching placement tool and press **Shift + R**. This preserves wire connections, settings and running programs.
 
 ![Editor render of S&Wire gates, processors, passive components and buttons](Docs/wire-models.png)

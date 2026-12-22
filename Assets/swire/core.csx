@@ -24,6 +24,12 @@ public class SWDevice : Component
 	protected ModelRenderer HousingRenderer => _body == null ? null : _body.Case;
 	int _lastHousing;
 	bool _ready;
+	public SWScreenFit ScreenFace;
+	public void FitScreen( SWScreenFit fit )
+	{
+		ScreenFace=fit;
+		fit.Apply(this);
+	}
 	// Old saves have the generic case and a text face. Leave purpose-built
 	// displays, interactive surfaces and the shared counting board intact.
 	void UpgradeCase()
@@ -43,6 +49,21 @@ public class SWDevice : Component
 	}
 	public void RefreshBody()
 	{
+		if ( !_ready )
+		{
+			int preset=SWScreenFit.Preset(this);
+			if ( preset!=0 ) DefaultHousing=preset;
+		}
+		if ( SWScreenFit.Known(DefaultHousing) )
+		{
+			if ( this is SWConsole console ) console.ResizeCase();
+			else if ( this is SWDigital digital ) digital.ResizeCase();
+			else if ( this is SWTablet tablet ) tablet.ResizeCase();
+			else if ( this is SWClock ) FitScreen(SWScreenFit.Panel(BodyId,new Vector2(28,40)));
+			else if ( !_ready || _lastHousing!=Housing ) FitScreen(SWScreenFit.Fixed(BodyId));
+			_ready=true; _lastHousing=Housing; _lastCustom=CustomModel;
+			return;
+		}
 		if ( _ready && _lastHousing == Housing && _lastCustom == CustomModel ) return;
 		// These prefabs originally used a generic casing or a fixed handle.
 		if ( this is SWTurret ) DefaultHousing = 400;
@@ -372,6 +393,12 @@ public class SWDevice : Component
 	protected void Show( string text, float scale = 0.035f )
 	{
 		if ( Display == null || Display.Text == text ) return;
+		if ( ScreenFace!=null )
+		{
+			Display.Text=text;
+			ScreenFace.FitText(Display,this is SWLcd);
+			return;
+		}
 		int rows = 1;
 		int width = 1;
 		int column = 0;

@@ -88,7 +88,7 @@ public sealed class SWConsole : SWMemoryEndpoint
 	int _rows;
 	int _shownColumns;
 	int _shownRows;
-	Vector2 _caseSize;
+	int _caseId,_caseColumns,_caseRows,_caseFont;
 	bool _dirty = true;
 	float _next;
 	string _shown;
@@ -105,23 +105,12 @@ public sealed class SWConsole : SWMemoryEndpoint
 		_glyphs.Clear();
 	}
 
-	public static Vector2 Footprint( int columns, int rows, int fontSize )
+	public void ResizeCase()
 	{
-		// Keep the original cell dimensions at size 16. The bezel stays fixed.
-		float scale = Math.Clamp( fontSize, 8, 64 ) / 16f;
-		float width = Math.Clamp( columns, 1, 120 ) * (18.5f / 30f) * scale;
-		float height = Math.Clamp( rows, 1, 60 ) * (10.4f / 18f) * scale;
-		return new Vector2( height + 3.6f, width + 1.5f );
-	}
-
-	void ResizeCase()
-	{
-		var size = Footprint( Columns, Rows, FontSize );
-		if ( _caseSize == size ) return;
-		if ( !Case.IsValid() || !Lens.IsValid() || !Stripe.IsValid() ) return;
-		_caseSize = size;
-		// The console prefab rotates the lens by 90 degrees for text UVs.
-		SWDigital.ResizeScreen( size, 1f, Case, Lens, Stripe, GetComponent<BoxCollider>(), true );
+		if ( !Lens.IsValid() || !Case.IsValid() ) return;
+		if ( _caseId==Housing && _caseColumns==Columns && _caseRows==Rows && _caseFont==FontSize && ScreenFace!=null ) return;
+		_caseId=Housing; _caseColumns=Columns; _caseRows=Rows; _caseFont=FontSize;
+		FitScreen(SWScreenFit.Console(BodyId,Columns,Rows,FontSize));
 	}
 
 	void Initialize()
@@ -165,8 +154,7 @@ public sealed class SWConsole : SWMemoryEndpoint
 		int i = (int)address;
 		if ( i == 2022 )
 		{
-			var size = Footprint( _columns, _rows, FontSize );
-			return (size.x - 3.6f) / (size.y - 1.5f);
+			return (10.4f * _rows / 18f) / (18.5f * _columns / 30f);
 		}
 		if ( i >= PageBase ) return _cells[i - PageBase];
 		if ( i < 2000 && i < _cells.Length ) return _cells[i];

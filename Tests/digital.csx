@@ -23,7 +23,7 @@ void CheckDigitalScreen( SWChecks t )
 			t.Check( d.Read( 1048573 ) == 16 && d.Read( 1048572 ) == 32, "tool resolution in memory" );
 			t.Near( lens.LocalScale.y / lens.LocalScale.x, 0.5f, "portrait square pixels" );
 			t.Near( tool.Depth, box.Scale.x, "portrait preview depth" );
-			t.Near( tool.Span, d.Case.GameObject.LocalScale.y * 50f, "portrait preview width" );
+			t.Near( tool.Span, d.Case.GameObject.LocalScale.y * d.Case.Model.Bounds.Size.y, "portrait preview width" );
 			d.WriteCell( 511, 1193046 );
 			d.WriteCell( 1048573, 16 );
 			d.Evaluate( 0.2f );
@@ -33,10 +33,10 @@ void CheckDigitalScreen( SWChecks t )
 			tool.Build( d.GameObject, tx, false, false, tool.Settings() );
 			d.Evaluate( 0.2f );
 			t.Near( lens.LocalScale.y / lens.LocalScale.x, 16f / 9f, "aspect override" );
-			t.Near( box.Scale.y, 80f, "screen scale enlarges collider" );
-			t.Near( box.Scale.z, 2.9f, "screen scale keeps thickness" );
+			t.Near( box.Scale.y, 74f * 28f / 26.7f, "screen scale enlarges collider" );
+			t.Near( box.Scale.z, 0.64f, "screen scale keeps thickness" );
 			t.Near( box.Scale.x, tool.Depth, "scaled preview depth" );
-			t.Near( d.Case.GameObject.LocalScale.y * 50f, tool.Span, "scaled preview width" );
+			t.Near( d.Case.GameObject.LocalScale.y * d.Case.Model.Bounds.Size.y, tool.Span, "scaled preview width" );
 			t.Check( d.FramePixel( 511 ) == 1193046 && d.Read( 511 ) == 1193046, "shape change preserves image" );
 			tool.PixelWidth = 32;
 			tool.PixelHeight = 16;
@@ -64,7 +64,7 @@ void CheckDigitalScreen( SWChecks t )
 
 			// Look straight down on the active area. At 4x scale its side is 74 units.
 			var camera = new GameObject().AddComponent<CameraComponent>();
-			camera.WorldPosition = new Vector3( 2.4f, 0, 30 );
+			camera.WorldPosition = new Vector3( 0, 0, 30 );
 			camera.WorldRotation = Rotation.LookAt( Vector3.Down, Vector3.Forward );
 			camera.Orthographic = true;
 			camera.OrthographicHeight = 74f;
@@ -77,6 +77,21 @@ void CheckDigitalScreen( SWChecks t )
 			{
 				camera.RenderToBitmap( image, false );
 				t.Check( image.GetPixel( 511, 511 ).b > 0.99f && image.GetPixel( 510, 511 ).r > 0.99f, "render last pixel at full resolution" );
+				foreach ( int id in new int[]{505,508,519,500} )
+				{
+					d.Housing=id;
+					d.RefreshBody();
+					camera.OrthographicHeight=d.ScreenFace.Face.x;
+					// Submit the new model and camera bounds before sampling the resized view.
+					for ( int frame=0;frame<3;frame++ )
+					{
+						scene.GameTick(0.02);
+						camera.RenderToBitmap(image,false);
+					}
+					t.Check(image.GetPixel(0,0).r>0.99f && image.GetPixel(511,0).r>0.99f &&
+						image.GetPixel(0,511).r>0.99f && image.GetPixel(511,511).b>0.99f &&
+						d.Read(511*512+511)==255,"digital corners survive housing swap "+id);
+				}
 				d.WriteCell( 262142, 65280 );
 				d.Evaluate( 0.2f );
 				scene.GameTick( 0.02 );

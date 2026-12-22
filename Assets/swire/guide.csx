@@ -65,6 +65,7 @@ public sealed class SWGuide
 		{
 			case "SWPlaceDigital":
 				Start( "Draw a picture one pixel at a time, or send a whole frame from Expression 2.", "Hold Clk at 0. Set PixelX and PixelY to 0 and PixelG to 255. Send 1 to Clk, then 0. The top left pixel lights up in the Ink color." );
+				Tip( "Screen model", "Pick a design, then use Aspect ratio and Screen scale to size the picture. The opening follows the picture on every model." );
 				Tip( "Size and sharpness", "The grid starts at 32 × 16. Match resolution keeps pixels square. Change Screen scale to enlarge the panel without losing the picture. Changing resolution or color mode clears it." );
 				Tip( "Full color", "Enable RGB for separate red, green and blue wires. Set PixelR and PixelG to 255 and PixelB to 0 for yellow." );
 				In( "PixelX, PixelY", "Column from the left and row from the top. Both start at 0." );
@@ -92,6 +93,7 @@ public sealed class SWGuide
 
 			case "SWPlaceConsolescreen":
 				Start( "Write colored letters at fixed positions, like a departure board.", "Hold Clk at 0, set CharX and CharY to 0, Char to 65 and CharParam to 90. Pulse Clk for a green A in the top left." );
+				Tip( "Screen model", "Choose a design without changing the character size. The opening follows your grid on every model." );
 				Tip( "Make room for more text", "Increasing Columns or Rows makes the screen bigger and clears the page. Character size scales the letters and panel together, preserving the text." );
 				In( "CharX, CharY", "Column and row, starting at 0 in the top left." );
 				In( "Char", "Character code to print. Use 32 for a space or 48–57 for digits." );
@@ -127,6 +129,7 @@ public sealed class SWGuide
 
 			case "SWPlaceLcd":
 				Start( "Display a short message with one memory cell per character.", "Set Character to 65 and CharAddress to 0. Pulse Clk for an A. On the default 16 × 2 display the next row begins at 16." );
+				Tip( "Screen model", "The full character grid fits inside the glass. Use a wider model for long rows." );
 				In( "CharAddress", "Choose a cell from 0, counting across the rows. This also moves the cursor." );
 				In( "Character", "Character code to write. Try 48 for the digit zero." );
 				In( "Clk", "Writes while positive. Lower it before moving to another cell." );
@@ -514,7 +517,7 @@ public sealed class SWGuide
 				Out( "User", "The player operating the lever." );
 				break;
 			case "SWPlaceGraphicsTablet":
-				Start( "Turn a player’s aim into drawing coordinates.", "Aim at the tablet and hold Use to draw. Feed X and Y to your circuit and use OnScreen to ignore the pointer when it leaves the surface." );
+				Start( "Turn a player’s aim into drawing coordinates.", "Width and Height set the outside size on every model. Aim at the tablet and hold Use to draw. Feed X and Y to your circuit and use OnScreen to ignore the pointer when it leaves the surface." );
 				Out( "X, Y", "Normally 0–1 from left to right and top to bottom. Centred Output uses −1 to 1 with positive Y upward." );
 				Out( "OnScreen", "1 while a player aims at the tablet." );
 				Out( "Use, Out", "Both read 1 while the tablet is pressed." );
@@ -1232,11 +1235,13 @@ public sealed class SWGuide
 				break;
 			case "SWPlaceTextScreen":
 				Start( "Display a sign or a changing message.", "Enter a Message for a fixed sign. For live text, connect Source to Output on a Keyboard and type." );
+				Tip( "Screen model", "Text wraps every 20 characters and shrinks to fit the glass. Add line breaks for a narrow panel." );
 				In( "Source", "Text to display, up to 128 characters. Disconnect to show Message again." );
 				In( "Blank", "Raise to hide the text without erasing it." );
 				break;
 			case "SWPlaceScope":
 				Start( "Watch a signal change over time, or draw a path with two signals.", "Connect Y to a Clock set to Sine. Match Full Scale to the largest value you expect. Disable Sweep to draw with X and Y instead." );
+				Tip( "Screen model", "The full trace fills the glass. Choose a square model for equal distances along X and Y in XY mode." );
 				In( "X, Y", "Horizontal and vertical coordinates. Sweep replaces X with time. Values outside ±Full Scale stop at the edge." );
 				In( "Length", "Number of samples to keep. Multiply by Sample Seconds for the approximate time span." );
 				In( "R, G, B", "Trace color channels from 0 to 255." );
@@ -1294,7 +1299,10 @@ public sealed class SWGuide
 			case "SWPlaceEgpEmitter":
 			case "SWPlaceEgpHud":
 				if ( id == "SWPlaceGraphics" )
+				{
 					Start( "Draw shapes, text and gauges from Expression 2.", "Give your chip a Graphics input. Use the Wiring Tool to select that input, then select EGP here. Draw a box with egpBox or a label with egpText." );
+					Tip( "Screen model", "The drawing fills the glass. Choose a square model for round dials on the default 512 × 512 canvas." );
+				}
 				if ( id == "SWPlaceEgpEmitter" )
 				{
 					Start( "Float an E2 drawing in the world without a monitor.", "Connect a Graphics input on your E2 chip to EGP here. Move the drawing away from the emitter with Position." );
@@ -1604,7 +1612,7 @@ public sealed class SWGuide
 				Out( "Out", "Sine starts at the midpoint and slows near Max and Min." );
 				break;
 		}
-		if ( board ) Tip( "Counting Board", "The green Clock flashes the indicator and advances the purple counter. The red screen shows the total. These ports belong to the Clock." );
+		if ( board ) Tip( "Counting Board", "The green Clock flashes the indicator and advances the purple counter. The total appears at the top right. These ports belong to the Clock." );
 		Tip( "Before trying it", "Use a fresh Clock with levels 0 and 1. Connect an Indicator’s A to Out. " +
 			(_free ? "Free Running is on by default. Leave Run free." : "Free Running is off. Send 1 to Run.") );
 		Tip( "Settings", "Seconds per cycle is " + _seconds + " (default 1). The shortest fallback cycle takes two updates and the longest takes one day. The low and high settings are " + _min + " and " + _max + "." );

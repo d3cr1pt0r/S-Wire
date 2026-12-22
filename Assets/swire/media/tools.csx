@@ -7,8 +7,10 @@ public sealed class SWPlaceConsolescreen : SWPlacement
 	public override string AssetPath => "swire/media/consolescreen.prefab";
 	public override string ToolId => "SWPlaceConsolescreen";
 	public override string Description => "Pulse Clk to store Char and CharParam at CharX and CharY. For Expression 2 connect a Wirelink input to Memory. Character and color pairs start at 2048.";
-	public override float Depth => SWConsole.Footprint( Columns, Rows, FontSize ).x;
-	public override float Span => SWConsole.Footprint( Columns, Rows, FontSize ).y;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 500;
+	public override SWScreenFit ScreenFit() => SWScreenFit.Console(ModelId,Columns,Rows,FontSize);
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range( 1, 120 ), Title( "Width (characters)" )] public int Columns { get; set; } = 30;
 	[Property, Range( 1, 60 ), Title( "Height (characters)" )] public int Rows { get; set; } = 18;
@@ -134,8 +136,9 @@ public sealed class SWPlaceRtScreen : SWPlacement
 	public override string AssetPath => "swire/media/rt_screen.prefab";
 	public override string ToolId => "SWPlaceRtScreen";
 	public override string Description => "Connect Camera to Video, choose a screen effect and adjust the framing with Scroll and Scale.";
-	public override float Depth => 22f;
-	public override float Span => 20f;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 505;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool StartActive { get; set; } = true;
 	[Property] public float RenderRange { get; set; } = 4096f;

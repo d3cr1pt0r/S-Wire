@@ -87,6 +87,8 @@ public sealed class SWModel
 	{
 		if ( preset == 0 ) return 0;
 		if ( id == 0 ) return preset;
+		if ( preset==SWScreenFit.Auto ) return SWScreenFit.Design(id);
+		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto ? id : preset;
 		if ( preset == 400 ) return id >= 400 && id <= 406 ? id : preset;
 		if ( preset == 411 || preset == 424 ) return id == preset+1 ? id : preset;
 		if ( preset == 416 || preset == 421 ) return id >= 416 && id <= 423 ? id : preset;
@@ -100,6 +102,7 @@ public sealed class SWModel
 	{
 		// These two optional models are supplied by Wiremod Port. Standalone games
 		// use the S&Wire seven-segment mesh in two different sizes.
+		if ( SWScreenFit.Known(id) ) return Model.Load(SWScreenFit.Body(id).Path);
 		if ( LocalSegment(id) ) return Model.Load("swire/gates/segment.vmdl");
 		var model = Model.Load( stockPaths[id-400] );
 		if ( model != null && !model.IsError ) return model;
@@ -107,6 +110,8 @@ public sealed class SWModel
 	}
 	public static string Name( int id )
 	{
+		if ( id == SWScreenFit.Auto ) return "Flat panel";
+		if ( SWScreenFit.Known(id) ) return SWScreenFit.Body(id).Title;
 		if ( id >= 400 && id < 400 + stockNames.Length ) return stockNames[id-400];
 		if ( id >= 300 && id < 300 + equipment.Length ) return equipment[id-300];
 		if ( id >= 1 && id <= 24 ) return (id > 16 ? "Nano " : id > 8 ? "Mini " : "") + packages[(id-1)%8];
@@ -164,6 +169,7 @@ public sealed class SWModel
 	}
 	public static Vector3 Size( int id )
 	{
+		if ( SWScreenFit.Known(id) ) return SWScreenFit.Body(id).Size;
 		var size = Body(id).Bounds.Size * ModelScale(id);
 		if ( Fitting(id) ) return new Vector3( size.z, size.y, size.x );
 		if ( Separate(id) ) size.z = MathF.Max(size.z,Cap(id).Bounds.Maxs.z);
@@ -224,6 +230,7 @@ public sealed class SWModel
 			return;
 		}
 		body.Model = Body(id);
+		if ( SWScreenFit.Known(id) ) return;
 		body.GameObject.LocalRotation = Rotation.FromYaw(Yaw(id));
 		if ( id >= 300 )
 		{

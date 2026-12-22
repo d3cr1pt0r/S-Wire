@@ -63,8 +63,10 @@ public sealed class SWPlaceGraphicsTablet : SWPlacement
 	public override string AssetPath => "swire/controls/graphics_tablet.prefab";
 	public override string ToolId => "SWPlaceGraphicsTablet";
 	public override string Description => "Set Width and Height in world units. Aim at the surface for normalized X and Y. Hold Use to draw.";
-	public override float Depth => SWTablet.Size( Width, Height ).x;
-	public override float Span => SWTablet.Size( Width, Height ).y;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 500;
+	public override SWScreenFit ScreenFit() => SWScreenFit.Panel(ModelId,SWTablet.Size(Width,Height));
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool CentredOutput { get; set; }
 	[Property] public bool DrawBackground { get; set; } = true;
@@ -81,8 +83,9 @@ public sealed class SWPlaceInteractiveprop : SWPlacement
 	public override string AssetPath => "swire/controls/interactiveprop.prefab";
 	public override string ToolId => "SWPlaceInteractiveprop";
 	public override string Description => "Use to open a configurable panel of switches, knobs and buttons. Turn off Open Panel to use the physical face.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 502;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool OpenPanel { get; set; } = true;
 	[Property, Range( 0, 16 )] public int SwitchCount { get; set; } = 2;

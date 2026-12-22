@@ -57,6 +57,22 @@ public class SWModelPicker : Sandbox.UI.Panel
 	{
 		var bar = BuildGrid(tool);
 		int id = CurrentId();
+		if ( SWScreenFit.Known(tool.DefaultHousing) )
+		{
+			if ( tool.DefaultHousing==SWScreenFit.Auto )
+			{
+				_choices=new int[]{500,505,508,519};
+				Tab(bar,"Models",-2,1);
+				SelectModel(id);
+				return;
+			}
+			Tab(bar,"Flat panel",501,503);
+			Tab(bar,"Framed monitor",504,505);
+			Tab(bar,"PCB",506,514);
+			Tab(bar,"PCB2",515,522);
+			SelectModel(id);
+			return;
+		}
 		_choices = SWModel.Choices( tool );
 		if ( _choices != null ) Tab( bar, tool is SWPlaceTurret ? "Gun" : "Models", -2, 1 );
 		if ( SWModel.Dedicated( tool.DefaultHousing ) ) { Page(-2,1); SelectModel(id); return; }
@@ -121,7 +137,8 @@ public class SWModelPicker : Sandbox.UI.Panel
 	}
 
 	protected virtual int CurrentId() => _tool.ModelId;
-	protected virtual string ModelName( int id ) => SWModel.Name(id);
+	protected virtual string ModelName( int id ) => _tool.DefaultHousing==SWScreenFit.Auto
+		? SWScreenFit.Body(id).Group : SWModel.Name(id);
 	protected virtual void ApplyModel( int id )
 	{
 		if ( _tool is SWPlaceTurret turret && id != _tool.ModelId ) turret.ShootSound = "";
@@ -132,6 +149,7 @@ public class SWModelPicker : Sandbox.UI.Panel
 	{
 		_selected = id;
 		string group = id >= 150 && id <= 197 ? "Small " : id >= 200 && id <= 229 ? "Classic " : "";
+		if ( SWScreenFit.Known(id) && _tool.DefaultHousing!=SWScreenFit.Auto ) group=SWScreenFit.Body(id).Group+" ";
 		_title.Text = "Model   ·   "+group+ModelName(id);
 		if ( _choices != null && _choices.Contains(id) && !_tiles.Any( x => x.ModelId == id ) ) Page(-2,1);
 		if ( !_tiles.Any( x => x.ModelId == id ) )

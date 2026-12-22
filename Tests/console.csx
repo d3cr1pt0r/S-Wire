@@ -12,7 +12,7 @@ void CheckConsoleScreen( SWChecks t )
 			var chip = new GameObject().AddComponent<SW2Chip>();
 			chip.WorldPosition = Vector3.Right * 50;
 			var camera = new GameObject().AddComponent<CameraComponent>();
-			camera.WorldPosition = new Vector3( 0.6f, 0, 30 );
+			camera.WorldPosition = new Vector3( 0, 0, 30 );
 			camera.WorldRotation = Rotation.LookAt( Vector3.Down, Vector3.Forward );
 			camera.Orthographic = true;
 			camera.OrthographicHeight = 10.4f;
@@ -101,9 +101,9 @@ void CheckConsoleScreen( SWChecks t )
 			scene.GameTick( 0.02 );
 			t.Check( screen.Page.Length == 2024 && screen.FontSize == 12, "console placement settings" );
 			t.Near( screen.GetComponent<BoxCollider>().Scale.x, tool.Depth, "console preview depth" );
-			t.Near( screen.Case.GameObject.LocalScale.y * 50f, tool.Span, "console preview width" );
-			t.Near( tool.Span, 1.5f + 80 * (18.5f / 30f) * 0.75f, "console width at size 12" );
-			t.Near( tool.Depth, 3.6f + 25 * (10.4f / 18f) * 0.75f, "console height at size 12" );
+			t.Near( screen.Case.GameObject.LocalScale.y * screen.Case.Model.Bounds.Size.y, tool.Span, "console preview width" );
+			t.Near( tool.Span, 80 * (18.5f / 30f) * 0.75f * (28f / 26.7f), "console width at size 12" );
+			t.Near( tool.Depth, 25 * (10.4f / 18f) * 0.75f * (16f / 14.7f), "console height at size 12" );
 			screen.FontSize = 24;
 			screen.Evaluate( 0.2f );
 			tool.Copy( screen );

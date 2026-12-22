@@ -17,13 +17,19 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual string ToolId => "SWPlacement";
 	public virtual bool IsGate => false;
 	public virtual int GateIndex { get; set; }
-	public virtual string Settings() => "";
-	public virtual SWDevice Match( GameObject obj ) => null;
+	public virtual string Settings() => "{\"Housing\":"+ModelId+"}";
+	public virtual SWDevice Match( GameObject obj )
+	{
+		var clock=obj.GetComponent<SWClock>();
+		return clock.IsValid() && clock.DefaultHousing==SWScreenFit.Auto ? clock : null;
+	}
 	public virtual void Copy( SWDevice device )
 	{
 		if ( device.IsValid() ) CopyConfiguration( device );
 	}
-	public virtual int DefaultHousing => 0;
+	public virtual int DefaultHousing => ToolId=="SWPlacement" ? SWScreenFit.Auto : 0;
+	public virtual SWScreenFit ScreenFit() => ToolId=="SWPlacement"
+		? SWScreenFit.Panel(ModelId,new Vector2(28,40)) : SWScreenFit.Fixed(ModelId);
 	public virtual float Depth => 28f;
 	public virtual float Span => 40f;
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
@@ -40,7 +46,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	int _housing;
 	[Property, Hide] public int Housing
 	{
-		get => _housing;
+		get => DefaultHousing==SWScreenFit.Auto && _housing!=0 ? SWScreenFit.Design(_housing) : _housing;
 		set => _housing = IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
 	}
 	public int ModelId => SWModel.Select( Housing, DefaultHousing );
@@ -169,6 +175,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			else if ( this is SWPlaceDynamicButton variable )
 				_preview.PreviewButton(variable.Caption,variable.OffColor);
 			_preview.Root.WorldTransform = tx;
+			if ( SWScreenFit.Known(_previewId) ) _preview.Root.LocalScale=ScreenFit().Scale;
 			return;
 		}
 		_corners.Clear();
@@ -458,6 +465,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 						{
 							case "Housing":
 								int housing = value.GetValue<int>();
+								if ( SWScreenFit.Known(DefaultHousing) && housing!=0 && SWModel.Select(housing,DefaultHousing)!=housing ) return false;
 								if ( IsThruster && housing != 0 && housing != SWModel.ThrustHousing( housing ) ) return false;
 								break;
 							case "Force": case "ForceMin": case "ForceMax":
@@ -509,7 +517,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
 		// Validate the whole edit before a mode setter can disconnect anything.
-		if ( (this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
+		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
 			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceHoloemitter || this is SWPlaceRtScreen) &&

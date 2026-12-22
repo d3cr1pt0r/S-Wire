@@ -7,8 +7,9 @@ public sealed class SWPlaceScreen : SWPlacement
 	public override string AssetPath => "swire/outputs/screen.prefab";
 	public override string ToolId => "SWPlaceScreen";
 	public override string Description => "Display A and optionally B. Hold freezes the reading.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 502;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool RoundDown { get; set; }
 	[Property] public bool TwoRows { get; set; }
@@ -58,8 +59,9 @@ public sealed class SWPlaceTextScreen : SWPlacement
 	public override string AssetPath => "swire/outputs/text_screen.prefab";
 	public override string ToolId => "SWPlaceTextScreen";
 	public override string Description => "Display a string from a Text Gate or an editable message.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 505;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public string Message { get; set; } = "S&Wire";
 	[Property] public Color TextColour { get; set; } = Color.White;
@@ -74,8 +76,10 @@ public sealed class SWPlaceDigital : SWPlacement
 	public override string AssetPath => "swire/outputs/digital.prefab";
 	public override string ToolId => "SWPlaceDigital";
 	public override string Description => "Set resolution, aspect ratio and screen scale. Pulse Clk at PixelX and PixelY to plot PixelG, or enable RGB for color.";
-	public override float Depth => SWDigital.Footprint( PixelWidth, PixelHeight, Aspect, ScreenScale ).x;
-	public override float Span => SWDigital.Footprint( PixelWidth, PixelHeight, Aspect, ScreenScale ).y;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 500;
+	public override SWScreenFit ScreenFit() => SWScreenFit.Digital(ModelId,PixelWidth,PixelHeight,Aspect,ScreenScale);
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range( 1, 512 ), Title( "Pixel width" )] public int PixelWidth { get; set; } = 32;
 	[Property, Range( 1, 512 ), Title( "Pixel height" )] public int PixelHeight { get; set; } = 16;
@@ -94,8 +98,9 @@ public sealed class SWPlaceGraphics : SWPlacement
 	public override string AssetPath => "swire/outputs/graphics.prefab";
 	public override string ToolId => "SWPlaceGraphics";
 	public override string Description => "Connect an Expression 2 Graphics input to this screen’s EGP output. Try the Dial example.";
-	public override float Depth => 22f;
-	public override float Span => 20f;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 505;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWGraphics>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGraphicsHud>() != null || obj.GetComponent<SWGraphicsEmitter>() != null ? null : obj.GetComponent<SWGraphics>();
@@ -108,8 +113,9 @@ public sealed class SWPlaceScope : SWPlacement
 	public override string AssetPath => "swire/outputs/scope.prefab";
 	public override string ToolId => "SWPlaceScope";
 	public override string Description => "Sweep Y across the display or disable Sweep to plot X and Y. Hold pauses sampling.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 502;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public Color Ink { get; set; } = new Color( 0.1f, 0.95f, 0.65f );
 	[Property] public bool Sweep { get; set; } = true;
@@ -127,8 +133,9 @@ public sealed class SWPlaceLcd : SWPlacement
 	public override string AssetPath => "swire/outputs/lcd.prefab";
 	public override string ToolId => "SWPlaceLcd";
 	public override string Description => "Choose up to 56 columns and 16 rows. Write with CharAddress, Character and Clk or connect Memory for colors, scrolling and cursor control.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
+	public override float Depth => ScreenFit().Size.x;
+	public override float Span => ScreenFit().Size.y;
+	public override int DefaultHousing => 502;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range(1,56)] public int Columns { get; set; } = 16;
 	[Property, Range(1,16)] public int Rows { get; set; } = 2;

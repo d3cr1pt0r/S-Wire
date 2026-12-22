@@ -20,6 +20,7 @@
         "__guid": "bfe35e46-7c66-58f0-9bd8-6c7803e6a16d",
         "__enabled": true,
         "Flags": 0,
+        "DefaultHousing": 502,
         "Display": {
           "_type": "component",
           "component_id": "8a80697c-bdaf-5237-8064-c6bf54e1717d",
@@ -32,8 +33,8 @@
         "__guid": "b37129d7-d51b-5f92-9854-3a298564779d",
         "__enabled": true,
         "Flags": 0,
-        "Center": "0,0,1.45",
-        "Scale": "14,20,2.9"
+        "Center": "0,0,0.32",
+        "Scale": "16.0,28.0,0.64"
       },
       {
         "__type": "Sandbox.Rigidbody",
@@ -51,9 +52,9 @@
         "__version": 2,
         "Flags": 0,
         "Name": "Case",
-        "Position": "0,0,1.3",
+        "Position": "0,0,0",
         "Rotation": "0,0,0,1",
-        "Scale": "0.28,0.4,0.052",
+        "Scale": "1,1,1",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -67,37 +68,7 @@
             "__guid": "15587580-b375-5a70-9c51-bba4a76261b9",
             "__enabled": true,
             "Flags": 0,
-            "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "0.036,0.047,0.07,1"
-          }
-        ],
-        "Children": []
-      },
-      {
-        "__guid": "fc6672b7-61ad-5434-916e-d143a27b308d",
-        "__version": 2,
-        "Flags": 0,
-        "Name": "Stripe",
-        "Position": "-5.75,0,2.7",
-        "Rotation": "0,0,0,1",
-        "Scale": "0.013,0.3,0.0048",
-        "Tags": "",
-        "Enabled": true,
-        "NetworkMode": 2,
-        "NetworkFlags": 0,
-        "NetworkOrphaned": 0,
-        "NetworkTransmit": true,
-        "OwnerTransfer": 1,
-        "Components": [
-          {
-            "__type": "Sandbox.ModelRenderer",
-            "__guid": "e5740c48-8725-5aab-be69-2952391bbeb7",
-            "__enabled": true,
-            "Flags": 0,
-            "Model": "models/dev/box.vmdl",
-            "MaterialOverride": "materials/dev/primary_white.vmat",
-            "Tint": "1,0.34,0.44,1"
+            "Model": "wiremodels/lcd/wide.vmdl"
           }
         ],
         "Children": []
@@ -107,9 +78,9 @@
         "__version": 2,
         "Flags": 0,
         "Name": "Glass",
-        "Position": "0.6,0,2.7",
+        "Position": "0,0,0.655",
         "Rotation": "0,0,0,1",
-        "Scale": "0.208,0.37,0.0048",
+        "Scale": "0.294,0.534,0.0002",
         "Tags": "",
         "Enabled": true,
         "NetworkMode": 2,
@@ -135,7 +106,7 @@
         "__version": 2,
         "Flags": 0,
         "Name": "Display",
-        "Position": "0.6,0,2.92",
+        "Position": "0,0,0.67",
         "Rotation": "0,0.70710678,0,0.70710678",
         "Scale": "1,1,1",
         "Tags": "",

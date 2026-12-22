@@ -430,7 +430,8 @@ void CheckExpression2Tool( SWChecks t )
 			var ui = tool.Editor;
 			ui.Transient = true;
 			var screen = GameObject.Clone("swire/outputs/screen.prefab").GetComponent<SWScreen>();
-			screen.WorldPosition = aim.Position+aim.Forward*100f-Vector3.Up*1.5f;
+			screen.WorldRotation = Rotation.LookAt( aim.Up, -aim.Forward );
+			screen.WorldPosition = aim.Position+aim.Forward*100f;
 			SWPress(tool,"attack2");
 			t.Check(ui.Visible && tool.AbsorbMouseInput,"E2 secondary opens editor");
 			ui.Code.Text = "[Output] float Out; void OnTick(){ Out=55; }";

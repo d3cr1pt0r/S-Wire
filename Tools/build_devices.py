@@ -284,9 +284,7 @@ def module_depth(kind):
         return 20
     if kind == "SWLever":
         return 8
-    if kind == "SWDigital":
-        return 3.6 + 18.5 / 2  # 32 × 16 square pixels plus the bezel
-    return 22 if kind in ("SWGraphics", "SWRenderScreen") else 14
+    return 14
 
 def housing(key, category):
     if key in {"turret", "hoverball", "lamp", "light", "lever", "thruster"}:
@@ -379,6 +377,61 @@ def seven_segment(go):
     return go, add(go, "SWDecoder", Bars=bars)
 
 
+# Screen defaults match SWScreenFit.Preset. Keep the existing child IDs for saved builds.
+SCREENS = {"SWConsole": 500, "SWDigital": 500, "SWGraphics": 505, "SWTextScreen": 505,
+           "SWScope": 502, "SWLcd": 502, "SWScreen": 502, "SWRenderScreen": 505,
+           "SWTablet": 500, "SWInteractiveProp": 502}
+
+
+def screen_geometry(kind):
+    key = "big" if SCREENS[kind] == 505 else "wide"
+    source = (OUT / "lcd/cases.csx").read_text()
+    record = next(line for line in source.splitlines() if f'new SWLcdCase("{key}",' in line)
+    w, h, depth, width, height, z = [float(v.rstrip("f")) for v in record.split(", ")[3:9]]
+    sx = sy = 1
+    if kind == "SWTablet":
+        sx, sy = 14 / h, 20 / w
+    elif SCREENS[kind] == 500:
+        sx = (10.4 if kind == "SWConsole" else 9.25) / height
+        sy = 18.5 / width
+    return key, (sx, sy, 1), (h*sx, w*sy, depth), (height*sx, width*sy), z
+
+
+def screen_module(go, key, kind, name, color, config):
+    model, scale, _, area, z = screen_geometry(kind)
+    config["DefaultHousing"] = SCREENS[kind]
+    case = obj(go["__guid"] + "/Case", "Case", scale=",".join(f"{v:.9g}" for v in scale))
+    go["Children"].append(case)
+    body = add(case, "Sandbox.ModelRenderer", Model=f"wiremodels/lcd/{model}.vmdl")
+    text = kind in ("SWTextScreen", "SWLcd", "SWScreen", "SWInteractiveProp")
+    if text:
+        box(go, "Glass", f"0,0,{z-0.005:g}", (*area, 0.01), "0.009,0.014,0.022,1")
+        label = obj(key + "/label", "Display", f"0,0,{z+0.01:g}")
+        label["Rotation"] = "0,0.70710678,0,0.70710678"
+        go["Children"].append(label)
+        config["Display"] = add(label, "Sandbox.TextRenderer", __version=2,
+                                Scale=0.028 if kind == "SWLcd" else 0.035,
+                                HorizontalAlignment="Center", VerticalAlignment="Center",
+                                TextScope=dict(Text=name, FontName="Inconsolata" if kind == "SWLcd" else "Poppins",
+                                               FontSize=56, FontWeight=700, TextColor=color, LineHeight=1))
+    elif kind == "SWTablet":
+        config["Case"] = body
+        config["Glass"] = box(go, "Surface", f"0,0,{z-0.005:g}", (*area, 0.01), "0.023,0.04,0.06,1")
+    elif kind == "SWRenderScreen":
+        config["Lens"] = box(go, "Glass", f"0,0,{z-0.005:g}", (*area, 0.01), "1,1,1,1", "swire/media/monitor.vmat")
+    else:
+        if kind in ("SWConsole", "SWDigital"):
+            config["Case"] = body
+        # Clamp the outermost pixels so the opposite edge never repeats.
+        material = "swire/outputs/digital_screen.vmat"
+        if kind == "SWConsole":
+            area = area[::-1]
+        config["Lens"] = box(go, "Lens", f"0,0,{z-0.005:g}", (*area, 0.01), "1,1,1,1", material)
+        if kind == "SWConsole":
+            go["Children"][-1]["Rotation"] = "0,0,-0.70710678,0.70710678"
+    return go, add(go, kind, **config)
+
+
 def module(key, kind, name, category, settings=None):
     go = obj(key, "Wire " + name)
     color = PALETTE[category]
@@ -391,6 +444,8 @@ def module(key, kind, name, category, settings=None):
         return lever(go)
     if kind == "SWDecoder":
         return seven_segment(go)
+    if kind in SCREENS:
+        return screen_module(go, key, kind, name, color, config)
     if kind == "SWMultiSegmentLcd":
         return go, add(go, kind, **config)
     if kind == "SWRenderCamera":
@@ -408,19 +463,7 @@ def module(key, kind, name, category, settings=None):
         case = box(go, "Case", "0,0,1.3", (depth,20,2.6), "0.036,0.047,0.07,1")
         stripe = box(go, "Stripe", f"{1.25-depth/2:g},0,2.7", (0.65,15,0.24), color)
     emissive = "materials/dev/primary_white_emissive.vmat"
-    if kind == "SWTablet":
-        config.update(Case=case, Stripe=stripe)
-        config["Glass"] = box(go, "Surface", "0.6,0,2.7", (10.4,18.5,0.3), "0.023,0.04,0.06,1")
-    elif kind == "SWConsole":
-        config.update(Case=case, Stripe=stripe)
-        config["Lens"] = box(go, "Lens", "0.6,0,2.7", (18.5,10.4,0.3), "1,1,1,1", emissive)
-        go["Children"][-1]["Rotation"] = "0,0,-0.70710678,0.70710678"
-    elif kind == "SWRenderScreen":
-        config["Lens"] = box(go, "Glass", "0.6,0,2.7", (18.4,18.4,0.3), "1,1,1,1", "swire/media/monitor.vmat")
-    elif kind in ("SWIndicator", "SWPixel", "SWDigital", "SWScope", "SWGraphics"):
-        if kind == "SWDigital":
-            config.update(Case=case, Stripe=stripe)
-            emissive = "swire/outputs/digital_screen.vmat"
+    if kind in ("SWIndicator", "SWPixel"):
         config["Lens"] = box(go, "Lens", "0.6,0,2.7", (depth-3.6,18.5,0.3), "0.1,0.16,0.18,1", emissive)
     else:
         if not model:
@@ -429,15 +472,20 @@ def module(key, kind, name, category, settings=None):
         text["Rotation"] = "0,0.70710678,0,0.70710678"
         go["Children"].append(text)
         button = kind in ("SWButton", "SWDynamicButton")
-        config["Display"] = add(text, "Sandbox.TextRenderer", enabled=not button, __version=2, Scale=0.028 if kind == "SWLcd" else 0.035,
+        config["Display"] = add(text, "Sandbox.TextRenderer", enabled=not button, __version=2, Scale=0.035,
                                 HorizontalAlignment="Center", VerticalAlignment="Center",
-                                TextScope=dict(Text="" if button else name, FontName="Inconsolata" if kind == "SWLcd" else "Poppins", FontSize=56,
+                                TextScope=dict(Text="" if button else name, FontName="Poppins", FontSize=56,
                                                FontWeight=700, TextColor=color, LineHeight=1))
     ref = add(go, kind, **config)
     return go, ref
 
 def save(key, root, width=20, depth=14):
     height = 3.1 if key == "keypad" else 2.1 if key == "lever" else 2.9
+    kind = root["Components"][0]["__type"] if root["Components"] else ""
+    if kind in SCREENS:
+        depth, width, height = screen_geometry(kind)[2]
+    if key == "demo":
+        height = 0.64
     if key != "decoder":
         add(root, "Sandbox.BoxCollider", Center=f"0,0,{height/2:g}", Scale=f"{depth},{width},{height:g}")
     add(root, "Sandbox.Rigidbody", Gravity=True, MotionEnabled=True, MassOverride={"turret": 10, "hoverball": 1, "vthruster": 3}.get(key, 4))
@@ -463,10 +511,17 @@ def demo():
         From="-1,10,3", To="-6,0,3")
     add(screen, "SWCable", Source=counter_ref, Target=screen_ref, Output="Out", InputName="A",
         From="6,0,3", To="-6,0,3")
-    # Two rows of modules on a single rigid body.
+    # Four linked readouts share one resizable screen and one rigid body.
     root["Name"] = "Wire Counting Board"
-    for child in root["Children"]:
-        child["Position"] = ",".join(str(float(v) + d) for v,d in zip(child["Position"].split(","), (-7,10,0)))
+    root["Components"][0]["DefaultHousing"] = 500
+    screen["Components"][0].pop("DefaultHousing")
+    for item in (root, counter, lamp, screen):
+        item["Children"] = [c for c in item["Children"] if c["Name"] in ("Display", "Lens")]
+    model, _, _, _, z = screen_geometry("SWTablet")
+    case = obj(root["__guid"] + "/Case", "Case", scale=f"{28/16:g},{40/28:g},1")
+    add(case, "Sandbox.ModelRenderer", Model=f"wiremodels/lcd/{model}.vmdl")
+    root["Children"].append(case)
+    box(root, "Glass", f"0,0,{z-0.005:g}", (14.7*28/16, 26.7*40/28, 0.01), "0.009,0.014,0.022,1")
     for child, pos in [(counter,"-7,-10,0"), (lamp,"7,10,0"), (screen,"7,-10,0")]:
         child["Position"] = pos
         root["Children"].append(child)
@@ -526,14 +581,8 @@ def build_tools():
         span = "14f" if kind == "SWKeypad" else "18f" if kind == "SWLever" else "20f"
         if kind == "SWDecoder":
             span = "12f"
-        if kind == "SWTablet":
-            depth, span = "SWTablet.Size( Width, Height ).x", "SWTablet.Size( Width, Height ).y"
-        if kind == "SWDigital":
-            depth = "SWDigital.Footprint( PixelWidth, PixelHeight, Aspect, ScreenScale ).x"
-            span = "SWDigital.Footprint( PixelWidth, PixelHeight, Aspect, ScreenScale ).y"
-        if kind == "SWConsole":
-            depth = "SWConsole.Footprint( Columns, Rows, FontSize ).x"
-            span = "SWConsole.Footprint( Columns, Rows, FontSize ).y"
+        if kind in SCREENS:
+            depth, span = "ScreenFit().Size.x", "ScreenFit().Size.y"
         icon = {"SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
         lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "{icon}" )]',
                       f'public sealed class {cls} : SWPlacement', '{',
@@ -543,6 +592,14 @@ def build_tools():
                       f'\tpublic override float Depth => {depth};',
                       f'\tpublic override float Span => {span};'])
         if kind:
+            if kind in SCREENS:
+                lines.append(f'\tpublic override int DefaultHousing => {SCREENS[kind]};')
+                if kind == "SWDigital":
+                    lines.append('\tpublic override SWScreenFit ScreenFit() => SWScreenFit.Digital(ModelId,PixelWidth,PixelHeight,Aspect,ScreenScale);')
+                if kind == "SWTablet":
+                    lines.append('\tpublic override SWScreenFit ScreenFit() => SWScreenFit.Panel(ModelId,SWTablet.Size(Width,Height));')
+                if kind == "SWConsole":
+                    lines.append('\tpublic override SWScreenFit ScreenFit() => SWScreenFit.Console(ModelId,Columns,Rows,FontSize);')
             if housing(key, category):
                 lines.append(f'\tpublic override int DefaultHousing => {housing(key, category)};')
             if key == "vthruster":

@@ -127,7 +127,9 @@ public class SWGraphics : SWCanvas
 		var relative=(pos-Min)/(Max-Min);
 		if ( this is SWGraphicsEmitter e )
 			return e.Center + e.Plane * new Vector3( (0.5f-relative.y)*e.Width, (0.5f-relative.x)*e.Width, 0f );
-		return WorldTransform.PointToWorld(new Vector3(0.6f+(0.5f-relative.y)*18.4f,(0.5f-relative.x)*18.5f,2.85f));
+		if ( ScreenFace==null ) return WorldPosition;
+		var face=ScreenFace.Face;
+		return WorldTransform.PointToWorld(ScreenFace.Center+new Vector3((0.5f-relative.y)*face.x,(0.5f-relative.x)*face.y,0));
 	}
 	public Vector2 Project( Player viewer, Vector3 target, int direction )
 	{
@@ -143,10 +145,11 @@ public class SWGraphics : SWCanvas
 		var eye=WorldTransform.PointToLocal(viewer.EyeTransform.Position);
 		var ray=WorldTransform.PointToLocal(target)-eye;
 		if ( MathF.Abs(ray.z)<0.00001f ) return new Vector2(-8191,-8191);
-		float t=(2.85f-eye.z)/ray.z;
+		if ( ScreenFace==null ) return new Vector2(-8191,-8191);
+		float t=(ScreenFace.Center.z-eye.z)/ray.z;
 		if ( direction!=0 && t*direction<0 ) return new Vector2(-8191,-8191);
-		var point=eye+ray*t;
-		return Min+(Max-Min)*new Vector2(0.5f-point.y/18.5f,0.5f-(point.x-0.6f)/18.4f);
+		var point=eye+ray*t-ScreenFace.Center;
+		return Min+(Max-Min)*new Vector2(0.5f-point.y/ScreenFace.Face.y,0.5f-point.x/ScreenFace.Face.x);
 	}
 	public Vector2 Cursor( Player player )
 	{

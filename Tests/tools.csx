@@ -175,7 +175,7 @@ void CheckTools( SWChecks t )
 			beacon.GameObject.Destroy();
 			var screen = GameObject.Clone( "swire/outputs/screen.prefab" ).GetComponent<SWScreen>();
 			screen.TwoRows = true;
-			screen.WorldPosition = aim.Position + aim.Forward * 100f - Vector3.Up * 1.5f;
+			screen.WorldPosition = aim.Position + aim.Forward * 100f - screen.GetComponent<BoxCollider>().Center;
 			tool.OnControl();
 			var hud = scene.GetAllComponents<ScreenPanel>().FirstOrDefault( x => x.GameObject.Name == "Wire port list" );
 			t.Check( SWHasStyle( hud, "swire/porthud" ), "wiring HUD stylesheet loaded" );

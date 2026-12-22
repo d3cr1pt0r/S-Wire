@@ -17,9 +17,10 @@ public class SWInteractive : SWTextSource
 	void Locate( Vector3 point )
 	{
 		var local = WorldTransform.PointToLocal( point );
-		var size = Surface;
+		var size = ScreenFace==null ? Surface : new Vector2(ScreenFace.Face.y,ScreenFace.Face.x);
+		float center = ScreenFace==null ? CenterX : ScreenFace.Center.x;
 		CursorX = 0.5f - local.y / size.x;
-		CursorY = 0.5f - (local.x - CenterX) / size.y;
+		CursorY = 0.5f - (local.x - center) / size.y;
 		if ( this is SWKeySurface )
 		{
 			var box = GetComponent<BoxCollider>();
@@ -344,13 +345,19 @@ public sealed class SWTablet : SWInteractive
 		SWMath.Limit( SWMath.Clean( height ), 6f, 256f ), SWMath.Limit( SWMath.Clean( width ), 6f, 256f ) );
 	protected override Vector2 Surface => new Vector2( Size( Width, Height ).y - 1.5f, Size( Width, Height ).x - 3.6f );
 	Vector2 _size;
+	int _caseId;
+	public void ResizeCase()
+	{
+		var size=Size(Width,Height);
+		if ( _size==size && _caseId==BodyId || !Glass.IsValid() || !Case.IsValid() ) return;
+		_size=size;
+		_caseId=BodyId;
+		FitScreen(SWScreenFit.Panel(BodyId,size));
+	}
 	protected override void OnUpdate()
 	{
-		if ( Glass.IsValid() ) Glass.Enabled = DrawBackground;
-		var size = Size( Width, Height );
-		if ( _size == size || !Case.IsValid() || !Glass.IsValid() || !Stripe.IsValid() ) return;
-		_size = size;
-		SWDigital.ResizeScreen( size, 1f, Case, Glass, Stripe, GetComponent<BoxCollider>(), false );
+		if ( Glass.IsValid() ) Glass.Enabled=DrawBackground;
+		ResizeCase();
 	}
 	public SWOutput X { get; set; } = new SWOutput();
 	public SWOutput Y { get; set; } = new SWOutput();

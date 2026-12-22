@@ -1,5 +1,6 @@
 void CheckModels( SWChecks t )
 {
+	CheckScopeEdges(t);
 	var scene = new Scene();
 	try
 	{
@@ -148,9 +149,134 @@ void CheckModels( SWChecks t )
 				t.Check(!model.IsError && (model.Bounds.Size-c.Size).Length<0.02f,"LCD mesh size "+c.Key+" "+model.Bounds.Size);
 				t.Check(MathF.Abs(c.Center.x)*2+c.Height<=c.Size.x && MathF.Abs(c.Center.y)*2+c.Width<=c.Size.y,"LCD inset "+c.Key);
 			}
-			sheet.Target = gun.GetMode<SWPlaceScreen>();
-			sheet.Rebuild();
-			t.Check(!sheet.Descendants.OfType<SWModelPicker>().Any(),"dedicated screens retain their normal settings");
+			CheckScreenModels(t,gun,sheet);
+		}
+	}
+	finally { scene.Destroy(); }
+}
+
+// Wiremod WireScreenModels and GPULib, 7d8a345. See Docs/ScreenHousings.md.
+void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
+{
+	var tx=new Transform(Vector3.Zero,Rotation.Identity);
+	foreach ( var tool in new SWPlacement[]{gun.GetMode<SWPlaceConsolescreen>(),gun.GetMode<SWPlaceDigital>(),
+		gun.GetMode<SWPlaceGraphics>(),gun.GetMode<SWPlaceTextScreen>(),gun.GetMode<SWPlaceScope>(),gun.GetMode<SWPlaceLcd>(),
+		gun.GetMode<SWPlaceScreen>(),gun.GetMode<SWPlaceRtScreen>(),gun.GetMode<SWPlaceInteractiveprop>(),
+		gun.GetMode<SWPlaceGraphicsTablet>(),new GameObject().AddComponent<SWPlacement>()} )
+	{
+		string name=tool.ToolId;
+		sheet.Target=tool;
+		sheet.Rebuild();
+		var picker=sheet.Descendants.OfType<SWModelPicker>().First();
+		var tabs=picker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tab")).ToList();
+		bool resized=tool.DefaultHousing==SWScreenFit.Auto;
+		t.Check(tabs.Count==(resized?1:4),name+" screen families");
+		var obj=tool.Build(new GameObject(),tx,false,true,tool.Settings());
+		t.Check(obj.IsValid(),name+" initial build");
+		if ( !obj.IsValid() ) continue;
+		var device=tool.Match(obj);
+		var box=obj.GetComponent<BoxCollider>();
+		var body=obj.Children.First(x=>x.Name=="Case").GetComponent<ModelRenderer>();
+		var surface=obj.Children.First(x=>x.Name=="Lens" || x.Name=="Glass" || x.Name=="Surface");
+		int count=0;
+		foreach ( var page in tabs )
+		{
+			page.Choose();
+			foreach ( var tile in picker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tile")).ToList() )
+			{
+				int id=tile.ModelId;
+				if ( resized ) t.Check(id==500 || id==505 || id==508 || id==519,name+" unique design "+id);
+				count++;
+				tile.Choose();
+				string check=name+" "+id;
+				t.Check(tile.Preview.IsValid() && tool.ModelId==id,check+" pick");
+				t.Check(tool.Build(obj,tx,false,false,tool.Settings())==obj && device.BodyId==id,check+" apply");
+				var spec=SWScreenFit.Body(id);
+				t.Check(body.Model==Model.Load(spec.Path) && !body.Model.IsError,check+" housing");
+				t.Check((box.Scale-spec.Size*body.LocalScale).Length<0.001f && (box.Center-Vector3.Up*spec.Size.z*0.5f).Length<0.001f,check+" collider");
+				t.Check(MathF.Abs(tool.Depth-box.Scale.x)<0.001f && MathF.Abs(tool.Span-box.Scale.y)<0.001f,check+" preview");
+				var area=surface.LocalScale*50;
+				float w=device is SWConsole?area.x:area.y,h=device is SWConsole?area.y:area.x;
+				t.Check(w>0 && MathF.Abs(w-spec.Width*body.LocalScale.y)<0.001f && h>0 && MathF.Abs(h-spec.Height*body.LocalScale.x)<0.001f &&
+					(surface.LocalPosition+Vector3.Up*area.z*0.5f-spec.Center).Length<0.001f,check+" glass inset");
+				if ( device is SWGraphics egp )
+					t.Check((obj.WorldTransform.PointToLocal(egp.ToWorld(egp.Min))-spec.Center-new Vector3(h,w,0)*0.5f).Length<0.001f,check+" EGP origin");
+				if ( device.Display.IsValid() )
+				{
+					var label=device.Display;
+					t.Check(label.Scale>0 && label.LocalPosition.z>spec.Center.z,check+" text above glass");
+					bool lcd=device is SWLcd;
+					string row=new string('W',lcd?56:20);
+					foreach ( string sample in new string[]{row,string.Join("\n",Enumerable.Repeat(lcd?row:"W",lcd?16:64))} )
+					{
+						label.Text=sample;
+						device.ScreenFace.FitText(label,lcd);
+						var bounds=Graphics.MeasureText(new Rect(0,0,16384,16384),label.TextScope,TextFlag.Center);
+						t.Check(label.Scale>0 && bounds.Width*label.Scale<w && bounds.Height*label.Scale<h,check+" full text within glass");
+					}
+				}
+				if ( device is SWTablet tablet )
+				{
+					tablet.Contact(obj.WorldTransform.PointToWorld(spec.Center+new Vector3(h,-w,0)*0.5f),true);
+					t.Near(tablet.CursorX,1,check+" right edge");
+					t.Near(tablet.CursorY,0,check+" top edge");
+					t.Near(box.Scale.y,tablet.Width,check+" tablet width");
+				}
+				if ( device is SWRenderScreen rt ) t.Check(rt.Lens.MaterialOverride.ShaderName=="shaders/swire_monitor.shader",check+" camera shader");
+				if ( device is SWConsole || device is SWDigital )
+					t.Near(w,18.5f,check+" model swap preserves writable width");
+				if ( device is SWConsole )
+				{
+					var expanded=SWScreenFit.Console(id,120,60,16);
+					t.Near(expanded.Face.y/120,w/30,check+" cell width");
+					t.Near(expanded.Face.x/60,h/18,check+" cell height");
+					t.Check(expanded.Face.x<=expanded.Opening.x+0.001f && expanded.Face.y<=expanded.Opening.y+0.001f,check+" expanded grid fits");
+				}
+				tool.Housing=0; tool.Copy(device);
+				t.Check(tool.ModelId==id,check+" copied");
+			}
+		}
+		t.Check(count==(resized?4:22),name+" complete model list");
+		t.Check(tool.Build(obj,tx,false,false,"{\"Housing\":42}")==null && device.BodyId==(resized?519:522),name+" reject chip");
+		obj.Destroy();
+	}
+}
+
+// Look at the actual glass, including the first and last samples on both axes.
+void CheckScopeEdges( SWChecks t )
+{
+	var scene=new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var scope=GameObject.Clone("swire/outputs/scope.prefab").GetComponent<SWScope>();
+			scope.GetComponent<Rigidbody>().MotionEnabled=false;
+			scope.Housing=504;
+			scope.RefreshBody();
+			scope.Sweep=false;
+			scope.Y=1;
+			scope.X=-1;
+			var camera=new GameObject().AddComponent<CameraComponent>();
+			camera.WorldPosition=Vector3.Up*10;
+			camera.WorldRotation=Rotation.LookAt(Vector3.Down,Vector3.Forward);
+			camera.Orthographic=true;
+			camera.OrthographicHeight=scope.ScreenFace.Face.x;
+			camera.DisableAntiAliasing=true;
+			camera.EnablePostProcessing=false;
+			camera.ZNear=0.1f;
+			for ( int i=0;i<12;i++ ) scene.GameTick(0.02);
+			using ( var image=new Bitmap(256,256) )
+			{
+				camera.RenderToBitmap(image,false);
+				t.Check(image.GetPixel(0,0).g>0.8f && image.GetPixel(255,0).g<0.1f &&
+					image.GetPixel(0,255).g<0.1f,"scope first sample does not repeat on opposite edges");
+				scope.X=1;
+				scope.Y=-1;
+				for ( int i=0;i<12;i++ ) scene.GameTick(0.02);
+				camera.RenderToBitmap(image,false);
+				t.Check(image.GetPixel(255,255).g>0.8f,"scope reaches last sample inside frame");
+			}
 		}
 	}
 	finally { scene.Destroy(); }

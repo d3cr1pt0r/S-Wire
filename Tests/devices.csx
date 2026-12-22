@@ -179,8 +179,8 @@ void CheckDevices( SWChecks t )
 			tablet.Height = 36f;
 			scene.GameTick( 0.04 );
 			t.Near( tablet.GetComponent<BoxCollider>().Scale.x, 36f, "tablet height collider" );
-			t.Near( tablet.Glass.GameObject.LocalScale.y * 50f, 53.5f, "tablet surface width" );
-			tablet.Contact( tablet.WorldTransform.PointToWorld( new Vector3( 16.8f, -26.75f, 2.9f ) ), true );
+			t.Near( tablet.Glass.GameObject.LocalScale.y * 50f, 55f*26.7f/28f, "tablet surface width" );
+			tablet.Contact( tablet.WorldTransform.PointToWorld( new Vector3( 36f*14.7f/32f, -55f*26.7f/56f, 0.64f ) ), true );
 			t.Check( tablet.CursorX > 0.999f && tablet.CursorY < 0.001f, "tablet top right after resize" );
 
 			var ranger = GameObject.Clone( "swire/sensors/ranger.prefab" ).GetComponent<SWRanger>();
@@ -188,7 +188,7 @@ void CheckDevices( SWChecks t )
 			ranger.WorldPosition = tablet.WorldPosition + Vector3.Up * 40f;
 			ranger.WorldRotation = Rotation.LookAt( Vector3.Forward, Vector3.Down );
 			scene.GameTick( 0.04 );
-			t.Check( ranger.HitObject == tablet.GameObject && MathF.Abs( ranger.BeamOffset.Length - 37.1f ) < 0.1f, "laser ends at actual hit" );
+			t.Check( ranger.HitObject == tablet.GameObject && MathF.Abs( ranger.BeamOffset.Length - 39.36f ) < 0.1f, "laser ends at actual hit" );
 			ranger.ShowLaser = false;
 			scene.GameTick( 0.04 );
 			t.Check( ranger.BeamOffset == Vector3.Zero && ranger.HitObject == tablet.GameObject, "laser is optional" );
