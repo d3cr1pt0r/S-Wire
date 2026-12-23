@@ -1255,6 +1255,12 @@ void CheckOperationModes( SWChecks t )
 				d.Effect = SWMonitorEffect.Hologram;
 				for ( int i = 0; i < 4; i++ ) scene.GameTick( 0.02 );
 				t.Check( d.Tint1.x == 1 && d.Tint2.z == 0 && d.Period == 1 && SWCable.At( d, "Param Color1" ) == first && SWCable.At( d, "Param Color2" ) == second && SWCable.At( d, "Param ColorPeriod" ) == period, "shared parameters" );
+				foreach ( var pin in new string[]{"Param Color1","Param Color2","Param ColorPeriod"} ) SWCable.Unlink(d,pin);
+				scene.GameTick(0.04);
+				t.Check(d.Tint1==Vector3.Zero && d.Tint2==Vector3.Zero && d.Period==0,"unplugging sends black and zero period");
+				SWCable.Connect(vector,"Vector",d,"Param Color1");
+				SWCable.Connect(vector,"Vector",d,"Param Color2");
+				SWCable.Connect(high,"Out",d,"Param ColorPeriod");
 				d.Effect = SWMonitorEffect.Projector;
 				t.Check( !d.Wired( "Param Color1" ) && !d.Wired( "Param Color2" ) && !d.Wired( "Param ColorPeriod" ), "removed tints" );
 				SWCable.Connect( zero, "Out", d, "Param NoiseScale" );

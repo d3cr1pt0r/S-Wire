@@ -17,7 +17,11 @@ out = assets / 'wiremodels'
 out.mkdir(exist_ok=True)
 lcd = sys.argv[1] == '--lcd'
 optical = sys.argv[1] == '--optical'
-if lcd or optical:
+rt = sys.argv[1] == '--rt'
+if rt:
+    out = out / 'rt'
+    out.mkdir(exist_ok=True)
+elif lcd or optical:
     checkout = Path(sys.argv[2])
     files = {p.relative_to(checkout).as_posix().lower(): p for p in checkout.rglob('*') if p.is_file()}
     out = out / ('optical' if optical else 'lcd')
@@ -48,21 +52,22 @@ def group(name):
     return re.findall(r'"models/(.*?)\.mdl"', block)
 
 
-lua = get('lua/wire/client/cl_modelplug.lua').decode()
-chips = group('chip')
-# Source groups by component, S&Wire groups by size. Never renumber saved IDs.
-sizes = [chips[i+j] for i in range(3) for j in range(0, 24, 3)]
-names = dict(enumerate(sizes + chips[24:] + group('expr2'), 1))
-for key, base in [('button_small', 150), ('dynamic_button', 250), ('dynamic_button_small', 254)]:
-    names.update(enumerate(group(key), base))
-for i in range(48):
-    names[100+i] = names[150+i].removesuffix('_small')
-for i, name in enumerate('arm clear enter fire minus muffin plus reset set start stop'.split()):
-    names[200+i] = 'cheeze/buttons/button_' + name
-for i in range(10):
-    names[220+i] = 'cheeze/buttons/button_' + str(i)
-for i, name in enumerate(['toggle', 'rocker', 'key']):
-    names[230+i] = 'bull/buttons/' + name + '_switch'
+if not rt:
+    lua = get('lua/wire/client/cl_modelplug.lua').decode()
+    chips = group('chip')
+    # Source groups by component, S&Wire groups by size. Never renumber saved IDs.
+    sizes = [chips[i+j] for i in range(3) for j in range(0, 24, 3)]
+    names = dict(enumerate(sizes + chips[24:] + group('expr2'), 1))
+    for key, base in [('button_small', 150), ('dynamic_button', 250), ('dynamic_button_small', 254)]:
+        names.update(enumerate(group(key), base))
+    for i in range(48):
+        names[100+i] = names[150+i].removesuffix('_small')
+    for i, name in enumerate('arm clear enter fire minus muffin plus reset set start stop'.split()):
+        names[200+i] = 'cheeze/buttons/button_' + name
+    for i in range(10):
+        names[220+i] = 'cheeze/buttons/button_' + str(i)
+    for i, name in enumerate(['toggle', 'rocker', 'key']):
+        names[230+i] = 'bull/buttons/' + name + '_switch'
 
 
 def geometry(path):
@@ -107,6 +112,8 @@ def geometry(path):
 
 
 def resource(name):
+    if rt and name in ('graphite.vmat', 'silver.vmat', 'amber.vmat'):
+        return 'wiremodels/lcd/' + name
     # The Bull modules share the existing Beer material and texture.
     folder = out.parent if lcd and name.startswith('beer_') else out
     return (folder / name).relative_to(assets).as_posix()
@@ -229,6 +236,11 @@ def convert(i, name):
     if moving:
         mesh('cap_'+str(i),moving,origin)
     return [hi-lo for lo,hi in bounds]
+
+if rt:
+    from rt_models import build
+    build(mesh)
+    sys.exit()
 
 if optical:
     from optical_models import build

@@ -51,9 +51,12 @@ public struct SWireMonitor : ISurface
 		if ( Mode < 2.5 )
 		{
 			float strength = Mode < 1.5 ? NoiseScale : 1;
+			// Source projector proxies modulate the sine period and horizontal displacement.
+			float frame = floor( t * 60 );
+			float jitterNoise = Grain( float2( frame, 1 ) ) + Grain( float2( frame, 2 ) ) + Grain( float2( frame, 3 ) ) - 1.5;
 			float amplitude = 0.000065 + 0.000035 * sin( t * tau );
-			float jitter = lerp( -0.00005, amplitude, 0.5 + 0.5 * sin( tau * t / 8 ) );
-			float offset = strength * (jitter + Grain( float2( floor( t * 24 ), 5 ) ) * 0.00001);
+			float jitter = lerp( -0.00005, amplitude, 0.5 + 0.5 * sin( tau * t / (8 + clamp( jitterNoise, -1, 1 ) * 0.001) ) );
+			float offset = strength * (jitter + clamp( 0.000001 + jitterNoise * 0.000004, 0.0000001, 0.00001 ));
 			float3 image = Picture( uv + float2( offset, 0 ) );
 			float3 dim = lerp( dot( image, float3( 0.299, 0.587, 0.114 ) ).xxx, image, 0.08 );
 			float speckle = Grain( floor( uv * 256 ) + floor( t * 24 ) );
@@ -83,12 +86,13 @@ public struct SWireMonitor : ISurface
 		}
 		else if ( Mode < 8.5 )
 		{
-			float noise = Grain( floor( (uv + float2( 0, 60 * t )) * 256 ) );
+			float2 cell = floor( frac( uv + float2( 0, 60 * t ) ) * 256 );
+			float noise = Grain( cell + floor( t * 0.3 ) );
 			rgb = float3( 0.8, 0.9, 1 ) * (luma * 0.8 + noise * 0.2);
 		}
 		else if ( Mode < 9.5 )
 		{
-			float2 cell = floor( (uv + float2( 500, -0.2 ) * t) * 256 );
+			float2 cell = floor( frac( uv + float2( 500, -0.2 ) * t ) * 256 );
 			rgb = rgb * 0.8 + 0.18 * Grain( cell ) * (0.5 + 0.5 * frac( cell.y * 0.5 ));
 		}
 		else

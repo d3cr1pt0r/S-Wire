@@ -66,6 +66,18 @@ public class SWModelPicker : Sandbox.UI.Panel
 				SelectModel(id);
 				return;
 			}
+			if ( tool is SWPlaceRtScreen )
+			{
+				// Keep older housings loadable without listing them in the picker.
+				var models=new List<int>();
+				for ( int i=535; i<=544; i++ ) models.Add(i);
+				for ( int i=501; i<=SWScreenFit.Last; i++ ) models.Add(i);
+				_choices=models.ToArray();
+				Tab(bar,"Models",-2,1);
+				Page(-2,1);
+				SelectModel(id);
+				return;
+			}
 			if ( tool is SWPlaceLcd || tool is SWPlaceScope )
 			{
 				Tab(bar,"Controls",523,529);
@@ -230,7 +242,7 @@ public class SWModelPicker : Sandbox.UI.Panel
 	protected virtual void PreviewModel( int id, Vector3 center )
 	{
 		var model = new SWModel();
-		model.Create( null, id, "", _tool.IsValid() && _tool.IsThruster, _tool is SWPlaceIndicator );
+		model.Create( null, id, "", _tool.IsValid() && _tool.IsThruster, _tool is SWPlaceIndicator, _tool is SWPlaceRtCamera );
 		PositionModel(model.Root,model.Dimensions,model.Center,center);
 	}
 	protected void PositionModel( GameObject obj, Vector3 size, Vector3 pivot, Vector3 center )
@@ -245,7 +257,8 @@ public class SWModelPicker : Sandbox.UI.Panel
 		var t = _grid.AddChild<SWModelTile>();
 		t.Classes = id == _selected ? "tile selected" : "tile";
 		t.ModelId = id;
-		t.Tooltip = ModelName(id);
+		t.Tooltip = _tool is SWPlaceRtScreen && id>=501 && id<=SWScreenFit.Last
+			? SWScreenFit.Body(id).Group+" "+ModelName(id) : ModelName(id);
 		_tiles.Add(t);
 		t.Preview = preview;
 		var picture = t.AddChild<Sandbox.UI.Image>();

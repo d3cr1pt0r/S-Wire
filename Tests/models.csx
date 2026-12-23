@@ -169,12 +169,13 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 		sheet.Rebuild();
 		var picker=sheet.Descendants.OfType<SWModelPicker>().First();
 		var tabs=picker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tab")).ToList();
+		bool rtTool=tool is SWPlaceRtScreen;
 		bool resized=tool.DefaultHousing==SWScreenFit.Auto;
 		bool character=tool is SWPlaceLcd;
 		bool controls=character || tool is SWPlaceScope;
 		if ( tool is SWPlaceScope scopeTool ) scopeTool.CreateFlat=true;
 		if ( tool is SWPlaceLcd lcdTool ) lcdTool.CreateFlat=true;
-		t.Check(tabs.Count==(resized?1:controls?6:4),name+" screen families");
+		t.Check(tabs.Count==(resized || rtTool ? 1 : controls?6:4),name+" screen families");
 		var obj=tool.Build(new GameObject(),tx,false,true,tool.Settings());
 		t.Check(obj.IsValid(),name+" initial build");
 		if ( !obj.IsValid() ) continue;
@@ -189,6 +190,7 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 			foreach ( var tile in picker.Descendants.OfType<SWModelTile>().Where(x=>x.HasClass("tile")).ToList() )
 			{
 				int id=tile.ModelId;
+				if ( rtTool ) t.Check(id==(count<10 ? 535+count : 501+count-10),name+" single ordered model list "+id);
 				if ( resized ) t.Check(id==500 || id==505 || id==508 || id==519,name+" unique design "+id);
 				count++;
 				tile.Choose();
@@ -202,12 +204,19 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 					SWCheckGuide(t,tool.ToolId,device,device.Pins());
 				}
 				t.Check(body.Model==Model.Load(spec.Path) && !body.Model.IsError,check+" housing");
-				t.Check((box.Scale-spec.Size*body.LocalScale).Length<0.001f && (box.Center-Vector3.Up*spec.Size.z*0.5f).Length<0.001f,check+" collider");
+				t.Check((box.Scale-spec.Size*device.ScreenFace.Scale).Length<0.001f && (box.Center-Vector3.Up*spec.Size.z*0.5f).Length<0.001f,check+" collider");
 				t.Check(MathF.Abs(tool.Depth-box.Scale.x)<0.001f && MathF.Abs(tool.Span-box.Scale.y)<0.001f,check+" preview");
 				var area=surface.LocalScale*50;
 				float w=device is SWConsole || character?area.x:area.y,h=device is SWConsole || character?area.y:area.x;
-				t.Check(w>0 && MathF.Abs(w-spec.Width*body.LocalScale.y)<0.001f && h>0 && MathF.Abs(h-spec.Height*body.LocalScale.x)<0.001f &&
+				t.Check(w>0 && MathF.Abs(w-spec.Width*device.ScreenFace.Scale.y)<0.001f && h>0 && MathF.Abs(h-spec.Height*device.ScreenFace.Scale.x)<0.001f &&
 					(surface.LocalPosition+Vector3.Up*area.z*0.5f-spec.Center).Length<0.001f,check+" glass inset");
+				if ( rtTool )
+				{
+					if ( spec.ModelPath!=null ) t.Check(spec.ModelPath==spec.Path,check+" mounted asset");
+					var actual=(body.LocalRotation*(body.Model.Bounds.Size*body.LocalScale)).Abs();
+					t.Check((actual-box.Scale).Length<0.01f,check+" mesh bounds");
+					t.Check(body.RenderType==ModelRenderer.ShadowRenderType.Off && surface.GetComponent<ModelRenderer>().RenderType==ModelRenderer.ShadowRenderType.Off,check+" shadows");
+				}
 				if ( device is SWGraphics egp )
 					t.Check((obj.WorldTransform.PointToLocal(egp.ToWorld(egp.Min))-spec.Center-new Vector3(h,w,0)*0.5f).Length<0.001f,check+" EGP origin");
 				if ( device.Display.IsValid() )
@@ -245,7 +254,7 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 				t.Check(tool.ModelId==id,check+" copied");
 			}
 		}
-		t.Check(count==(resized?4:controls?34:22),name+" complete model list");
+		t.Check(count==(resized?4:rtTool?32:controls?34:22),name+" complete model list");
 		t.Check(tool.Build(obj,tx,false,false,"{\"Housing\":42}")==null && device.BodyId==(resized?519:522),name+" reject chip");
 		obj.Destroy();
 	}

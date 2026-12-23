@@ -44,6 +44,20 @@ void CheckWorkshopControls( SWChecks t )
 			t.Near( light.Beam.b, 64f/255f, "live typed channel edit" );
 
 			var camera = SWTestPrefab( "swire/media/rt_camera.prefab" ).GetComponent<SWRenderCamera>();
+			var cameraTool = new GameObject().AddComponent<SWPlaceRtCamera>();
+			t.Check( camera.BodyId == 429 && cameraTool.ModelId == 429 && SWModel.Choices(cameraTool).Length == 2, "RT camera model choices" );
+			foreach ( int id in SWModel.Choices(cameraTool) )
+			{
+				cameraTool.Housing = id;
+				t.Check( cameraTool.Build(camera.GameObject,Transform.Zero,false,false,cameraTool.Settings()) == camera.GameObject && camera.BodyId == id, "apply camera model "+id );
+				var box = camera.GetComponent<BoxCollider>();
+				var lens = camera.Feed.Camera;
+				t.Check( box.Scale == SWModel.CameraSize(id) && lens.LocalPosition.z > box.Scale.z && lens.LocalRotation.Forward.z > 0.999f, "RT lens outside case "+id );
+				t.Check( camera.GameObject.Tags.Has("camera_entity") && camera.GetComponentInChildren<ModelRenderer>().RenderType == ModelRenderer.ShadowRenderType.Off, "RT camera collision group and shadow" );
+				cameraTool.Housing = 0;
+				cameraTool.Copy(camera);
+				t.Check( cameraTool.ModelId == id, "copy RT housing "+id );
+			}
 			var options = new SWRTOptions();
 			t.Check( options.Width == 512 && options.Height == 512 && options.HDR && options.Filter == SWRTFilter.Anisotropic && options.Slowdown == 0.8f && options.RenderRange == 512, "personal RT defaults" );
 			var clock = options.Schedule;
@@ -71,6 +85,7 @@ void CheckWorkshopControls( SWChecks t )
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
 			t.Check( camera.Live && camera.LensFov == 10, "negative enables camera and clamps FOV" );
 			t.Check( screen.SourceCamera == camera.GameObject && screen.Crop.x == -1 && screen.Scroll.y == -1, "negative enables screen and mirrors image" );
+			t.Near( screen.PictureScale().y, 22.9f/23.1f, "Wiremod big monitor ratio" );
 			screen.Housing = SWScreenFit.Landscape;
 			scene.GameTick(0.02);
 			var glass = SWScreenFit.Body(SWScreenFit.Landscape);
@@ -88,14 +103,46 @@ void CheckWorkshopControls( SWChecks t )
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
 			t.Check( camera.Live && camera.LensFov == 120, "RT upper FOV" );
 			t.Check( screen.Scroll.y == 150 && screen.Crop.x == 150, "unrestricted RT framing" );
+			level.Value = 42;
+			screen.Effect = SWMonitorEffect.Projector;
+			SWCable.Connect( level, "Out", screen, "Param NoiseScale" );
+			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
+			t.Check( camera.LensFov == 42 && screen.Noise == 42 && screen.Crop.x == 42, "RT live inputs before disconnect" );
+			SWCable.Unlink( screen, "Param NoiseScale" );
+			SWCable.Unlink( screen, "Scale X" );
+			SWCable.Unlink( camera, "FOV" );
+			scene.GameTick(0.04);
+			t.Check( camera.LensFov == 10, "FOV disconnect delivers zero and clamps" );
 			level.Value = 0;
 			for ( int i=0; i<4; i++ ) scene.GameTick( 0.02 );
 			t.Check( !camera.Live && camera.RequestPicture() == null, "zero disables RT camera" );
 
 			t.Check( !screen.SourceCamera.IsValid() && screen.Crop.x == 0, "zero disables screen and preserves zero scale" );
-			SWCable.Unlink( screen, "Scale X" );
-			scene.GameTick(0.04);
-			t.Check( screen.Crop.x == 1, "disconnect restores default scale" );
+			t.Check( screen.Crop.x == 0 && screen.Crop.y == 1 && screen.Noise == 0, "disconnect delivers zero, untouched axis keeps default" );
+			var pair = new GameObject();
+			var monitor = GameObject.Clone("swire/media/rt_screen.prefab").GetComponent<SWRenderScreen>();
+			var video = GameObject.Clone("swire/media/rt_camera.prefab").GetComponent<SWRenderCamera>();
+			monitor.GameObject.Parent = pair;
+			video.GameObject.Parent = pair;
+			monitor.Housing = 535;
+			monitor.Effect = SWMonitorEffect.Hologram;
+			video.Housing = 430;
+			video.FieldOfView = 58;
+			video.StartActive = true;
+			monitor.StartActive = true;
+			SWCable.Connect(video,"Video",monitor,"Camera");
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			var serialized = pair.Serialize().ToJsonString();
+			pair.Destroy();
+			scene.GameTick(0.02);
+			var restored = new GameObject();
+			restored.Deserialize(Json.ParseToJsonObject(serialized));
+			for ( int i=0; i<4; i++ ) scene.GameTick(0.02);
+			var savedMonitor = restored.GetComponentInChildren<SWRenderScreen>();
+			var savedVideo = restored.GetComponentInChildren<SWRenderCamera>();
+			t.Check(savedMonitor.BodyId==535 && savedMonitor.Effect==SWMonitorEffect.Hologram && savedVideo.BodyId==430 && savedVideo.LensFov==58,"RT housings and settings survive reload");
+			t.Check(savedMonitor.Wired("Camera") && savedMonitor.SourceCamera==savedVideo.GameObject && savedVideo.Live,"restored RT video cable");
+			restored.Destroy();
 			var a = new GameObject().AddComponent<SWRadio>();
 			var b = new GameObject().AddComponent<SWRadio>();
 			var c = new GameObject().AddComponent<SWRadio>();

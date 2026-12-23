@@ -4,16 +4,16 @@ public sealed class SWScreenFit
 {
 	public const int Auto=500, Landscape=502, Large=505, Last=522, Monitor=523, LastLcd=534;
 	static readonly string[] Keys="wide square wide tall small big pcb_0 pcb_1 pcb_2 pcb_3 pcb_4 pcb_5 pcb_6 pcb_7 pcb_8 pcb2_1 pcb2_2 pcb2_3 pcb2_4 pcb2_5 pcb2_6 pcb2_7 pcb2_8 monitor scope receiver receiver2 radio keypad printer lcd1 lcd2 lcd3 lcd5 lcd4".Split(' ');
-	static readonly SWLcdCase[] Cases=IndexCases();
+	static readonly SWLcdCase[] Housings=IndexCases();
 	static SWLcdCase[] IndexCases()
 	{
 		var all=SWLcdCases.All();
-		var cases=new SWLcdCase[Keys.Length];
-		for ( int i=0;i<Keys.Length;i++ ) cases[i]=all.First(c=>c.Key==Keys[i]);
-		return cases;
+		var cases=Keys.Select(key=>all.First(c=>c.Key==key)).ToList();
+		SWRTCases.Append(cases);
+		return cases.ToArray();
 	}
-	public static bool Known( int id ) => id>=Auto && id<=LastLcd;
-	public static SWLcdCase Body( int id ) => Cases[id-Auto];
+	public static bool Known( int id ) => id>=Auto && id<Auto+Housings.Length;
+	public static SWLcdCase Body( int id ) => Housings[id-Auto];
 	public static int Preset( SWDevice d )
 	{
 		if ( d is SWConsole || d is SWDigital || d is SWTablet ) return Auto;
@@ -94,9 +94,14 @@ public sealed class SWScreenFit
 				renderer.MaterialOverride=null;
 				renderer.Tint=Color.White;
 				renderer.Model=model;
-				part.LocalPosition=Vector3.Zero;
-				part.LocalScale=Scale;
+				Housing.FitModel(renderer,Scale);
+				if ( device is SWRenderScreen ) renderer.RenderType=ModelRenderer.ShadowRenderType.Off;
 				if ( swap ) renderer.Enabled=true;
+			}
+			if ( part.Name=="Glass" && device is SWRenderScreen )
+			{
+				var glass=part.GetComponent<ModelRenderer>(true);
+				if ( glass.IsValid() ) glass.RenderType=ModelRenderer.ShadowRenderType.Off;
 			}
 			if ( part.Name=="Glass" && grid ) { part.Enabled=false; continue; }
 			if ( part.Name=="Lens" || part.Name=="Glass" || part.Name=="Surface" )

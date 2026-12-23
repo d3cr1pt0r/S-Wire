@@ -19,7 +19,7 @@ public class SWDevice : Component
 	string _lastCustom;
 	[Sync( SyncFlags.FromHost ), Property, ClientEditable, Hide] public int Housing { get; set; }
 	[Property, Hide] public int DefaultHousing { get; set; }
-	public int BodyId => SWModel.Select( Housing, DefaultHousing, this is SWIndicator );
+	public int BodyId => SWModel.Select( Housing, DefaultHousing, this is SWIndicator, this is SWRenderScreen );
 	SWModel _body;
 	protected ModelRenderer HousingRenderer => _body == null ? null : _body.Case;
 	int _lastHousing;
@@ -85,7 +85,7 @@ public class SWDevice : Component
 		}
 		if ( _body != null ) _body.Destroy();
 		_body = new SWModel();
-		_body.Create( GameObject, id, CustomModel, this is SWThrust, this is SWIndicator );
+		_body.Create( GameObject, id, CustomModel, this is SWThrust, this is SWIndicator, this is SWRenderCamera );
 		if ( this is SWDisk disk ) { disk.FitBody(); return; }
 		if ( this is SWDiskLock ) return;
 		var size = _body.Dimensions;

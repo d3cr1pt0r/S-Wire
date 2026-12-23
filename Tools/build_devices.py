@@ -294,7 +294,7 @@ def housing(key, category):
     defaults = {
         136: "button", 250: "dynamic_button egp_emitter egp_hud", 54: "expression2", 70: "value values", 71: "relay",
         300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
-        302: "user cd_ray transfer colorer materializer painter fx_emitter igniter rt_camera",
+        302: "user cd_ray transfer colorer materializer painter fx_emitter igniter", 429: "rt_camera",
         303: "speed", 304: "spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "signal_pop timed_pop explosive simple_explosive detonator", 308: "gps waypoint",
         309: "hydraulic motor servo clutch", 310: "target_finder", 311: "water buoyancy",
@@ -449,7 +449,8 @@ def module(key, kind, name, category, settings=None):
         return go, add(go, kind, **config)
     if kind == "SWRenderCamera":
         config["StartActive"] = False
-        lens = obj(key + "/lens", "Lens", "0,0,6")
+        go["Tags"] = "camera_entity"
+        lens = obj(key + "/lens", "Lens", "3.5425,0.08125,16.445")
         lens["Rotation"] = "0,-0.70710678,0,0.70710678"
         go["Children"].append(lens)
         view = add(lens, "Sandbox.CameraComponent", enabled=False, IsMainCamera=False,
@@ -596,13 +597,15 @@ def build_tools():
         span = "14f" if kind == "SWKeypad" else "18f" if kind == "SWLever" else "20f"
         if kind == "SWDecoder":
             span = "12f"
+        if kind == "SWRenderCamera":
+            depth, span = "SWModel.CameraSize(ModelId).x", "SWModel.CameraSize(ModelId).y"
         if kind == "SWDiskLock":
             depth, span = "14.39688f", "14.38598f"
         if kind == "SWDisk":
             depth, span = "Shape == null ? 0f : Shape.Model.Bounds.Size.x", "Shape == null ? 0f : Shape.Model.Bounds.Size.y"
         if kind in SCREENS:
             depth, span = "ScreenFit().Size.x", "ScreenFit().Size.y"
-        icon = {"SWGraphicsHud": "dashboard", "SWGraphicsEmitter": "cast", "SWIndicator": "lightbulb", "SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
+        icon = {"SWRenderCamera": "videocam", "SWRenderScreen": "tv", "SWGraphicsHud": "dashboard", "SWGraphicsEmitter": "cast", "SWIndicator": "lightbulb", "SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
         lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "{icon}" )]',
                       f'public sealed class {cls} : SWPlacement', '{',
                       f'\tpublic override string AssetPath => "{prefab}";',

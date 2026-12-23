@@ -1,0 +1,78 @@
+// Inject once after spawning in a fresh swire_testing host. Keep loaded until Play stops.
+// A destroyed renderer handle alone doesn't prove the glass vanished from the GPU view.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count==1 )
+{
+	var scene=Game.ActiveScene;
+	using ( scene.Push() )
+	{
+		var eye=scene.Camera.WorldPosition;
+		var inventory=Player.FindForConnection(Connection.Local).GetComponent<PlayerInventory>();
+		inventory.SetToolMode("SWPlaceRtScreen");
+		var tool=inventory.GetWeapon<Toolgun>().GetMode<SWPlaceRtScreen>();
+		var map=scene.GetAllComponents<MapInstance>().First().GameObject;
+		var spec=new GameObject().AddComponent<SWPlaceRtScreen>();
+		var position=eye+Vector3.Left*70;
+		SWRenderScreen Place()
+		{
+			var contact=new Transform(position,Rotation.LookAt(Vector3.Up));
+			tool.PlaceRequest(map,map.WorldTransform.ToLocal(contact),0,false,true,spec.Settings(),false);
+			var device=scene.GetAllComponents<SWRenderScreen>().Last();
+			device.GetComponent<Rigidbody>().MotionEnabled=false;
+			device.WorldPosition=position;
+			device.WorldRotation=Rotation.Identity;
+			return device;
+		}
+		void WhiteCard( Vector3 location )
+		{
+			var card=new GameObject().AddComponent<ModelRenderer>();
+			card.Model=Model.Load("models/dev/box.vmdl");
+			card.MaterialOverride=Material.Load("materials/dev/primary_white_emissive.vmat");
+			card.WorldPosition=location;
+		}
+		var cam=GameObject.Clone("swire/media/rt_camera.prefab").GetComponent<SWRenderCamera>();
+		cam.GetComponent<Rigidbody>().MotionEnabled=false;
+		cam.WorldPosition=eye+Vector3.Left*140;
+		cam.StartActive=true;
+		cam.GameObject.NetworkSpawn(true,null);
+		WhiteCard(cam.WorldPosition+Vector3.Up*52);
+		WhiteCard(position-Vector3.Up*32);
+		var screen=Place();
+		var glass=screen.Lens;
+		var probe=new GameObject().AddComponent<CameraComponent>();
+		probe.IsMainCamera=false;
+		probe.WorldPosition=position+Vector3.Up*15;
+		probe.WorldRotation=Rotation.LookAt(Vector3.Down,Vector3.Forward);
+		probe.FieldOfView=50;
+		probe.ZNear=1;
+		var bmp=new Bitmap(64,64);
+		int n=0, failures=0;
+		scene.AddHook(GameObjectSystem.Stage.StartUpdate,-500,()=>{
+			n++;
+			if ( n%35!=0 || n>210 ) return;
+			probe.RenderToBitmap(bmp,false);
+			bool placed=n==35 || n==140;
+			int dark=0;
+			for ( int y=16;y<48;y+=2 )
+				for ( int x=16;x<48;x+=2 )
+					if ( bmp.GetPixel(x,y).r<0.7f ) dark++;
+			if ( screen.IsValid()!=placed || glass.IsValid()!=placed || dark!=(n==35?256:0) )
+			{
+				failures++;
+				Log.Warning("RTundo failed at "+n+" dark samples "+dark+" glass "+glass.IsValid());
+			}
+			if ( placed ) Player.RunUndo(Connection.Local);
+			if ( n==105 )
+			{
+				screen=Place();
+				screen.StartActive=true;
+				screen.ToggleLink(cam.GameObject);
+				glass=screen.Lens;
+			}
+			if ( n==210 )
+			{
+				bmp.Dispose();
+				Log.Info("RTundo failures "+failures);
+			}
+		},"RTundo","screen");
+	}
+}

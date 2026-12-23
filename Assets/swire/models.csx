@@ -60,6 +60,7 @@ public sealed class SWModel
 
 	public static int[] Choices( SWPlacement tool )
 	{
+		if ( tool is SWPlaceRtCamera ) return new int[] { 429, 430 };
 		if ( tool is SWPlaceCdRay ) return SWDiskHead.Models;
 		if ( tool is SWPlaceCdLock ) return new int[] { SWDiskLock.Spindle };
 		if ( tool is SWPlaceCdDisk ) return new int[] { 440, 441, 442, 443 };
@@ -99,16 +100,17 @@ public sealed class SWModel
 	// Only the tools filter old selections. SWDevice still resolves chip IDs in saved builds.
 	public static int ThrustHousing( int id ) => id >= 300 && id <= 336 || id >= 413 && id <= 415 ? id : 336;
 
-	public static bool Dedicated( int id ) => id == SWDiskShape.Medium || id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
-	public static int Select( int id, int preset, bool indicator = false )
+	public static bool Dedicated( int id ) => id == SWDiskShape.Medium || id == 429 || id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
+	public static int Select( int id, int preset, bool indicator = false, bool rt = false )
 	{
 		if ( preset == 0 ) return 0;
 		if ( id == 0 ) return preset;
 		if ( indicator && IndicatorProp(id) ) return id;
 		if ( preset==SWScreenFit.Auto ) return SWScreenFit.Design(id);
-		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto && (id<=SWScreenFit.Last || preset==SWScreenFit.Monitor) ? id : preset;
+		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto && (id<=SWScreenFit.Last || rt || preset==SWScreenFit.Monitor && id<=SWScreenFit.LastLcd) ? id : preset;
 		if ( preset == SWDiskLock.Spindle ) return preset;
 		if ( preset == SWDiskShape.Medium ) return SWDiskShape.Known(id) ? id : preset;
+		if ( preset == 429 ) return id == 430 ? 430 : 429;
 		if ( preset == 400 ) return id >= 400 && id <= 406 ? id : preset;
 		if ( preset == 411 || preset == 424 ) return id == preset+1 ? id : preset;
 		if ( preset == 416 || preset == 421 ) return id >= 416 && id <= 423 ? id : preset;
@@ -214,13 +216,28 @@ public sealed class SWModel
 		obj.LocalScale = Vector3.One;
 		return obj;
 	}
-	public void Create( GameObject parent, int id, string custom = "", bool thruster = false, bool indicator = false )
+	// The native camera looks along +X and CCTV along -Y. Mount both facing local +Z.
+	public static Vector3 CameraSize( int id )
+	{
+		var size = Stock(id).Bounds.Size;
+		return id == 430 ? new Vector3(size.z,size.x,size.y) : new Vector3(size.z,size.y,size.x);
+	}
+	public void Create( GameObject parent, int id, string custom = "", bool thruster = false, bool indicator = false, bool camera = false )
 	{
 		_id = id;
 		_size = Size(id);
 		Root = Part(parent,"Wire housing");
 		var body = Part(Root,"Case").AddComponent<ModelRenderer>();
 		Case = body;
+		if ( camera && (id == 429 || id == 430) )
+		{
+			body.Model = Stock(id);
+			_size = CameraSize(id);
+			body.LocalRotation = Rotation.FromPitch(-90) * Rotation.FromYaw(id == 430 ? 90 : 0);
+			body.LocalPosition = Center - body.LocalRotation * body.Model.Bounds.Center;
+			body.RenderType = ModelRenderer.ShadowRenderType.Off;
+			return;
+		}
 		var replacement = id == SWDiskLock.Spindle ? null : Custom(custom);
 		if ( id == SWDiskLock.Spindle || SWDiskShape.Known(id) )
 		{
@@ -262,7 +279,7 @@ public sealed class SWModel
 			return;
 		}
 		body.Model = Body(id);
-		if ( SWScreenFit.Known(id) ) return;
+		if ( SWScreenFit.Known(id) ) { SWScreenFit.Body(id).FitModel(body,Vector3.One); return; }
 		body.GameObject.LocalRotation = Rotation.FromYaw(Yaw(id));
 		if ( id >= 300 )
 		{

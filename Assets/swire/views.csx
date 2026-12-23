@@ -260,6 +260,19 @@ public sealed class SWRenderCamera : SWDevice
 	[Property, ClientEditable] public bool StartActive { get; set; }
 	Texture _target;
 	CameraComponent _lens;
+	protected override void OnHousingChanged( BoxCollider box )
+	{
+		GameObject.Tags.Add("camera_entity");
+		HousingRenderer.RenderType = ModelRenderer.ShadowRenderType.Off;
+		if ( !Feed.IsValid() || !Feed.Camera.IsValid() ) return;
+		// Seat the near plane beyond the case, including legacy housings. Only
+		// this camera loses sight of its own body. Other feeds still see it.
+		var lens = box.Center + Vector3.Up * (box.Scale.z * 0.5f + 0.065f);
+		if ( BodyId == 429 ) lens = HousingRenderer.LocalPosition + HousingRenderer.LocalRotation * new Vector3(9.425f,0f,5.6875f);
+		if ( BodyId == 430 ) lens.x = HousingRenderer.LocalPosition.x - 3.35f;
+		Feed.Camera.LocalPosition = lens;
+		Feed.Camera.LocalRotation = Rotation.FromPitch(-90);
+	}
 	int _requested = -1;
 	int _width, _height;
 	bool _hdr;
@@ -344,7 +357,11 @@ public sealed class SWRenderCamera : SWDevice
 	protected override void DefinePorts( SWPorts p )
 	{
 		if ( p.Number( "Active" ) ) _active = p.Value;
-		if ( p.Number( "FOV" ) ) _fov = p.Value;
+		if ( p.Number( "FOV" ) )
+		{
+			_fov = p.Value;
+			if ( p.Releasing ) FieldOfView = 10f;
+		}
 		p.Reference( "Video", SWLink.Video );
 		if ( p.Registering ) p.Outputs[0].Provider = Feed;
 	}
@@ -379,13 +396,14 @@ public sealed class SWRenderScreen : SWDevice
 			var old = BeforePortEdit();
 			_effect = value;
 			if ( old != null ) InputsChanged( old );
-			if ( !UsesColors ) { _first = _second = null; _period = 0.1f; }
+			if ( !UsesColors ) { _firstReleased = _secondReleased = false; _first = _second = null; _period = 0.1f; }
 			if ( value != SWMonitorEffect.Projector ) _noise = 8;
 		}
 	}
 	protected override int Layout => (int)Effect;
 	bool UsesColors => Effect == SWMonitorEffect.Display || Effect == SWMonitorEffect.Hologram;
 	SWVectorSource _first, _second;
+	bool _firstReleased, _secondReleased;
 	float _period = 0.1f, _noise = 8;
 	[Sync( SyncFlags.FromHost )] public Vector3 Tint1 { get; set; } = Vector3.One * 0.99f;
 	[Sync( SyncFlags.FromHost )] public Vector3 Tint2 { get; set; } = Vector3.One;
@@ -394,27 +412,30 @@ public sealed class SWRenderScreen : SWDevice
 	[Property, Hide] public ModelRenderer Lens { get; set; }
 	bool _showing;
 	CameraFeed _camera;
-	float _active, _x, _y, _sx, _sy;
+	float _active, _x, _y, _sx = 1f, _sy = 1f;
 	protected override void Step( float dt )
 	{
 		var feed = LinkedObject.IsValid() ? LinkedObject.GetComponentInParent<CameraFeed>() : _camera;
 		SourceCamera = feed.IsValid() && (Wired("Active") ? _active != 0f : StartActive) ? feed.GameObject : null;
-		Tint1 = _first.IsValid() ? SWVectorSource.Read( _first ) : Vector3.One * 0.99f;
-		Tint2 = _second.IsValid() ? SWVectorSource.Read( _second ) : Vector3.One;
+		Tint1 = _first.IsValid() ? SWVectorSource.Read( _first ) : _firstReleased ? Vector3.Zero : Vector3.One * 0.99f;
+		Tint2 = _second.IsValid() ? SWVectorSource.Read( _second ) : _secondReleased ? Vector3.Zero : Vector3.One;
 		Period = _period;
 		Noise = _noise;
-		Crop = new Vector3( Wired("Scale X") && float.IsFinite(_sx) ? _sx : 1f, Wired("Scale Y") && float.IsFinite(_sy) ? _sy : 1f, 1f );
+		Crop = new Vector3( float.IsFinite(_sx) ? _sx : 1f, float.IsFinite(_sy) ? _sy : 1f, 1f );
 		Scroll = new Vector3( float.IsFinite(_x) ? _x : 0f, float.IsFinite(_y) ? _y : 0f, 0f );
 	}
 	// Wiremod multiplies the V span by monitor.RatioX before adding scroll.
 	public Vector3 PictureScale()
 	{
 		var opening = ScreenFace == null ? Vector2.One : ScreenFace.Opening;
-		return new Vector3( Crop.x, Crop.y * opening.x / opening.y, 1f );
+		float ratio = ScreenFace?.Housing.Key == "big" ? 22.9f / 23.1f : opening.x / opening.y;
+		return new Vector3( Crop.x, Crop.y * ratio, 1f );
 	}
 	void Blank()
 	{
-		if ( !_showing || !Lens.IsValid() ) return;
+		if ( !Lens.IsValid() ) return;
+		Lens.Enabled = ScreenFace?.Housing.Key != "window";
+		if ( !_showing ) return;
 		Lens.Attributes.Set( "Signal", 0f );
 		Lens.Attributes.Set( "Color", Texture.Black );
 		_showing = false;
@@ -428,7 +449,7 @@ public sealed class SWRenderScreen : SWDevice
 			foreach ( var child in GameObject.Children )
 			{
 				if ( child.Name != "Glass" ) continue;
-				Lens = child.GetComponent<ModelRenderer>();
+				Lens = child.GetComponent<ModelRenderer>(true);
 				if ( Lens.IsValid() ) Lens.MaterialOverride = Material.Load( "swire/media/monitor.vmat" );
 				break;
 			}
@@ -444,6 +465,7 @@ public sealed class SWRenderScreen : SWDevice
 		var source = feed.GetComponent<SWRenderCamera>();
 		var picture = source.IsValid() ? source.RequestPicture() : feed.RequestFrame();
 		if ( picture == null ) { Blank(); return; }
+		Lens.Enabled = true;
 		_showing = true;
 		var screen = Lens.Attributes;
 		screen.Set( "Signal", 1f );
@@ -457,7 +479,13 @@ public sealed class SWRenderScreen : SWDevice
 		screen.Set( "Period", Period );
 		screen.Set( "NoiseScale", Noise );
 	}
-	protected override void OnDisabled() { Blank(); base.OnDisabled(); }
+	protected override void OnDisabled()
+	{
+		// Undo can disable the glass before its parent. Re-enabling it here leaves
+		// a render object in the scene after the component has been destroyed.
+		if ( Lens.IsValid() ) Lens.Enabled = false;
+		base.OnDisabled();
+	}
 	protected override void DefinePorts( SWPorts p )
 	{
 		if ( p.Number( "Active" ) ) _active = p.Value;
@@ -468,12 +496,12 @@ public sealed class SWRenderScreen : SWDevice
 		if ( p.Number( "Scale Y" ) ) _sy = p.Value;
 		if ( UsesColors || p.Releasing )
 		{
-			if ( p.Link( "Param Color1", SWLink.Vector ) ) _first = p.Source as SWVectorSource;
-			if ( p.Link( "Param Color2", SWLink.Vector ) ) _second = p.Source as SWVectorSource;
-			if ( p.Number( "Param ColorPeriod" ) ) _period = p.Releasing ? 0.1f : p.Value;
+			if ( p.Link( "Param Color1", SWLink.Vector ) ) { _first = p.Source as SWVectorSource; _firstReleased = p.Releasing; }
+			if ( p.Link( "Param Color2", SWLink.Vector ) ) { _second = p.Source as SWVectorSource; _secondReleased = p.Releasing; }
+			if ( p.Number( "Param ColorPeriod" ) ) _period = p.Value;
 		}
 		if ( (Effect == SWMonitorEffect.Projector || p.Releasing) && p.Number( "Param NoiseScale" ) )
-			_noise = p.Releasing ? 8 : p.Value;
+			_noise = p.Value;
 	}
 }
 

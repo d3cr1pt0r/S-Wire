@@ -7,7 +7,7 @@
     "Position": "0,0,0",
     "Rotation": "0,0,0,1",
     "Scale": "1,1,1",
-    "Tags": "",
+    "Tags": "camera_entity",
     "Enabled": true,
     "NetworkMode": 2,
     "NetworkFlags": 0,
@@ -39,7 +39,7 @@
           "go": "70d66a03-7fe3-5fe8-b031-fce822e58ab1",
           "component_type": "CameraFeed"
         },
-        "DefaultHousing": 302
+        "DefaultHousing": 429
       },
       {
         "__type": "Sandbox.BoxCollider",
@@ -65,7 +65,7 @@
         "__version": 2,
         "Flags": 0,
         "Name": "Lens",
-        "Position": "0,0,6",
+        "Position": "3.5425,0.08125,16.445",
         "Rotation": "0,-0.70710678,0,0.70710678",
         "Scale": "1,1,1",
         "Tags": "",

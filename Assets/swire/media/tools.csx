@@ -118,15 +118,15 @@ public sealed class SWPlaceEgpHud : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire RT Camera" ), Group( "Wire / Visuals" ), Icon( "memory" )]
+[Title( "Wire RT Camera" ), Group( "Wire / Visuals" ), Icon( "videocam" )]
 public sealed class SWPlaceRtCamera : SWPlacement
 {
 	public override string AssetPath => "swire/media/rt_camera.prefab";
 	public override string ToolId => "SWPlaceRtCamera";
 	public override string Description => "Connect Video to an RT Screen or Sandbox TV. Enable Start Active or wire Active.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 302;
+	public override float Depth => SWModel.CameraSize(ModelId).x;
+	public override float Span => SWModel.CameraSize(ModelId).y;
+	public override int DefaultHousing => 429;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool StartActive { get; set; }
 	[Property, Title( "Initial field of view" ), Range(10,120), Step(1)] public float FieldOfView { get; set; } = 80f;
@@ -135,7 +135,7 @@ public sealed class SWPlaceRtCamera : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire RT Screen" ), Group( "Wire / Visuals" ), Icon( "memory" )]
+[Title( "Wire RT Screen" ), Group( "Wire / Visuals" ), Icon( "tv" )]
 public sealed class SWPlaceRtScreen : SWPlacement
 {
 	public override string AssetPath => "swire/media/rt_screen.prefab";

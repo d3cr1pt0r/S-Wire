@@ -71,6 +71,11 @@ def check_model_sources():
     if len(cases) != 34 or len(keys) != 34 or cases != set(lcd.glob("*.vmdl")):
         raise ValueError("Check LCD housing keys and resources")
     models.update(cases)
+    rt = folder / "rt"
+    frames = {rt / f"{key}.vmdl" for key in ("window", "plate", "crt", "plasma", "rack", "console", "sign", "tray")}
+    if frames != set(rt.glob("*.vmdl")):
+        raise ValueError("Check RT housing templates")
+    models.update(frames)
     optical = folder / "optical"
     disks = {optical / f"{size}.vmdl" for size in ("small", "medium", "large", "huge")}
     lock = optical / "lock.vmdl"

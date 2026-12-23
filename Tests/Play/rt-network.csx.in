@@ -1,0 +1,61 @@
+// Fresh swire_testing host. Inject STEP 0, join the local client, then inject
+// steps 1 through 6 several seconds apart. Compare both logs. No disk writes. Use fresh defaults on both peers.
+if ( Game.IsPlaying && Game.ActiveScene.IsValid() )
+{
+	var scene=Game.ActiveScene;
+	using ( scene.Push() )
+	{
+		int step=STEP;
+		bool host=Networking.IsHost;
+		if ( host && step==0 && !scene.GetAllComponents<SWRenderCamera>().Any() )
+		{
+			var eye=scene.Camera.WorldPosition;
+			var cam=GameObject.Clone("swire/media/rt_camera.prefab").GetComponent<SWRenderCamera>();
+			cam.GetComponent<Rigidbody>().MotionEnabled=false;
+			cam.Housing=430;
+			cam.WorldPosition=eye+Vector3.Up*1500;
+			cam.StartActive=true;
+			cam.GameObject.NetworkSpawn(true,null);
+			var card=new GameObject().AddComponent<ModelRenderer>();
+			card.Model=Model.Load("models/dev/box.vmdl");
+			card.MaterialOverride=Material.Load("materials/dev/primary_white_emissive.vmat");
+			card.WorldPosition=cam.WorldPosition+Vector3.Up*52;
+			card.GameObject.NetworkSpawn(true,null);
+			var panel=GameObject.Clone("swire/media/rt_screen.prefab").GetComponent<SWRenderScreen>();
+			panel.GetComponent<Rigidbody>().MotionEnabled=false;
+			panel.WorldPosition=eye+Vector3.Left*70;
+			panel.StartActive=true;
+			panel.Housing=535;
+			panel.GameObject.NetworkSpawn(true,null);
+			panel.ToggleLink(cam.GameObject);
+		}
+		var screen=scene.GetAllComponents<SWRenderScreen>().FirstOrDefault();
+		var camera=scene.GetAllComponents<SWRenderCamera>().FirstOrDefault();
+		Log.Info("RTnet "+step+" host "+host+" screen "+screen.IsValid()+" camera "+camera.IsValid());
+		if ( step==6 ) { SWRTOptions.Current().Width=512; SWRTOptions.Current().RenderRange=512; }
+		if ( step==6 && screen.IsValid() ) Log.Info("RTnet cleanup host "+host+" linked "+screen.SourceCamera.IsValid()+" lenses "+scene.GetAllComponents<CameraComponent>().Count(x=>x.GameObject.Name=="Wire RT lens"));
+		if ( step>0 && screen.IsValid() && camera.IsValid() )
+		{
+			var options=SWRTOptions.Current();
+			Log.Info("RTnet live "+camera.Live+" active "+camera.Feed.Active+" distance "+(screen.WorldPosition-scene.Camera.WorldPosition).Length+" range "+options.RenderRange+" shader "+screen.Lens.MaterialOverride?.ShaderName+" material "+FileSystem.Mounted.GetFullPath("swire/media/monitor.vmat_c")+" model "+screen.GameObject.Children.First(x=>x.Name=="Case").GetComponent<ModelRenderer>().Model.Name);
+			var lens=scene.GetAllComponents<CameraComponent>().FirstOrDefault(x=>x.GameObject.Name=="Wire RT lens");
+			var probe=new GameObject().AddComponent<CameraComponent>();
+			probe.IsMainCamera=false;
+			probe.WorldPosition=screen.Lens.WorldPosition+Vector3.Up*12;
+			probe.WorldRotation=Rotation.LookAt(Vector3.Down,Vector3.Forward);
+			probe.ZNear=1;
+			using ( var image=new Bitmap(64,64) )
+			{
+				probe.RenderToBitmap(image,false);
+				Log.Info("RTnet "+step+" host "+host+" source "+(screen.SourceCamera==camera.GameObject)+" models "+camera.BodyId+" "+screen.BodyId+" width "+(lens.IsValid()?lens.RenderTarget.Width:0)+" pixel "+image.GetPixel(32,32));
+			}
+			probe.GameObject.Destroy();
+			if ( step==1 ) { options.Width=host?256:128; options.RenderRange=999999; }
+			if ( step==2 && host ) screen.Housing=505;
+
+			if ( step==3 && !host ) options.RenderRange=1;
+			if ( step==4 && !host ) options.RenderRange=999999;
+			if ( step==5 && host ) camera.GameObject.Destroy();
+		}
+	}
+}

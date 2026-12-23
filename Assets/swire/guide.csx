@@ -1393,7 +1393,8 @@ public sealed class SWGuide
 			case "SWPlaceRtCamera":
 				Start( "Create a video feed with a configurable resolution and field of view.", "Connect Camera on an RT Screen to Video here. Enable Start Active on both or wire both Active inputs. Apply personal settings to change all your camera views." );
 				In( "Active", "Any nonzero signal enables the camera. It starts off." );
-				In( "FOV", "10 to 120 degrees, initially 80. Smaller angles zoom in." );
+				In( "FOV", "10 to 120 degrees, initially 80. Smaller angles zoom in. Unplugging sets the lens to 10°. Reapply the initial angle to reset it." );
+				Tip( "Mounting", "Camera and CCTV look away from the surface. Aim the lens at the area you want to watch." );
 				Tip( "Rendering slowdown", "Zero renders every frame. At 0.8, two visible cameras render every other frame. Several screens can share one camera." );
 				Out( "Video", "The camera picture for an RT Screen or Sandbox TV." );
 				break;
@@ -1407,17 +1408,18 @@ public sealed class SWGuide
 					(tint ? "Set Param Color1 to (1,0,0), Param Color2 to (0,0,1) and Param ColorPeriod to 2 for a two-second red to blue cycle." :
 					mode == 1 ? "Set Param NoiseScale to zero to steady the image, then raise it to see the picture shake." :
 					"Set both scales to 0.5 and both scroll values to 0.25 for a centered close-up.") );
+				Tip( "Models", "Choose a TV, flat panel, framed monitor or circuit board. Hover over a board to see its size." );
 				Tip( "Change effect", "The six camera and framing wires stay connected. Shared parameters survive. Rewire removed parameters when switching back." );
 				In( "Camera", "The video feed to show. A direct tool link takes priority." );
 				In( "Active", "Nonzero shows the picture. Apply a larger personal render range if it disappears at a distance." );
-				In( "Scale X, Scale Y", "Smaller values zoom in. Negative values flip the picture. The screen shape adjusts the vertical span." );
+				In( "Scale X, Scale Y", "Starts at 1. Smaller values zoom in. Negative values flip the picture. Unplugging sets that axis to zero. Wire 1 to restore it." );
 				In( "Scroll X, Scroll Y", "Start of the visible area as fractions from the left and top." );
 				if ( tint )
 				{
-					In( "Param Color1, Param Color2", "RGB tint vectors in 0–1 units. Defaults are 0.99 on all channels and white." );
-					In( "Param ColorPeriod", "Seconds for a full sine cycle. Defaults to 0.1. Zero holds the first tint." );
+					In( "Param Color1, Param Color2", "RGB tint vectors in 0–1 units. Defaults are 0.99 on all channels and white. Unplugging a tint sets it to black." );
+					In( "Param ColorPeriod", "Seconds for a full sine cycle. Defaults to 0.1. Zero or unplugging holds the first tint." );
 				}
-				if ( mode == 1 ) In( "Param NoiseScale", "Multiplier for horizontal jitter. Starts at 8." );
+				if ( mode == 1 ) In( "Param NoiseScale", "Multiplier for horizontal jitter. Starts at 8. Unplugging stops the jitter." );
 				break;
 			case "SWPlaceGpulibSwitcher":
 				Start( "Switch a Sandbox TV between two cameras.", "Mark the TV with an Entity Marker. Wire Target to the marker’s Entity, connect both feeds and use a Button on Select." );
