@@ -2,7 +2,6 @@
 public class SWBurst : SWNumber
 {
 	protected const string Sparks = "entities/particles/fx_sparks.prefab";
-	protected const string Dust = "entities/particles/emitter/fx_stomper_dust.prefab";
 
 	[Sync( SyncFlags.FromHost )] public int Sequence { get; set; }
 	[Sync( SyncFlags.FromHost )] public string ParticlePath { get; set; }
@@ -476,68 +475,6 @@ public sealed class SWEffects : SWBurst
 		if ( p.Number( "Effect" ) ) Effect = p.Value;
 		if ( p.Number( "Delay" ) ) Delay = p.Value;
 		if ( p.Link( "Direction", SWLink.Vector ) ) Direction = p.Source as SWVectorSource;
-	}
-}
-
-[Icon( "memory" ), Title( "Wire Signal Pop" )]
-public sealed class SWSignalPop : SWBurst
-{
-	public override string DeviceName => "Signal Pop";
-	public SWDevice Target { get; set; }
-
-	bool _pop;
-	public void Trigger() { _pop = true; }
-	public override float Evaluate( float dt )
-	{
-		if ( !_pop ) return 0f;
-		_pop = false;
-		var obj = Resolve( Target );
-		Burst( Dust, obj.IsValid() ? obj.WorldPosition : WorldPosition, WorldRotation );
-		return 1f;
-	}
-
-	protected override void DefinePorts( SWPorts p )
-	{
-		base.DefinePorts( p );
-		if ( p.Pulse( "Trigger" ) ) Trigger();
-		if ( p.Link( "Target", SWLink.Entity ) ) Target = p.Source as SWDevice;
-	}
-}
-
-[Icon( "memory" ), Title( "Wire Timed Pop" )]
-public sealed class SWTimedPop : SWBurst
-{
-	public override string DeviceName => "Timed Pop";
-	public float Delay { get; set; } = 1f;
-	public SWOutput Remaining { get; set; } = new SWOutput();
-
-	float _time = -1f;
-	public void Begin() { _time = SWMath.Limit( Delay, 0f, 120f ); }
-	public void Cancel() { _time = -1f; }
-	public override float Evaluate( float dt )
-	{
-		if ( _time >= 0f )
-		{
-			_time -= dt;
-			if ( _time <= 0f ) { Cancel(); Send( Remaining, 0f ); Burst( Dust, WorldPosition, WorldRotation ); return 1f; }
-		}
-		Send( Remaining, MathF.Max( _time, 0f ) );
-		return 0f;
-	}
-
-	protected override void ReleaseOutputs()
-	{
-		base.ReleaseOutputs();
-		Send( Remaining, 0f );
-	}
-
-	protected override void DefinePorts( SWPorts p )
-	{
-		base.DefinePorts( p );
-		if ( p.Number( "Delay" ) ) Delay = p.Value;
-		if ( p.Pulse( "Start" ) ) Begin();
-		if ( p.Pulse( "Cancel" ) ) Cancel();
-		p.Output( "Remaining", Remaining );
 	}
 }
 

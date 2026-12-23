@@ -88,11 +88,9 @@ public static class SWCatalog
 		tab.Entry( "Physics", "Gimbal", "SWPlaceGimbal" );
 		tab.Entry( "Physics", "Igniter", "SWPlaceIgniter" );
 		tab.Entry( "Physics", "Prop Spawner", "SWPlaceSpawner" );
-		tab.Entry( "Physics", "Signal Pop", "SWPlaceSignalPop" );
 		tab.Entry( "Physics", "Simple Explosive", "SWPlaceSimpleExplosive" );
 		tab.Entry( "Physics", "Spark Light", "SWPlaceSpark" );
 		tab.Entry( "Physics", "Teleporter", "SWPlaceTeleporter" );
-		tab.Entry( "Physics", "Timed Pop", "SWPlaceTimedPop" );
 		tab.Entry( "Physics", "Weight", "SWPlaceWeight" );
 		tab.Entry( "Physics/Constraints", "Constraint Latch", "SWPlaceLatchJoint" );
 		tab.Entry( "Physics/Constraints", "Fastener", "SWPlaceNailer" );
@@ -107,7 +105,6 @@ public static class SWCatalog
 		tab.Entry( "Physics/Force", "Thruster", "SWPlaceThruster" );
 		tab.Entry( "Physics/Force", "Vector Thruster", "SWPlaceVthruster" );
 		tab.Entry( "Physics/Force", "Wheel", "SWPlaceWheel" );
-		tab.Entry( "Other", "Counting Board", "SWPlacement" );
 		tab.Entry( "Other", "Server Info", "SWPlaceServerinfo" );
 		tab.Entry( "Other", "Turret", "SWPlaceTurret" );
 		tab.Entry( "Other", "User", "SWPlaceUser" );
@@ -137,7 +134,6 @@ public static class SWCatalog
 	public static string PrintName( SWDevice device )
 	{
 		if ( device is SWWheel ) return "Wire Wheel";
-		if ( device is SWClock && device.GetComponentInChildren<SWCounter>().IsValid() ) return "Wire Counting Board";
 		if ( device is SWValue ) return "Wire Value";
 		if ( device is SWSwitch ) return "Wire Switch";
 		if ( device is SWAdvancedInput ) return "Wire Advanced Input";
@@ -249,8 +245,6 @@ public static class SWCatalog
 		if ( device is SWHoloGrid ) return "Wire Holo Grid";
 		if ( device is SWHolo ) return "Wire Holo Emitter";
 		if ( device is SWEffects ) return "Wire FX Emitter";
-		if ( device is SWSignalPop ) return "Wire Signal Pop";
-		if ( device is SWTimedPop ) return "Wire Timed Pop";
 		if ( device is SWSpark ) return "Wire Spark Light";
 		if ( device is SWDualInput ) return "Wire Dual Input";
 		if ( device is SWConstants ) return "Wire Value Bank";
@@ -291,7 +285,6 @@ public static class SWCatalog
 			return "";
 		}
 		if ( device is SWWheel ) return "SWPlaceWheel";
-		if ( device is SWClock && device.GetComponentInChildren<SWCounter>().IsValid() ) return "SWPlacement";
 		if ( device is SWValue ) return "SWPlaceValue";
 		if ( device is SWSwitch ) return "SWPlaceSwitch";
 		if ( device is SWAdvancedInput ) return "SWPlaceAdvanced";
@@ -403,8 +396,6 @@ public static class SWCatalog
 		if ( device is SWHoloGrid ) return "SWPlaceHologrid";
 		if ( device is SWHolo ) return "SWPlaceHoloemitter";
 		if ( device is SWEffects ) return "SWPlaceFxEmitter";
-		if ( device is SWSignalPop ) return "SWPlaceSignalPop";
-		if ( device is SWTimedPop ) return "SWPlaceTimedPop";
 		if ( device is SWSpark ) return "SWPlaceSpark";
 		if ( device is SWDualInput ) return "SWPlaceDualInput";
 		if ( device is SWConstants ) return "SWPlaceValues";

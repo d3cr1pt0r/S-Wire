@@ -132,19 +132,16 @@ Compared the primary and additional categories of every mapped tool against the 
 
 ### Additional S&Wire utilities
 
-These local devices have no separate original placement tool to claim parity against. They received the same placement and copy pass. The local utility checks cover a pulse clock, delay, latch, paused timer, switch, spark, signal pop and player counts.
+These local devices have no separate original placement tool to claim parity against. They received the same placement and copy pass. The local utility checks cover a pulse clock, delay, latch, paused timer, switch, spark and player counts.
 
 | Devices | Focus | Relevant check |
 |---|---|---|
-| `clock`, `delay`, `latch`, `timer`, `switch`, `spark`, `signal_pop`, `serverinfo` | Timing, edges and server data | [LocalUtilities](../Tests/original.csx#L658) |
+| `clock`, `delay`, `latch`, `timer`, `switch`, `spark`, `serverinfo` | Timing, edges and server data | [LocalUtilities](../Tests/original.csx#L658) |
 | `counter` | Entry and exit counting | [Beacons](../Tests/beacons.csx#L1) |
 | `probe` | Numbered entity source | [Finder](../Tests/beacons.csx#L54) |
 | `vector` | Vector routing | [Tools](../Tests/tools.csx#L56) |
 | `ram`, `read_port`, `write_port` | Addressed memory access | [Links](../Tests/links.csx#L1) |
 | `signal_bridge` | Native signal bridge | [Workshop](../Tests/workshop.csx#L6) |
-| `timed_pop` | Timed effect | [World](../Tests/world.csx#L2) |
-
-The Counting Board is a composite example. The additional Sandbox Camera and Camera Monitor are native prefab references. They are outside the 109 addon-device count.
 
 ### Gate operations and acceptance checks
 
@@ -370,7 +367,6 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Screen | A, Hold | — |
 | Server Info | — | Out, Players, MaxPlayers, Uptime, ServerName · Text |
 | Signal Bridge | A | Out |
-| Signal Pop | Trigger, Target · Entity | Out |
 | Simple Explosive | Detonate | Out |
 | Socket | Eject, A, B, C, D, E, F, G, H | Connected, A, B, C, D, E, F, G, H |
 | Sound Emitter | Sample, Level, SampleName · Text, Repeat, Volume, PitchRelative, Play, Stop, Toggle, A | Memory, Properties · Array, Duration, Property Sound |
@@ -382,7 +378,6 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Text Entry | Block Input, Reset, Prompt | Out, User · Entity, Text · Text, Entered, Key, In Use |
 | Text Receiver | Clear | Message · Text, Player · Entity, Clk, Match 1, Out |
 | Thruster | A, Mul, Activate, Reverse, Power | — |
-| Timed Pop | Delay, Start, Cancel | Out, Remaining |
 | [Timer](#timer-modes-and-acceptance-checks) | Run, Reset (default) | Out |
 | Trail | Set, Length, StartSize, EndSize, R, G, B, A | Out |
 | Trigger | Size · Vector, Index, Offset · Vector, Filter, Owneronly | Out, Entity · Entity, EntCount, Entities · EntityList, Entered · Entity, Exited · Entity, Enter Pulse, Exit Pulse |

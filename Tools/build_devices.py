@@ -18,7 +18,7 @@ PALETTE = {
     "Controls": "1,0.78,0.28,1", "Media": "0.38,0.9,1,1",
     "Effects": "1,0.4,0.8,1", "Vehicles": "0.26,0.95,0.8,1",
     "Connectors": "0.37,0.52,1,1",
-    "Examples": "0.22,1,0.57,1", "Computing": "0.96,0.45,0.77,1"
+    "Computing": "0.96,0.45,0.77,1"
 }
 # Identifier, component, name, category, help, optional serialized preset
 DEVICES = [
@@ -157,8 +157,6 @@ DEVICES = [
     ("hologrid", "SWHoloGrid", "Holo Grid", "Effects", "Transform Holo Emitter coordinates relative to the grid, a marked prop, or world coordinates."),
     ("holoemitter", "SWHolo", "Holo Emitter", "Effects", "Project colored dots and light beams. Change Pos or an axis to draw, or send a whole shape through Wirelink."),
     ("fx_emitter", "SWEffects", "FX Emitter", "Effects", "Pick an effect and wire On to play it. Wiring Effect overrides the selection. Delay sets the interval and Direction aims the particles."),
-    ("signal_pop", "SWSignalPop", "Signal Pop", "Effects", "Pulse Trigger for a cosmetic pop at the marked position. Has no effect on props or players."),
-    ("timed_pop", "SWTimedPop", "Timed Pop", "Effects", "Cosmetic countdown with Start, Delay and Cancel. Out pulses when the effect plays."),
     ("spark", "SWSpark", "Spark Light", "Effects", "Play a local spark animation while Lit is high."),
     # end effects
     # constants
@@ -202,7 +200,6 @@ HELP.update({
 
 FOLDERS = {key: category.lower() for key, _, _, category, *_ in DEVICES}
 FOLDERS.update({key: category.lower() for key, (category, _, _) in NATIVE.items()})
-FOLDERS["demo"] = "examples"
 
 # Visible groups follow WireToolSetup.setCategory in wiremod/wire d2535e0ae777.
 # Keep the file layout independent so existing saved prefab paths stay valid.
@@ -221,10 +218,10 @@ GROUPS = {
     "Input, Output/Keyboard Interaction": "advanced dual_input input keyboard numpad output textentry textreceiver",
     "Input, Output/Mouse Interaction": "graphics_tablet",
     "Vehicle Control": "cam exit_point eyepod pod vehicle",
-    "Physics": "clutch balloondeployer gimbal spawner teleporter weight timed_pop signal_pop spark detonator explosive simple_explosive igniter",
+    "Physics": "clutch balloondeployer gimbal spawner teleporter weight spark detonator explosive simple_explosive igniter",
     "Physics/Constraints": "freezer grabber hydraulic latch_joint nailer",
     "Physics/Force": "buoyancy forcer hoverball motor servo thruster vthruster wheel",
-    "Other": "user serverinfo demo turret",
+    "Other": "user serverinfo turret",
     "Other/Sound": "sound",
     "Memory": "cd_disk cd_lock cd_ray dish store transfer dhdd",
     "Advanced": "bus dataplug datasocket data_port meter extbus hdd ram rom read_port write_port",
@@ -287,7 +284,7 @@ def module_depth(kind):
 def housing(key, category):
     if key in {"turret", "hoverball", "lamp", "light", "lever", "thruster"}:
         return {"turret": 400, "hoverball": 411, "lamp": 416, "light": 421, "lever": 424, "thruster": 336}[key]
-    if key.startswith("demo") or key in {"screen", "text_screen", "rt_screen", "lcd", "multisegmentlcd", "digital", "graphics", "scope",
+    if key in {"screen", "text_screen", "rt_screen", "lcd", "multisegmentlcd", "digital", "graphics", "scope",
             "consolescreen", "lever", "graphics_tablet", "interactiveprop", "keypad", "decoder"}:
         return 0
     # Prefer dedicated housings, retaining the original board families for arithmetic and storage.
@@ -296,7 +293,7 @@ def housing(key, category):
         300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter", 429: "rt_camera",
         303: "speed", 304: "cam spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
-        306: "output textreceiver", 307: "signal_pop timed_pop explosive simple_explosive detonator", 308: "gps waypoint",
+        306: "output textreceiver", 307: "explosive simple_explosive detonator", 308: "gps waypoint",
         309: "hydraulic motor servo clutch", 310: "target_finder", 311: "water buoyancy",
         312: "keyboard", 313: "numpad", 314: "gyro gimbal", 316: "bus extbus router dish gpulib_switcher",
         317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
@@ -487,8 +484,6 @@ def save(key, root, width=20, depth=14):
     kind = root["Components"][0]["__type"] if root["Components"] else ""
     if kind in SCREENS:
         depth, width, height = screen_geometry(kind)[2]
-    if key == "demo":
-        height = 0.64
     if key == "cd_disk":
         # Medium at its native pivot. The disk refits the same hulls on a size change.
         for i in range(32):
@@ -520,35 +515,6 @@ def entry(key, name, category, help_text, path=None):
         return
     write(key + ".sent", dict(Prefab=path or f"swire/{FOLDERS[key]}/{key}.prefab", Title="Wire " + name,
                               Description=help_text, Category="Wire/" + GROUP[key], __references=[], __version=0))
-
-def demo():
-    # Build from the sink backwards so the serialized links reference the right component ids.
-    screen, screen_ref = module("demo/screen", "SWScreen", "Screen", "Outputs", {"Caption":"Total"})
-    lamp, lamp_ref = module("demo/led", "SWIndicator", "Indicator", "Outputs")
-    counter, counter_ref = module("demo/count", "SWCounter", "Counter", "Memory")
-    root, clock_ref = module("demo", "SWClock", "Clock", "Time")
-    add(counter, "SWCable", Source=clock_ref, Target=counter_ref, Output="Out", InputName="Increment",
-        From="-7,1,3", To="0,9,3")
-    add(lamp, "SWCable", Source=clock_ref, Target=lamp_ref, Output="Out", InputName="A",
-        From="-1,10,3", To="-6,0,3")
-    add(screen, "SWCable", Source=counter_ref, Target=screen_ref, Output="Out", InputName="A",
-        From="6,0,3", To="-6,0,3")
-    # Four linked readouts share one resizable screen and one rigid body.
-    root["Name"] = "Wire Counting Board"
-    root["Components"][0]["DefaultHousing"] = 500
-    screen["Components"][0].pop("DefaultHousing")
-    for item in (root, counter, lamp, screen):
-        item["Children"] = [c for c in item["Children"] if c["Name"] in ("Display", "Lens")]
-    model, _, _, _, z = screen_geometry("SWTablet")
-    case = obj(root["__guid"] + "/Case", "Case", scale=f"{28/16:g},{40/28:g},1")
-    add(case, "Sandbox.ModelRenderer", Model=f"wiremodels/lcd/{model}.vmdl")
-    root["Children"].append(case)
-    box(root, "Glass", f"0,0,{z-0.005:g}", (14.7*28/16, 26.7*40/28, 0.01), "0.009,0.014,0.022,1")
-    for child, pos in [(counter,"-7,-10,0"), (lamp,"7,10,0"), (screen,"7,-10,0")]:
-        child["Position"] = pos
-        root["Children"].append(child)
-    save("demo", root, 40, 28)
-    entry("demo", "Counting Board", "Examples", "A clock flashes an indicator and increments a counter. The screen mirrors its output.")
 
 def build_tools():
     """Give each device a normal Sandbox tool sheet with the chip's own defaults."""
@@ -752,12 +718,11 @@ def build_catalog():
     """Use one source for the spawn list, contextual help, and tab entries."""
     names = {key: title for key, _, title, *_ in DEVICES}
     names.update({k: title for k, (_, title, _) in NATIVE.items()})
-    names["demo"] = "Counting Board"
 
     def tool(key):
         if key == "multisegmentlcd":
             return "SWPlaceMultiSegmentLcd"
-        return "SWPlacement" if key == "demo" else "SWPlace" + "".join(part.title() for part in key.split("_"))
+        return "SWPlace" + "".join(part.title() for part in key.split("_"))
 
     lines = ["// Generated by Tools/build_devices.py", "public static class SWCatalog", "{",
              "\tpublic static void Fill( SWComponentTree tab )", "\t{"]
@@ -770,8 +735,7 @@ def build_catalog():
     # Compiled prefab instances may only carry a file stem. Generate titles
     # from the same catalog as the tools, testing derived types first.
     lines += ["\t}", "\tpublic static string PrintName( SWDevice device )", "\t{",
-              f'\t\tif ( device is SWWheel ) return "Wire {names["wheel"]}";',
-              f'\t\tif ( device is SWClock && device.GetComponentInChildren<SWCounter>().IsValid() ) return "Wire {names["demo"]}";']
+              f'\t\tif ( device is SWWheel ) return "Wire {names["wheel"]}";']
     bases = ("SWDataPort", "SWArray", "SWInput", "SWGraphics", "SWLight", "SWLocator")
     for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in bases):
         lines.append(f'\t\tif ( device is {cls} ) return "Wire {names[key]}";')
@@ -783,8 +747,7 @@ def build_catalog():
               '\t\t{']
     lines.append(f'\t\t\tif ( obj.GetComponentInParent<WheelEntity>().IsValid() ) return "{tool("wheel")}";')
     lines += ['\t\t\treturn "";', '\t\t}',
-              f'\t\tif ( device is SWWheel ) return "{tool("wheel")}";',
-              f'\t\tif ( device is SWClock && device.GetComponentInChildren<SWCounter>().IsValid() ) return "{tool("demo")}";']
+              f'\t\tif ( device is SWWheel ) return "{tool("wheel")}";']
     for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in bases):
         lines.append(f'\t\tif ( device is {cls} ) return "{tool(key)}";')
     lines += ['\t\treturn "";', "\t}", "\tpublic static void Gates( SWGatePicker menu )", "\t{"]
@@ -834,7 +797,6 @@ def build():
         entry(key, name, category, help_text)
     for key, (category, name, prefab) in NATIVE.items():
         entry(key, name, category, HELP[key], f"entities/{prefab}.prefab")
-    demo()
     build_tools()
     build_catalog()
 

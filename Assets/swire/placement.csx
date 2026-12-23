@@ -1,10 +1,8 @@
-// All placement modes share the same controls. The base mode places the sample board.
-// Device-specific settings and prefab paths live in the generated tool catalog.
 [HiddenToolMode]
-[Title( "Wire Counting Board" ), Group( "Wire / Other" ), Icon( "memory" )]
 public class SWPlacement : ToolMode, ICustomSettingsSheet
 {
-	public virtual string AssetPath => "swire/examples/demo.prefab";
+	// Breen requires a concrete base. Only device tools supply a spawnable asset.
+	public virtual string AssetPath => "";
 	bool _attach;
 	bool _configured;
 	[Property, Title( "Weld" ), Description( "Attach to props and map surfaces. Turn off to place loose devices." )] public bool Attach
@@ -18,15 +16,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		get => _worldConfigured ? _mountWorld : !IsEgp;
 		set { _worldConfigured = true; _mountWorld = value; }
 	}
-	public virtual string ToolId => "SWPlacement";
+	public virtual string ToolId => "";
 	public virtual bool IsGate => false;
 	public virtual int GateIndex { get; set; }
-	public virtual string Settings() => "{\"Housing\":"+ModelId+"}";
-	public virtual SWDevice Match( GameObject obj )
-	{
-		var clock=obj.GetComponent<SWClock>();
-		return clock.IsValid() && clock.DefaultHousing==SWScreenFit.Auto ? clock : null;
-	}
+	public virtual string Settings() => "{}";
+	public virtual SWDevice Match( GameObject obj ) => null;
 	public virtual void Copy( SWDevice device )
 	{
 		if ( !device.IsValid() ) return;
@@ -35,12 +29,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( (this is SWPlaceIndicator && device is SWIndicator || this is SWPlacePixel && device is SWPixel) &&
 			device.BodyId != ModelId ) Housing = device.BodyId;
 	}
-	public virtual int DefaultHousing => ToolId=="SWPlacement" ? SWScreenFit.Auto : 0;
-	public virtual SWScreenFit ScreenFit() => ToolId=="SWPlacement"
-		? SWScreenFit.Panel(ModelId,new Vector2(28,40)) : SWScreenFit.Fixed(ModelId);
+	public virtual int DefaultHousing => 0;
+	public virtual SWScreenFit ScreenFit() => SWScreenFit.Fixed(ModelId);
 	public virtual float Depth => 28f;
 	public virtual float Span => 40f;
-	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
 	public override string PrimaryAction => this is SWPlacePixel && _canCopy ? "" : _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
 	SWHudIndicator _aimedGauge;
 	public override string SecondaryAction => LinksChairs && _linking.IsValid() ? "Link chair  ·  Hold Shift for more" :
@@ -522,6 +514,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	public override void OnControl()
 	{
+		if ( AssetPath == "" ) return;
 		if ( _turn != null ) { TurnMount(); return; }
 		if ( _multiLink && !Input.Down("run") ) { _linking=null; _multiLink=false; }
 		if ( ApplySelectedModel() ) return;
@@ -626,7 +619,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( Active && Player.IsValid() && Player.Network.Owner == Connection.Local && controller.IsValid() ) _linking = Match(controller);
 	}
 
-	public virtual GameObject CloneDevice() => Sandbox.GameObject.Clone( AssetPath );
+	public virtual GameObject CloneDevice() => AssetPath == "" ? null : Sandbox.GameObject.Clone( AssetPath );
 
 	public static Transform UprightScreen( Transform mount, float height )
 	{
@@ -974,6 +967,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	void Submit( GameObject support, Transform placement, bool attach, bool force, string settings, bool autoLink, bool mountToWorld, SWPlaceCdLock shortcut = null )
 	{
 		SWPlacement tool = shortcut == null ? this : shortcut;
+		if ( tool.AssetPath == "" ) return;
 		var input = shortcut == null ? ToolInput.Primary : ToolInput.Secondary;
 		bool update = !force && tool.Match( support ) != null;
 		if ( !FireToolAction( input, update ) ) return;

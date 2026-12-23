@@ -352,7 +352,6 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckNavigation( t );
     CheckTraceLinks( t );
     CheckFinder( t );
-    CheckCountingBoard( t );
     CheckTools( t );
     CheckModels( t );
     CheckWorldTips( t );

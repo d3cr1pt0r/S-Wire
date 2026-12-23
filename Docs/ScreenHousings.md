@@ -25,7 +25,7 @@ Text and Graphics default to the large framed monitor. [Oscilloscope](Oscillosco
 
 ## Additional surfaces
 
-At the same Wiremod revision, `wire/stools/{screen,rt_screen,graphics_tablet}.lua` use WireScreenModels. Check the matching `entities/gmod_wire_*.lua` paths for the numeric rows, camera material and normalized pointer respectively. Interactive Prop uses its own model-specific controls upstream. S&Wire keeps the configurable Interactive Panel and fits its readout and physical control zones to the selected glass. The Counting Board is a local example with one rigid body and four readouts.
+At the same Wiremod revision, `wire/stools/{screen,rt_screen,graphics_tablet}.lua` use WireScreenModels. Check the matching `entities/gmod_wire_*.lua` paths for the numeric rows, camera material and normalized pointer respectively. Interactive Prop uses its own model-specific controls upstream. S&Wire keeps the configurable Interactive Panel and fits its readout and physical control zones to the selected glass.
 
 Check that each resizable tool has a single page with four distinct designs, and that changing designs preserves the writable grid or the tablet's requested outer size. Check pointer coordinates at opposite corners, numeric rows, RT material and feed, panel ports, and the counting circuit after a model change.
 

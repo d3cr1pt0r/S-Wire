@@ -31,7 +31,7 @@ public class SWDevice : Component
 		fit.Apply(this);
 	}
 	// Old saves have the generic case and a text face. Leave purpose-built
-	// displays, interactive surfaces and the shared counting board intact.
+	// displays and interactive surfaces intact.
 	void UpgradeCase()
 	{
 		var box = GetComponent<BoxCollider>(true);
@@ -61,7 +61,6 @@ public class SWDevice : Component
 			else if ( this is SWConsole console ) console.ResizeCase();
 			else if ( this is SWDigital digital ) digital.ResizeCase();
 			else if ( this is SWTablet tablet ) tablet.ResizeCase();
-			else if ( this is SWClock ) FitScreen(SWScreenFit.Panel(BodyId,new Vector2(28,40)));
 			else if ( !_ready || _lastHousing!=Housing ) FitScreen(SWScreenFit.Fixed(BodyId));
 			_ready=true; _lastHousing=Housing; _lastCustom=CustomModel;
 			return;

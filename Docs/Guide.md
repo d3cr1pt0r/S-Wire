@@ -6,9 +6,9 @@ S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) 
 
 See the [component comparison](ComponentParity.md) for verified behavior, known gaps and the current socket names. The latest changes use the new names directly. Reconnect any existing wires that used earlier names.
 
-The 127 spawn entries include 126 addon prefabs and one Sandbox wheel. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+The 124 spawn entries include 123 addon prefabs and one Sandbox wheel. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
-The [coverage inventory](Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light, Timed Pop and Signal Pop are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
+The [coverage inventory](Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light is cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
 Hosts can open **Q → Utilities → S&Wire** to set [server limits](ServerLimits.md). Expression 2 starts at 16,384 weighted operations per chip step. The host can also configure E2 extensions, screens, devices, gate categories and per-player counts.
 
@@ -23,8 +23,6 @@ Start with **Setup** for a circuit to try. **Inputs** and **Outputs** use the na
 3. Choose **S&Wire → Tools → Wiring Tool**. **Click the receiving input first.** Aim at the gate. The **Inputs** list appears to the left of the crosshair before you click. Use the mouse wheel or right-click to highlight `A`. Left-click the gate, then left-click the `2` chip. Its only output connects automatically.
 4. Select `B` on the gate, then click the `3` chip. Select `A` on the screen, then click the gate. The screen should read `5`.
 5. Switch back to **Wire Gate**. Set **Operation** to **Multiply** and left-click the existing gate. The wires stay connected and the screen should read `6`.
-
-For a ready-made circuit, choose **Other → Counting Board**. Place it on a flat surface. The green clock drives the light and counter. The red total should match the purple count.
 
 ### Tool controls
 
@@ -66,8 +64,6 @@ To keep a device, remove its weld first. Equip the Sandbox **Weld** tool, aim at
 
 Each input takes one source. Choosing a new compatible source replaces the previous connection. One output can feed many inputs. The Wiring Tool settings control cable color and width. Turn off **Scroll to cycle ports** to leave the wheel available to other tools. You can also disable **Shift + F switches tools** in the Wiring Tool and Debugging Tool settings. Cables and their loose ends are drawn in the world. S&Wire supplies its own ports and signal delivery. Older Pips connections need to be rewired. Sandbox’s own tools and built-in devices retain their native features.
 
-![Counting Board showing a clock, lit indicator, counter and total in the s&box editor](counting-board.png)
-
 ### Models and inspection
 
 Select **Models** for presets specific to a tool or **Gun** for the Turret. **Devices** contains 37 equipment models. Other tabs offer circuit boards, packages and button sets. Select a tile to preview that model. The Lever has two valve handles. Keypads, tablets and screens have purpose-built surfaces.
@@ -78,7 +74,7 @@ Select one device in the context menu, open the **S&Wire** tab and expand **How 
 
 Open **Q → S&Wire → Input, Output → Button**. Select a thumbnail above the button settings. The tabs group normal, small and classic buttons and switches. Scroll inside the grid to see more. Hover for names. The M, N and S badges mark Mini, Nano and Small variants. **Input, Output → Dynamic Button**, chips and gates use the same inline grid.
 
-Choose **Flat panel**, **Framed monitor**, **PCB** or **PCB2** under **Models** on Console Screen, Digital Screen, Graphics Tablet and Counting Board. Console and Digital size the opening to your grid. The tablet keeps its selected outside dimensions and the board keeps its footprint. Screen, Text Screen, Graphics Screen, Oscilloscope, Character LCD, RT Screen and Interactive Panel also offer individual sizes in each family. Character LCD adds **Modules** and **Controls**. Press Use on a control model to operate its buttons or knobs. Disabling Interactive keeps the ports. A housing change removes wires to missing controls and keeps matching connections.
+Choose **Flat panel**, **Framed monitor**, **PCB** or **PCB2** under **Models** on Console Screen, Digital Screen and Graphics Tablet. Console and Digital size the opening to your grid. The tablet keeps its selected outside dimensions. Screen, Text Screen, Graphics Screen, Oscilloscope, Character LCD, RT Screen and Interactive Panel also offer individual sizes in each family. Character LCD adds **Modules** and **Controls**. Press Use on a control model to operate its buttons or knobs. Disabling Interactive keeps the ports. A housing change removes wires to missing controls and keeps matching connections.
 
 Release Q to preview the selected model at its actual size. To change only the model on an existing device, aim at it with the matching placement tool and press **Shift + R**. This preserves wire connections, settings and running programs.
 
@@ -119,10 +115,10 @@ The tree follows [Wiremod’s menu](https://github.com/wiremod/wire/blob/7d8a345
 | Input, Output/Keyboard Interaction | Advanced Input, Dual Input, Key Input, Keyboard, Numpad, Numpad Output, Text Entry, Text Receiver |
 | Input, Output/Mouse Interaction | Graphics Tablet |
 | Vehicle Control | Camera Controller, Exit Point, Eye Pod, Keyboard, Pod Controller, Vehicle Controller |
-| Physics | Balloon Deployer, Clutch, Detonator, Explosive, Gimbal, Igniter, Prop Spawner, Signal Pop, Simple Explosive, Spark Light, Teleporter, Timed Pop, Weight |
+| Physics | Balloon Deployer, Clutch, Detonator, Explosive, Gimbal, Igniter, Prop Spawner, Simple Explosive, Spark Light, Teleporter, Weight |
 | Physics/Constraints | Constraint Latch, Fastener, Freezer, Grabber, Hydraulic |
 | Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Servo, Thruster, Vector Thruster, Wheel |
-| Other | Counting Board, Server Info, Turret, User |
+| Other | Server Info, Turret, User |
 | Other/Sound | Sound Emitter |
 | Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Disk Lock, Optical Head, Satellite Dish |
 | Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, RAM, ROM, Read Port, Write Port |
@@ -265,7 +261,7 @@ Left-click an existing controller to rebuild at the same attachment points with 
 - Press Reload on an indicator and then a chair to toggle its link. Reload twice on the indicator clears direct links. You can also wire `Seat` or `Seats`. Right-click another player's indicator with the tool, or press Use, to register or unregister. Q also lists your registrations. Select **Respect HideHUD on next registration** before joining to let a positive `HideHUD` hide your gauge. Owners follow this input automatically. Drivers with only seat access ignore it. `Out` always passes through `A`.
 - Under **Visuals → FX Emitter**, choose a thumbnail in **Effect** and wire `On` to play it. Set `Delay` in seconds and aim with a `Direction` vector. The Sandbox picker includes eight more existing effects while S&Wire is mounted, including Balloon Pop, Buggy Backfire and three muzzle flashes.
 - A connected `Effect` input overrides the picker. Use 0 for sparks, 1 for water splash, 2 for stomper dust or 3 for energy orb. Disconnect it to use the selected thumbnail again.
-- Use Spark Light, Signal Pop or Timed Pop for cosmetic feedback. Painter marks a surface, Colorer reads or changes a prop’s tint, and Materializer selects a preset material.
+- Use Spark Light for cosmetic feedback. Painter marks a surface, Colorer reads or changes a prop’s tint, and Materializer selects a preset material.
 
 ### Multi-segment LCD
 

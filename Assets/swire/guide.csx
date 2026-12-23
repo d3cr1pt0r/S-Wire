@@ -1499,19 +1499,6 @@ public sealed class SWGuide
 				In( "Direction", "Aim the effect with a vector. Leave empty to follow the emitter." );
 				Out( "Out", "Briefly 1 for each burst." );
 				break;
-			case "SWPlaceSignalPop":
-				Start( "Play a single cosmetic burst without damaging nearby objects.", "Wire a Button to Trigger. For a remote effect, mark a prop and connect it to Target." );
-				In( "Trigger", "Pulse to play once." );
-				In( "Target", "Play at the marked object instead of here." );
-				Out( "Out", "Briefly 1 when the effect plays." );
-				break;
-			case "SWPlaceTimedPop":
-				Start( "Run a countdown that ends with a harmless puff of dust.", "Show Remaining on a Screen. Connect one Button to Start and a second to Cancel." );
-				In( "Start, Cancel", "Pulse to begin the countdown or stop it without a burst." );
-				In( "Delay", "Seconds to wait when Start is triggered." );
-				Out( "Remaining", "Seconds left, or 0 while idle." );
-				Out( "Out", "Briefly 1 when the burst plays." );
-				break;
 			case "SWPlaceSpark":
 				Start( "Show a recurring spark effect.", "Connect Lit to a Switch. While on, the light makes a fresh burst of sparks about once a second." );
 				In( "Lit", "Keep positive for sparks." );
@@ -1656,7 +1643,7 @@ public sealed class SWGuide
 		return false;
 	}
 
-	void Clock( SWWave wave, Component subject, bool board )
+	void Clock( SWWave wave, Component subject )
 	{
 		var clock = subject as SWClock;
 		var tool = subject as SWPlaceClock;
@@ -1690,7 +1677,6 @@ public sealed class SWGuide
 				Out( "Out", "Sine starts at the midpoint and slows near Max and Min." );
 				break;
 		}
-		if ( board ) Tip( "Counting Board", "The green Clock flashes the indicator and advances the purple counter. The total appears at the top right. These ports belong to the Clock." );
 		Tip( "Before trying it", "Use a fresh Clock with levels 0 and 1. Connect an Indicator’s A to Out. " +
 			(_free ? "Free Running is on by default. Leave Run free." : "Free Running is off. Send 1 to Run.") );
 		Tip( "Settings", "Seconds per cycle is " + _seconds + " (default 1). The shortest fallback cycle takes two updates and the longest takes one day. The low and high settings are " + _min + " and " + _max + "." );
@@ -1770,9 +1756,8 @@ public sealed class SWGuide
 				Timer( (SWTimeMode)index );
 				Tip( "Changing mode", "Updating a chip clears its reading and disconnects wires for inputs the new mode lacks. Shared inputs and Out stay connected. Switching back requires rewiring the removed inputs." );
 				break;
-			case "SWPlacement":
 			case "SWPlaceClock":
-				Clock( (SWWave)index, subject, id == "SWPlacement" );
+				Clock( (SWWave)index, subject );
 				break;
 			case "SWPlaceDelay":
 				Start( "Wait before sending a timed pulse.", "Connect Clk to a Button. Set Delay to 2 seconds and Hold to 1. The output turns on two seconds after the press and stays on for one second." );

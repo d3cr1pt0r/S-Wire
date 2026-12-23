@@ -259,7 +259,6 @@ public sealed class SWLimits
 		Device( "screen", "Screen", 20 );
 		Device( "serverinfo", "Server Info", 20 );
 		Device( "signal_bridge", "Signal Bridge", 20 );
-		Device( "signal_pop", "Signal Pop", 20 );
 		Device( "simple_explosive", "Simple Explosive", 20 );
 		Device( "socket", "Socket", 20 );
 		Device( "soundemitter", "Sound Emitter", 10 );
@@ -272,7 +271,6 @@ public sealed class SWLimits
 		Device( "textreceiver", "Text Receiver", 10 );
 		Device( "textscreen", "Text Screen", 20 );
 		Device( "thruster", "Thruster", 10 );
-		Device( "timed_pop", "Timed Pop", 20 );
 		Device( "trail", "Trail", 20 );
 		Device( "trigger", "Trigger", 64 );
 		Device( "turret", "Turret", 20 );
@@ -381,7 +379,6 @@ public sealed class SWLimits
 		if ( d is SWScreen ) return "max_screen";
 		if ( d is SWServer ) return "max_serverinfo";
 		if ( d is SWSignalBridge ) return "max_signal_bridge";
-		if ( d is SWSignalPop ) return "max_signal_pop";
 		if ( d is SWSimpleExplosive ) return "max_simple_explosive";
 		if ( d is SWSocketDevice ) return "max_socket";
 		if ( d is SWSound ) return "max_soundemitter";
@@ -394,7 +391,6 @@ public sealed class SWLimits
 		if ( d is SWTextReceiver ) return "max_textreceiver";
 		if ( d is SWTextScreen ) return "max_textscreen";
 		if ( d is SWThruster ) return "max_thruster";
-		if ( d is SWTimedPop ) return "max_timed_pop";
 		if ( d is SWTrail ) return "max_trail";
 		if ( d is SWTrigger ) return "max_trigger";
 		if ( d is SWTurret ) return "max_turret";

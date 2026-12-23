@@ -17,7 +17,6 @@ public sealed class SWScreenFit
 	public static int Preset( SWDevice d )
 	{
 		if ( d is SWConsole || d is SWDigital || d is SWTablet ) return Auto;
-		if ( d is SWClock && d.Display.IsValid() && d.GetComponentInChildren<SWCounter>().IsValid() ) return Auto;
 		if ( d is SWRenderScreen ) return Large;
 		if ( d is SWScreen || d is SWInteractiveProp ) return Landscape;
 		if ( d is SWTextScreen || d is SWGraphics ) return Large;
@@ -31,7 +30,6 @@ public sealed class SWScreenFit
 	public Vector3 Center => Housing.Center*Scale;
 	public Vector2 Opening => new Vector2(Housing.Height*Scale.x,Housing.Width*Scale.y);
 	public Vector2 Face;
-	Vector2 _labelArea;
 	public static SWScreenFit Fixed( int id )
 	{
 		var fit=new SWScreenFit();
@@ -121,45 +119,10 @@ public sealed class SWScreenFit
 				part.LocalScale=new Vector3(area.x,area.y,0.01f)/50;
 			}
 		}
-		if ( device is SWClock )
-		{
-			ArrangeBoard(device);
-			return;
-		}
 		if ( device.Display.IsValid() )
 		{
 			device.Display.GameObject.LocalPosition=Center+Vector3.Up*0.01f;
 			FitText(device.Display,device is SWLcd);
-		}
-	}
-	// The example circuit shares a single collider. Keep each label in its
-	// own quadrant without moving the devices or their wire anchors.
-	void ArrangeBoard( SWDevice clock )
-	{
-		var area=Face;
-		_labelArea=area*0.46f;
-		var counter=clock.GetComponentInChildren<SWCounter>();
-		var total=clock.GetComponentInChildren<SWScreen>();
-		var lamp=clock.GetComponentInChildren<SWIndicator>();
-		foreach ( var part in new SWDevice[]{counter,total,lamp} )
-		{
-			if ( !part.IsValid() ) continue;
-			foreach ( var child in part.GameObject.Children )
-				if ( child.Name=="Case" || child.Name=="Glass" || child.Name=="Stripe" ) child.Enabled=false;
-		}
-		foreach ( var part in new SWDevice[]{clock,counter,total} )
-		{
-			if ( !part.IsValid() || !part.Display.IsValid() ) continue;
-			part.ScreenFace=this;
-			var offset=part==clock?Vector3.Zero:part.LocalPosition;
-			var center=new Vector3(part==total?area.x:-area.x,part==clock?area.y:-area.y,0)*0.25f;
-			part.Display.LocalPosition=Center+center-offset+Vector3.Up*0.01f;
-			FitText(part.Display,false);
-		}
-		if ( lamp.IsValid() && lamp.Lens.IsValid() )
-		{
-			lamp.Lens.LocalPosition=Center+new Vector3(area.x*0.25f,area.y*0.25f,0.01f)-lamp.LocalPosition;
-			lamp.Lens.LocalScale=new Vector3(area.x*0.40f,area.y*0.40f,0.01f)/50;
 		}
 	}
 	public void FitText( TextRenderer display, bool lcd )
@@ -167,7 +130,7 @@ public sealed class SWScreenFit
 		// Measure the renderer's actual font, line spacing and padded LCD rows.
 		// The measurement rectangle covers even 128 explicit line breaks.
 		var bounds=Graphics.MeasureText(new Rect(0,0,16384,16384),display.TextScope,TextFlag.Center);
-		var area=_labelArea.x>0 ? _labelArea : Face;
+		var area=Face;
 		float fit=MathF.Min(area.x/MathF.Max(1,bounds.Height),area.y/MathF.Max(1,bounds.Width));
 		// Keep short messages readable without making one letter fill the entire screen.
 		display.Scale=0.94f*MathF.Min(fit,area.x/(lcd?60f:250f));

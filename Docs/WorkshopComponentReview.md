@@ -20,7 +20,7 @@ In **Q → S&Wire**, choose the receiving input first when making a Wire connect
 | [Igniter](../Assets/swire/ordnance.csx) | Physics | Pulse `A` to light a permitted body along the aim ray. `Length` sets the duration in seconds. Pulse `Extinguish` to remove the fire. |
 | [Turret](../Assets/swire/ordnance.csx) | Physics | Pulse `Shoot` for one shot or hold `Fire`. Wire `Damage`, `Delay`, `Force`, `Spread` and `NumBullets` to override defaults. Read `HitEntity` for the latest target. |
 
-Signal Pop, Timed Pop, Spark Light and FX Emitter remain available for cosmetic effects.
+Spark Light and FX Emitter remain available for cosmetic effects.
 
 ## Existing devices and new options
 

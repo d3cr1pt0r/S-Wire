@@ -87,16 +87,13 @@ void CheckWorld( SWChecks t )
 			fx.Delay = 0.5f;
 			fx.On = 1f;
 			fx.Effect = 1f;
-			var timer = new GameObject().AddComponent<SWTimedPop>();
-			timer.Delay = 0.05f;
-			timer.Begin();
 			var balloon = GameObject.Clone( "swire/mechanics/balloondeployer.prefab" ).GetComponent<SWBalloon>();
 			balloon.WorldPosition = Vector3.Right * 150f;
 			balloon.GetComponent<Rigidbody>().MotionEnabled = false;
 			balloon.Deploy();
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
 			t.Check( balloon.Balloon.IsValid() && balloon.Balloon.GetComponent<SpringJoint>().Body == balloon.GameObject, "deploy tethered balloon" );
-			t.Check( fx.Sequence == 1 && timer.Sequence == 1, "effects fire once" );
+			t.Check( fx.Sequence == 1, "FX Emitter fires once before the next interval" );
 			t.Check( trail.GetComponentsInChildren<TrailRenderer>().Count() == 1, "trail created locally" );
 			for ( int i = 0; i < 8; i++ ) scene.GameTick( 0.02 );
 			t.Check( holo.HasProjection &&

@@ -162,7 +162,7 @@ void CheckScreenModels( SWChecks t, Toolgun gun, UISheet sheet )
 	foreach ( var tool in new SWPlacement[]{gun.GetMode<SWPlaceConsolescreen>(),gun.GetMode<SWPlaceDigital>(),
 		gun.GetMode<SWPlaceGraphics>(),gun.GetMode<SWPlaceTextScreen>(),gun.GetMode<SWPlaceScope>(),gun.GetMode<SWPlaceLcd>(),
 		gun.GetMode<SWPlaceScreen>(),gun.GetMode<SWPlaceRtScreen>(),gun.GetMode<SWPlaceInteractiveprop>(),
-		gun.GetMode<SWPlaceGraphicsTablet>(),new GameObject().AddComponent<SWPlacement>()} )
+		gun.GetMode<SWPlaceGraphicsTablet>()} )
 	{
 		string name=tool.ToolId;
 		sheet.Target=tool;

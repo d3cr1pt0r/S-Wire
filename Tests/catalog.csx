@@ -34,6 +34,13 @@ void SWTestCatalog( SWChecks t )
 			var inspector = new GameObject().AddComponent<SW2Chip>();
 			t.Check(inspector.Upload(new SW2Documents().Template("Port Inspector")),"catalog inspector");
 			// PREFABS
+			foreach ( var tool in gun.GameObject.GetComponents<SWPlacement>( true ) )
+			{
+				if ( tool.ToolId == "" )
+					t.Check( tool.AssetPath == "" && tool.CloneDevice() == null, "base placement mode cannot spawn a device" );
+				else
+					t.Check( paths.ContainsKey( tool.AssetPath ) && paths[tool.AssetPath] == tool.ToolId, "registered placement tool " + tool.ToolId );
+			}
 			foreach ( var path in paths.Keys )
 			{
 				gun.SetToolMode( paths[path] );
@@ -79,7 +86,7 @@ void SWTestCatalog( SWChecks t )
 					var limits = SWLimits.Current();
 					string family = limits.Family( go.GetComponent<SWDevice>() );
 					t.Check( family != "" && limits.Rules.ContainsKey(family), path + " server limit" );
-					if ( mode != null && !path.StartsWith( "swire/examples/" ) )
+					if ( mode != null )
 					{
 						var device = mode.Match( go );
 						t.Check( device != null && mode.Settings().Contains( "Caption" ), path + " settings" );

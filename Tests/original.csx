@@ -615,7 +615,7 @@ void CheckMenuCategories( SWChecks t )
 					entries.AddRange( child.Children );
 				}
 			}
-			t.Check( entries.Count == 134 && menu.Primary.Count == 131 && roots.Sum( x => x.Count ) == entries.Count, "all tools plus three aliases" );
+			t.Check( entries.Count == 131 && menu.Primary.Count == 128 && roots.Sum( x => x.Count ) == entries.Count, "all tools plus three aliases" );
 			t.Check( entries.Count( x => x.Title == "Gate" ) == 1 && !entries.Any( x => x.Title == "Quadratic" || x.Title == "NOT" || x.Title == "AND" || x.Title == "If" ), "single Gate entry" );
 			foreach ( var item in entries )
 			{
@@ -689,7 +689,6 @@ void CheckLocalUtilities( SWChecks t )
 			var latch = new GameObject().AddComponent<SWLatch>();
 			var timer = new GameObject().AddComponent<SWTimer>();
 			var delay = new GameObject().AddComponent<SWDelay>();
-			var pop = new GameObject().AddComponent<SWSignalPop>();
 			var spark = new GameObject().AddComponent<SWSpark>();
 			var server = new GameObject().AddComponent<SWServer>();
 			clock.Wave = SWWave.Pulse;
@@ -699,13 +698,8 @@ void CheckLocalUtilities( SWChecks t )
 			SWSendLevel( toggle, "Toggle", 1f );
 			t.Near( toggle.Evaluate( 0.02f ), 1f, "toggle on" );
 			SWCable.Connect( toggle, "Out", spark, "Lit" );
-			SWCable.Connect( toggle, "Out", pop, "Trigger" );
 			scene.GameTick( 0.06 );
 			t.Near( spark.Out.Value, 1f, "held switch keeps spark lit" );
-			t.Near( pop.Out.Value, 0f, "burst is momentary" );
-			SWSendLevel( pop, "Trigger", 1f );
-			t.Near( pop.Evaluate( 0.02f ), 1f, "single burst" );
-			t.Near( pop.Evaluate( 0.02f ), 0f, "burst consumed" );
 			SWCable.Unlink( spark, "Lit" );
 			t.Near( spark.Evaluate( 0.02f ), 0f, "spark releases on disconnect" );
 			t.Near( server.Players.Value, Connection.All.Count, "server info count" );

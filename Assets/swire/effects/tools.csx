@@ -131,36 +131,6 @@ public sealed class SWPlaceFxEmitter : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Signal Pop" ), Group( "Wire / Physics" ), Icon( "memory" )]
-public sealed class SWPlaceSignalPop : SWPlacement
-{
-	public override string AssetPath => "swire/effects/signal_pop.prefab";
-	public override string ToolId => "SWPlaceSignalPop";
-	public override string Description => "Pulse Trigger for a cosmetic pop at the marked position. Has no effect on props or players.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 307;
-	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	public override string Settings() => WriteConfiguration<SWSignalPop>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWSignalPop>();
-}
-
-[HiddenToolMode]
-[Title( "Wire Timed Pop" ), Group( "Wire / Physics" ), Icon( "memory" )]
-public sealed class SWPlaceTimedPop : SWPlacement
-{
-	public override string AssetPath => "swire/effects/timed_pop.prefab";
-	public override string ToolId => "SWPlaceTimedPop";
-	public override string Description => "Cosmetic countdown with Start, Delay and Cancel. Out pulses when the effect plays.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 307;
-	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	public override string Settings() => WriteConfiguration<SWTimedPop>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTimedPop>();
-}
-
-[HiddenToolMode]
 [Title( "Wire Spark Light" ), Group( "Wire / Physics" ), Icon( "memory" )]
 public sealed class SWPlaceSpark : SWPlacement
 {

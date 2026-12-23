@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/examples/demo.prefab",
-  "Title": "Wire Counting Board",
-  "Description": "A clock flashes an indicator and increments a counter. The screen mirrors its output.",
-  "Category": "Wire/Other",
-  "__references": [],
-  "__version": 0
-}

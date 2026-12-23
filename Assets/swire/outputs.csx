@@ -104,7 +104,7 @@ public sealed class SWIndicator : SWDevice
 		var face = HousingRenderer ?? Lens;
 		if ( !face.IsValid() ) return;
 		var color = Color.Lerp( Low, High, Level );
-		// The Counting Board has its own emissive lens.
+		// Keep the original material on legacy emissive lenses.
 		if ( face != Lens )
 		{
 			bool blend = color.a < 1f;
