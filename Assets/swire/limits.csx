@@ -356,7 +356,7 @@ public sealed class SWLimits
 		if ( d is SWLamp ) return "max_lamp";
 		if ( d is SWLever ) return "max_lever";
 		if ( d is SWLight ) return "max_light";
-		if ( d is SWLocator && !(d is SWWaypoint) ) return "max_locator";
+		if ( d is SWLocator ) return "max_locator";
 		if ( d is SWMaterial ) return "max_materializer";
 		if ( d is SWServo ) return "max_servo";
 		if ( d is SWMotor ) return "max_motor";

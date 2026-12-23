@@ -175,6 +175,12 @@ Type a gate or category name into **Search gates**. Matching branches open autom
 
 ### Beacons and volume detection
 
+Weld a **Locator** to the point you want to track. Pick the compact Locator puck, Range sensor or Siren. The model changes the shape and leaves the readings in world coordinates. Leave **Create Flat to Surface** on to place the base against a wall or floor. Turn it off to stand new Locators on edge. On the map, the Locator freezes by default. Enable **Allow Weld to World** for a joint instead.
+
+![Locator puck mounted flat on the left and on edge on the right](locator-mounting.png)
+
+Wire `Position` to a Beacon Sensor’s `Target` or use the sensor’s right-click link. The Locator also provides `X`, `Y`, `Z`, distance from the world origin through `Magnitude`, and velocity along each world axis through `VX`, `VY`, `VZ`. The **Locators** filter on a Target Finder skips Waypoints.
+
 Beacon Sensor starts with **Distance**. Choose any combination of Distance, Relative XYZ, Bearing and elevation, World XYZ, Direction and Target velocity. With all six off, Distance returns. Changing the selection disconnects every wire on removed outputs. Adding them back requires rewiring. Magnitude, Offset, Found and Arrived stay available.
 
 Relative XYZ and Offset use right, forward and up on new tool placements. Turn off **Local axes for XYZ and Offset** for world-aligned displacement. Direction always uses world axes. Normalize Direction and Normalize Velocity independently to get unit vectors without changing the wiring. Zero stays zero. For example, with a level sensor facing world +X and a stationary Locator 100 units ahead, Distance reads 100. Direction_X reads 100, or 1 when normalized.

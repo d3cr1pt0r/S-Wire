@@ -13,7 +13,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool _mountWorld, _worldConfigured;
 	[Property, Title( "Allow Weld to World" ), EnabledIf( "Attach", true ), Description( "Weld to floors and walls. Turn off to freeze the device there instead." )] public bool MountToWorld
 	{
-		get => _worldConfigured ? _mountWorld : !IsEgp;
+		get => _worldConfigured ? _mountWorld : !IsEgp && !(this is SWPlaceLocator);
 		set { _worldConfigured = true; _mountWorld = value; }
 	}
 	public virtual string ToolId => "";
@@ -61,7 +61,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	[Property, Hide] public int Housing
 	{
 		get => DefaultHousing==SWScreenFit.Auto && _housing!=0 ? SWScreenFit.Design(_housing) : _housing;
-		set => _housing = this is SWPlaceBeacon ? 0 : this is SWPlaceRtCamera && value != 0 ? SelectHousing(value) :
+		set => _housing = this is SWPlaceBeacon ? 0 : (this is SWPlaceRtCamera || this is SWPlaceLocator) && value != 0 ? SelectHousing(value) :
 			this is SWPlaceCdRay && !SWDiskHead.Models.Contains(value) ? 0 :
 			IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
 	}
@@ -271,8 +271,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_preview.PreviewButton(button.Caption,Color.White);
 			else if ( this is SWPlaceDynamicButton variable )
 				_preview.PreviewButton(variable.Caption,variable.OffColor);
-			if ( this is SWPlaceLcd character && !character.CreateFlat || this is SWPlaceGraphics screen && !screen.CreateFlat || this is SWPlaceScope scope && !scope.CreateFlat )
-				tx = SWPlacement.UprightScreen( tx, ScreenFit().Size.x );
+			if ( this is SWPlaceLocator locator && !locator.CreateFlat )
+				tx = StandOnEdge( tx, _preview.Dimensions.x );
+			else if ( this is SWPlaceLcd character && !character.CreateFlat || this is SWPlaceGraphics screen && !screen.CreateFlat || this is SWPlaceScope scope && !scope.CreateFlat )
+				tx = SWPlacement.StandOnEdge( tx, ScreenFit().Size.x );
 			_preview.Root.WorldTransform = tx;
 			if ( SWScreenFit.Known(_previewId) ) _preview.Root.LocalScale=ScreenFit().Scale;
 			return;
@@ -621,7 +623,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			var local = frame.WorldTransform.ToLocal( ThrustPose( aim.Position, aim.Forward, Angle ) );
 			MountRequest( obj, body, local, Attach, Settings(), MountToWorld );
 		}
-		else PlaceRequest( obj, hit.LocalTransform, (MountAngle + 360) % 360, Attach, force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink, MountToWorld );
+		else PlaceRequest( obj, hit.LocalTransform, (MountAngle + 360) % 360, Attach, force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink, MountToWorld, CreateFlatMount );
 		ShootEffects( hit );
 	}
 
@@ -647,7 +649,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	public virtual GameObject CloneDevice() => AssetPath == "" ? null : Sandbox.GameObject.Clone( AssetPath );
 
-	public static Transform UprightScreen( Transform mount, float height )
+	bool CreateFlatMount => !(this is SWPlaceLocator locator) || locator.CreateFlat;
+
+	public static Transform StandOnEdge( Transform mount, float height )
 	{
 		return new Transform( mount.Position + mount.Up * (height * 0.5f), mount.Rotation * Rotation.FromPitch(-90) );
 	}
@@ -767,7 +771,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 						{
 							case "Housing":
 								int housing = value.GetValue<int>();
-								if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceRtCamera || this is SWPlaceIndicator) && housing != 0 && SelectHousing(housing) != housing ) return false;
+								if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceLocator || this is SWPlaceRtCamera || this is SWPlaceIndicator) && housing != 0 && SelectHousing(housing) != housing ) return false;
 								if ( this is SWPlaceCdRay && housing != 0 && !SWDiskHead.Models.Contains(housing) ) return false;
 								if ( IsThruster && housing != 0 && housing != SWModel.ThrustHousing( housing ) ) return false;
 								break;
@@ -836,10 +840,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		=> Build( support, tx, attach, force, settings, MountToWorld );
 
 	public GameObject Build( GameObject support, Transform tx, bool attach, bool force, string settings, bool mountToWorld )
+		=> Build( support, tx, attach, force, settings, mountToWorld, CreateFlatMount );
+
+	public GameObject Build( GameObject support, Transform tx, bool attach, bool force, string settings, bool mountToWorld, bool createFlat )
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
 		// Validate the whole edit before a mode setter can disconnect anything.
-		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceRtCamera || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
+		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceLocator || this is SWPlaceRtCamera || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
 			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceIndicator || this is SWPlaceHudindicator || this is SWPlaceHoloemitter || this is SWPlaceHologrid || IsProjection || this is SWPlaceRtScreen) &&
@@ -885,8 +892,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			ApplyConfiguration( device, settings );
 			if ( device is SWDisk optical ) SWPlaceCdDisk.Seat( optical, tx, settings );
 			device.RefreshBody();
-			if ( device is SWGraphics screen && !screen.CreateFlat || device is SWScope scope && !scope.CreateFlat )
-				obj.WorldTransform = SWPlacement.UprightScreen( tx, device.ScreenFace.Size.x );
+			if ( device is SWLocator && !createFlat )
+				obj.WorldTransform = StandOnEdge( tx, obj.GetComponent<BoxCollider>(true).Scale.x );
+			else if ( device is SWGraphics screen && !screen.CreateFlat || device is SWScope scope && !scope.CreateFlat )
+				obj.WorldTransform = SWPlacement.StandOnEdge( tx, device.ScreenFace.Size.x );
 			if ( device is SWDisk placed ) placed.Paint();
 			if ( device is SWDiskLock ) obj.WorldTransform = SeatModel( tx, SWDiskLock.Spindle, Vector3.Zero, Vector3.Zero );
 			if ( device.BodyId >= 400 && device.BodyId <= 406 )
@@ -962,7 +971,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings, bool autoLink, bool mountToWorld = true )
+	public void PlaceRequest( GameObject support, Transform local, int angle, bool attach, bool force, string settings, bool autoLink, bool mountToWorld = true, bool createFlat = true )
 	{
 		// Paired controllers require validation of both attachment points.
 		if ( this is SWPlaceHydraulic || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceMultiSegmentLcd ) return;
@@ -975,7 +984,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var placement = IsProjection ? EmitterPose( aim.Position, aim.Forward, angle )
 			: IsThruster ? ThrustPose( aim.Position, aim.Forward, angle )
 			: Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, angle );
-		Submit( support, placement, attach, force, settings, autoLink, mountToWorld );
+		Submit( support, placement, attach, force, settings, autoLink, mountToWorld, null, createFlat );
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
@@ -995,7 +1004,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		Submit( support, tx, attach, true, "{}", false, mountToWorld, tool );
 	}
 
-	void Submit( GameObject support, Transform placement, bool attach, bool force, string settings, bool autoLink, bool mountToWorld, SWPlaceCdLock shortcut = null )
+	void Submit( GameObject support, Transform placement, bool attach, bool force, string settings, bool autoLink, bool mountToWorld, SWPlaceCdLock shortcut = null, bool createFlat = true )
 	{
 		SWPlacement tool = shortcut == null ? this : shortcut;
 		if ( tool.AssetPath == "" ) return;
@@ -1004,7 +1013,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !FireToolAction( input, update ) ) return;
 		var spawn = update ? null : SWSpawn.Begin( Scene, Player.Network.Owner, tool.AssetPath, placement );
 		if ( !update && spawn == null ) return;
-		var obj = tool.Build( support, placement, attach, force, settings, mountToWorld );
+		var obj = tool.Build( support, placement, attach, force, settings, mountToWorld, createFlat );
 		if ( !obj.IsValid() ) return;
 		if ( update ) obj.Network.Refresh();
 		else

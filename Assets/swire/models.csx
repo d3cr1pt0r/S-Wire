@@ -48,7 +48,7 @@ public sealed class SWModel
 	// Saved IDs 440–444 belong to the optical devices. The two clock sizes use
 	// the same native mesh with different mounting faces.
 	public const int IndicatorDrum = 445, IndicatorClock = 446, Gravestone = 447, TrafficCone = 448, StationClock = 449;
-	public const int Beacon = 450;
+	public const int Beacon = 450, Locator = 451;
 	static readonly string[] indicatorNames = { "Water barrel", "Clock", "Gravestone", "Traffic cone", "Station clock" };
 	static readonly string[] indicatorPaths = {
 		"models/sbox/warehouse/water_drum/water_drum_01_base.vmdl",
@@ -61,6 +61,7 @@ public sealed class SWModel
 
 	public static int[] Choices( SWPlacement tool )
 	{
+		if ( tool is SWPlaceLocator ) return new int[] { Locator, 300, 304 };
 		if ( tool is SWPlaceRtCamera ) return new int[] { 429, 430 };
 		if ( tool is SWPlaceCdRay ) return SWDiskHead.Models;
 		if ( tool is SWPlaceCdLock ) return new int[] { SWDiskLock.Spindle };
@@ -102,7 +103,7 @@ public sealed class SWModel
 	// Only the tools filter old selections. SWDevice still resolves chip IDs in saved builds.
 	public static int ThrustHousing( int id ) => id >= 300 && id <= 336 || id >= 413 && id <= 415 ? id : 336;
 
-	public static bool Dedicated( int id ) => id == SWDiskShape.Medium || id == 429 || id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
+	public static bool Dedicated( int id ) => id == Locator || id == SWDiskShape.Medium || id == 429 || id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
 	public static int Select( int id, int preset, bool indicator = false, bool rt = false )
 	{
 		if ( preset == 0 ) return 0;
@@ -110,6 +111,7 @@ public sealed class SWModel
 		if ( indicator && IndicatorProp(id) ) return id;
 		if ( preset==SWScreenFit.Auto ) return SWScreenFit.Design(id);
 		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto && (id<=SWScreenFit.Last || rt || preset==SWScreenFit.Monitor && id<=SWScreenFit.LastLcd) ? id : preset;
+		if ( preset == Locator ) return id == 300 || id == 304 ? id : Locator;
 		if ( preset == Beacon || preset == SWDiskLock.Spindle ) return preset;
 		if ( preset == SWDiskShape.Medium ) return SWDiskShape.Known(id) ? id : preset;
 		if ( preset == 429 ) return id == 430 ? 430 : 429;
@@ -124,6 +126,7 @@ public sealed class SWModel
 	static float ModelScale( int id ) => id == IndicatorClock ? 0.375f : Fitting(id) ? 2f : id == 432 && LocalSegment(id) ? 0.5f : 1f;
 	public static Model Stock( int id )
 	{
+		if ( id == Locator ) return Model.Load("swire/sensors/locator_beacon.vmdl");
 		if ( id == Beacon ) return Model.Load("swire/sensors/beacon_housing.vmdl");
 		if ( IndicatorProp(id) ) return Model.Load( indicatorPaths[id-IndicatorDrum] );
 		// These two optional models are supplied by Wiremod Port. Standalone games
@@ -138,6 +141,7 @@ public sealed class SWModel
 	}
 	public static string Name( int id )
 	{
+		if ( id == Locator ) return "Locator puck";
 		if ( id == Beacon ) return "Beacon Sensor";
 		if ( IndicatorProp(id) ) return indicatorNames[id-IndicatorDrum];
 		if ( id == SWDiskLock.Spindle ) return "Disk spindle";

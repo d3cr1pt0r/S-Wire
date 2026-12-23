@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/sensors/locator.prefab",
   "Title": "Wire Locator",
-  "Description": "Output a beacon position and VX, VY and VZ velocity components.",
+  "Description": "Mount a tracking point on a prop. Right-click a Beacon Sensor, then this Locator to track its position and velocity.",
   "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0

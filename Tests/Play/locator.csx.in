@@ -1,0 +1,88 @@
+// Load once during fresh single-player swire_testing Play. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection( Connection.Local );
+		var inventory = player.GetComponent<PlayerInventory>();
+		inventory.SetToolMode( "SWPlaceLocator" );
+		var tool = inventory.GetWeapon<Toolgun>().GetMode<SWPlaceLocator>();
+		var spec = new GameObject().AddComponent<SWPlaceLocator>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		var eye = player.EyeTransform;
+		var center = eye.Position + Vector3.Up * 140;
+		var view = SWPlacement.Placement( center, Vector3.Up, eye.Forward, 0 );
+		int failures = 0;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning( "LocatorPlay failed " + description );
+		}
+		SWLocator Place( GameObject support, Vector3 pos, bool flat, bool attach )
+		{
+			spec.CreateFlat = flat;
+			var aim = new Transform( pos, Rotation.LookAt( Vector3.Up ) );
+			tool.PlaceRequest( support, support.WorldTransform.ToLocal(aim), 0, attach, true, spec.Settings(), false, spec.MountToWorld, spec.CreateFlat );
+			var locator = scene.GetAllComponents<SWLocator>().OrderBy( x => (x.WorldPosition - pos).Length ).First();
+			Expect( locator.GameObject.Network.Active && locator.BodyId == SWModel.Locator, "puck published" );
+			Expect( (flat ? locator.WorldRotation.Up : locator.WorldRotation.Forward).z > .999f &&
+				MathF.Abs(locator.WorldPosition.z - pos.z - (flat ? .05f : 3.25f)) < .01f, "surface seating" );
+			return locator;
+		}
+		var left = Place( map, center + view.Rotation.Left * 4.5f, true, true );
+		var right = Place( map, center + view.Rotation.Right * 4.5f, false, true );
+		Expect( !left.Body.MotionEnabled && !right.Body.MotionEnabled, "freeze on world" );
+		// A neutral surface and a side light make the seating and raised rings visible.
+		var stand = new GameObject(true,"Locator stand").AddComponent<ModelRenderer>();
+		stand.Model = Model.Load("models/dev/box.vmdl");
+		stand.LocalScale = new Vector3(80,80,2) / stand.Model.Bounds.Size;
+		stand.WorldPosition = center - Vector3.Up - stand.Model.Bounds.Center * stand.LocalScale;
+		stand.MaterialOverride = Material.Load("wiremodels/lcd/silver.vmat");
+		var fill = new GameObject(true,"Locator fill").AddComponent<PointLight>();
+		fill.Radius = 64;
+		fill.LightColor = Color.White * 3;
+		fill.WorldPosition = center + Vector3.Up * 16 - view.Forward*9 + view.Rotation.Left*9;
+		fill.Shadows = true;
+		var cam = new GameObject().AddComponent<CameraComponent>();
+		cam.IsMainCamera = false;
+		cam.Orthographic = true;
+		cam.OrthographicHeight = 11;
+		cam.ZNear = 1;
+		cam.ZFar = 60;
+		cam.WorldPosition = center - view.Forward * 16 + Vector3.Up * 13 + view.Rotation.Right * 6;
+		cam.WorldRotation = Rotation.LookAt( center + Vector3.Up * 1.8f - cam.WorldPosition );
+		Log.Info( "LocatorPlay camera " + cam.GameObject.Id );
+
+		var moving = Place( map, center + Vector3.Forward * 100, true, false );
+		moving.Body.Gravity = false;
+		var rider = Place( moving.GameObject, moving.WorldPosition + Vector3.Up * 2.6f, true, true );
+		rider.Body.Gravity = false;
+		Expect( rider.GetComponentInChildren<FixedJoint>().Body == moving.GameObject, "prop weld" );
+		var sensor = new GameObject().AddComponent<SWBeacon>();
+		sensor.OutputVelocity = true;
+		Expect( sensor.ToggleLink( rider.GameObject ), "direct link" );
+		var start = rider.WorldPosition;
+		moving.Body.Velocity = Vector3.Forward * 25;
+		rider.Body.Velocity = moving.Body.Velocity;
+		int step = 0;
+		float next = Time.Now + .5f;
+		IDisposable hook = null;
+		hook = scene.AddHook( GameObjectSystem.Stage.StartUpdate, 0, () =>
+		{
+			if ( Time.Now < next ) return;
+			next = Time.Now + .4f;
+			if ( step++ == 0 )
+			{
+				Expect( rider.WorldPosition.x > start.x + 2 && rider.VX.Value > 1 && sensor.ActiveBeacon == rider.GameObject &&
+					MathF.Abs( SWPorts.Find(sensor,"Velocity_X",true).Port.Value - rider.VX.Value ) < .1f, "moving target velocity" );
+				Player.RunUndo( Connection.Local );
+				return;
+			}
+			Expect( !rider.IsValid() && moving.IsValid() && !sensor.ActiveBeacon.IsValid(), "undo removes target and clears link" );
+			hook.Dispose();
+			Log.Info( "LocatorPlay failures " + failures );
+		}, "LocatorPlay", "tracking" );
+	}
+}

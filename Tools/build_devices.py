@@ -51,7 +51,7 @@ DEVICES = [
     ("gps", "SWGps", "GPS", "Sensors", "World position and up to 256 waypoints. Pulse Store/Save Pos, Next or Remove Save Position."),
     ("gyro", "SWGyroscope", "Gyroscope", "Sensors", "Pitch, yaw and roll in degrees on X, Y and Z. Signed or unsigned."),
     ("speed", "SWSpeedometer", "Speedometer", "Sensors", "Read velocity in world or local space, angular velocity and speed in mph and km/h."),
-    ("locator", "SWLocator", "Locator", "Sensors", "Output a beacon position and VX, VY and VZ velocity components."),
+    ("locator", "SWLocator", "Locator", "Sensors", "Mount a tracking point on a prop. Right-click a Beacon Sensor, then this Locator to track its position and velocity."),
     ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority."),
     ("trigger", "SWTrigger", "Trigger", "Sensors", "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers."),
     ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "The arrow points forward. Right-click the sensor, then a beacon. Aim at the sensor to see its yellow link. Reload clears the link."),
@@ -308,7 +308,7 @@ def housing(key, category):
     # Prefer dedicated housings, retaining the original board families for arithmetic and storage.
     defaults = {
         136: "button", 250: "dynamic_button egp_emitter egp_hud", 54: "expression2", 70: "value values", 71: "relay",
-        450: "beacon", 300: "ranger probe locator trigger holoemitter", 301: "grabber forcer latch_joint nailer",
+        450: "beacon", 451: "locator", 300: "ranger probe trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter", 429: "rt_camera",
         303: "speed", 304: "gpulib_switcher cam spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "explosive simple_explosive detonator", 308: "gps waypoint",
@@ -502,6 +502,8 @@ def save(key, root, width=20, depth=14):
     kind = root["Components"][0]["__type"] if root["Components"] else ""
     if kind in SCREENS:
         depth, width, height = screen_geometry(kind)[2]
+    if key == "locator":
+        depth, width, height = 6.4, 6.4, 2.6
     if key == "beacon":
         depth, width, height = 8, 6, 3
     if key == "cd_disk":
@@ -585,6 +587,8 @@ def build_tools():
             span = "12f"
         if kind == "SWRenderCamera":
             depth, span = "SWModel.CameraSize(ModelId).x", "SWModel.CameraSize(ModelId).y"
+        if kind == "SWLocator":
+            depth, span = "SWModel.Size(ModelId).x", "SWModel.Size(ModelId).y"
         if kind == "SWBeacon":
             depth, span = "8f", "6f"
         if kind == "SWDiskLock":
@@ -635,6 +639,8 @@ def build_tools():
             if kind in {"SWIndicator", "SWHudIndicator"}:
                 label = "Rotate segment or station clock 90°" if kind == "SWIndicator" else "Rotate segment 90°"
                 lines.append(f'\t[Property, Title( "{label}" )] public bool RotateSegment {{ get; set; }}')
+            if kind == "SWLocator":
+                lines.append('\t[Property, Title( "Create Flat to Surface" ), Description( "Turn off to stand new Locators on their edge." )] public bool CreateFlat { get; set; } = true;')
             if kind == "SWWaypoint":
                 lines.append('\t[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }')
             if kind == "SWTrigger":
@@ -770,7 +776,7 @@ def build_catalog():
     # from the same catalog as the tools, testing derived types first.
     lines += ["\t}", "\tpublic static string PrintName( SWDevice device )", "\t{",
               f'\t\tif ( device is SWWheel ) return "Wire {names["wheel"]}";']
-    bases = ("SWDataPort", "SWArray", "SWInput", "SWGraphics", "SWLight", "SWLocator")
+    bases = ("SWDataPort", "SWArray", "SWInput", "SWGraphics", "SWLight")
     for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in bases):
         lines.append(f'\t\tif ( device is {cls} ) return "Wire {names[key]}";')
     # Resolve inspection to exactly the same guide as the placement tool.

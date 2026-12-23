@@ -190,7 +190,7 @@ public sealed class SWBeacon : SWVectorSource
 	{
 		if ( !obj.IsValid() ) return null;
 		var device = obj.GetComponentInParent<SWDevice>();
-		return device is SWLocator || device is SWFinder || device is SWPod || device is SWLaserReceiver ? device : null;
+		return device is SWBeaconPoint || device is SWFinder || device is SWPod || device is SWLaserReceiver ? device : null;
 	}
 
 	SWDevice _wiredTarget;
@@ -363,7 +363,7 @@ public sealed class SWBeacon : SWVectorSource
 			float best = MaxRange > 0 ? MaxRange : float.MaxValue;
 			foreach ( var item in Scene.GetAllComponents<SWLocator>() )
 			{
-				if ( !item.Active || item is SWWaypoint ) continue;
+				if ( !item.Active ) continue;
 				float distance = (item.WorldPosition - WorldPosition).Length;
 				if ( distance <= best ) { _nearest = item; best = distance; }
 			}
@@ -441,7 +441,7 @@ public sealed class SWBeacon : SWVectorSource
 				// Wiremod's receiver beacon is a stationary world origin. Pos is a separate vector.
 				moving = null;
 			}
-			else if ( provider is SWLocator ) point = provider.WorldPosition;
+			else if ( provider is SWBeaconPoint ) point = provider.WorldPosition;
 			else if ( provider is SWVectorSource vector ) point = vector.Sample;
 			else { valid = false; moving = null; }
 		}
@@ -880,14 +880,13 @@ public sealed class SWEntityProbe : SWVectorSource
 	}
 }
 
-[Icon( "location_on" ), Title( "Wire Locator" )]
-public class SWLocator : SWVectorSource
+// Route points and Locators share measurements, but only Locators are search targets.
+public class SWBeaconPoint : SWVectorSource
 {
 	[RequireComponent] public Rigidbody Body { get; set; }
 	public SWOutput VX { get; set; } = new SWOutput();
 	public SWOutput VY { get; set; } = new SWOutput();
 	public SWOutput VZ { get; set; } = new SWOutput();
-	public override string DeviceName => "Locator";
 	public override Vector3 Calculate( float dt )
 	{
 		var v = Body.Velocity;
@@ -910,8 +909,14 @@ public class SWLocator : SWVectorSource
 	}
 }
 
+[Icon( "location_on" ), Title( "Wire Locator" )]
+public sealed class SWLocator : SWBeaconPoint
+{
+	public override string DeviceName => "Locator";
+}
+
 [Icon( "flag" ), Title( "Wire Waypoint" )]
-public sealed class SWWaypoint : SWLocator
+public sealed class SWWaypoint : SWBeaconPoint
 {
 	SWWaypoint _next;
 	public SWWaypoint Next

@@ -149,6 +149,7 @@ public static class SWCatalog
 		if ( device is SWGps ) return "Wire GPS";
 		if ( device is SWGyroscope ) return "Wire Gyroscope";
 		if ( device is SWSpeedometer ) return "Wire Speedometer";
+		if ( device is SWLocator ) return "Wire Locator";
 		if ( device is SWWaypoint ) return "Wire Waypoint";
 		if ( device is SWTrigger ) return "Wire Trigger";
 		if ( device is SWBeacon ) return "Wire Beacon Sensor";
@@ -255,7 +256,6 @@ public static class SWCatalog
 		if ( device is SWLamp ) return "Wire Lamp";
 		if ( device is SWThruster ) return "Wire Thruster";
 		if ( device is SWInput ) return "Wire Key Input";
-		if ( device is SWLocator ) return "Wire Locator";
 		if ( device is SWGraphics ) return "Wire Graphics Screen";
 		if ( device is SWDataPort ) return "Wire Data Port";
 		if ( device is SWArray ) return "Wire Array Gate";
@@ -300,6 +300,7 @@ public static class SWCatalog
 		if ( device is SWGps ) return "SWPlaceGps";
 		if ( device is SWGyroscope ) return "SWPlaceGyro";
 		if ( device is SWSpeedometer ) return "SWPlaceSpeed";
+		if ( device is SWLocator ) return "SWPlaceLocator";
 		if ( device is SWWaypoint ) return "SWPlaceWaypoint";
 		if ( device is SWTrigger ) return "SWPlaceTrigger";
 		if ( device is SWBeacon ) return "SWPlaceBeacon";
@@ -406,7 +407,6 @@ public static class SWCatalog
 		if ( device is SWLamp ) return "SWPlaceLamp";
 		if ( device is SWThruster ) return "SWPlaceThruster";
 		if ( device is SWInput ) return "SWPlaceInput";
-		if ( device is SWLocator ) return "SWPlaceLocator";
 		if ( device is SWGraphics ) return "SWPlaceGraphics";
 		if ( device is SWDataPort ) return "SWPlaceDataPort";
 		if ( device is SWArray ) return "SWPlaceArray";

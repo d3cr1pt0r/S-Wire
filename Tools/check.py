@@ -330,6 +330,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckComponentHelp( t );
     CheckTransfer( t );
     CheckBeacons( t );
+    CheckLocator( t );
     CheckBeaconPorts( t );
     CheckLocalUtilities( t );
     CheckWater( t );

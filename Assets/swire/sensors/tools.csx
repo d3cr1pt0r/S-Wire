@@ -54,13 +54,14 @@ public sealed class SWPlaceLocator : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/locator.prefab";
 	public override string ToolId => "SWPlaceLocator";
-	public override string Description => "Output a beacon position and VX, VY and VZ velocity components.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 300;
+	public override string Description => "Mount a tracking point on a prop. Right-click a Beacon Sensor, then this Locator to track its position and velocity.";
+	public override float Depth => SWModel.Size(ModelId).x;
+	public override float Span => SWModel.Size(ModelId).y;
+	public override int DefaultHousing => 451;
+	[Property, Title( "Create Flat to Surface" ), Description( "Turn off to stand new Locators on their edge." )] public bool CreateFlat { get; set; } = true;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	public override string Settings() => WriteConfiguration<SWLocator>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWaypoint>() != null ? null : obj.GetComponent<SWLocator>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLocator>();
 }
 
 [HiddenToolMode]

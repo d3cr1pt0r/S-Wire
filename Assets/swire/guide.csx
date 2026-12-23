@@ -807,7 +807,12 @@ public sealed class SWGuide
 					In( "Next", "Connect to the next Waypoint’s Position. This takes priority over a manual link." );
 					Out( "Waypoints", "An entity list starting here and following the route until it ends, repeats or reaches 128 points." );
 				}
-				else Start( "Give a moving prop a position that other devices can follow.", "Mount the Locator on the prop. Right-click a Beacon Sensor and link it to this Locator, or connect the sensor’s Target to Position." );
+				else
+				{
+					Start( "Track a point on a moving prop.", "Weld the Locator to the prop. Right-click a Beacon Sensor, then the Locator, or wire Position to the sensor’s Target." );
+					Tip( "Mounting", "Leave Create Flat to Surface on to lay the base against the surface. Turn it off to stand new Locators on edge. Either way, the readings use world axes." );
+					Tip( "Finding a Locator", "Enable Locators on a Target Finder to track these beacons. Waypoints are separate route points." );
+				}
 				Position( "Position" );
 				Out( "VX, VY, VZ", "Velocity along each world axis in units per second." );
 				break;
