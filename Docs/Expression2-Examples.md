@@ -23,7 +23,7 @@ Open **Chips, Gates → Expression 2**, right-click and search the **Library** f
 
 ## Wirelink index
 
-Use **Port Inspector** for the named inputs and outputs on any S&Wire device, including a placed Wire Wheel. The tool adds a `Wirelink` output. An Expression 2 already has one. The native Camera and Camera Monitor use separate wiring adapters. `WriteInput` works on a free numeric input when you have write access. For other types, use ordinary wiring. Poll changing values with `OnInterval` or `OnTick`. A device can change while its link stays the same.
+Use **Port Inspector** for the named inputs and outputs on any S&Wire device, including a placed Wire Wheel. The tool adds a `Wirelink` output. An Expression 2 already has one. The native Sandbox Camera and TV use separate wiring adapters. `WriteInput` works on a free numeric input when you have write access. For other types, use ordinary wiring. Poll changing values with `OnInterval` or `OnTick`. A device can change while its link stays the same.
 
 | Device output | Project |
 | --- | --- |

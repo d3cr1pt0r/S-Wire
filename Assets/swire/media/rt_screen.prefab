@@ -21,6 +21,7 @@
         "__enabled": true,
         "Flags": 0,
         "DefaultHousing": 505,
+        "StartActive": false,
         "Lens": {
           "_type": "component",
           "component_id": "79e5315f-abda-5bd6-8afd-fa3a6ac991e4",

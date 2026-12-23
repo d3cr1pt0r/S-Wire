@@ -10,7 +10,7 @@ Of 106 upstream tools, **102** have partial S&Wire implementations and **4** pro
 
 [Servo](Servo.md) adds the Wire Extras Servo 2 controls outside the main Wiremod inventory. It uses Motor’s three-click controller placement, the placed pose as zero, a mass-compensated hinge and an optional angular stop. [Play checks](../Tests/Play/Servo.md) cover physical accuracy and multiplayer.
 
-The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 145 placement modes share the [controls in the guide](Guide.md#tool-controls). The S&Wire tab groups the gate variants under Gate. The default bindings use middle-click to undo a bend. The separate Wirelink tool toggles a socket on S&Wire devices. Cable material selection remains unavailable. Expression 2 exposes a dedicated Wirelink output.
+The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 143 placement modes share the [controls in the guide](Guide.md#tool-controls). The S&Wire tab groups the gate variants under Gate. The default bindings use middle-click to undo a bend. The separate Wirelink tool toggles a socket on S&Wire devices. Cable material selection remains unavailable. Expression 2 exposes a dedicated Wirelink output.
 
 The [upstream HUD](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/weapons/gmod_tool/stools/wire_adv.lua#L1050-L1091) marks occupied inputs red. Its [cable renderer](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/wire/client/cl_wirelib.lua#L76-L82) blinks the selected input's cable. S&Wire also marks existing source outputs and gives them priority over [name and type matching](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/weapons/gmod_tool/stools/wire_adv.lua#L587-L613). For multiple inputs, each connected output on the aimed device is marked and the first match in selection order gets the cursor. Alt automatic matching is unchanged.
 
@@ -67,7 +67,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `gimbal` | Partial | Gimbal turns the mounted body toward a position, direction or angle with optional offset. |
 | `gps` | Partial | World position, vector, 256 saved points, current memory number and recall vector and components. |
 | `gpu` | Deferred | Programmable graphics processor deferred. |
-| `gpulib_switcher` | Partial | Display Switcher selects one of two Camera feeds for a Camera Monitor. It does not route arbitrary GPU code. |
+| `gpulib_switcher` | Partial | Display Switcher selects one of two Camera feeds for a Sandbox TV. It does not route arbitrary GPU code. |
 | `grabber` | Partial | Aimed or marked prop, range and strength controls, optional gravity suspension, holding state and grabbed entity. Release Grab to rearm after a break. |
 | `graphics_tablet` | Partial | Normalized or centered coordinates, hover and Use state, optional background. |
 | `gyroscope` | Partial | Gyroscope gives signed or unsigned pitch, yaw and roll in degrees. |
@@ -103,8 +103,8 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `ranger` | Partial | Direction, aim point, skew, water, static and ignore filters, hit position, surface normal, motion, colour, identity, numeric output selection and a typed trace. |
 | `relay` | Partial | One to eight poles and one to ten positions, normal position, off, Switch and key bindings. Position precedes pole in 1A, 1B and so on. |
 | `rom` | Partial | Tool prefill of up to 1,024 numbers. Accepts array data, writes at addresses 0–4095 and Clear. AllowWrite protects the contents. |
-| `rt_camera` | Partial | Active, FOV, resolution, HDR and frame rate. S&Wire screens share an on-demand render target. |
-| `rt_screen` | Partial | Direct or wired camera source, adjustable range, starting state, crop and scroll. |
+| `rt_camera` | Partial | [RT Camera](RTCameraScreen.md#rt-camera) supports nonzero Active, 10–120° FOV and personal resolution, HDR, filtering and adaptive frame scheduling. S&Wire screens share an on-demand render target. |
+| `rt_screen` | Partial | [RT Screen](RTCameraScreen.md#rt-screen) supports direct or wired video, personal range, signed framing and aspect correction. Eleven effects approximate the original materials. |
 | `screen` | Partial | Screen shows one or two labeled numbers and supports Hold. |
 | `sensor` | Partial | Direct beacon links, numbered finder channels and vector sources. Measures offset, distance, bearing, elevation, world position, direction and target velocity with optional normalization. |
 | `simple_explosive` | Partial | Immediate blast with return-to-zero rearming or removal. |

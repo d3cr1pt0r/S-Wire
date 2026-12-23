@@ -149,7 +149,7 @@ DEVICES = [
     # end worldtools
     # media
     ("consolescreen", "SWConsole", "Console Screen", "Media", "Pulse Clk to store Char and CharParam at CharX and CharY. For Expression 2 connect a Wirelink input to Memory. Character and color pairs start at 2048."),
-    ("gpulib_switcher", "SWVideoSwitch", "Display Switcher", "Media", "Link a marked Camera Monitor to Target. Select switches its video between cameras A and B."),
+    ("gpulib_switcher", "SWVideoSwitch", "Display Switcher", "Media", "Link a marked Sandbox TV to Target. Select switches its video between cameras A and B."),
     ("hudindicator", "SWHudIndicator", "HUD Indicator", "Media", "Display A on your HUD or for linked drivers. Right-click another player’s indicator to register. Reload links chairs."),
     ("las_receiver", "SWLaserReceiver", "Pointer Receiver", "Media", "Match your Wire Pointer channel. Hold primary to send position, normal, distance and hit entity. Active drops on release."),
     # end media
@@ -168,8 +168,8 @@ DEVICES = [
     ("signal_bridge", "SWSignalBridge", "Signal Bridge", "Controls", "Wire A drives the native To Sandbox output. The native From Sandbox input drives Wire Out."),
     ("egp_emitter", "SWGraphicsEmitter", "EGP Emitter", "Media", "Project an upright E2 drawing. Connect a Graphics input to EGP. Press Use on the base to send the player to User."),
     ("egp_hud", "SWGraphicsHud", "EGP HUD", "Media", "Press Use to connect or disconnect. Right-click the HUD and then a chair to show the drawing to its driver."),
-    ("rt_camera", "SWRenderCamera", "RT Camera", "Media", "Connect Video to an RT Screen or monitor. Wire Active and FOV to control the camera."),
-    ("rt_screen", "SWRenderScreen", "RT Screen", "Media", "Connect Camera to Video, choose a screen effect and adjust the framing with Scroll and Scale."),
+    ("rt_camera", "SWRenderCamera", "RT Camera", "Media", "Connect Video to an RT Screen or Sandbox TV. Enable Start Active or wire Active."),
+    ("rt_screen", "SWRenderScreen", "RT Screen", "Media", "Connect Camera to RT Camera’s Video. Enable both devices with Start Active or wire both Active inputs."),
     ("detonator", "SWDetonator", "Detonator", "Effects", "Pulse Trigger to damage the linked Entity or mounted prop and consume the detonator."),
     ("explosive", "SWExplosive", "Explosive", "Effects", "Set Detonate to the trigger value or damage the charge to zero health. Pulse ResetHealth to repair it. Delay and reload time are in seconds."),
     ("simple_explosive", "SWSimpleExplosive", "Simple Explosive", "Effects", "Trigger an immediate blast with Detonate. Return to zero to rearm or enable Remove After."),
@@ -188,8 +188,6 @@ DEVICES = [
 ]
 # These are references to installed parent content. Sandbox owns their behavior.
 NATIVE = {
-    "camera": ("Sensors", "Camera", "camera/camera_entity"),
-    "tv": ("Outputs", "Camera Monitor", "sents/tv/tv"),
     "wheel": ("Physics", "Wheel", "wheel/basic"),
 }
 
@@ -200,8 +198,6 @@ HELP.update({
     "lamp": "Wire On or pulse Toggle. Set Angle, Distance and Brightness. Use RGB or separate Red, Green and Blue channels from 0 to 255.",
     "thruster": "Wire A to push into the surface. Negative A reverses with Bidirectional. Choose exhaust above and below water, or disable either environment.",
     "hoverball": "Use ZVelocity to change height or set ZTarget. HoverMode enables lift. Position and Distance report position and height error.",
-    "camera": "Select Display on a Camera Monitor, then connect this camera's Video output.",
-    "tv": "Connect Display to a Camera's Video output. Wire On to control power.",
 })
 
 FOLDERS = {key: category.lower() for key, _, _, category, *_ in DEVICES}
@@ -213,7 +209,7 @@ FOLDERS["demo"] = "examples"
 # Root order follows wire/client/wiremenus.lua. Tools follows the device groups.
 GROUPS = {
     "Chips, Gates": "gate expression2 latch counter timer clock delay vector",
-    "Visuals": "colorer fx_emitter gpulib_switcher materializer painter camera tv trail rt_camera rt_screen",
+    "Visuals": "colorer fx_emitter gpulib_switcher materializer painter trail rt_camera rt_screen",
     "Visuals/Screens": "lcd multisegmentlcd consolescreen digital graphics scope screen text_screen egp_hud egp_emitter",
     "Visuals/Indicators": "decoder hudindicator indicator pixel",
     "Visuals/Lights": "light lamp",
@@ -420,6 +416,7 @@ def screen_module(go, key, kind, name, color, config):
         config["Case"] = body
         config["Glass"] = box(go, "Surface", f"0,0,{z-0.005:g}", (*area, 0.01), "0.023,0.04,0.06,1")
     elif kind == "SWRenderScreen":
+        config["StartActive"] = False
         config["Lens"] = box(go, "Glass", f"0,0,{z-0.005:g}", (*area, 0.01), "1,1,1,1", "swire/media/monitor.vmat")
     else:
         if kind in ("SWConsole", "SWDigital"):
@@ -451,11 +448,12 @@ def module(key, kind, name, category, settings=None):
     if kind == "SWMultiSegmentLcd":
         return go, add(go, kind, **config)
     if kind == "SWRenderCamera":
+        config["StartActive"] = False
         lens = obj(key + "/lens", "Lens", "0,0,6")
         lens["Rotation"] = "0,-0.70710678,0,0.70710678"
         go["Children"].append(lens)
         view = add(lens, "Sandbox.CameraComponent", enabled=False, IsMainCamera=False,
-                   FieldOfView=75, ZNear=1, ZFar=20000)
+                   FieldOfView=80, ZNear=1, ZFar=20000)
         config["Feed"] = add(go, "CameraFeed", Lens=view)
     if model:
         config["DefaultHousing"] = model
@@ -780,8 +778,7 @@ def build_catalog():
               '\t\tvar device = SWDevice.AtHit( obj );',
               '\t\tif ( !device.IsValid() )',
               '\t\t{']
-    for key, cls in zip(NATIVE, ("CameraFeed", "TVEntity", "WheelEntity")):
-        lines.append(f'\t\t\tif ( obj.GetComponentInParent<{cls}>().IsValid() ) return "{tool(key)}";')
+    lines.append(f'\t\t\tif ( obj.GetComponentInParent<WheelEntity>().IsValid() ) return "{tool("wheel")}";')
     lines += ['\t\t\treturn "";', '\t\t}',
               f'\t\tif ( device is SWWheel ) return "{tool("wheel")}";',
               f'\t\tif ( device is SWClock && device.GetComponentInChildren<SWCounter>().IsValid() ) return "{tool("demo")}";']

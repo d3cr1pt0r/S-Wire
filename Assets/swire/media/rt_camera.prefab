@@ -32,6 +32,7 @@
         "__guid": "6aeae333-4bc5-53b1-96fb-d8a62192ebf4",
         "__enabled": true,
         "Flags": 0,
+        "StartActive": false,
         "Feed": {
           "_type": "component",
           "component_id": "5ad71f75-fe6d-5669-997c-602ef590abc5",
@@ -81,7 +82,7 @@
             "__enabled": false,
             "Flags": 0,
             "IsMainCamera": false,
-            "FieldOfView": 75,
+            "FieldOfView": 80,
             "ZNear": 1,
             "ZFar": 20000
           }

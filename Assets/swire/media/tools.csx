@@ -25,7 +25,7 @@ public sealed class SWPlaceGpulibSwitcher : SWPlacement
 {
 	public override string AssetPath => "swire/media/gpulib_switcher.prefab";
 	public override string ToolId => "SWPlaceGpulibSwitcher";
-	public override string Description => "Link a marked Camera Monitor to Target. Select switches its video between cameras A and B.";
+	public override string Description => "Link a marked Sandbox TV to Target. Select switches its video between cameras A and B.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 316;
@@ -123,17 +123,13 @@ public sealed class SWPlaceRtCamera : SWPlacement
 {
 	public override string AssetPath => "swire/media/rt_camera.prefab";
 	public override string ToolId => "SWPlaceRtCamera";
-	public override string Description => "Connect Video to an RT Screen or monitor. Wire Active and FOV to control the camera.";
+	public override string Description => "Connect Video to an RT Screen or Sandbox TV. Enable Start Active or wire Active.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 302;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public bool StartActive { get; set; } = true;
-	[Property, Range(64,1024)] public int ResolutionWidth { get; set; } = 256;
-	[Property, Range(64,1024)] public int ResolutionHeight { get; set; } = 256;
-	[Property] public bool HDR { get; set; }
-	[Property, Range(1,60)] public float MaxFPS { get; set; } = 15f;
-	[Property] public float FieldOfView { get; set; } = 80f;
+	[Property] public bool StartActive { get; set; }
+	[Property, Title( "Initial field of view" ), Range(10,120), Step(1)] public float FieldOfView { get; set; } = 80f;
 	public override string Settings() => WriteConfiguration<SWRenderCamera>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRenderCamera>();
 }
@@ -144,13 +140,12 @@ public sealed class SWPlaceRtScreen : SWPlacement
 {
 	public override string AssetPath => "swire/media/rt_screen.prefab";
 	public override string ToolId => "SWPlaceRtScreen";
-	public override string Description => "Connect Camera to Video, choose a screen effect and adjust the framing with Scroll and Scale.";
+	public override string Description => "Connect Camera to RT Camera’s Video. Enable both devices with Start Active or wire both Active inputs.";
 	public override float Depth => ScreenFit().Size.x;
 	public override float Span => ScreenFit().Size.y;
 	public override int DefaultHousing => 505;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public bool StartActive { get; set; } = true;
-	[Property] public float RenderRange { get; set; } = 4096f;
+	[Property] public bool StartActive { get; set; }
 	[Property, Title( "Screen effect" )] public SWMonitorEffect Effect { get; set; }
 	public override string Settings() => WriteConfiguration<SWRenderScreen>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRenderScreen>();

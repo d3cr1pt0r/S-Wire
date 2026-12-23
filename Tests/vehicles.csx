@@ -28,6 +28,10 @@ void CheckVehicles( SWChecks t )
 			var a = GameObject.Clone( "entities/camera/camera_entity.prefab" ).GetComponent<CameraFeed>();
 			var b = GameObject.Clone( "entities/camera/camera_entity.prefab" ).GetComponent<CameraFeed>();
 			var monitor = GameObject.Clone( "entities/sents/tv/tv.prefab" ).GetComponent<TVEntity>();
+			foreach ( var native in new[] { a.GameObject, monitor.GameObject } )
+			{
+				t.Check( SWCatalog.ToolFor( native ) == "" && !SWTipText.Target( native ).IsValid(), "native video devices stay outside the Wire catalog" );
+			}
 			var selector = new GameObject().AddComponent<SWVideoSwitch>();
 			selector.Support = monitor.GameObject;
 			SWCable.Connect( a, "Video", selector, "A" );

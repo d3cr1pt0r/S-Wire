@@ -1218,8 +1218,8 @@ public sealed class SWGuide
 				Out( "Speed, Gear", "The car’s current speed and gear." );
 				break;
 			case "SWPlaceCam":
-				Start( "Aim a camera or move a player’s view to a chosen point.", "Connect Camera to Video on a Camera, or enable Player View for yourself. Link seats for a driver view. Raise Activated to start and lower it to give the view back." );
-				In( "Camera", "The Camera feed to steer." );
+				Start( "Aim a camera or move a player’s view to a chosen point.", "Connect Camera to Video on a Sandbox Camera, or enable Player View for yourself. Link seats for a driver view. Raise Activated to start and lower it to give the view back." );
+				In( "Camera", "The Sandbox Camera feed to steer." );
 				In( "Seat, Vehicles", "Show the view to the occupant of one seat or a list of seats." );
 				In( "Activated", "Keep positive to control the view." );
 				In( "X, Y, Z, Position", "View origin as coordinates or a single vector. Position wins when connected." );
@@ -1390,20 +1390,12 @@ public sealed class SWGuide
 				In( "HideHUD", "Positive hides the owner’s readout and guests who opted in before registering. Drivers who only have seat access still see it." );
 				Out( "Out", "The original A value, even while hidden." );
 				break;
-			case "SWPlaceCamera":
-				Start( "Send the view from a fixed point to a monitor.", "Place a Camera Monitor. With the Wiring Tool select Display on the monitor and then Video on this camera. Aim the camera at the area you want to watch." );
-				Out( "Video", "Live camera feed for a monitor, RT Screen or Display Switcher." );
-				break;
-			case "SWPlaceTv":
-				Start( "Watch a camera on a physical monitor.", "Place a Camera. Select Display here and then Video on the camera. Add a Switch to control power." );
-				In( "Display", "Video from the camera you want to watch." );
-				In( "On", "Positive turns the monitor on. Zero turns it off." );
-				break;
 			case "SWPlaceRtCamera":
-				Start( "Create a video feed with a configurable resolution and field of view.", "Connect Camera on an RT Screen to Video here. Use a lower resolution for a small view and increase it when details matter." );
-				In( "Active", "Enable the camera with a positive signal." );
-				In( "FOV", "Field of view in degrees. Smaller angles zoom in." );
-				Out( "Video", "The camera picture for a screen or monitor." );
+				Start( "Create a video feed with a configurable resolution and field of view.", "Connect Camera on an RT Screen to Video here. Enable Start Active on both or wire both Active inputs. Apply personal settings to change all your camera views." );
+				In( "Active", "Any nonzero signal enables the camera. It starts off." );
+				In( "FOV", "10 to 120 degrees, initially 80. Smaller angles zoom in." );
+				Tip( "Rendering slowdown", "Zero renders every frame. At 0.8, two visible cameras render every other frame. Several screens can share one camera." );
+				Out( "Video", "The camera picture for an RT Screen or Sandbox TV." );
 				break;
 			case "SWPlaceRtScreen":
 				var effect = (subject as SWRenderScreen)?.Effect ?? (subject as SWPlaceRtScreen)?.Effect ?? SWMonitorEffect.Normal;
@@ -1411,14 +1403,14 @@ public sealed class SWGuide
 				string[] effects = { "Normal", "Projector", "Noisy projector", "Flicker 128", "Flicker 256", "Combine display", "Combine interface", "Combine hologram", "Security noise", "TV noise", "Scanlines" };
 				string[] looks = { "Original picture without filtering.", "Pale, jittering double exposure.", "A washed-out image with moving grain.", "Coarse bands flicker at 24 frames per second.", "Fine bands flicker at 24 frames per second.", "Fast scanlines with a pulsing tint.", "A grid rolls across the picture.", "Slow luminous bands with a pulsing tint.", "Cool monochrome surveillance picture with static.", "Interlaced television interference.", "Moving horizontal stripes with a flickering tint." };
 				bool tint = mode == 5 || mode == 7;
-				Start( effects[mode] + ". " + looks[mode], "Wire Camera to Video on an active RT Camera. " +
+				Start( effects[mode] + ". " + looks[mode], "Wire Camera to Video on an RT Camera. Enable Start Active on both or wire both Active inputs. " +
 					(tint ? "Set Param Color1 to (1,0,0), Param Color2 to (0,0,1) and Param ColorPeriod to 2 for a two-second red to blue cycle." :
 					mode == 1 ? "Set Param NoiseScale to zero to steady the image, then raise it to see the picture shake." :
 					"Set both scales to 0.5 and both scroll values to 0.25 for a centered close-up.") );
 				Tip( "Change effect", "The six camera and framing wires stay connected. Shared parameters survive. Rewire removed parameters when switching back." );
 				In( "Camera", "The video feed to show. A direct tool link takes priority." );
-				In( "Active", "Nonzero shows the picture. Check Render Range if it disappears at a distance." );
-				In( "Scale X, Scale Y", "Fraction of the image to show in each direction. 1 shows the full span." );
+				In( "Active", "Nonzero shows the picture. Apply a larger personal render range if it disappears at a distance." );
+				In( "Scale X, Scale Y", "Smaller values zoom in. Negative values flip the picture. The screen shape adjusts the vertical span." );
 				In( "Scroll X, Scroll Y", "Start of the visible area as fractions from the left and top." );
 				if ( tint )
 				{
@@ -1428,8 +1420,8 @@ public sealed class SWGuide
 				if ( mode == 1 ) In( "Param NoiseScale", "Multiplier for horizontal jitter. Starts at 8." );
 				break;
 			case "SWPlaceGpulibSwitcher":
-				Start( "Switch a Camera Monitor between two cameras.", "Mark the monitor with an Entity Marker. Wire Target to the marker’s Entity, connect both feeds and use a Button on Select." );
-				In( "Target", "Monitor to control." );
+				Start( "Switch a Sandbox TV between two cameras.", "Mark the TV with an Entity Marker. Wire Target to the marker’s Entity, connect both feeds and use a Button on Select." );
+				In( "Target", "Sandbox TV to control." );
 				In( "A, B", "Video outputs from the two cameras." );
 				In( "Select", "Positive selects B. Otherwise you see A." );
 				Out( "Out", "1 when the target and selected feed are available." );

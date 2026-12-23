@@ -135,6 +135,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			options.Rebuild();
 			body.AddChild<SWReloadEmitters>();
 		}
+		if ( this is SWPlaceRtCamera || this is SWPlaceRtScreen )
+		{
+			var personal = body.AddChild<UISheet>();
+			body.AddChild<SWApplyRT>().Bind( personal, this is SWPlaceRtScreen );
+		}
 		if ( this is SWPlaceHudindicator )
 		{
 			var personal = body.AddChild<UISheet>();

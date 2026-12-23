@@ -615,7 +615,7 @@ void CheckMenuCategories( SWChecks t )
 					entries.AddRange( child.Children );
 				}
 			}
-			t.Check( entries.Count == 136 && menu.Primary.Count == 133 && roots.Sum( x => x.Count ) == entries.Count, "all tools plus three aliases" );
+			t.Check( entries.Count == 134 && menu.Primary.Count == 131 && roots.Sum( x => x.Count ) == entries.Count, "all tools plus three aliases" );
 			t.Check( entries.Count( x => x.Title == "Gate" ) == 1 && !entries.Any( x => x.Title == "Quadratic" || x.Title == "NOT" || x.Title == "AND" || x.Title == "If" ), "single Gate entry" );
 			foreach ( var item in entries )
 			{

@@ -4,7 +4,10 @@ import sbox.surface.v1;
 // The mode numbers follow SWMonitorEffect in views.csx.
 public struct SWireMonitor : ISurface
 {
-	[Sampler( Filter.Bilinear, Address.Wrap )] SamplerState VideoSampler;
+	[Sampler( Filter.Point, Address.Wrap )] SamplerState Pixels;
+	[Sampler( Filter.Trilinear, Address.Wrap )] SamplerState SmoothVideo;
+	[Sampler( Filter.Anisotropic, Address.Wrap )] SamplerState AngledVideo;
+	[Attribute( "Filtering" )] float Filtering = 2;
 	[Attribute( "Color" )] Texture2D Feed;
 	[Attribute( "Effect" )] float Mode = 0;
 	[Attribute( "Signal" )] float Active = 0;
@@ -22,6 +25,13 @@ public struct SWireMonitor : ISurface
 		return frac( (q.x + q.y) * q.z );
 	}
 
+	float3 Picture( float2 uv )
+	{
+		if ( Filtering < 0.5 ) return Feed.Sample( Pixels, uv ).rgb;
+		if ( Filtering < 1.5 ) return Feed.Sample( SmoothVideo, uv ).rgb;
+		return Feed.Sample( AngledVideo, uv ).rgb;
+	}
+
 	public void Evaluate( SurfaceInput i, inout SurfaceOutput o )
 	{
 		o.Unlit = true;
@@ -31,7 +41,7 @@ public struct SWireMonitor : ISurface
 	{
 		if ( Active < 0.5 ) return float4( 0, 0, 0, 1 );
 		float2 uv = i.Uv * Scale.xy + Scroll.xy;
-		float3 rgb = Feed.SampleLevel( VideoSampler, uv, 0 ).rgb;
+		float3 rgb = Picture( uv );
 		if ( Mode < 0.5 ) return float4( rgb, 1 );
 
 		float t = i.Time;
@@ -44,7 +54,7 @@ public struct SWireMonitor : ISurface
 			float amplitude = 0.000065 + 0.000035 * sin( t * tau );
 			float jitter = lerp( -0.00005, amplitude, 0.5 + 0.5 * sin( tau * t / 8 ) );
 			float offset = strength * (jitter + Grain( float2( floor( t * 24 ), 5 ) ) * 0.00001);
-			float3 image = Feed.SampleLevel( VideoSampler, uv + float2( offset, 0 ), 0 ).rgb;
+			float3 image = Picture( uv + float2( offset, 0 ) );
 			float3 dim = lerp( dot( image, float3( 0.299, 0.587, 0.114 ) ).xxx, image, 0.08 );
 			float speckle = Grain( floor( uv * 256 ) + floor( t * 24 ) );
 			rgb = dim * tube * (Mode < 1.5 ? 2 * luma : 0.45 + 1.1 * speckle);

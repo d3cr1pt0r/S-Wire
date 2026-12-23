@@ -126,22 +126,141 @@ public sealed class SWWorldImage
 	}
 }
 
+public enum SWRTFilter
+{
+	[Title( "Pixelated" )] Point, Trilinear, Anisotropic
+}
+
+// Count each requested camera once, independent of screen count or update order.
+// All lenses use the same render frames, as in Wiremod's PreRender hook.
+public sealed class SWRTSchedule
+{
+	double _stamp = -1;
+	int _observed, _remaining;
+	public int Frame { get; private set; }
+	public bool Render { get; private set; }
+	public void Advance( double stamp, float slowdown )
+	{
+		if ( stamp == _stamp ) return;
+		_stamp = stamp;
+		Frame++;
+		if ( _observed == 0 || slowdown == 0 ) _remaining = 0;
+		Render = --_remaining <= 0;
+		if ( Render ) _remaining = Math.Max( 1, (int)MathF.Ceiling( _observed * slowdown ) );
+		_observed = 0;
+	}
+	public void Observe() { _observed++; }
+}
+
+public sealed class SWRTOptions
+{
+	const string Path = "swire-rt.json";
+	static readonly SWRTOptions[] Local = new SWRTOptions[1];
+	public SWRTSchedule Schedule = new SWRTSchedule();
+	[Property, Title( "Camera width" ), Range(128,2048), Step(1)] public int Width { get; set; } = 512;
+	[Property, Title( "Camera height" ), Range(128,2048), Step(1)] public int Height { get; set; } = 512;
+	[Property, Title( "Enable HDR" )] public bool HDR { get; set; } = true;
+	[Property, Title( "Image filtering" )] public SWRTFilter Filter { get; set; } = SWRTFilter.Anisotropic;
+	[Property, Title( "Rendering slowdown" ), Range(0,3), Step(0.01f)] public float Slowdown { get; set; } = 0.8f;
+	public int RenderRange { get; set; } = 512;
+
+	public static SWRTOptions Current()
+	{
+		if ( Local[0] != null ) return Local[0];
+		var o = new SWRTOptions();
+		try
+		{
+			var data = FileSystem.Data.ReadJsonOrDefault<int[]>(Path,null);
+			if ( data != null && data.Length == 6 )
+			{
+				o.Width = Math.Clamp(data[0],128,2048);
+				o.Height = Math.Clamp(data[1],128,2048);
+				o.HDR = data[2] != 0;
+				o.Filter = (SWRTFilter)Math.Clamp(data[3],0,2);
+				o.Slowdown = Math.Clamp(data[4],0,300) / 100f;
+				o.RenderRange = Math.Clamp(data[5],0,999999);
+			}
+		}
+		catch ( Exception ) { Log.Warning("Could not load RT preferences."); }
+		Local[0] = o;
+		return o;
+	}
+
+	public void Apply( SWRTOptions edit, bool screen )
+	{
+		if ( screen ) RenderRange = Math.Clamp(edit.RenderRange,0,999999);
+		else
+		{
+			Width = Math.Clamp(edit.Width,128,2048);
+			Height = Math.Clamp(edit.Height,128,2048);
+			HDR = edit.HDR;
+			Filter = (SWRTFilter)Math.Clamp((int)edit.Filter,0,2);
+			Slowdown = Math.Clamp(edit.Slowdown,0f,3f);
+		}
+		try { FileSystem.Data.WriteJson(Path,new int[] { Width, Height, HDR ? 1 : 0, (int)Filter, (int)MathF.Round(Slowdown*100), RenderRange }); }
+		catch ( Exception ) { Log.Warning("RT preferences changed for this session only."); }
+	}
+}
+
+public sealed class SWRTRange
+{
+	[Property, Title( "Render range" ), Range(0,999999), Step(1)] public int Distance { get; set; }
+}
+
+public sealed class SWApplyRT : Sandbox.UI.Label
+{
+	SWRTOptions _edit;
+	SWRTRange _range;
+	public void Bind( UISheet sheet, bool screen )
+	{
+		var o = SWRTOptions.Current();
+		_edit = new SWRTOptions { Width=o.Width, Height=o.Height, HDR=o.HDR, Filter=o.Filter, Slowdown=o.Slowdown, RenderRange=o.RenderRange };
+		object target = _edit;
+		if ( screen )
+		{
+			_range = new SWRTRange { Distance=o.RenderRange };
+			target = _range;
+		}
+		sheet.Target = Game.TypeLibrary.GetSerializedObject(target).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
+		sheet.Rebuild();
+		Text = screen ? "Apply range to all RT screens for me" : "Apply to all RT cameras for me";
+		Style.Set("pointer-events:all; cursor:pointer; padding:6px; color:white; background-color:#193952;");
+	}
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
+	{
+		if ( _range != null ) _edit.RenderRange = _range.Distance;
+		SWRTOptions.Current().Apply(_edit,_range != null);
+		Notices.AddNotice("info","Personal RT settings applied.",2f);
+	}
+}
+
+// A queued Vulkan view may still hold the camera and target after signal loss.
+// Stop submitting frames immediately and keep both alive for the queued draws.
+public sealed class SWRetiredLens : Component
+{
+	public CameraComponent Lens;
+	int _frames;
+	protected override void OnUpdate()
+	{
+		if ( ++_frames < 6 ) return;
+		if ( Lens.IsValid() )
+		{
+			var texture = Lens.RenderTarget;
+			Lens.RenderTarget = null;
+			if ( texture != null ) texture.Dispose();
+		}
+		GameObject.Destroy();
+	}
+}
+
 [Title( "Wire RT Camera" ), Icon( "videocam" )]
 public sealed class SWRenderCamera : SWDevice
 {
 	public override string DeviceName => "RT Camera";
-	[Property, ClientEditable] public bool StartActive { get; set; } = true;
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Range(64,1024)] public int ResolutionWidth { get; set; } = 256;
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Range(64,1024)] public int ResolutionHeight { get; set; } = 256;
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public bool HDR { get; set; }
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Range(1,60)] public float MaxFPS { get; set; } = 15f;
+	[Property, ClientEditable] public bool StartActive { get; set; }
 	Texture _target;
 	CameraComponent _lens;
-	float _nextFrame, _expires;
+	int _requested = -1;
 	int _width, _height;
 	bool _hdr;
 	void CloseLens()
@@ -149,49 +268,60 @@ public sealed class SWRenderCamera : SWDevice
 		if ( _lens.IsValid() )
 		{
 			_lens.Enabled = false;
-			_lens.RenderTarget = null;
-			_lens.GameObject.Destroy();
+			_lens.GameObject.AddComponent<SWRetiredLens>().Lens = _lens;
 		}
-		if ( _target != null ) _target.Dispose();
 		_target = null;
 		_lens = null;
 	}
 	// Keep the Sandbox TV feed intact. All Wire screens share a separate on-demand render target.
-	public Texture RequestPicture()
+	public Texture RequestPicture() => RequestPicture( SWRTOptions.Current() );
+	public Texture RequestPicture( SWRTOptions options )
 	{
 		if ( !Live || !Feed.IsValid() || !Active ) return null;
-		int width = Math.Clamp(ResolutionWidth,64,1024), height = Math.Clamp(ResolutionHeight,64,1024);
-		if ( !_lens.IsValid() || width != _width || height != _height || HDR != _hdr )
+		var schedule = options.Schedule;
+		schedule.Advance( Time.NowDouble, options.Slowdown );
+		int width = Math.Clamp(options.Width,128,2048), height = Math.Clamp(options.Height,128,2048);
+		bool hdr = options.HDR;
+		bool rebuild = !_lens.IsValid() || width != _width || height != _height || hdr != _hdr;
+		if ( _requested == schedule.Frame && !rebuild ) return _target;
+		if ( _requested != schedule.Frame ) schedule.Observe();
+		_requested = schedule.Frame;
+		if ( rebuild )
 		{
 			CloseLens();
 			_width = width;
 			_height = height;
-			_hdr = HDR;
+			_hdr = hdr;
 			var go = new GameObject(true,"Wire RT lens");
 			go.NetworkMode = NetworkMode.Never;
 			go.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
-			go.Parent = GameObject;
 			_lens = go.AddComponent<CameraComponent>(false);
 			_lens.IsMainCamera = false;
 			_lens.RenderExcludeTags.Add("viewmodel");
 			_lens.FovAxis = CameraComponent.Axis.Horizontal;
 			_lens.ZNear = 1f;
-			_target = Texture.CreateRenderTarget("swire_rt",HDR ? ImageFormat.RGBA16161616F : ImageFormat.RGBA8888,new Vector2(width,height),null);
+			_target = Texture.CreateRenderTarget("swire_rt",hdr ? ImageFormat.RGBA16161616F : ImageFormat.RGBA8888,new Vector2(width,height),null);
 			_lens.RenderTarget = _target;
-			_nextFrame = 0;
+			_lens.Enabled = true;
 		}
-		_expires = Time.Now + 1f;
+		else _lens.Enabled = schedule.Render;
+		if ( _lens.Enabled )
+		{
+			_lens.WorldTransform = Feed.ViewTransform;
+			_lens.FieldOfView = LensFov;
+		}
 		return _target;
 	}
-	[Property, ClientEditable] public float FieldOfView { get; set; } = 80f;
+	[Property, ClientEditable, Title( "Initial field of view" ), Range(10,120), Step(1)] public float FieldOfView { get; set; } = 80f;
 	[Property, Hide] public CameraFeed Feed { get; set; }
-	[Sync( SyncFlags.FromHost )] public float LensFov { get; set; } = 75f;
-	[Sync( SyncFlags.FromHost )] public bool Live { get; set; } = true;
+	[Sync( SyncFlags.FromHost )] public float LensFov { get; set; } = 80f;
+	[Sync( SyncFlags.FromHost )] public bool Live { get; set; }
 	float _active, _fov;
 	protected override void Step( float dt )
 	{
-		Live = Wired("Active") ? _active > 0f : StartActive;
-		LensFov = SWMath.Limit( Wired("FOV") ? _fov : FieldOfView, 1f, 150f );
+		Live = Wired("Active") ? _active != 0f : StartActive;
+		float angle = Wired("FOV") ? _fov : FieldOfView;
+		LensFov = float.IsFinite(angle) ? MathF.Floor(Math.Clamp(angle,10f,120f)) : 80f;
 	}
 	protected override void OnUpdate()
 	{
@@ -199,12 +329,11 @@ public sealed class SWRenderCamera : SWDevice
 		if ( Feed.Enabled != Live ) Feed.Enabled = Live;
 		if ( Live ) Feed.UseLensView( LensFov );
 		if ( !_lens.IsValid() ) return;
-		if ( !Live || Time.Now > _expires ) { CloseLens(); return; }
-		_lens.Enabled = Time.Now >= _nextFrame;
-		if ( !_lens.Enabled ) return;
-		_lens.WorldTransform = Feed.ViewTransform;
-		_lens.FieldOfView = LensFov;
-		_nextFrame = Time.Now + 1f / SWMath.Limit(MaxFPS,1,60);
+		var options = SWRTOptions.Current();
+		var schedule = options.Schedule;
+		schedule.Advance( Time.NowDouble, options.Slowdown );
+		if ( !Live || schedule.Frame - _requested > 1 ) { CloseLens(); return; }
+		if ( schedule.Frame != _requested ) _lens.Enabled = schedule.Render;
 	}
 	protected override void OnDisabled()
 	{
@@ -234,9 +363,7 @@ public enum SWMonitorEffect
 public sealed class SWRenderScreen : SWDevice
 {
 	public override string DeviceName => "RT Screen";
-	[Property, ClientEditable] public bool StartActive { get; set; } = true;
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public float RenderRange { get; set; } = 4096f;
+	[Property, ClientEditable] public bool StartActive { get; set; }
 	[Sync( SyncFlags.FromHost )] public GameObject SourceCamera { get; set; }
 	[Sync( SyncFlags.FromHost )] public Vector3 Crop { get; set; } = Vector3.One;
 	[Sync( SyncFlags.FromHost )] public Vector3 Scroll { get; set; }
@@ -276,8 +403,14 @@ public sealed class SWRenderScreen : SWDevice
 		Tint2 = _second.IsValid() ? SWVectorSource.Read( _second ) : Vector3.One;
 		Period = _period;
 		Noise = _noise;
-		Crop = new Vector3( Wired("Scale X") ? SWMath.Limit(_sx,0.05f,10f) : 1f, Wired("Scale Y") ? SWMath.Limit(_sy,0.05f,10f) : 1f, 1f );
-		Scroll = new Vector3( SWMath.Limit(_x,-10f,10f), SWMath.Limit(_y,-10f,10f), 0f );
+		Crop = new Vector3( Wired("Scale X") && float.IsFinite(_sx) ? _sx : 1f, Wired("Scale Y") && float.IsFinite(_sy) ? _sy : 1f, 1f );
+		Scroll = new Vector3( float.IsFinite(_x) ? _x : 0f, float.IsFinite(_y) ? _y : 0f, 0f );
+	}
+	// Wiremod multiplies the V span by monitor.RatioX before adding scroll.
+	public Vector3 PictureScale()
+	{
+		var opening = ScreenFace == null ? Vector2.One : ScreenFace.Opening;
+		return new Vector3( Crop.x, Crop.y * opening.x / opening.y, 1f );
 	}
 	void Blank()
 	{
@@ -302,7 +435,8 @@ public sealed class SWRenderScreen : SWDevice
 			if ( !Lens.IsValid() ) return;
 		}
 		var feed = SourceCamera.IsValid() ? SourceCamera.GetComponent<CameraFeed>() : null;
-		if ( !feed.IsValid() || !feed.Active || !Scene.Camera.IsValid() || (Scene.Camera.WorldPosition - WorldPosition).Length > RenderRange )
+		var options = SWRTOptions.Current();
+		if ( !feed.IsValid() || !feed.Active || !Scene.Camera.IsValid() || (Scene.Camera.WorldPosition - WorldPosition).Length > options.RenderRange )
 		{
 			Blank();
 			return;
@@ -315,7 +449,8 @@ public sealed class SWRenderScreen : SWDevice
 		screen.Set( "Signal", 1f );
 		screen.Set( "Color", picture );
 		screen.Set( "Effect", (float)(int)Effect );
-		screen.Set( "ScaleXY", Crop );
+		screen.Set( "Filtering", (float)(int)options.Filter );
+		screen.Set( "ScaleXY", PictureScale() );
 		screen.Set( "ScrollXY", Scroll );
 		screen.Set( "Tint1", Tint1 );
 		screen.Set( "Tint2", Tint2 );

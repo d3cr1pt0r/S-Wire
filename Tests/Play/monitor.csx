@@ -27,7 +27,7 @@ Color Sample( SWRenderScreen screen )
 }
 // SOURCES
 place.Effect = SWMonitorEffect.Display;
-place.RenderRange = 4096;
+place.StartActive = false;
 // PREVIEW
 for ( int i = 0; i <= 10; i++ )
 {

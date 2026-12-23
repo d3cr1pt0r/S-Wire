@@ -11,8 +11,6 @@ public static class SWCatalog
 		tab.Entry( "Chips, Gates", "Latch", "SWPlaceLatch" );
 		tab.Entry( "Chips, Gates", "Timer", "SWPlaceTimer" );
 		tab.Entry( "Chips, Gates", "Vector", "SWPlaceVector" );
-		tab.Entry( "Visuals", "Camera", "SWPlaceCamera" );
-		tab.Entry( "Visuals", "Camera Monitor", "SWPlaceTv" );
 		tab.Entry( "Visuals", "Colorer", "SWPlaceColorer" );
 		tab.Entry( "Visuals", "Display Switcher", "SWPlaceGpulibSwitcher" );
 		tab.Entry( "Visuals", "FX Emitter", "SWPlaceFxEmitter" );
@@ -289,8 +287,6 @@ public static class SWCatalog
 		var device = SWDevice.AtHit( obj );
 		if ( !device.IsValid() )
 		{
-			if ( obj.GetComponentInParent<CameraFeed>().IsValid() ) return "SWPlaceCamera";
-			if ( obj.GetComponentInParent<TVEntity>().IsValid() ) return "SWPlaceTv";
 			if ( obj.GetComponentInParent<WheelEntity>().IsValid() ) return "SWPlaceWheel";
 			return "";
 		}

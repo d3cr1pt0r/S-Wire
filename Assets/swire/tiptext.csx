@@ -6,19 +6,14 @@ public static class SWTipText
 	{
 		if ( !hit.IsValid() ) return null;
 		var device = SWDevice.AtHit( hit );
-		if ( device.IsValid() && device.Active ) return device;
-		// These two entries in the S&Wire catalog place native Sandbox prefabs.
-		var camera = hit.GetComponentInParent<CameraFeed>();
-		if ( camera.IsValid() && camera.Active ) return camera;
-		var tv = hit.GetComponentInParent<TVEntity>();
-		return tv.IsValid() && tv.Active ? tv : null;
+		return device.IsValid() && device.Active ? device : null;
 	}
 
 	static string Line( string value, int limit ) => SWText.Clip( value, limit ).Replace( "\r", " " ).Replace( "\n", " " );
 
 	public static string Title( Component target )
 	{
-		string name = target is CameraFeed ? "Wire Camera" : "Wire Camera Monitor";
+		string name = target.GameObject.Name;
 		if ( target is SWDevice device )
 		{
 			// The signal name can be just an operation such as Square or Add.
@@ -56,7 +51,6 @@ public static class SWTipText
 
 	public static string Body( Component target )
 	{
-		if ( target is TVEntity tv ) return tv.On ? "On" : "Off";
 		if ( target is SW2Chip chip ) return SWText.Clip( chip.Status, 160 );
 		if ( target is SWButtonBase b ) return Levels( b.OffValue, b.OnValue, b.Pushed ? b.OnValue : b.OffValue );
 		if ( target is SWTyping entry ) return entry.Blocked ? "Disabled" : entry.User.IsValid() ? "In use" : "Ready";
@@ -73,7 +67,7 @@ public static class SWTipText
 		if ( target is SWClock clock ) return clock.DeviceName + " = " + N(clock.Out.Value);
 		if ( target is SWRelay relay ) return relay.TipValues();
 		if ( target is SWSound sound ) return (sound.Playing ? "Playing" : "Stopped") + "   Volume = " + N(sound.Volume) + "%";
-		if ( target is SWRenderCamera camera ) return camera.ResolutionWidth + " × " + camera.ResolutionHeight + " pixels";
+		if ( target is SWRenderCamera camera ) return camera.Live ? "Live · " + camera.LensFov + "°" : "Off";
 		if ( target is SWRenderScreen view ) return view.SourceCamera.IsValid() ? "Receiving video" : "No video";
 		if ( target is SWEgpCanvas graphics ) return "Objects = " + graphics.Order.Count;
 		if ( target is SWScreen screen ) return N(screen.First) + (screen.TwoRows ? "\n" + Line(screen.SecondLabel,40) + "  " + N(screen.Second) : "");

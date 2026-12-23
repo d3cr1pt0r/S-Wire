@@ -219,14 +219,3 @@ public sealed class SWPlaceLight : SWPlacement
 	public override string Settings() => WriteConfiguration<SWLight>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLight>();
 }
-
-[HiddenToolMode]
-[Title( "Wire Camera Monitor" ), Group( "Wire / Visuals" ), Icon( "memory" )]
-public sealed class SWPlaceTv : SWPlacement
-{
-	public override string AssetPath => "entities/sents/tv/tv.prefab";
-	public override string ToolId => "SWPlaceTv";
-	public override string Description => "Connect Display to a Camera's Video output. Wire On to control power.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-}

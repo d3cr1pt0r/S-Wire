@@ -187,14 +187,3 @@ public sealed class SWPlaceWater : SWPlacement
 	public override string Settings() => WriteConfiguration<SWWater>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWater>();
 }
-
-[HiddenToolMode]
-[Title( "Wire Camera" ), Group( "Wire / Visuals" ), Icon( "memory" )]
-public sealed class SWPlaceCamera : SWPlacement
-{
-	public override string AssetPath => "entities/camera/camera_entity.prefab";
-	public override string ToolId => "SWPlaceCamera";
-	public override string Description => "Select Display on a Camera Monitor, then connect this camera's Video output.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-}

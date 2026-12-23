@@ -6,7 +6,7 @@ S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) 
 
 See the [component comparison](ComponentParity.md) for verified behavior, known gaps and the current socket names. The latest changes use the new names directly. Reconnect any existing wires that used earlier names.
 
-The 129 spawn entries include 126 addon prefabs and three references to Sandbox devices. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+The 127 spawn entries include 126 addon prefabs and one Sandbox wheel. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
 The [coverage inventory](Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light, Timed Pop and Signal Pop are cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
@@ -107,7 +107,7 @@ The tree follows [Wiremod’s menu](https://github.com/wiremod/wire/blob/7d8a345
 | Category | Devices |
 | --- | --- |
 | Chips, Gates | Clock, Counter, Delay, Expression 2, Gate, Latch, Timer, Vector |
-| Visuals | Camera, Camera Controller, Camera Monitor, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
+| Visuals | Camera Controller, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
 | Visuals/Holographic | Holo Emitter, Holo Grid |
 | Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
 | Visuals/Lights | Lamp, Light |
@@ -127,7 +127,7 @@ The tree follows [Wiremod’s menu](https://github.com/wiremod/wire/blob/7d8a345
 | Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Disk Lock, Optical Head, Satellite Dish |
 | Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, RAM, ROM, Read Port, Write Port |
 
-Camera, Camera Monitor and Wheel reference Sandbox prefabs. For a mounted wheel with suspension and Wiremod controls, use **S&Wire → Physics / Force → Wheel**. The Entities entry spawns a loose Basic wheel. You can also apply the Wire Wheel tool to a mounted Sandbox wheel.
+For a mounted wheel with suspension and Wiremod controls, use **S&Wire → Physics / Force → Wheel**. The Entities entry spawns a loose Basic wheel. You can also apply the Wire Wheel tool to a mounted Sandbox wheel.
 
 [Garry’s Mod Wiremod](https://github.com/wiremod/wire) defines the original tool behavior. The s&box Workshop port is a secondary reference. See the [Workshop comparison and implementation notes](WorkshopParityAudit.md) and the [Workshop component guide](WorkshopComponentReview.md) for Signal Bridge, Wirelink, player views, LCD registers, ordnance and the new gates.
 
@@ -253,8 +253,11 @@ Left-click an existing controller to rebuild at the same attachment points with 
 - With [Holo Grid](HoloGrid.md) or Holo Emitter selected, right-click an emitter and then a grid. Right-click the emitter twice to unlink. Press **Use** on the grid to switch between local and GPS coordinates. A steady `UseGPS` wire leaves that choice in place until its value changes. Any nonzero value selects GPS. Zero or disconnect selects local.
 - To follow a moving prop, connect the grid’s `Reference` to an Entity Marker’s `Entity` output. GPS ignores the reference until you return to local mode. With the Grid tool, **R** cancels an active selection or disconnects only `Reference` on the aimed grid. **Shift + right-click** copies the grid’s current settings.
 - Select Holo Emitter’s `Pos` input and then a Pointer Receiver’s `Pos` output. Choose **Q → S&Wire → Tools → Pointer**, match the channel and hold the primary button over the world. The receiver’s `Active` drops when updates stop. For a local coordinate system, link a Holo Grid to the emitter’s `Grid` and feed X, Y and Z instead. A valid grid removes `Local`. A direct link overrides a wired grid. Clear both to restore `Local` unwired.
-- Connect RT Screen’s `Camera` to RT Camera’s `Video`. Select **Screen effect** to change the picture. **Projector** adds `Param NoiseScale`. **Combine display** and **Combine hologram** share two vector tints and a period in seconds. Switching between those two keeps all three wires.
-- Place Display Switcher on Camera Monitor. Link `A` and `B` to two Camera `Video` outputs. Connect `Select` to a Switch. Camera Controller can move a camera’s view and change its field of view while `Activated` is high.
+- Connect RT Screen’s `Camera` to RT Camera’s `Video`. Both start off. Enable **Start Active** on both or wire a nonzero value to both `Active` inputs. A connected input overrides Start Active. The camera defaults to 80°. Wire `FOV` from 10° to 120° to zoom.
+- Under **RT Camera**, choose resolution, HDR, filtering and rendering slowdown, then click **Apply to all RT cameras for me**. These settings affect your view of every RT camera. The default 0.8 slowdown renders two visible cameras every other frame. Zero renders every frame. Several screens can share one camera.
+- Under **RT Screen**, set **Render range** and click **Apply range to all RT screens for me**. The default is 512 units. Screens beyond that distance go black. For a centered close-up on a square screen, set both scales to 0.5 and both scroll inputs to 0.25. Negative scale flips the picture. The screen shape adjusts the vertical span.
+- Select **Screen effect** to change the picture. **Projector** adds `Param NoiseScale`. **Combine display** and **Combine hologram** share two vector tints and a period in seconds. Switching between those two keeps all three wires.
+- Place Display Switcher on a Sandbox TV. Link `A` and `B` to two RT Camera `Video` outputs. Connect `Select` to a Switch. Camera Controller can steer a Sandbox Camera and change its field of view while `Activated` is high.
 - Console Screen uses zero-based `CharX` and `CharY` coordinates on a grid of 1–120 columns and 1–60 rows (default 30 × 18). Pulse `Clk` to write the code in `Char`.
 - For a fuel gauge, place a **HUD Indicator**, turn on **Show in my HUD**, set **HUD description** to Fuel, choose **Percent Bar** and **Percent**, and set Low and High to the empty and full readings. Wire your sensor to `A`. Gauges stack alphabetically at your personal **My HUD X** and **My HUD Y**. Basic shows a percentage by default when owner display is on.
 - Press Reload on an indicator and then a chair to toggle its link. Reload twice on the indicator clears direct links. You can also wire `Seat` or `Seats`. Right-click another player's indicator with the tool, or press Use, to register or unregister. Q also lists your registrations. Select **Respect HideHUD on next registration** before joining to let a positive `HideHUD` hide your gauge. Owners follow this input automatically. Drivers with only seat access ignore it. `Out` always passes through `A`.

@@ -120,6 +120,8 @@ void CheckWorkshop( SWChecks t )
 			t.Check( SWPorts.Find(panel,"Button16",true) != null && SWPorts.Find(panel,"Button17",true) == null && SWPorts.Find(panel,"Knob3",true) != null, "panel configurable controls and limits" );
 			var camera = GameObject.Clone( "swire/media/rt_camera.prefab" ).GetComponent<SWRenderCamera>();
 			var screen = GameObject.Clone( "swire/media/rt_screen.prefab" ).GetComponent<SWRenderScreen>();
+			camera.StartActive = true;
+			screen.StartActive = true;
 			camera.FieldOfView = 102f;
 			SWCable.Connect( camera, "Video", screen, "Camera" );
 			var scale = new GameObject().AddComponent<SWValue>();
