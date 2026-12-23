@@ -11,6 +11,21 @@ void CheckBeacons( SWChecks t )
 			t.Check( placement.Range == 150f && !placement.AutoLink && placement.CreateFlat && !placement.MountToWorld, "Waypoint placement defaults" );
 			t.Check( string.Join( ",", SWModel.Choices(placement).Select( id => SWModel.Name(id) ) ) == "Powerbox,Range sensor,Siren" &&
 				one.BodyId == SWModel.Powerbox && !one.GetComponentInChildren<ModelRenderer>().Model.IsError, "Waypoint models" );
+			var tab = new GameObject().AddComponent<ScreenPanel>().GetPanel().AddChild<SWTab>();
+			tab.Present( placement );
+			var menu = tab.Descendants.OfType<UISheet>().First( x => x.Target == placement );
+			menu.Tick();
+			foreach ( var sheet in menu.Descendants.OfType<UISheet>().ToList() ) sheet.Tick();
+			var rows = menu.Descendants.OfType<UISheetRow>().ToList();
+			var labels = rows.Select( row => row.Children.OfType<Sandbox.UI.Label>().First().Text ).ToList();
+			t.Check( rows.Count == 3 && labels.Contains( "Range" ) && labels.Contains( "Create Flat to Surface" ) &&
+				labels.Contains( "Auto-link previous" ), "Waypoint Q settings " + string.Join( ",", labels ) );
+			var autoRow = rows.First( row => row.Children.OfType<Sandbox.UI.Label>().First().Text == "Auto-link previous" );
+			var toggle = autoRow.Descendants.OfType<SwitchControl>().Single();
+			toggle.Value = true;
+			t.Check( placement.AutoLink, "Waypoint Q toggle enables automatic linking" );
+			toggle.Value = false;
+			t.Check( !placement.AutoLink, "Waypoint Q toggle disables automatic linking" );
 			placement.Housing = 300;
 			placement.Range = 32;
 			placement.Build( one.GameObject, Transform.Zero, true, false, placement.Settings() );

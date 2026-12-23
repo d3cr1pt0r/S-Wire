@@ -795,7 +795,7 @@ public sealed class SWGuide
 				Tip( "Changing mode", "Only replaced readings lose their wires. Reconnect them after switching back." );
 				break;
 			case "SWPlaceWaypoint":
-				Start( "Guide a Beacon Sensor along a route.", "Enable Auto-link previous and place three points. Link a Beacon Sensor to the first point. Inside each point’s range it measures that point once more and switches to the next. At the end it unlinks." );
+				Start( "Guide a Beacon Sensor along a route.", "In Q, choose Waypoint and turn on Auto-link previous below the model picker. Place three points. Link a Beacon Sensor to the first point. Inside each point’s range it measures that point once more and switches to the next. At the end it unlinks." );
 				Tip( "Links", "Right-click a point and click its destination with either button. Aim at a point to see its outgoing beam. Reload removes that link. Link the last to the first to loop." );
 				Tip( "Placement", "Turn off Create Flat to Surface to stand the model on edge. Hold Walk to place it loose. Left-click an existing point to update only its range." );
 				Out( "Waypoints", "An array of all connected points, shared by every point in the group. A lone point lists itself." );

@@ -101,8 +101,20 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( this is SWPlaceMotor ) body = body.AddChild<SWMotorSettings>().Bind( this );
 		if ( this is SWPlaceValues ) body = body.AddChild<SWConstantSettings>().Bind();
 		var sheet = body.AddChild<UISheet>();
-		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x) &&
-			(!(this is SWPlaceWaypoint) || x.Name != "Angle" && x.Name != "Attach" && x.Name != "MountToWorld")).ToList();
+		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
+		if ( this is SWPlaceWaypoint )
+		{
+			// Breen cannot read SerializedProperty.Name. Build the native controls
+			// and initialize the sheet's target hash before removing placement rows.
+			sheet.Tick();
+			foreach ( var row in sheet.Descendants.OfType<UISheetRow>().ToList() )
+			{
+				var label = row.Children.OfType<Sandbox.UI.Label>().FirstOrDefault();
+				if ( label != null && (label.Text == "Weld" || label.Text == "Allow Weld to World" || label.Text == "Spawn angle") )
+					row.Delete( true );
+			}
+			return;
+		}
 		sheet.Rebuild();
 		if ( IsEgp )
 		{

@@ -16,3 +16,7 @@ The Powerbox is a locally authored replacement for the unavailable Source prop. 
 - The full editor suite passed 70,142 checks with zero failures (SWireTestad0a2ea463e8). [Route checks](../Tests/beaconports.csx) cover shared arrays through a cable, cycles, branches, self-links, unlink, replacement and deletion. [Sensor checks](../Tests/beacons.csx) cover defaults, range-only updates, the strict boundary, independent followers and the position and velocity transition.
 - [Scripted single-player Play](../Tests/Play/waypoint.csx.in) passed in swire_testing on editor 26.12.18. Verified flat and edge placement, freeze on world, auto-link, Reload, manual selection, beam visibility after switching tools, undo, and Walk plus right-click on a prop. Inspected camera captures of the Powerbox and outgoing beam.
 - Physical input, remote clients, saves and duplication were not exercised. No Waypoint-specific audio is defined upstream.
+
+## Settings panel regression
+
+In Play the Q menu showed a Powerbox picker followed by an empty settings sheet. Breen could not read SerializedProperty.Name during filtering. The earlier Play fixture supplied Auto-link directly to the placement request and missed this failure. The [menu regression check](../Tests/beacons.csx) now opens the S&Wire tab in an editor test scene, checks the three settings after the sheet ticks and switches Auto-link previous on and off through its native control. Both values reached the tool.
