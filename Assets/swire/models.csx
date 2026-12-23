@@ -71,6 +71,7 @@ public sealed class SWModel
 		if ( tool is SWPlaceLever ) return new int[] { 424, 425 };
 		if ( tool is SWPlaceInput ) return new int[] { 313, 305, 306, 426, 334 };
 		if ( tool is SWPlaceTextentry ) return new int[] { 312, 305, 426 };
+		if ( tool is SWPlaceGpulibSwitcher ) return new int[] { 304, 300, 335 };
 		if ( tool is SWPlaceCam ) return new int[] { 304, 300, 429, 334, 335 };
 		if ( tool is SWPlaceColorer ) return new int[] { 300, 304, 302, 328, 430, 334 };
 		if ( tool is SWPlaceHudindicator ) return new int[] { 304, 327, 326, 325, 300, 330, 331, 431, 432, 328, 329, 421, 423 };

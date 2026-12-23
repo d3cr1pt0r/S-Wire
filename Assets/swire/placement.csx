@@ -33,9 +33,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual SWScreenFit ScreenFit() => SWScreenFit.Fixed(ModelId);
 	public virtual float Depth => 28f;
 	public virtual float Span => 40f;
-	public override string PrimaryAction => this is SWPlacePixel && _canCopy ? "" : _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
+	bool PlaceOnly => this is SWPlacePixel || this is SWPlaceGpulibSwitcher;
+	public override string PrimaryAction => PlaceOnly && _canCopy ? "" : _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
 	SWHudIndicator _aimedGauge;
-	public override string SecondaryAction => LinksChairs && _linking.IsValid() ? "Link chair  ·  Hold Shift for more" :
+	public override string SecondaryAction => this is SWPlaceGpulibSwitcher && _linking.IsValid() ? "Select a screen" : LinksChairs && _linking.IsValid() ? "Link chair  ·  Hold Shift for more" :
 		this is SWPlaceHudindicator ?
 		(_linking.IsValid() ? "Cancel linking" : _aimedGauge.IsValid() && _aimedGauge.Registered ? "Registered · Unregister" : "Register  ·  Shift + right-click copies") : _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
 		this is SWPlaceHologrid ? "Select Holo Emitter  ·  Shift + right-click copies grid" :
@@ -289,7 +290,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		_ghost.Draw( start, start, _corners, _positions, new Color( 0.1f, 0.92f, 0.74f ), 0.32f );
 	}
 
-	bool CanLink => this is SWPlaceWaypoint || this is SWPlaceBeacon || this is SWPlaceEyepod || this is SWPlacePod || this is SWPlaceTextentry || this is SWPlaceCam ||
+	bool CanLink => this is SWPlaceGpulibSwitcher || this is SWPlaceWaypoint || this is SWPlaceBeacon || this is SWPlaceEyepod || this is SWPlacePod || this is SWPlaceTextentry || this is SWPlaceCam ||
 		this is SWPlaceEgpHud || this is SWPlaceHoloemitter || this is SWPlaceHologrid || this is SWPlaceHudindicator || this is SWPlaceRtScreen ||
 		this is SWPlaceBuoyancy || this is SWPlaceClutch || this is SWPlaceDetonator || this is SWPlaceExitPoint ||
 		this is SWPlaceFreezer || this is SWPlaceVehicle || this is SWPlaceMarkerList || this is SWPlaceDamageDetector || this is SWPlaceEmarker;
@@ -320,7 +321,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		}
 		if ( LinkSource(device.GameObject) != device ) return;
 		if ( !clear && !AllowedLink(target) ) return;
-		var action = this is SWPlaceHudindicator ? ToolInput.Reload : ToolInput.Secondary;
+		var action = this is SWPlaceHudindicator || clear && this is SWPlaceGpulibSwitcher ? ToolInput.Reload : ToolInput.Secondary;
 		if ( !FireToolAction(action,true) ) return;
 		if ( clear || device is SWHolo && (target == device.GameObject || IsWorldObject(target)) )
 		{
@@ -427,6 +428,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		{
 			if ( _linking.IsValid() )
 			{
+				if ( _linking is SWGpuSwitcher && valid ) LinkRequest(_linking,null,null,true);
 				if ( _linking is SWClutch && !_pairStart.IsValid() && hit.IsValid() && !hit.IsWorld )
 					LinkRequest(_linking,hit.GameObject,null,true);
 				_linking = null;
@@ -542,8 +544,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var existing = Match( obj );
 		_canCopy = existing != null;
 		bool force = Input.Down( "run" );
-		_updating = existing != null && !force && !(this is SWPlacePixel);
-		bool blockPixel = this is SWPlacePixel && existing != null;
+		_updating = existing != null && !force && !PlaceOnly;
+		bool blocked = PlaceOnly && existing != null;
 		var aim = hit.WorldTransform();
 		if ( this is SWPlaceCdRay )
 		{
@@ -562,7 +564,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			}
 		}
 		if ( _updating && existing is SWVectorThruster jet ) SWVectorMount.Inspect( jet );
-		if ( blockPixel || _updating || _linking.IsValid() ) ClearPreview();
+		if ( blocked || _updating || _linking.IsValid() ) ClearPreview();
 		else if ( IsProjection ) Preview( obj, EmitterPose( aim.Position, aim.Forward, Angle ) );
 		else if ( IsThruster ) Preview( obj, ThrustPose( aim.Position, aim.Forward, Angle ) );
 		else Preview( obj, Placement( aim.Position, aim.Forward, Player.EyeTransform.Forward, MountAngle ) );
@@ -579,7 +581,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			Copy( existing );
 			ShootEffects( hit );
 		}
-		if ( blockPixel || !Input.Pressed( "attack1" ) ) return;
+		if ( blocked || !Input.Pressed( "attack1" ) ) return;
 		_linking = this is SWPlaceClutch ? existing : null;
 		_pairStart = null;
 		if ( IsThruster && !_updating )
@@ -828,7 +830,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( this is SWPlaceGate && !SWGate.ValidSettings( settings ) ) return null;
 		if ( this is SWPlaceBeacon && !SWBeacon.ValidSettings( settings ) ) return null;
 		if ( this is SWPlaceCdDisk && !SWPlaceCdDisk.Validate( settings ) ) return null;
-		if ( this is SWPlacePixel && Match(support) != null ) return null;
+		if ( PlaceOnly && Match(support) != null ) return null;
 		var existing = force ? null : Match( support );
 		if ( existing != null )
 		{

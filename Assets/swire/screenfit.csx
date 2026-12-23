@@ -115,22 +115,23 @@ public sealed class SWScreenFit
 				}
 				var area=part.Name=="Glass"?Opening:Face;
 				if ( (device is SWConsole || device is SWLcd) && part.Name=="Lens" ) area=new Vector2(area.y,area.x);
+				part.LocalRotation=(device is SWConsole || device is SWLcd) && part.Name=="Lens" ? Rotation.FromYaw(-90) : Rotation.Identity;
 				part.LocalPosition=Center-Vector3.Up*0.005f;
 				part.LocalScale=new Vector3(area.x,area.y,0.01f)/50;
 			}
 		}
 		if ( device.Display.IsValid() )
 		{
-			device.Display.GameObject.LocalPosition=Center+Vector3.Up*0.01f;
+			device.Display.GameObject.LocalTransform=new Transform(Center+Vector3.Up*0.01f,Rotation.FromPitch(90),Vector3.One);
 			FitText(device.Display,device is SWLcd);
 		}
 	}
-	public void FitText( TextRenderer display, bool lcd )
+	public void FitText( TextRenderer display, bool lcd ) => FitText(display,lcd,Face);
+	public static void FitText( TextRenderer display, bool lcd, Vector2 area )
 	{
 		// Measure the renderer's actual font, line spacing and padded LCD rows.
 		// The measurement rectangle covers even 128 explicit line breaks.
 		var bounds=Graphics.MeasureText(new Rect(0,0,16384,16384),display.TextScope,TextFlag.Center);
-		var area=Face;
 		float fit=MathF.Min(area.x/MathF.Max(1,bounds.Height),area.y/MathF.Max(1,bounds.Width));
 		// Keep short messages readable without making one letter fill the entire screen.
 		display.Scale=0.94f*MathF.Min(fit,area.x/(lcd?60f:250f));

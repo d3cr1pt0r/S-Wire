@@ -32,15 +32,6 @@ void CheckVehicles( SWChecks t )
 			{
 				t.Check( SWCatalog.ToolFor( native ) == "" && !SWTipText.Target( native ).IsValid(), "native video devices stay outside the Wire catalog" );
 			}
-			var selector = new GameObject().AddComponent<SWVideoSwitch>();
-			selector.Support = monitor.GameObject;
-			SWCable.Connect( a, "Video", selector, "A" );
-			SWCable.Connect( b, "Video", selector, "B" );
-			selector.Evaluate( 0.02f );
-			t.Check( monitor.Display == a, "first feed" );
-			selector.Select = 1f;
-			selector.Evaluate( 0.02f );
-			t.Check( monitor.Display == b, "second feed" );
 			var cam = new GameObject().AddComponent<SWCameraControl>();
 			SWCable.Connect( a, "Video", cam, "Camera" );
 			cam.Activated = 1f;
@@ -49,8 +40,6 @@ void CheckVehicles( SWChecks t )
 			cam.Calculate( 0.02f );
 			t.Near( a.ViewTransform.Position.x, 512f, "align camera lens" );
 			t.Near( a.GetComponent<CameraEntity>().Fov, 56f, "set camera angle" );
-			selector.Enabled = false;
-			t.Check( monitor.Display == null, "detach video switch" );
 			monitor.Display = b;
 			SWCable.Connect( a, "Video", monitor, "Display" );
 			t.Check( monitor.Display == a, "wire selects feed" );
@@ -61,13 +50,6 @@ void CheckVehicles( SWChecks t )
 			monitor.Display = b;
 			SWCable.Unlink( monitor, "Display" );
 			t.Check( monitor.Display == b, "unlink preserves outside feed" );
-			selector.Enabled = true;
-			selector.Select = 0f;
-			selector.Evaluate( 0.02f );
-			monitor.Display = b;
-			selector.Evaluate( 0.02f );
-			selector.Enabled = false;
-			t.Check( monitor.Display == b, "unchanged switch leaves outside feed alone" );
 			monitor.Display = null;
 			SWCable.Connect( a, "Video", monitor, "Display" );
 			SWCable.Connect( b, "Video", monitor, "Display" );

@@ -19,7 +19,7 @@ S&Wire is a work-in-progress port of Garry’s Mod Wiremod for Sandbox in s&box.
 | Physics / Constraints | Constraint Latch, Fastener, Freezer, Grabber, Hydraulic |
 | Physics / Force | Buoyancy, Forcer, Hoverball, Motor, Servo, Thruster, Vector Thruster, Wheel |
 | Vehicle Control | Camera Controller, Exit Point, Eye Pod, Keyboard, Pod Controller, Vehicle Controller |
-| Visuals | Camera Controller, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
+| Visuals | Camera Controller, Colorer, FX Emitter, GPULib Switcher, Materializer, Painter, RT Camera, RT Screen, Trail |
 | Visuals / Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Multi-segment LCD, Oscilloscope, Screen, Text Screen |
 | Visuals / Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
 | Visuals / Lights | Lamp, Light |

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/media/gpulib_switcher.prefab",
-  "Title": "Wire Display Switcher",
-  "Description": "Link a marked Sandbox TV to Target. Select switches its video between cameras A and B.",
+  "Title": "Wire GPULib Switcher",
+  "Description": "Right-click the switcher, then a screen. Wire Target to an Entity Marker to move the picture. Reload the switcher to unlink.",
   "Category": "Wire/Visuals",
   "__references": [],
   "__version": 0

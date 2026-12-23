@@ -149,7 +149,7 @@ DEVICES = [
     # end worldtools
     # media
     ("consolescreen", "SWConsole", "Console Screen", "Media", "Pulse Clk to store Char and CharParam at CharX and CharY. For Expression 2 connect a Wirelink input to Memory. Character and color pairs start at 2048."),
-    ("gpulib_switcher", "SWVideoSwitch", "Display Switcher", "Media", "Link a marked Sandbox TV to Target. Select switches its video between cameras A and B."),
+    ("gpulib_switcher", "SWGpuSwitcher", "GPULib Switcher", "Media", "Right-click the switcher, then a screen. Wire Target to an Entity Marker to move the picture. Reload the switcher to unlink."),
     ("hudindicator", "SWHudIndicator", "HUD Indicator", "Media", "Display A on your HUD or for linked drivers. Right-click another player’s indicator to register. Reload links chairs."),
     ("las_receiver", "SWLaserReceiver", "Pointer Receiver", "Media", "Match your Wire Pointer channel. Hold primary to send position, normal, distance and hit entity. Active drops on release."),
     # end media
@@ -310,10 +310,10 @@ def housing(key, category):
         136: "button", 250: "dynamic_button egp_emitter egp_hud", 54: "expression2", 70: "value values", 71: "relay",
         300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter", 429: "rt_camera",
-        303: "speed", 304: "cam spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
+        303: "speed", 304: "gpulib_switcher cam spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "explosive simple_explosive detonator", 308: "gps waypoint",
         309: "hydraulic motor servo clutch", 310: "target_finder", 311: "water buoyancy",
-        312: "keyboard", 313: "numpad", 314: "gyro gimbal", 316: "bus extbus router dish gpulib_switcher",
+        312: "keyboard", 313: "numpad", 314: "gyro gimbal", 316: "bus extbus router dish",
         317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
         332: "plug dataplug", 333: "socket datasocket",
         334: "emarker marker_list damage_detector exit_point weight", 335: "spawner teleporter",
@@ -597,6 +597,8 @@ def build_tools():
                       f'\tpublic override string Description => {json.dumps(HELP[key], ensure_ascii=False)};',
                       f'\tpublic override float Depth => {depth};',
                       f'\tpublic override float Span => {span};'])
+        if kind == "SWGpuSwitcher":
+            lines.append('\tpublic override string Name => "Wire GPULib Screen Switcher";')
         if kind:
             if kind in SCREENS:
                 lines.append(f'\tpublic override int DefaultHousing => {SCREENS[kind]};')

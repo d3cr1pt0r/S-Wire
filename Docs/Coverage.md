@@ -67,7 +67,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `gimbal` | Partial | Gimbal turns the mounted body toward a position, direction or angle with optional offset. |
 | `gps` | Partial | World position, vector, 256 saved points, current memory number and recall vector and components. |
 | `gpu` | Deferred | Programmable graphics processor deferred. |
-| `gpulib_switcher` | Partial | Display Switcher selects one of two Camera feeds for a Sandbox TV. It does not route arbitrary GPU code. |
+| `gpulib_switcher` | [GPULib Switcher](GPULibSwitcher.md) | Redirect a linked screen onto a target entity. |
 | `grabber` | Partial | Aimed or marked prop, range and strength controls, optional gravity suspension, holding state and grabbed entity. Release Grab to rearm after a break. |
 | `graphics_tablet` | Partial | Normalized or centered coordinates, hover and Use state, optional background. |
 | `gyroscope` | Partial | Gyroscope gives signed or unsigned pitch, yaw and roll in degrees. |

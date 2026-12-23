@@ -16,9 +16,11 @@ public class SWInteractive : SWTextSource
 	protected virtual float CenterX => 0.6f;
 	void Locate( Vector3 point )
 	{
-		var local = WorldTransform.PointToLocal( point );
+		var surface = Projector.IsValid() && Projector.Target.IsValid() ? Projector.Face : null;
+		var local = surface == null ? WorldTransform.PointToLocal( point ) : surface.Frame.PointToLocal(point);
 		var size = ScreenFace==null ? Surface : new Vector2(ScreenFace.Face.y,ScreenFace.Face.x);
 		float center = ScreenFace==null ? CenterX : ScreenFace.Center.x;
+		if ( surface != null ) { size = new Vector2(surface.Size.y,surface.Size.x); center = 0; }
 		CursorX = 0.5f - local.y / size.x;
 		CursorY = 0.5f - (local.x - center) / size.y;
 		if ( this is SWKeySurface )
@@ -68,7 +70,8 @@ public class SWInteractive : SWTextSource
 			return;
 		}
 		var eye = player.EyeTransform;
-		if ( (WorldPosition - eye.Position).Length > 192f ) return;
+		var destination = Projector.IsValid() && Projector.Target.IsValid() ? Projector.Target : GameObject;
+		if ( (destination.WorldPosition - eye.Position).Length > 192f ) return;
 		var trace = Scene.Trace.FromTo( eye.Position, eye.Position + eye.Forward * 192f ).IgnoreGameObjectHierarchy( player.GameObject ).Run();
 		if ( this is SWLever && action == 1 && Held && _user == player )
 		{
@@ -82,7 +85,8 @@ public class SWInteractive : SWTextSource
 			}
 			return;
 		}
-		if ( !trace.GameObject.IsValid() || trace.GameObject.GetComponentInParent<SWInteractive>() != this ) return;
+		if ( !trace.GameObject.IsValid() ) return;
+		if ( destination == GameObject ? trace.GameObject.GetComponentInParent<SWInteractive>() != this : trace.GameObject != destination ) return;
 		_look = 0.2f;
 		if ( action == 2 )
 		{

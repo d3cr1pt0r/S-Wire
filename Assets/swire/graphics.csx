@@ -133,6 +133,11 @@ public class SWEgpCanvas : SWCanvas
 		if ( this is SWGraphicsEmitter e )
 			return e.Center + e.Plane * new Vector3( (0.5f-relative.y)*e.Width, (0.5f-relative.x)*e.Width, 0f );
 		if ( ScreenFace==null ) return WorldPosition;
+		if ( Projector.IsValid() && Projector.Target.IsValid() )
+		{
+			var surface=Projector.Face;
+			return surface.Frame.PointToWorld(new Vector3((0.5f-relative.y)*surface.Size.x,(0.5f-relative.x)*surface.Size.y,0));
+		}
 		var face=ScreenFace.Face;
 		return WorldTransform.PointToWorld(ScreenFace.Center+new Vector3((0.5f-relative.y)*face.x,(0.5f-relative.x)*face.y,0));
 	}
@@ -147,13 +152,17 @@ public class SWEgpCanvas : SWCanvas
 	{
 		var miss=cursor ? min-Vector2.One : new Vector2(-8191,-8191);
 		if ( ScreenFace==null ) return miss;
-		var origin=WorldTransform.PointToLocal(eye);
-		var delta=(WorldRotation.Inverse*ray)/WorldScale;
+		var surface=Projector.IsValid() && Projector.Target.IsValid() ? Projector.Face : null;
+		var frame=surface==null ? WorldTransform : surface.Frame;
+		var center=surface==null ? ScreenFace.Center : Vector3.Zero;
+		var size=surface==null ? ScreenFace.Face : surface.Size;
+		var origin=frame.PointToLocal(eye);
+		var delta=(frame.Rotation.Inverse*ray)/frame.Scale;
 		if ( MathF.Abs(delta.z)<0.00001f || cursor && delta.z>=0 ) return miss;
-		float t=(ScreenFace.Center.z-origin.z)/delta.z;
+		float t=(center.z-origin.z)/delta.z;
 		if ( t<0 || !cursor && (t-1)*direction<0 ) return miss;
-		var point=origin+delta*t-ScreenFace.Center;
-		var uv=new Vector2(0.5f-point.y/ScreenFace.Face.y,0.5f-point.x/ScreenFace.Face.x);
+		var point=origin+delta*t-center;
+		var uv=new Vector2(0.5f-point.y/size.y,0.5f-point.x/size.x);
 		if ( cursor && (uv.x<0 || uv.x>1 || uv.y<0 || uv.y>1) ) return miss;
 		return min+(max-min)*uv;
 	}

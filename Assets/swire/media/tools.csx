@@ -20,18 +20,19 @@ public sealed class SWPlaceConsolescreen : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Display Switcher" ), Group( "Wire / Visuals" ), Icon( "memory" )]
+[Title( "Wire GPULib Switcher" ), Group( "Wire / Visuals" ), Icon( "memory" )]
 public sealed class SWPlaceGpulibSwitcher : SWPlacement
 {
 	public override string AssetPath => "swire/media/gpulib_switcher.prefab";
 	public override string ToolId => "SWPlaceGpulibSwitcher";
-	public override string Description => "Link a marked Sandbox TV to Target. Select switches its video between cameras A and B.";
+	public override string Description => "Right-click the switcher, then a screen. Wire Target to an Entity Marker to move the picture. Reload the switcher to unlink.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 316;
+	public override string Name => "Wire GPULib Screen Switcher";
+	public override int DefaultHousing => 304;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	public override string Settings() => WriteConfiguration<SWVideoSwitch>();
-	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVideoSwitch>();
+	public override string Settings() => WriteConfiguration<SWGpuSwitcher>();
+	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWGpuSwitcher>();
 }
 
 [HiddenToolMode]

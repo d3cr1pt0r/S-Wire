@@ -375,6 +375,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckWorkshop( t );
     CheckOrdnance( t );
     CheckVehicles( t );
+    CheckGpuSwitcher( t );
     SWTestCatalog( t );
 }
 if ( !Game.IsPlaying )

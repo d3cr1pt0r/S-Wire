@@ -344,59 +344,6 @@ public sealed class SWConsole : SWMemoryEndpoint
 	}
 }
 
-[Icon( "memory" ), Title( "Wire Display Switcher" )]
-public sealed class SWVideoSwitch : SWNumber
-{
-	public override string DeviceName => "Display Switcher";
-	public float Select { get; set; }
-	public SWDevice Target { get; set; }
-	public CameraFeed A { get; set; }
-	public CameraFeed B { get; set; }
-	public SWOutput Resolution { get; set; } = new SWOutput();
-
-	TVEntity _tv;
-	CameraFeed _previous;
-	CameraFeed _current;
-	public override GameObject Marked => _tv.IsValid() ? _tv.GameObject : null;
-	void Restore()
-	{
-		if ( _tv.IsValid() && _tv.Display == _current ) { _tv.Display = _previous.IsValid() ? _previous : null; _tv.GameObject.Network.Refresh(); }
-		_tv = null;
-		_previous = null;
-		_current = null;
-	}
-	public override float Evaluate( float dt )
-	{
-		var obj = Target.IsValid() ? Resolve( Target ) : Support;
-		var tv = CanChange( obj ) ? obj.GetComponentInParent<TVEntity>() : null;
-		if ( _tv != tv ) Restore();
-		if ( !tv.IsValid() ) { Send( Resolution, 0f ); return 0f; }
-		var next = Select > 0f ? B : A;
-		if ( !_tv.IsValid() || next != _current )
-		{
-			if ( !_tv.IsValid() || tv.Display != _current ) _previous = tv.Display;
-			_tv = tv;
-			_current = next;
-			if ( tv.Display != next ) { tv.Display = next; tv.GameObject.Network.Refresh(); }
-		}
-		var feed = tv.Display;
-		Send( Resolution, feed.IsValid() && feed.RenderTexture != null ? feed.RenderTexture.Width : 0f );
-		return feed.IsValid() ? 1f : 0f;
-	}
-	protected override void ReleaseOutputs() { Restore(); Send( Resolution, 0f ); base.ReleaseOutputs(); }
-
-	protected override void DefinePorts( SWPorts p )
-	{
-		base.DefinePorts( p );
-		if ( p.Number( "Select" ) ) Select = p.Value;
-		if ( p.Link( "Target", SWLink.Entity ) ) Target = p.Source as SWDevice;
-		if ( p.Link( "A", SWLink.Video ) ) A = p.Source as CameraFeed;
-		if ( p.Link( "B", SWLink.Video ) ) B = p.Source as CameraFeed;
-		p.Output( "Resolution", Resolution );
-		p.Reference( "Screen", SWLink.Entity );
-	}
-}
-
 // Retain serialized names and ordinals used by existing saves.
 public enum SWGaugeStyle
 {

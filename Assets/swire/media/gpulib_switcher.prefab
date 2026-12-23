@@ -3,7 +3,7 @@
     "__guid": "240b9efb-4fe8-5cd8-9cae-6c035acc3448",
     "__version": 2,
     "Flags": 0,
-    "Name": "Wire Display Switcher",
+    "Name": "Wire GPULib Switcher",
     "Position": "0,0,0",
     "Rotation": "0,0,0,1",
     "Scale": "1,1,1",
@@ -16,11 +16,11 @@
     "OwnerTransfer": 1,
     "Components": [
       {
-        "__type": "SWVideoSwitch",
-        "__guid": "66da3fcb-a248-5128-a6d8-c550dda1498e",
+        "__type": "SWGpuSwitcher",
+        "__guid": "722ab125-2876-5f29-a7a0-a30f7b5608d1",
         "__enabled": true,
         "Flags": 0,
-        "DefaultHousing": 316
+        "DefaultHousing": 304
       },
       {
         "__type": "Sandbox.BoxCollider",

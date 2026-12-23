@@ -25,6 +25,7 @@ public class SWDevice : Component
 	int _lastHousing;
 	bool _ready;
 	public SWScreenFit ScreenFace;
+	public SWGpuSwitcher Projector { get; set; }
 	public void FitScreen( SWScreenFit fit )
 	{
 		ScreenFace=fit;
@@ -184,6 +185,7 @@ public class SWDevice : Component
 		if ( !obj.IsValid() || obj == GameObject || obj.Scene != Scene || obj.GetComponentInParent<Player>().IsValid() ) return false;
 		if ( this is SWWaypoint ) return obj.GetComponentInParent<SWWaypoint>().IsValid() && obj.GetComponentInParent<SWWaypoint>() != this;
 		if ( this is SWBeacon ) return obj.GetComponentInParent<SWLocator>().IsValid() || obj.GetComponentInParent<SWFinder>().IsValid();
+		if ( this is SWGpuSwitcher ) return SWGpuSwitcher.Supports( obj.GetComponentInParent<SWDevice>() );
 		if ( this is SWRenderScreen ) return obj.GetComponentInParent<CameraFeed>().IsValid();
 		if ( this is SWCameraControl || this is SWGraphicsHud || this is SWHudIndicator || this is SWSeatControl || this is SWTextEntry )
 			return obj.GetComponentInParent<BaseChair>().IsValid() || obj.GetComponentInChildren<BaseChair>().IsValid();
@@ -206,6 +208,11 @@ public class SWDevice : Component
 	{
 		if ( this is SWGraphicsHud || this is SWCameraControl ) return LinkVehicle(obj);
 		if ( !AcceptLink(obj) || this is SWClutch ) return false;
+		if ( this is SWGpuSwitcher )
+		{
+			DirectLinks = new List<GameObject> { obj.GetComponentInParent<SWDevice>().GameObject };
+			return true;
+		}
 		if ( this is SWMarkerList list )
 		{
 			if ( !list.Items.Remove(obj) && list.Items.Count < 128 ) list.Items.Add(obj);
@@ -454,7 +461,7 @@ public class SWDevice : Component
 		if ( ScreenFace!=null )
 		{
 			Display.Text=text;
-			ScreenFace.FitText(Display,this is SWLcd);
+			SWScreenFit.FitText(Display,this is SWLcd,Projector.IsValid() ? Projector.Face.Size : ScreenFace.Face);
 			return;
 		}
 		int rows = 1;

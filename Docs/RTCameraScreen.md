@@ -1,6 +1,6 @@
 # RT Camera and RT Screen review
 
-Updated S&Wire from the d4dd276 baseline using [Wiremod 7d8a34522d78a290c43dc7dd3929e67682ecb65c](https://github.com/wiremod/wire/tree/7d8a34522d78a290c43dc7dd3929e67682ecb65c). Upstream has RT Camera, RT Screen and Cam Controller. The standalone Camera and Camera Monitor entries were Sandbox aliases. S&Wire no longer lists or places those aliases. Native Camera and TV wiring remains available for existing builds, Camera Controller and Display Switcher.
+Updated S&Wire from the d4dd276 baseline using [Wiremod 7d8a34522d78a290c43dc7dd3929e67682ecb65c](https://github.com/wiremod/wire/tree/7d8a34522d78a290c43dc7dd3929e67682ecb65c). Upstream has RT Camera, RT Screen and Cam Controller. The standalone Camera and Camera Monitor entries were Sandbox aliases. S&Wire no longer lists or places those aliases. Native Camera and TV wiring remains available for existing builds and Camera Controller.
 
 ## RT Camera
 

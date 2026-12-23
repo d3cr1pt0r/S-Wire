@@ -1448,13 +1448,13 @@ public sealed class SWGuide
 				if ( mode == 1 ) In( "Param NoiseScale", "Multiplier for horizontal jitter. Starts at 8. Unplugging stops the jitter." );
 				break;
 			case "SWPlaceGpulibSwitcher":
-				Start( "Switch a Sandbox TV between two cameras.", "Mark the TV with an Entity Marker. Wire Target to the marker’s Entity, connect both feeds and use a Button on Select." );
-				In( "Target", "Sandbox TV to control." );
-				In( "A, B", "Video outputs from the two cameras." );
-				In( "Select", "Positive selects B. Otherwise you see A." );
-				Out( "Out", "1 when the target and selected feed are available." );
-				Out( "Resolution", "Image width in pixels, or 0 if unavailable." );
-				Out( "Screen", "The monitor being controlled." );
+				Start( "Move a live picture from a screen to another surface.", "Right-click the switcher, then a Screen, Text Screen, Digital Screen, Console Screen, Character LCD, Oscilloscope, Graphics Screen or Graphics Tablet. Mark a flat prop and wire the marker’s Entity to Target. Press R on the switcher to unlink." );
+				In( "Target", "Where to draw. Disconnect to return the picture to the linked screen." );
+				Out( "Screen", "The original screen. Keep its wires connected." );
+				Out( "Target", "The entity currently showing the picture." );
+				Out( "LocalPosition", "Center of the picture relative to the target." );
+				Out( "LocalAngle", "Orientation of the picture relative to the target." );
+				Out( "Resolution", "Local height of the picture divided by 1024. Zero when unlinked." );
 				break;
 			case "SWPlaceLasReceiver":
 				Start( "Use a handheld Wire Pointer to send an aim point to a circuit.", "Match the Pointer channel or right-click this receiver with the Pointer. Hold primary fire on a surface. Check Active before using the coordinates." );

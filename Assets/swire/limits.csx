@@ -199,7 +199,7 @@ public sealed class SWLimits
 		Device( "data_transferer", "Data Transferer", 20 );
 		Device( "detonator", "Detonator", 20 );
 		Device( "digitalscreen", "Digital Screen", 20 );
-		Device( "gpulib_switcher", "Display Switcher", 20 );
+		Device( "gpulib_switcher", "GPULib Screen Switcher", 20 );
 		Device( "dual_input", "Dual Input", 20 );
 		Device( "dhdd", "Dupe Drive", 20 );
 		Device( "dynamic_button", "Dynamic Button", 20 );
@@ -312,7 +312,7 @@ public sealed class SWLimits
 		if ( d is SWTransfer ) return "max_data_transferer";
 		if ( d is SWDetonator ) return "max_detonator";
 		if ( d is SWDigital ) return "max_digitalscreen";
-		if ( d is SWVideoSwitch ) return "max_gpulib_switcher";
+		if ( d is SWGpuSwitcher ) return "max_gpulib_switcher";
 		if ( d is SWDualInput ) return "max_dual_input";
 		if ( d is SWDupeDrive ) return "max_dhdd";
 		if ( d is SWDynamicButton ) return "max_dynamic_button";

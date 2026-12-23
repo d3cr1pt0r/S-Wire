@@ -51,6 +51,11 @@ public static class SWTipText
 
 	public static string Body( Component target )
 	{
+		if ( target is SWGpuSwitcher gpu )
+		{
+			if ( !gpu.Screen.IsValid() ) return "No screen linked";
+			return Line(gpu.Screen.Name,48) + (gpu.Target.IsValid() && gpu.Target != gpu.Screen ? " → " + Line(gpu.Target.Name,48) : " · Drawing locally");
+		}
 		if ( target is SW2Chip chip ) return SWText.Clip( chip.Status, 160 );
 		if ( target is SWButtonBase b ) return Levels( b.OffValue, b.OnValue, b.Pushed ? b.OnValue : b.OffValue );
 		if ( target is SWTyping entry ) return entry.Blocked ? "Disabled" : entry.User.IsValid() ? "In use" : "Ready";

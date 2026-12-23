@@ -1,0 +1,73 @@
+// Run in a fresh single-player swire_testing host. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count==1 )
+{
+	var scene = Game.ActiveScene;
+	using ( scene.Push() )
+	{
+		var origin = scene.Camera.WorldPosition + Vector3.Up*90;
+		var inventory = Player.FindForConnection(Connection.Local).GetComponent<PlayerInventory>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		var gun = inventory.GetWeapon<Toolgun>();
+		void Place( string mode, float offset )
+		{
+			inventory.SetToolMode(mode);
+			var tool=gun.GetCurrentMode() as SWPlacement;
+			var hit=new Transform(origin+Vector3.Left*offset,Rotation.LookAt(Vector3.Up));
+			tool.PlaceRequest(map,map.WorldTransform.ToLocal(hit),0,false,true,tool.Settings(),false);
+		}
+		Place("SWPlaceDigital",0);
+		var source=scene.GetAllComponents<SWDigital>().Last();
+		Place("SWPlaceScreen",60);
+		var target=scene.GetAllComponents<SWScreen>().Last().GameObject;
+		Place("SWPlaceEmarker",100);
+		var marker=scene.GetAllComponents<SWMarker>().Last();
+		gun.GetMode<SWPlaceEmarker>().LinkRequest(marker,target,null,false);
+		Place("SWPlaceGpulibSwitcher",140);
+		var gpu=scene.GetAllComponents<SWGpuSwitcher>().Last();
+		var switcher=gun.GetMode<SWPlaceGpulibSwitcher>();
+		switcher.LinkRequest(gpu,source.GameObject,null,false);
+		foreach ( var obj in new[]{source.GameObject,target,marker.GameObject,gpu.GameObject} )
+			obj.GetComponent<Rigidbody>().MotionEnabled=false;
+		SWCable.Connect(marker,"Entity",gpu,"Target");
+		source.WriteCell(1048569,2);
+		source.WriteCell(1048574,16711680);
+		var probe = new GameObject().AddComponent<CameraComponent>();
+		probe.IsMainCamera=false;
+		probe.Orthographic=true;
+		probe.OrthographicHeight=8;
+		probe.ZNear=1;
+		probe.ZFar=35;
+		probe.EnablePostProcessing=false;
+		var image = new Bitmap(64,64);
+		int n=0, failures=0;
+		scene.AddHook(GameObjectSystem.Stage.StartUpdate,-500,()=>{
+			n++;
+			if ( n%40!=0 || n>200 ) return;
+			if ( n==200 )
+			{
+				if ( gpu.Screen.IsValid() || gpu.Resolution.Value!=0 || source.Projector.IsValid() ) failures++;
+				Log.Info("GPULibPlay failures "+failures);
+				return;
+			}
+			var destination=n==120 ? source.GameObject : target;
+			probe.WorldPosition=destination.WorldPosition+destination.WorldRotation.Up*20;
+			probe.WorldRotation=Rotation.LookAt(-destination.WorldRotation.Up,destination.WorldRotation.Forward);
+			probe.RenderToBitmap(image,false);
+			var color=image.GetPixel(24,24);
+			if ( gpu.Target!=destination || (n==40 ? color.r<0.7f || color.g>0.3f : color.g<0.7f || color.r>0.3f) ) failures++;
+			Log.Info("GPULibPlay "+n+" target "+(gpu.Target==destination)+" color "+color);
+			if ( n==40 )
+			{
+				source.WriteCell(1048574,65280);
+				target.WorldRotation=Rotation.FromPitch(35);
+			}
+			if ( n==80 ) SWCable.Unlink(gpu,"Target");
+			if ( n==120 ) SWCable.Connect(marker,"Entity",gpu,"Target");
+			if ( n==160 )
+			{
+				image.Dispose();
+				switcher.LinkRequest(gpu,null,null,true);
+			}
+		},"GPULib","render");
+	}
+}

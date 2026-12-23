@@ -6,8 +6,8 @@ public static class SWCatalog
 		tab.Entry( "Chips, Gates", "Expression 2", "SWPlaceExpression2" );
 		tab.Entry( "Chips, Gates", "Gate", "SWPlaceGate" );
 		tab.Entry( "Visuals", "Colorer", "SWPlaceColorer" );
-		tab.Entry( "Visuals", "Display Switcher", "SWPlaceGpulibSwitcher" );
 		tab.Entry( "Visuals", "FX Emitter", "SWPlaceFxEmitter" );
+		tab.Entry( "Visuals", "GPULib Switcher", "SWPlaceGpulibSwitcher" );
 		tab.Entry( "Visuals", "Materializer", "SWPlaceMaterializer" );
 		tab.Entry( "Visuals", "Painter", "SWPlacePainter" );
 		tab.Entry( "Visuals", "RT Camera", "SWPlaceRtCamera" );
@@ -226,7 +226,7 @@ public static class SWCatalog
 		if ( device is SWPainter ) return "Wire Painter";
 		if ( device is SWTrail ) return "Wire Trail";
 		if ( device is SWConsole ) return "Wire Console Screen";
-		if ( device is SWVideoSwitch ) return "Wire Display Switcher";
+		if ( device is SWGpuSwitcher ) return "Wire GPULib Switcher";
 		if ( device is SWHudIndicator ) return "Wire HUD Indicator";
 		if ( device is SWLaserReceiver ) return "Wire Pointer Receiver";
 		if ( device is SWHoloGrid ) return "Wire Holo Grid";
@@ -377,7 +377,7 @@ public static class SWCatalog
 		if ( device is SWPainter ) return "SWPlacePainter";
 		if ( device is SWTrail ) return "SWPlaceTrail";
 		if ( device is SWConsole ) return "SWPlaceConsolescreen";
-		if ( device is SWVideoSwitch ) return "SWPlaceGpulibSwitcher";
+		if ( device is SWGpuSwitcher ) return "SWPlaceGpulibSwitcher";
 		if ( device is SWHudIndicator ) return "SWPlaceHudindicator";
 		if ( device is SWLaserReceiver ) return "SWPlaceLasReceiver";
 		if ( device is SWHoloGrid ) return "SWPlaceHologrid";

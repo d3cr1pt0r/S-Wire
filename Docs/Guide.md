@@ -103,7 +103,7 @@ The tree follows [Wiremod’s menu](https://github.com/wiremod/wire/blob/7d8a345
 | Category | Devices |
 | --- | --- |
 | Chips, Gates | Expression 2, Gate |
-| Visuals | Camera Controller, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
+| Visuals | Camera Controller, Colorer, FX Emitter, GPULib Switcher, Materializer, Painter, RT Camera, RT Screen, Trail |
 | Visuals/Holographic | Holo Emitter, Holo Grid |
 | Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
 | Visuals/Lights | Lamp, Light |
@@ -266,7 +266,7 @@ Left-click an existing controller to rebuild at the same attachment points with 
 - Under **RT Camera**, choose resolution, HDR, filtering and rendering slowdown, then click **Apply to all RT cameras for me**. These settings affect your view of every RT camera. The default 0.8 slowdown renders two visible cameras every other frame. Zero renders every frame. Several screens can share one camera.
 - Under **RT Screen**, set **Render range** and click **Apply range to all RT screens for me**. The default is 512 units. Screens beyond that distance go black. The **Models** picker groups TVs, flat panels, framed monitors and both PCB families together. Hover over a board to see its size. For a centered close-up on a square screen, set both scales to 0.5 and both scroll inputs to 0.25. Negative scale flips the picture. The screen shape adjusts the vertical span. Unplugging a scale sets that axis to zero. Wire 1 to restore it.
 - Select **Screen effect** to change the picture. **Projector** adds `Param NoiseScale`. **Combine display** and **Combine hologram** share two vector tints and a period in seconds. Switching between those two keeps all three wires. Disconnecting sends black for a tint and zero for the period or noise scale.
-- Place Display Switcher on a Sandbox TV. Link `A` and `B` to two RT Camera `Video` outputs. Connect `Select` to a Button with **Toggle** enabled.
+- Right-click the GPULib Switcher, then the screen whose picture you want to move. Mark a flat prop with an Entity Marker and wire its `Entity` output to `Target`. Disconnect to draw on the original screen again. Press R on the switcher to unlink.
 - Camera Controller switches your view when `Activated` is nonzero. Connect `Position` to a GPS first. Press Backspace to leave or set `Activated` to zero. Right-click the controller and then a chair to show the view to its driver. Hold Shift to link more chairs. With the controller selected, press R on a chair to unlink it or on the controller to clear all links.
 - Enable Client movement to orbit `Position` with the mouse. Set `Distance` for the initial pullback. Use the mouse wheel with zoom enabled. Connect a Sandbox Camera’s `Video` to `Camera` and turn off owner viewing to steer only the feed.
 - Console Screen uses zero-based `CharX` and `CharY` coordinates on a grid of 1–120 columns and 1–60 rows (default 30 × 18). Pulse `Clk` to write the code in `Char`.

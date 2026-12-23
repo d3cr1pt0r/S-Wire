@@ -1,5 +1,9 @@
 # S&Wire development
 
+## Architecture
+
+- Never plan for backwards compatibility. S&Wire is in active development, and breaking changes are normal. Prioritize well-structured code and clear architecture. Do not retain obsolete behavior or add compatibility layers to preserve existing contraptions.
+
 ## Wiremod reference
 
 - Ground every S&Wire component implementation, review and acceptance test in the original [Garry’s Mod Wiremod](https://github.com/wiremod/wire). It is the source of truth for behavior, defaults and player workflows.
