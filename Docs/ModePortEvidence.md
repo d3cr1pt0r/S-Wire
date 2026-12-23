@@ -26,7 +26,7 @@ All 30 planned mode inventories are implemented in the worktree. Rows 01, 16 and
 | [16 Gate](GatePorts.md) | 33 operations, Add → Divide and Percent | Percent uses Value and Max |
 | [17 Relay](#17-relay) | 80 matrices and moved slots | Creator or driver bindings |
 | [18 Radio](#18-radio) | 32 counts, paired transfer and memory | Integer frequency and host steps |
-| [19 Target Finder](#19-target-finder) | Ten slot counts, beacon contact and deletion | Local filter and highlight options |
+| [19 Target Finder](#19-target-finder) | Ten slot counts, beacon contact and deletion | [Wiremod scan, lock and paint checks](TargetFinder.md) |
 | [20 Interactive Panel](#20-interactive-panel) | Counts 0–16 and held button release | Configurable panel and 0–1 knobs |
 | [21 Ranger](#21-ranger) | 1,024 masks, trace and typed receivers | Local IDs and Hit |
 | [22 Text Receiver](#22-text-receiver) | 0–24 rules in both modes and captures | Capture text and opt-in public chat |
@@ -191,9 +191,7 @@ wire/stools/radio.lua and entities/gmod_wire_radio.lua. Both input and receiver 
 
 ## 19 Target Finder
 
-wire/stools/target_finder.lua and entities/gmod_wire_target_finder.lua. Probe 2→1 left 2-HoldTarget and receiver 2 wired. Limit 20, preset finder, 1–1000 range, NPC only, 1 s scans, red paint on, one slot and alternate, up to 10 and 30. Each i-NextTarget,i-HoldTarget then Hold,Ignore(entity array), local Next,Ignore Entity(entity),Origin(vector). Each i (flag or beacon),i_Ent(entity), local i_Pos(vector), then local X,Y,Z,Magnitude,Count,Valid,Distance,Entity(entity),Position(vector). Select nearest distinct targets, preserve held, cycle spare, exclude ignored, clear invalid, unpaint removed. Local red outlines, sphere/box/cone, scan timing and S&Wire class, model, name, player color, Steam and ownership filters replace GMod classes, reload class sampling and CPPI buddy filtering. No sound. Check every count, kept 1, Hold and Ignore, retired next, hold, flag, position, entity and numbered beacon, highlight cleanup and fresh acquisition.
-
-**Results** · SWireTestf4bda11c10c2 passed 51073 editor checks. Generator, static checks and git diff --check passed. [Host Play fixture](../Tests/Play/finder.csx) ran with [the common harness](../Tests/Play/modes.csx.in). All 10 counts passed. Play used three locators with highlighting explicitly enabled, kept slot 1 and bent Hold, retired slot 2 including its numeric beacon provider, removed its outline entry and reacquired via fresh 2_Pos.
+See the [current inventory and acceptance record](TargetFinder.md). The previous host Play run used the retired position outputs and outline renderer. It does not verify the current implementation.
 
 ## 20 Interactive Panel
 

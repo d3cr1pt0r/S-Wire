@@ -155,8 +155,8 @@ def check_workshop(item):
 def check_tool_inputs():
     """Only player-written content and search filters belong in plain text boxes."""
     free_text = {
-        "Caption", "HudDescription", "Combination", "Literal", "Matches", "Message", "NameFilter", "Names",
-        "NpcNames", "OutputNames", "PlayerNames", "Prefix", "SecondLabel", "SteamIds",
+        "Caption", "HudDescription", "Combination", "Literal", "Matches", "Message", "Names",
+        "EntityClasses", "NpcNames", "OutputNames", "PlayerNames", "Prefix", "SecondLabel", "SteamIds",
         *(f"Value{i}" for i in range(1, 21)), "Values",
     }
     for path in WIRE.rglob("*.csx"):

@@ -36,20 +36,35 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 {
 	public override string AssetPath => "swire/detection/target_finder.prefab";
 	public override string ToolId => "SWPlaceTargetFinder";
-	public override string Description => "Starts with NPCs. Enable Players or Props to track them. Set range and scan interval. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles.";
+	public override string Description => "Tracks NPCs by default. Reload to sample an entity class. Wire 1 to a Beacon Sensor and pulse 1-NextTarget to lock onto a spare.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 310;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Property] public SWFindShape Shape { get; set; }
-	[Property] public float Radius { get; set; } = 1000f;
-	[Property] public float MinRange { get; set; } = 1f;
-	[Property] public float ConeDegrees { get; set; } = 45f;
-	[Property] public Vector3 Dimensions { get; set; } = new Vector3( 256f, 256f, 256f );
-	[Property, Range( 1, 10 )] public int MaxTargets { get; set; } = 1;
-	[Property, Range( 0, 30 ), Title( "Alternate targets" ), Description( "Extra nearby targets available for cycling. Set to 0 for all within the scan limit." )] public int MaxCandidates { get; set; } = 1;
-	[Property, Range( 0.1f, 5f )] public float ScanInterval { get; set; } = 1f;
+	float _minRange = 1f;
+	[Property, Range( 1, 10000 ), Title( "Minimum range" )] public float MinRange
+	{
+		get => _minRange;
+		set => _minRange = SWMath.Limit( SWMath.Clean( value ), 1f, 10000f );
+	}
+	float _radius = 1000f;
+	[Property, Range( 1, 10000 ), Title( "Maximum range" )] public float Radius
+	{
+		get => _radius;
+		set => _radius = SWMath.Limit( SWMath.Clean( value ), 1f, 10000f );
+	}
+	int _maxTargets = 1;
+	[Property, Range( 1, 10 )] public int MaxTargets
+	{
+		get => _maxTargets;
+		set => _maxTargets = Math.Clamp( value, 1, 10 );
+	}
+	int _maxBogeys = 1;
+	[Property, Range( 0, 30 ), Title( "Max bogeys" ), Description( "Closest unselected contacts per scan. At least one per target slot, even at zero." )] public int MaxBogeys
+	{
+		get => _maxBogeys;
+		set => _maxBogeys = Math.Clamp( value, 0, 30 );
+	}
 	[Property] public bool Players { get; set; }
 	[Property] public bool NPCs { get; set; } = true;
 	[Property, Title( "RPG rockets" )] public bool Rockets { get; set; }
@@ -58,20 +73,20 @@ public sealed class SWPlaceTargetFinder : SWPlacement
 	[Property] public bool Locators { get; set; }
 	[Property] public bool Hoverballs { get; set; }
 	[Property] public bool Thrusters { get; set; }
-	[Property] public bool WireDevices { get; set; }
 	[Property] public bool IgnoreOwner { get; set; }
 	[Property] public bool IgnoreOwned { get; set; }
-	[Property] public bool OnlyOwned { get; set; }
-	[Property] public string NameFilter { get; set; } = "";
-	[Property, Description( "Enter player names separated by commas." )] public string PlayerNames { get; set; } = "";
-	[Property, Title( "Steam IDs" ), Description( "Enter SteamID64 numbers separated by commas." )] public string SteamIds { get; set; } = "";
-	[Property, Description( "Enter NPC names separated by commas." )] public string NpcNames { get; set; } = "";
+	[Property, Description( "Enter player names separated by commas or spaces." )] public string PlayerNames { get; set; } = "";
+	[Property, Title( "Steam IDs" ), Description( "Enter Steam IDs or SteamID64 numbers separated by commas or spaces." )] public string SteamIds { get; set; } = "";
+	[Property, Description( "Enter NPC classes separated by commas or spaces." )] public string NpcNames { get; set; } = "";
 	[Property, Sandbox.UI.ResourceSelect( Extension = "vmdl", Popup = true ), Title( "Prop model filter" ), Description( "Clear to match all prop models." )] public string PropModels { get; set; } = "";
 	[Property] public bool CaseSensitive { get; set; }
 	[Property] public bool CheckPlayerColor { get; set; }
 	[Property] public Color PlayerColor { get; set; } = Color.White;
-	[Property] public bool ExcludePlayerColor { get; set; } = true;
-	[Property] public bool HighlightTargets { get; set; } = true;
+	[Property] public bool TargetPlayerColor { get; set; }
+	[Property] public bool PaintTarget { get; set; } = true;
+	[Property, Title( "Entity classes" ), Description( "Reload on an object to sample its class. Separate multiple classes with spaces or commas." )] public string EntityClasses { get; set; } = "";
+	[Property, Title( "Check prop protection buddy list" ), Description( "Inactive without a prop protection buddy list. Sandbox has no CPPI buddy list." )] public bool CheckBuddyList { get; set; }
+	[Property, Title( "Target only buddies" ), EnabledIf( "CheckBuddyList", true )] public bool OnBuddyList { get; set; }
 	public override string Settings() => WriteConfiguration<SWFinder>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWFinder>();
 }

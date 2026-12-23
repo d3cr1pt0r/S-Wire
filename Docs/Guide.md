@@ -70,7 +70,7 @@ Select **Models** for presets specific to a tool or **Gun** for the Turret. **De
 
 For direct links, keep the matching placement tool selected. Right-click a marker, controller, screen or other linkable device, then right-click the desired prop, chair, vehicle or camera. For a list, repeat the target click for each item. Selecting the same item again removes it. With **Clutch**, select the controller, then two props for each pair. With no first prop pending, press **R** on a prop to remove its pairs. **Wire Pointer** links directly by right-clicking a Pointer Receiver. **R** unlinks it. To resume channel operation, change the pointer channel.
 
-Select one device in the context menu, open the **S&Wire** tab and expand **How it works**. Turn off **Show laser** to hide an aiming beam. Ray tools stop the beam at the hit point. Target Finder shows the centerline of its cone to the search radius. A linked constraint uses its marker instead of tracing.
+Select one device in the context menu, open the **S&Wire** tab and expand **How it works**. Turn off **Show laser** to hide an aiming beam. Ray tools stop the beam at the hit point. A linked constraint uses its marker instead of tracing.
 
 Open **Q → S&Wire → Input, Output → Button**. Select a thumbnail above the button settings. The tabs group normal, small and classic buttons and switches. Scroll inside the grid to see more. Hover for names. The M, N and S badges mark Mini, Nano and Small variants. **Input, Output → Dynamic Button**, chips and gates use the same inline grid.
 
@@ -213,10 +213,11 @@ To walk through the zone while testing, pin your Trigger with the **Debugging To
 
 ### Player-tracking spotlight
 
-1. Place a **Target Finder**. Enable **Players**, disable **NPCs** and **Props**, and set **Radius**. Optional name and SteamID64 lists accept comma-separated entries. Enable **Ignore Owner** to exclude yourself.
-2. Place a **Gimbal** on the body you want to rotate. Connect its `Target` to the finder’s `1_Pos` and its `On` to `Valid`. Connect the Lamp’s `On` to the same `Valid`. Enable **Direction** on a Beacon Sensor and connect its `Target` to `1_Pos` to read distance and direction.
-3. An unlocked single channel follows the closest matching target. Raise `Hold` to freeze the scan. Pulse `Next` to cycle. Use **Max Targets** for up to ten channels. Each has a validity signal, entity and position, with independent controls such as `2-HoldTarget` and `2-NextTarget`. The original `Position`, `Entity` and `Valid` follow channel one.
-4. To ignore several objects, connect the finder’s `Ignore` input to the `Entities` output on an Advanced Marker or Trigger. The same wiring works on Ranger. Use `Ignore Entity` for one marked object.
+1. Place a **Target Finder**. Enable **Players**, disable **NPCs** and set **Maximum range**. Separate player names or Steam IDs with commas or spaces. Enable **Ignore Owner** to exclude yourself.
+2. Connect an **Entity Probe**’s `Entity` input to the finder’s `1_Ent`. Connect a **Gimbal**’s `Target` to the probe’s `Position`. Wire the Gimbal and Lamp `On` inputs to the finder’s `1`. A Beacon Sensor can also track `1` directly.
+3. The finder scans once a second. Raise `Hold` to pause all scans. Each slot takes one of the nearest contacts. With default settings, wait for the next scan to collect a spare. Pulse `1-NextTarget` to select and lock it. Raise then lower `1-HoldTarget` to resume automatic selection.
+4. **Max Targets** gives you up to ten slots. **Max Bogeys** determines how many unselected contacts each scan collects before filling empty slots. Zero uses the slot count. Connect an Advanced Marker’s `Entities` or an E2 entity array to `Ignore` to exclude contacts from searches.
+5. Press Reload on an object to include its class independently of the category switches. Reload on the map clears this filter. **Paint Target** turns permitted targets red until released.
 
 ### Markers, joints and vehicles
 

@@ -143,7 +143,7 @@ The implementation uses float signals, a mix of fixed and configurable sockets, 
 | `bitwise` | Integer AND, OR, XOR, NOT and shifts on numeric pins. |
 | `comparison` | Equality with tolerance, order comparisons and inclusive or exclusive range tests. |
 | `entity` | Entity Gate adds local and world transforms, local velocity, mass center, frozen state, scale, angles, bearing, elevation, name, tests and eight-way selection to the existing probe and markers. |
-| `find` | Target Finder searches for nearby physics props in a box, cone or sphere with name and ownership filters. |
+| `find` | Target Finder scans a sphere once per second with category, entity class, player, model and ownership filters. |
 | `highspeed` | Highspeed Read and Highspeed Write take Memory links to endpoints, data connectors and buses. |
 | `logic` | AND, OR, XOR, NAND, NOR and XNOR use connected inputs A through H and treat positive numbers as true. NOT has a single input. |
 | `memory` | Latches, clocked Counter, linear RAM, 64 × 64 Grid RAM and Write Only Memory with four cells. |

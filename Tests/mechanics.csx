@@ -277,12 +277,11 @@ void CheckMechanics( SWChecks t )
 			t.Near( gate.Calculate( 0.02f ).z, 40f, "entity probe by marker" );
 			var finder = new GameObject().AddComponent<SWFinder>();
 			finder.Props = true;
-			finder.ScanInterval = 0.15f;
-			finder.Shape = SWFindShape.Cone;
-			finder.Calculate( 0.2f );
-			t.Check( finder.Marked == prop, "find in cone" );
-			finder.Ignore = marker;
-			finder.Calculate( 0.2f );
+			finder.PaintTarget = false;
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == prop, "find in sphere" );
+			finder.IgnoreList = list;
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == null, "finder ignore" );
 			var weight = GameObject.Clone( "swire/physics/weight.prefab" ).GetComponent<SWWeight>();
 			weight.WorldPosition = Vector3.Left * 300f;

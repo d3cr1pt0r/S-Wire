@@ -78,22 +78,13 @@ public sealed class SWMarkerList : SWVectorSource
 	}
 }
 
-public enum SWFindShape { Sphere, Cone, Box }
 [Icon( "memory" ), Title( "Wire Target Finder" )]
-public sealed class SWFinder : SWVectorSource
+public sealed class SWFinder : SWDevice
 {
 	public override string DeviceName => "Target Finder";
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Show laser" )] public bool ShowLaser { get; set; } = true;
-	[Sync( SyncFlags.FromHost )] public Vector3 ConeOrigin { get; private set; }
-	protected override bool LaserEnabled => ShowLaser && Shape == SWFindShape.Cone;
-	protected override Vector3 BeamOrigin => WorldTransform.PointToWorld( ConeOrigin );
-	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable] public SWFindShape Shape { get; set; }
-	[Property, ClientEditable] public float Radius { get; set; } = 1000f;
-	[Property, ClientEditable] public float MinRange { get; set; } = 1f;
-	[Property, ClientEditable] public float ConeDegrees { get; set; } = 45f;
-	[Property, ClientEditable] public Vector3 Dimensions { get; set; } = new Vector3( 256f, 256f, 256f );
+
+	[Property, ClientEditable, Range( 1, 10000 ), Title( "Minimum range" )] public float MinRange { get; set; } = 1f;
+	[Property, ClientEditable, Range( 1, 10000 ), Title( "Maximum range" )] public float Radius { get; set; } = 1000f;
 	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredInputs { get; set; } = new NetDictionary<string, int>();
 	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
 	int _maxTargets = 1;
@@ -103,16 +94,17 @@ public sealed class SWFinder : SWVectorSource
 		get => _maxTargets;
 		set
 		{
-			if ( _maxTargets == value || value < 1 || value > 10 ) return;
+			if ( value < 1 || value > 10 ) return;
+			if ( Networking.IsHost ) value = Math.Min( value, SWLimits.Get( "finder_targets" ) );
+			if ( _maxTargets == value ) return;
 			var old = BeforePortEdit();
 			_maxTargets = value;
 			if ( old == null ) return;
 			CommitPorts( old );
-			ResizeChannels( Math.Min( value, SWLimits.Get( "finder_targets" ) ) );
+			ResetSelection();
 		}
 	}
-	[Property, ClientEditable, Range( 0, 30 ), Title( "Alternate targets" ), Description( "Extra nearby targets available for cycling. Set to 0 for all within the scan limit." )] public int MaxCandidates { get; set; } = 1;
-	[Property, ClientEditable, Range( 0.1f, 5f )] public float ScanInterval { get; set; } = 1f;
+	[Property, ClientEditable, Range( 0, 30 ), Title( "Max bogeys" ), Description( "Closest unselected contacts per scan. At least one per target slot, even at zero." )] public int MaxBogeys { get; set; } = 1;
 	[Property, ClientEditable] public bool Players { get; set; }
 	[Property, ClientEditable] public bool NPCs { get; set; } = true;
 	[Property, ClientEditable, Title( "RPG rockets" )] public bool Rockets { get; set; }
@@ -121,126 +113,117 @@ public sealed class SWFinder : SWVectorSource
 	[Property, ClientEditable] public bool Locators { get; set; }
 	[Property, ClientEditable] public bool Hoverballs { get; set; }
 	[Property, ClientEditable] public bool Thrusters { get; set; }
-	[Property, ClientEditable] public bool WireDevices { get; set; }
 	[Property, ClientEditable] public bool IgnoreOwner { get; set; }
 	[Property, ClientEditable] public bool IgnoreOwned { get; set; }
-	[Property, ClientEditable] public bool OnlyOwned { get; set; }
-	[Property, ClientEditable] public string NameFilter { get; set; } = "";
-	[Property, ClientEditable, Description( "Enter player names separated by commas." )] public string PlayerNames { get; set; } = "";
-	[Property, ClientEditable, Title( "Steam IDs" ), Description( "Enter SteamID64 numbers separated by commas." )] public string SteamIds { get; set; } = "";
-	[Property, ClientEditable, Description( "Enter NPC names separated by commas." )] public string NpcNames { get; set; } = "";
+	[Property, ClientEditable, Description( "Enter player names separated by commas or spaces." )] public string PlayerNames { get; set; } = "";
+	[Property, ClientEditable, Title( "Steam IDs" ), Description( "Enter Steam IDs or SteamID64 numbers separated by commas or spaces." )] public string SteamIds { get; set; } = "";
+	[Property, ClientEditable, Description( "Enter NPC classes separated by commas or spaces." )] public string NpcNames { get; set; } = "";
 	[Property, ClientEditable, Sandbox.UI.ResourceSelect( Extension = "vmdl", Popup = true ), Title( "Prop model filter" ), Description( "Clear to match all prop models." )] public string PropModels { get; set; } = "";
 	[Property, ClientEditable] public bool CaseSensitive { get; set; }
 	[Property, ClientEditable] public bool CheckPlayerColor { get; set; }
 	[Property, ClientEditable] public Color PlayerColor { get; set; } = Color.White;
-	[Property, ClientEditable] public bool ExcludePlayerColor { get; set; } = true;
-	[Property, ClientEditable] public bool HighlightTargets { get; set; } = true;
+	[Property, ClientEditable] public bool TargetPlayerColor { get; set; }
+	[Property, ClientEditable] public bool PaintTarget { get; set; } = true;
+	[Property, ClientEditable, Title( "Entity classes" ), Description( "Reload on an object to sample its class. Separate multiple classes with spaces or commas." )] public string EntityClasses { get; set; } = "";
+	[Property, ClientEditable, Title( "Check prop protection buddy list" ), Description( "Inactive without a prop protection buddy list. Sandbox has no CPPI buddy list." )] public bool CheckBuddyList { get; set; }
+	[Property, ClientEditable, Title( "Target only buddies" ), EnabledIf( "CheckBuddyList", true )] public bool OnBuddyList { get; set; }
 
-	public float Hold { get; set; }
-	public SWDevice Ignore { get; set; }
+	[Sync( SyncFlags.FromHost )] public float Hold { get; set; }
+	[Sync( SyncFlags.FromHost )] public bool Acquired { get; private set; }
 	public SWDevice IgnoreList { get; set; }
-	public SWVectorSource Origin { get; set; }
-	public SWOutput Count { get; set; } = new SWOutput();
-	public SWOutput Valid { get; set; } = new SWOutput();
-	public SWOutput Distance { get; set; } = new SWOutput();
-
-	// Keep the nearest candidates regardless of physics query order.
-	List<GameObject> _found = new List<GameObject>();
-	List<float> _distances = new List<float>();
-	HashSet<GameObject> _seen = new HashSet<GameObject>();
-	GameObject[] _selected = new GameObject[10];
-	SWOutput[] _valid = new SWOutput[10];
-	bool[] _held = new bool[10];
-	bool[] _cycled = new bool[10];
-	float _scan;
-	int _previous;
-	int Channels => Math.Clamp( MaxTargets, 1, 10 );
+	int Channels => MaxTargets;
 	protected override int Layout => Channels;
 	public override GameObject Marked => EntityAt( 1 );
 	public override GameObject EntityAt( int slot ) => slot >= 1 && slot <= Channels && _selected[slot-1].IsValid() ? _selected[slot-1] : null;
 
-	bool Taken( GameObject obj, int except )
+	GameObject[] _selected = new GameObject[10];
+	SWOutput[] _valid = new SWOutput[10];
+	bool[] _held = new bool[10];
+	bool[] _holdInput = new bool[10];
+	int[] _cursor = new int[10];
+	bool[] _inRange = new bool[10];
+	List<GameObject> _bogeys = new List<GameObject>();
+	List<GameObject> _found = new List<GameObject>();
+	List<float> _distances = new List<float>();
+	HashSet<GameObject> _seen = new HashSet<GameObject>();
+	float _scan;
+
+	public static string EntityClass( GameObject obj )
 	{
-		for ( int i = 0; i < Channels; i++ )
-			if ( i != except && _selected[i] == obj ) return true;
-		return false;
-	}
-	public void Next() { Cycle( 0 ); }
-	void Cycle( int channel )
-	{
-		int start = _found.IndexOf( _selected[channel] );
-		for ( int i = 1; i <= _found.Count; i++ )
-		{
-			var obj = _found[(start + i) % _found.Count];
-			if ( !obj.IsValid() || obj == _selected[channel] || Taken( obj, channel ) ) continue;
-			_selected[channel] = obj;
-			_cycled[channel] = true;
-			return;
-		}
+		if ( !obj.IsValid() || ToolMode.IsWorldObject( obj ) ) return "";
+		if ( obj.GetComponent<Player>().IsValid() ) return "player";
+		var device = obj.GetComponent<SWDevice>();
+		if ( device is SWVectorThruster ) return "gmod_wire_vectorthruster";
+		if ( device.IsValid() ) return "gmod_wire_" + device.DeviceName.ToLower().Replace( " ", "_" );
+		if ( obj.GetComponent<RpgProjectile>().IsValid() ) return "rpg_missile";
+		if ( obj.GetComponent<HoverballEntity>().IsValid() ) return "gmod_hoverball";
+		if ( obj.GetComponent<ThrusterEntity>().IsValid() ) return "gmod_thruster";
+		if ( obj.GetComponent<Prop>().IsValid() && !obj.GetComponent<BaseNpc>().IsValid() &&
+			!obj.GetComponent<BaseChair>().IsValid() && !obj.GetComponent<FourWheelVehicle>().IsValid() ) return "prop_physics";
+		var path = obj.PrefabInstanceSource;
+		if ( !string.IsNullOrEmpty( path ) )
+			return path.Substring( path.LastIndexOf( "/" ) + 1 ).Replace( ".prefab", "" ).Replace( " ", "_" ).ToLower();
+		if ( obj.GetComponent<BaseNpc>().IsValid() ) return "npc";
+		if ( obj.GetComponent<BaseChair>().IsValid() ) return "seat";
+		if ( obj.GetComponent<FourWheelVehicle>().IsValid() ) return "vehicle";
+		return obj.GetComponent<Rigidbody>().IsValid() ? "prop_physics" : "";
 	}
 
-	bool Matches( string value, string filter )
+	static bool Matches( string value, string filter, bool sensitive = false )
 	{
-		if ( string.IsNullOrWhiteSpace( filter ) ) return true;
+		if ( string.IsNullOrEmpty( filter ) ) return true;
 		if ( string.IsNullOrEmpty( value ) ) return false;
-		foreach ( var token in filter.Split( ',' ) )
-			if ( CaseSensitive ? value == token.Trim() : value.ToLower() == token.Trim().ToLower() ) return true;
+		if ( !sensitive ) { value = value.ToLower(); filter = filter.ToLower(); }
+		foreach ( var token in filter.Replace( ',', ' ' ).Split( ' ' ) )
+			if ( value == token ) return true;
 		return false;
 	}
-	bool Eligible( GameObject obj, Player player, BaseNpc npc )
+
+	public static string SteamId( ulong id )
 	{
-		if ( player.IsValid() )
-		{
-			if ( !Players ) return false;
-			if ( CheckPlayerColor )
-			{
-				var renderer = obj.GetComponentInChildren<SkinnedModelRenderer>();
-				if ( !renderer.IsValid() || (renderer.Tint == PlayerColor) == ExcludePlayerColor ) return false;
-			}
-			var owner = GetComponentInParent<Ownable>();
-			var user = player.Network.Owner;
-			if ( IgnoreOwner && owner.IsValid() && owner.Owner != null && owner.Owner == user ) return false;
-			return Matches( user == null ? obj.Name : user.DisplayName, PlayerNames ) &&
-				Matches( user == null ? "" : user.SteamId.ToString(), SteamIds );
-		}
-		if ( OnlyOwned && !SharesOwner( obj ) ) return false;
-		if ( IgnoreOwned && obj.GetComponentInParent<Ownable>().IsValid() && SharesOwner( obj ) ) return false;
-		if ( npc.IsValid() ) return NPCs && Matches( obj.Name, NpcNames );
-		if ( obj.GetComponent<FourWheelVehicle>().IsValid() || obj.GetComponent<BaseChair>().IsValid() ) return Vehicles;
-		if ( obj.GetComponent<SWLocator>().IsValid() ) return Locators || WireDevices;
-		if ( obj.GetComponent<RpgProjectile>().IsValid() ) return Rockets;
-		if ( obj.GetComponent<HoverballEntity>().IsValid() ) return Hoverballs;
-		if ( obj.GetComponent<SWHover>().IsValid() ) return Hoverballs || WireDevices;
-		if ( obj.GetComponent<ThrusterEntity>().IsValid() ) return Thrusters;
-		if ( obj.GetComponent<SWThrust>().IsValid() ) return Thrusters || WireDevices;
-		if ( obj.GetComponent<SWDevice>().IsValid() ) return WireDevices;
-		if ( !Props || !obj.GetComponent<Rigidbody>().IsValid() ) return false;
-		if ( string.IsNullOrWhiteSpace( PropModels ) ) return true;
-		var model = obj.GetComponentInChildren<ModelRenderer>();
-		return model.IsValid() && model.Model != null && (Matches( model.Model.ResourcePath, PropModels ) || Matches( model.Model.Name, PropModels ));
+		ulong account = id % 4294967296UL;
+		return "STEAM_0:" + (account % 2) + ":" + (account / 2);
 	}
 
-	Vector3 _center;
-	Vector3 _half;
-	float _minDot;
-	int _limit, _channels;
-	GameObject _ignored;
-	List<GameObject> _ignoredItems;
-	void Consider( GameObject obj )
+	bool PlayerMatches( GameObject obj, Player player )
 	{
-		if ( !obj.IsValid() || obj == GameObject.Root || obj == _ignored || obj == Support || !_seen.Add( obj ) ) return;
-		if ( _ignoredItems != null && _ignoredItems.Contains( obj ) ) return;
-		var delta = obj.WorldPosition - _center;
-		float distance = delta.Length;
-		if ( distance < MinRange ) return;
-		if ( Shape == SWFindShape.Box )
-		{
-			if ( MathF.Abs( delta.x ) > _half.x || MathF.Abs( delta.y ) > _half.y || MathF.Abs( delta.z ) > _half.z ) return;
-		}
-		else if ( distance > _half.x || (Shape == SWFindShape.Cone && delta.Normal.Dot( WorldRotation.Up ) < _minDot) ) return;
-		if ( _found.Count == _limit && distance >= _distances[_limit-1] ) return;
-		if ( !string.IsNullOrEmpty( NameFilter ) && !(CaseSensitive ? obj.Name.Contains( NameFilter ) : obj.Name.ToLower().Contains( NameFilter.ToLower() )) ) return;
-		if ( !Eligible( obj, obj.GetComponent<Player>(), obj.GetComponent<BaseNpc>() ) ) return;
+		var user = player.Network.Owner;
+		var owner = GetComponentInParent<Ownable>();
+		if ( IgnoreOwner && owner.IsValid() && user != null && owner.Owner == user ) return false;
+		if ( !Matches( user == null ? obj.Name : user.DisplayName, PlayerNames, CaseSensitive ) ) return false;
+		if ( !string.IsNullOrWhiteSpace( SteamIds ) && (user == null ||
+			!Matches( user.SteamId.ToString(), SteamIds, CaseSensitive ) && !Matches( SteamId( (ulong)user.SteamId ), SteamIds, CaseSensitive )) ) return false;
+		// Wiremod bypasses both buddy options when CPPI is unavailable.
+		if ( !CheckPlayerColor ) return true;
+		var renderer = obj.GetComponentInChildren<SkinnedModelRenderer>();
+		return renderer.IsValid() && (renderer.Tint == PlayerColor) == TargetPlayerColor;
+	}
+
+	bool Eligible( GameObject obj )
+	{
+		var player = obj.GetComponent<Player>();
+		if ( !player.IsValid() && IgnoreOwned && obj.GetComponentInParent<Ownable>().IsValid() && SharesOwner( obj ) ) return false;
+		if ( !string.IsNullOrEmpty( EntityClasses ) && Matches( EntityClass( obj ), EntityClasses ) ) return true;
+		if ( player.IsValid() ) return Players && PlayerMatches( obj, player );
+		if ( obj.GetComponent<BaseNpc>().IsValid() ) return NPCs && Matches( EntityClass( obj ), NpcNames );
+		if ( obj.GetComponent<FourWheelVehicle>().IsValid() || obj.GetComponent<BaseChair>().IsValid() ) return Vehicles;
+		if ( obj.GetComponent<SWLocator>().IsValid() ) return Locators;
+		if ( obj.GetComponent<RpgProjectile>().IsValid() ) return Rockets;
+		if ( obj.GetComponent<HoverballEntity>().IsValid() || obj.GetComponent<SWHover>().IsValid() ) return Hoverballs;
+		if ( obj.GetComponent<ThrusterEntity>().IsValid() || obj.GetComponent<SWThrust>().IsValid() ) return Thrusters;
+		if ( !Props || EntityClass( obj ) != "prop_physics" ) return false;
+		if ( string.IsNullOrEmpty( PropModels ) ) return true;
+		var model = obj.GetComponentInChildren<ModelRenderer>();
+		return model.IsValid() && model.Model != null && Matches( model.Model.ResourcePath, PropModels );
+	}
+
+	void Consider( GameObject obj, float radius, int limit )
+	{
+		if ( !obj.IsValid() || obj == GameObject || !_seen.Add( obj ) ) return;
+		float distance = (obj.WorldPosition - WorldPosition).Length;
+		if ( distance < Math.Max( 1f, MinRange ) || distance > radius ) return;
+		if ( _found.Count == limit && distance >= _distances[limit-1] ) return;
+		if ( !Eligible( obj ) ) return;
 		int lo = 0;
 		int hi = _found.Count;
 		while ( lo < hi )
@@ -249,139 +232,164 @@ public sealed class SWFinder : SWVectorSource
 			if ( _distances[mid] <= distance ) lo = mid + 1;
 			else hi = mid;
 		}
-		if ( _found.Count == _limit )
+		if ( _found.Count == limit )
 		{
-			_found.RemoveAt( _limit - 1 );
-			_distances.RemoveAt( _limit - 1 );
+			_found.RemoveAt( limit - 1 );
+			_distances.RemoveAt( limit - 1 );
 		}
 		_found.Insert( lo, obj );
 		_distances.Insert( lo, distance );
 	}
-	void Find( Vector3 center, float radius )
+
+	void Find()
 	{
-		_center = center;
-		_ignored = Resolve( Ignore );
-		_ignoredItems = IgnoreList.IsValid() && IgnoreList.Active ? IgnoreList.Entities : null;
-		_half = Shape == SWFindShape.Box ? new Vector3( SWMath.Limit( Dimensions.x, 1f, 20000f ), SWMath.Limit( Dimensions.y, 1f, 20000f ), SWMath.Limit( Dimensions.z, 1f, 20000f ) ) * 0.5f : Vector3.One * radius;
-		_minDot = MathF.Cos( SWMath.Limit( ConeDegrees, 0f, 180f ) * MathF.PI / 180f );
-		int extra = SWLimits.Get("finder_bogeys");
-		_limit = _channels + Math.Min( extra, MaxCandidates <= 0 ? extra : Math.Max(MaxCandidates,_channels) );
+		int channels = Channels;
+		int capacity = Math.Min( Math.Max( MaxBogeys, channels ), SWLimits.Get( "finder_bogeys" ) );
+		// At most one existing selection per channel can be skipped before filling Bogeys.
+		int limit = capacity + channels;
+		float radius = SWMath.Limit( Radius, 1f, 10000f );
+		// Seed the deduplication set with ignored contacts before querying the scene.
+		if ( IgnoreList.IsValid() && IgnoreList.Active )
+		{
+			if ( IgnoreList is SWArray array && array.ArrayValue != null )
+			{
+				foreach ( var item in array.ArrayValue.Items.Values )
+					if ( item.Kind == "e" && item.Object.IsValid() ) _seen.Add( item.Object );
+			}
+			else if ( IgnoreList.Entities != null )
+				foreach ( var item in IgnoreList.Entities ) _seen.Add( item );
+		}
+		bool classes = !string.IsNullOrEmpty( EntityClasses );
+		if ( Players || classes ) foreach ( var player in Scene.GetAllComponents<Player>() ) Consider( player.GameObject, radius, limit );
+		if ( Rockets || classes ) foreach ( var rocket in Scene.GetAllComponents<RpgProjectile>() ) Consider( rocket.GameObject, radius, limit );
+		if ( NPCs || classes ) foreach ( var npc in Scene.GetAllComponents<BaseNpc>() ) Consider( npc.GameObject, radius, limit );
+		var extent = Vector3.One * radius;
+		foreach ( var item in Scene.FindInPhysics( new BBox( WorldPosition - extent, WorldPosition + extent ) ) )
+			if ( item.IsValid() ) Consider( item.Root, radius, limit );
+
+		_bogeys.Clear();
+		for ( int i = 0; i < channels; i++ ) _inRange[i] = _held[i];
+		for ( int rank = 0; rank < _found.Count && _bogeys.Count < capacity; rank++ )
+		{
+			var obj = _found[rank];
+			bool taken = false;
+			for ( int i = 0; i < channels; i++ )
+			{
+				if ( _selected[i] != obj ) continue;
+				if ( _held[i] || rank < channels )
+				{
+					taken = true;
+					_inRange[i] = true;
+				}
+				else Select( i, null );
+				break;
+			}
+			if ( !taken ) _bogeys.Add( obj );
+		}
+		_seen.Clear();
 		_found.Clear();
 		_distances.Clear();
-		_seen.Clear();
-		// Characters need not have root rigidbodies or a collider in the query.
-		if ( Players ) foreach ( var player in Scene.GetAllComponents<Player>() ) Consider( player.GameObject );
-		if ( Rockets ) foreach ( var rocket in Scene.GetAllComponents<RpgProjectile>() ) Consider( rocket.GameObject );
-		if ( NPCs ) foreach ( var npc in Scene.GetAllComponents<BaseNpc>() ) Consider( npc.GameObject );
-		foreach ( var item in Scene.FindInPhysics( new BBox( center - _half, center + _half ) ) )
-			if ( item.IsValid() ) Consider( item.Root );
-		_seen.Clear();
-		_ignored = null;
-		_ignoredItems = null;
-
-		// Keep channels stable when two selected targets pass each other.
-		for ( int i = 0; i < _channels; i++ )
+		for ( int i = 0; i < channels; i++ )
 		{
-			int rank = _found.IndexOf( _selected[i] );
-			if ( !_selected[i].IsValid() || (!_held[i] && (rank < 0 || (!_cycled[i] && rank >= _channels))) )
+			if ( _inRange[i] && _selected[i].IsValid() )
 			{
-				_selected[i] = null;
-				_cycled[i] = false;
+				if ( (PaintTarget && CanChange( _selected[i] )) != Painted.ContainsKey( i ) ) Select( i, _selected[i] );
+				continue;
 			}
-		}
-		for ( int i = 0; i < _channels; i++ )
-		{
-			if ( _selected[i].IsValid() ) continue;
-			foreach ( var obj in _found )
-				if ( !Taken( obj, i ) ) { _selected[i] = obj; break; }
+			var next = _bogeys.Count > 0 ? _bogeys[0] : null;
+			if ( next != null ) _bogeys.RemoveAt( 0 );
+			Select( i, next );
 		}
 	}
 
-	[Sync( SyncFlags.FromHost )] public NetDictionary<int,GameObject> Highlights { get; set; } = new NetDictionary<int,GameObject>();
-	HighlightOutline _outline;
-	List<GameObject> _lit = new List<GameObject>();
-	float _refresh;
+	void Cycle( int slot )
+	{
+		for ( int i = _bogeys.Count - 1; i >= 0; i-- )
+			if ( !_bogeys[i].IsValid() ) _bogeys.RemoveAt( i );
+		if ( _bogeys.Count == 0 ) return;
+		int index = _cursor[slot] < _bogeys.Count ? _cursor[slot] : 0;
+		if ( _selected[slot].IsValid() ) _bogeys.Add( _selected[slot] );
+		var target = _bogeys[index];
+		_bogeys.RemoveAt( index );
+		_cursor[slot] = index + 1;
+		_held[slot] = true;
+		Select( slot, target );
+	}
+
+	// Housing renderers are local to each peer. Only the host chooses permitted targets.
+	[Sync( SyncFlags.FromHost )] public NetDictionary<int,GameObject> Painted { get; set; } = new NetDictionary<int,GameObject>();
+	ModelRenderer[] _painted = new ModelRenderer[10];
+	Color[] _original = new Color[10];
+
+	void UpdatePaint( int slot, GameObject obj )
+	{
+		var model = obj.IsValid() ? obj.GetComponentInChildren<ModelRenderer>() : null;
+		var old = _painted[slot];
+		if ( old == model ) return;
+		if ( old.IsValid() && old.Tint == Color.Red ) old.Tint = _original[slot];
+		_painted[slot] = model;
+		if ( !model.IsValid() ) return;
+		_original[slot] = model.Tint;
+		model.Tint = Color.Red;
+	}
+
 	protected override void OnUpdate()
 	{
-		_refresh -= Time.Delta;
-		if ( _refresh > 0f ) return;
-		_refresh = 0.15f;
-		_lit.Clear();
-		foreach ( var pair in Highlights ) if ( pair.Value.IsValid() ) _lit.Add( pair.Value );
-		if ( _lit.Count > 0 && !_outline.IsValid() ) _outline = ObjectHighlight.Create( GameObject );
-		if ( _outline.IsValid() ) ObjectHighlight.Show( _outline, _lit, new HighlightStyle( Color.Red, Color.Transparent ) );
-	}
-	protected override void OnDisabled()
-	{
-		if ( _outline.IsValid() ) _outline.Destroy();
-		_lit.Clear();
-		base.OnDisabled();
-	}
-	void ResizeChannels( int count )
-	{
-		_channels = count;
-		if ( _channels != _previous )
-		{
-			for ( int i = _channels; i < _previous; i++ )
-			{
-				_selected[i] = null;
-				_held[i] = false;
-				_cycled[i] = false;
-				Send( _valid[i], 0f );
-				Highlights.Remove( i );
-			}
-			_previous = _channels;
-			_scan = 0f;
-		}
-	}
-	public override Vector3 Calculate( float dt )
-	{
-		var center = Origin.IsValid() ? SWVectorSource.Read( Origin ) : WorldPosition;
-		float radius = SWMath.Limit( Radius, 1f, 10000f );
-		if ( LaserEnabled )
-		{
-			ConeOrigin = WorldTransform.PointToLocal( center );
-			AimHit( center + WorldRotation.Up * radius );
-		}
-		ResizeChannels( Math.Min( Channels, SWLimits.Get( "finder_targets" ) ) );
-		_scan -= dt;
-		if ( _scan <= 0f && Hold <= 0f )
-		{
-			_scan = SWMath.Limit( ScanInterval, 0.1f, 5f );
-			Find( center, radius );
-		}
-		for ( int i = 0; i < _channels; i++ )
-		{
-			var obj = EntityAt( i+1 );
-			Send( _valid[i], obj.IsValid() ? 1f : 0f );
-			if ( HighlightTargets && obj.IsValid() )
-			{
-				if ( !Highlights.ContainsKey( i ) || Highlights[i] != obj ) Highlights[i] = obj;
-			}
-			else if ( Highlights.ContainsKey( i ) ) Highlights.Remove( i );
-		}
-		var target = Marked;
-		Send( Count, _found.Count );
-		Send( Valid, target.IsValid() ? 1f : 0f );
-		Send( Distance, target.IsValid() ? (target.WorldPosition - center).Length : 0f );
-		return target.IsValid() ? target.WorldPosition : Vector3.Zero;
-	}
-	protected override void ReleaseOutputs()
-	{
-		base.ReleaseOutputs();
 		for ( int i = 0; i < 10; i++ )
 		{
-			_selected[i] = null;
-			_cycled[i] = false;
-			Send( _valid[i], 0f );
+			if ( !Painted.ContainsKey( i ) )
+			{
+				if ( _painted[i].IsValid() ) UpdatePaint( i, null );
+				continue;
+			}
+			var obj = Painted[i];
+			if ( !_painted[i].IsValid() || !obj.IsValid() || _painted[i].GameObject.Root != obj.Root )
+				UpdatePaint( i, obj );
 		}
-		_found.Clear();
-		Highlights.Clear();
-		_scan = 0f;
-		Send( Count, 0f );
-		Send( Valid, 0f );
-		Send( Distance, 0f );
 	}
+
+	void Select( int slot, GameObject obj )
+	{
+		_selected[slot] = obj;
+		if ( slot == 0 ) Acquired = obj.IsValid();
+		if ( PaintTarget && obj.IsValid() && CanChange( obj ) )
+		{
+			if ( !Painted.ContainsKey( slot ) || Painted[slot] != obj ) Painted[slot] = obj;
+		}
+		else if ( Painted.ContainsKey( slot ) ) Painted.Remove( slot );
+		UpdatePaint( slot, Painted.ContainsKey( slot ) ? obj : null );
+		if ( _valid[slot] == null && obj.IsValid() ) _valid[slot] = new SWOutput();
+		Send( _valid[slot], obj.IsValid() ? 1f : 0f );
+	}
+
+	public void ResetSelection()
+	{
+		_bogeys.Clear();
+		for ( int i = 0; i < 10; i++ )
+		{
+			_cursor[i] = 0;
+			if ( i >= Channels || !Active ) _holdInput[i] = false;
+			_held[i] = _holdInput[i];
+			Select( i, null );
+		}
+		_scan = 0f;
+	}
+
+	protected override void OnDisabled()
+	{
+		for ( int i = 0; i < 10; i++ ) UpdatePaint( i, null );
+		base.OnDisabled();
+	}
+	protected override void ReleaseOutputs() => ResetSelection();
+	protected override void Step( float dt ) => TickFinder( dt );
+	public void TickFinder( float dt )
+	{
+		_scan -= dt;
+		if ( _scan > 0.00001f ) return;
+		_scan = 1f;
+		if ( Hold <= 0f ) Find();
+	}
+
 	protected override void DefinePorts( SWPorts p )
 	{
 		if ( p.Registering )
@@ -392,37 +400,21 @@ public sealed class SWFinder : SWVectorSource
 				if ( _valid[i] == null ) _valid[i] = new SWOutput();
 				p.Output( id, _valid[i], i+1 );
 				p.Reference( id + "_Ent", SWLink.Entity, i+1 );
-				p.Reference( id + "_Pos", SWLink.Vector, i+1 );
 				p.Indexed( id + "-NextTarget", i*2 );
 				p.Indexed( id + "-HoldTarget", i*2+1 );
 			}
 		}
-		base.DefinePorts( p );
 		if ( p.Number( "Hold" ) ) Hold = p.Value;
-		if ( p.Link( "Ignore", SWLink.EntityList ) ) IgnoreList = p.Source as SWDevice;
-		if ( p.Pulse( "Next" ) ) Next();
-		if ( p.Link( "Ignore Entity", SWLink.Entity ) ) Ignore = p.Source as SWDevice;
-		if ( p.Link( "Origin", SWLink.Vector ) ) Origin = p.Source as SWVectorSource;
-		p.Output( "Count", Count );
-		p.Output( "Valid", Valid );
-		p.Output( "Distance", Distance );
-		p.Reference( "Entity", SWLink.Entity );
-		p.Reference( "Position", SWLink.Vector );
-		if ( !p.Registering )
+		if ( p.Link( "Ignore", SWLink.EntityList, false, false, true ) ) IgnoreList = p.Source as SWDevice;
+		if ( p.Index < 0 || !p.Changed ) return;
+		int channel = p.Index / 2;
+		if ( channel >= Channels ) return;
+		if ( p.Index % 2 == 1 )
 		{
-			if ( p.Index < 0 ) return;
-			int channel = p.Index / 2;
-			if ( p.Index % 2 == 0 )
-			{
-				if ( p.Changed && p.Value > 0f && channel < _channels ) Cycle( channel );
-			}
-			else
-			{
-				if ( p.Value <= 0f && (_held[channel] || p.Changed) ) _cycled[channel] = false;
-				_held[channel] = p.Value > 0f;
-			}
-			return;
+			_holdInput[channel] = p.Value > 0f;
+			_held[channel] = _holdInput[channel];
 		}
+		else if ( p.Value > 0f ) Cycle( channel );
 	}
 }
 

@@ -42,7 +42,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		this is SWPlaceHologrid ? "Select Holo Emitter  ·  Shift + right-click copies grid" :
 		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : this is SWPlaceCdDisk ? "Sample physics prop" :
 		_canPlaceLock ? (_placingLock ? "Release to place Disk Lock" : "Place Disk Lock · Hold to preview") : null;
-	public override string ReloadAction => LinksChairs && _linking.IsValid() ? "Unlink chair  ·  Same device clears links" :
+	public override string ReloadAction => this is SWPlaceTargetFinder ? "Sample entity class" + ModelHint : LinksChairs && _linking.IsValid() ? "Unlink chair  ·  Same device clears links" :
 		this is SWPlaceHudindicator && (_linking.IsValid() || _canCopy) ?
 		(_linking.IsValid() ? "Toggle chair  ·  Same indicator clears links" : "Select indicator to link" + ModelHint) : _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" :
 		IsEgp && _canCopy ? "Reload drawing" + ModelHint :
@@ -61,7 +61,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	[Property, Hide] public int Housing
 	{
 		get => DefaultHousing==SWScreenFit.Auto && _housing!=0 ? SWScreenFit.Design(_housing) : _housing;
-		set => _housing = this is SWPlaceBeacon ? 0 : (this is SWPlaceRtCamera || this is SWPlaceLocator) && value != 0 ? SelectHousing(value) :
+		set => _housing = this is SWPlaceBeacon ? 0 : (this is SWPlaceRtCamera || this is SWPlaceLocator || this is SWPlaceTargetFinder) && value != 0 ? SelectHousing(value) :
 			this is SWPlaceCdRay && !SWDiskHead.Models.Contains(value) ? 0 :
 			IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
 	}
@@ -558,6 +558,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			Notices.AddNotice( "info", "Drawing reloaded.", 2f );
 			return;
 		}
+		if ( this is SWPlaceTargetFinder finder && Input.Pressed( "reload" ) )
+		{
+			var player = hit.IsValid() ? hit.GameObject.GetComponentInParent<Player>() : null;
+			finder.EntityClasses = player.IsValid() ? "player" : hit.IsValid() ? SWFinder.EntityClass( hit.GameObject.Root ) : "";
+			Notices.AddNotice( "info", finder.EntityClasses == "" ? "Entity filter cleared" : "Target class · " + finder.EntityClasses, 2f );
+			return;
+		}
 		if ( LinkControl(hit) ) return;
 		if ( Input.Pressed( "reload" ) ) Angle = Angle > 135 ? Angle - 315 : Angle + 45;
 		IsValidState = hit.IsValid() && !hit.IsPlayer;
@@ -751,6 +758,12 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				{
 					case "True": case "False": value.GetValue<bool>(); break;
 					case "Number":
+						if ( this is SWPlaceTargetFinder )
+						{
+							if ( pair.Key == "MaxTargets" && (value.GetValue<int>() < 1 || value.GetValue<int>() > 10) ) return false;
+							if ( pair.Key == "MaxBogeys" && (value.GetValue<int>() < 0 || value.GetValue<int>() > 30) ) return false;
+							if ( (pair.Key == "MinRange" || pair.Key == "Radius") && (value.GetValue<float>() < 1f || value.GetValue<float>() > 10000f) ) return false;
+						}
 						if ( this is SWPlaceMotor || this is SWPlaceServo )
 						{
 							float setting = value.GetValue<float>();
@@ -771,7 +784,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 						{
 							case "Housing":
 								int housing = value.GetValue<int>();
-								if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceLocator || this is SWPlaceRtCamera || this is SWPlaceIndicator) && housing != 0 && SelectHousing(housing) != housing ) return false;
+								if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceLocator || this is SWPlaceRtCamera || this is SWPlaceIndicator || this is SWPlaceTargetFinder) && housing != 0 && SelectHousing(housing) != housing ) return false;
 								if ( this is SWPlaceCdRay && housing != 0 && !SWDiskHead.Models.Contains(housing) ) return false;
 								if ( IsThruster && housing != 0 && housing != SWModel.ThrustHousing( housing ) ) return false;
 								break;
@@ -787,7 +800,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 								float number = value.GetValue<float>();
 								if ( !float.IsFinite( number ) || IsThruster && (number < (pair.Key == "Force" ? 1f : -10000f) || number > 10000f) ) return false;
 								break;
-							case "Channel": case "MaxCandidates": case "NormalPosition":
+							case "Channel": case "MaxBogeys": case "NormalPosition":
 							case "Poles": case "Throws": case "Signals": case "MaxTargets":
 							case "ButtonCount": case "SwitchCount": case "KnobCount":
 								value.GetValue<int>();
@@ -817,7 +830,6 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		{
 			case "DriveMode": return Enum.TryParse<SWMotorMode>( name, out var drive ) && Enum.IsDefined( drive ) && drive.ToString() == name;
 			case "Effect": return Enum.TryParse<SWMonitorEffect>( name, out var effect ) && Enum.IsDefined( effect ) && effect.ToString() == name;
-			case "Shape": return Enum.TryParse<SWFindShape>( name, out var shape ) && Enum.IsDefined( shape ) && shape.ToString() == name;
 			case "UnderwaterEffect": return Enum.TryParse<SWUnderwaterEffect>( name, out var wet ) && Enum.IsDefined( wet ) && wet.ToString() == name;
 			case "Exhaust": return Enum.TryParse<SWThrustEffect>( name, out var exhaust ) && Enum.IsDefined( exhaust ) && exhaust.ToString() == name;
 			case "ThrustSound": return Enum.TryParse<SWThrustSound>( name, out var sound ) && Enum.IsDefined( sound ) && sound.ToString() == name;
@@ -875,6 +887,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			try { ApplyConfiguration( existing, settings ); }
 			finally { if ( batch ) existing.EndConfiguration(); }
 			if ( function != null && !SWLimits.On(SWLimits.UnaryGroup(function.Operation)) ) function.Operation = unary;
+			if ( existing is SWFinder finder ) finder.ResetSelection();
 			if ( existing is SWLcd lcd ) lcd.Configure(true);
 			if ( previous != existing.BodyId ) existing.CustomModel = "";
 			existing.RefreshBody();

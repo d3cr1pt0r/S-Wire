@@ -823,21 +823,17 @@ public sealed class SWGuide
 				var finder = subject as SWFinder;
 				var finderTool = subject as SWPlaceTargetFinder;
 				int slots = Math.Clamp( finder?.MaxTargets ?? finderTool?.MaxTargets ?? 1, 1, 10 );
-				Start( $"Track {slots} slot" + (slots == 1 ? "" : "s") + $" with a {finder?.Shape ?? finderTool?.Shape} search every {finder?.ScanInterval ?? finderTool?.ScanInterval} seconds.",
-					$"Enable Locators and place {slots + 1} nearby. Connect {slots}_Pos to a Beacon Sensor. Pulse {slots}-NextTarget to follow the spare and raise {slots}-HoldTarget to keep it." );
-				Tip( "Resizing", "NPCs are enabled by default. Lowering Max Targets removes the higher slots, highlights and all their wires. Other slots remain connected." );
-				In( "Hold, Next", "Hold pauses new searches. Pulse Next to cycle the first target." );
-				In( "Ignore Entity, Ignore", "Exclude one entity or a whole list from the search." );
-				In( "Origin", "Vector giving the search center in world space." );
-				In( Series( "", slots, "-NextTarget" ), "Pulse to cycle only that slot." );
-				In( Series( "", slots, "-HoldTarget" ), "Hold high to keep a selection while other slots search." );
-				Out( "Count, Valid", "Number of candidates found and whether the first slot has a target." );
-				Out( "Distance", "First target’s distance from the search center." );
-				Out( "Entity", "First selected target." );
-				Position( "Position" );
+				Start( $"Track {slots} slot" + (slots == 1 ? "" : "s") + " once a second. NPCs are enabled by default.",
+					$"Enable Locators and place {slots + 1} nearby. Wire {slots} to a Beacon Sensor’s Target. After two scans pulse {slots}-NextTarget to lock onto a spare." );
+				Tip( "Filters", "Reload on an object to include its class even when its category is off. Reload on the map to clear it. Use spaces or commas between names, classes or Steam IDs." );
+				Tip( "Bogeys", "Each scan collects the nearest unselected contacts. Empty slots take those first. Raise Max Bogeys to leave more for cycling. Paint Target turns permitted targets red." );
+				Tip( "Resizing", "Reducing Max Targets removes higher slots and their wires." );
+				In( "Hold", "Pause all searches while high." );
+				In( "Ignore", "Connect an Advanced Marker’s Entities list or an E2 array to exclude objects from searches." );
+				In( Series( "", slots, "-NextTarget" ), "Pulse to switch to a spare and lock that slot." );
+				In( Series( "", slots, "-HoldTarget" ), "Hold high to keep a target even outside range. Raise then lower to release a cycled target." );
 				Out( Series( "", slots ), "1 for an acquired target. A Beacon Sensor can also track this slot directly." );
 				Out( Series( "", slots, "_Ent" ), "The entity selected in each slot." );
-				Out( Series( "", slots, "_Pos" ), "The world position vector of each selected target." );
 				break;
 			case "SWPlaceRanger":
 				var ranger = subject as SWRanger;

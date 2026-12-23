@@ -28,7 +28,7 @@ public sealed class SWLimits
 	bool _host;
 	// Breen preserves static objects on hot reload. Gate categories track the
 	// picker automatically. Bump Version for other changes to the rules.
-	const int Version = 8;
+	const int Version = 9;
 	int _version;
 	string _gateCategories;
 
@@ -160,7 +160,7 @@ public sealed class SWLimits
 		Add( "emitter_ms", "Holo emitter batch interval (ms)", 300, 0, 5000 );
 		Add( "pod_distance", "Pod exit distance", 1000, 1, 1000 );
 		Add( "finder_targets", "Target Finder targets", 10, 1, 10 );
-		Add( "finder_bogeys", "Target Finder extra candidates", 30, 0, 30 );
+		Add( "finder_bogeys", "Target Finder bogeys", 30, 1, 30 );
 		Switch( "forcer_owner", "Restrict forcers to own props", false, "When off, forcers also accept shared props the owner can edit." );
 		Add( "sound_level", "Sound emitter level", 140, 0, 140 );
 

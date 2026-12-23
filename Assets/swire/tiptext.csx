@@ -113,7 +113,7 @@ public static class SWTipText
 		if ( target is SWSpeedometer speed ) return speed.LocalAxes ? "Velocity = " + XYZ(speed.Sample) : "Speed = " + N(speed.Speed.Value);
 		if ( target is SWRanger ranger ) return "Max Range = " + N(ranger.Wired("Length") ? ranger.Range : ranger.Distance) +
 			"\nRange = " + N(ranger.Dist.Value) + "\nPosition = " + XYZ(ranger.Sample);
-		if ( target is SWFinder finder ) return "Targets = " + N(finder.Count.Value) + "\nDistance = " + N(finder.Distance.Value);
+		if ( target is SWFinder finder ) return (finder.Acquired ? "Target Acquired" : "No Target") + (finder.Hold > 0 ? " - Locked" : "");
 		if ( target is SWTrigger trigger ) return "Detected = " + N(trigger.Out.Value);
 		if ( target is SWMarkerList list ) return "Number of entities linked = " + N(list.Count.Value);
 		if ( target is SWMarker mark ) return mark.Marked.IsValid() ? "Linked to " + Line(mark.Marked.Name,40) : "No linked mark";

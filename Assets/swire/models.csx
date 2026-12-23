@@ -96,14 +96,14 @@ public sealed class SWModel
 		if ( tool is SWPlaceTurret ) return new int[] { 400, 401, 402, 403, 404, 405, 406 };
 		if ( tool is SWPlaceVthruster ) return new int[] { 336, 413, 414, 415, 303 };
 		if ( tool is SWPlaceRanger ) return new int[] { 300, 304, 302, 328, 430, 433, 334 };
-		if ( tool is SWPlaceTargetFinder ) return new int[] { 310, 430, 334 };
+		if ( tool is SWPlaceTargetFinder ) return new int[] { 310, 334 };
 		return null;
 	}
 
 	// Only the tools filter old selections. SWDevice still resolves chip IDs in saved builds.
 	public static int ThrustHousing( int id ) => id >= 300 && id <= 336 || id >= 413 && id <= 415 ? id : 336;
 
-	public static bool Dedicated( int id ) => id == Locator || id == SWDiskShape.Medium || id == 429 || id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
+	public static bool Dedicated( int id ) => id == 310 || id == Locator || id == SWDiskShape.Medium || id == 429 || id == 400 || id == 411 || id == 416 || id == 421 || id == 424;
 	public static int Select( int id, int preset, bool indicator = false, bool rt = false )
 	{
 		if ( preset == 0 ) return 0;
@@ -111,6 +111,7 @@ public sealed class SWModel
 		if ( indicator && IndicatorProp(id) ) return id;
 		if ( preset==SWScreenFit.Auto ) return SWScreenFit.Design(id);
 		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto && (id<=SWScreenFit.Last || rt || preset==SWScreenFit.Monitor && id<=SWScreenFit.LastLcd) ? id : preset;
+		if ( preset == 310 ) return id == 334 ? id : preset;
 		if ( preset == Locator ) return id == 300 || id == 304 ? id : Locator;
 		if ( preset == Beacon || preset == SWDiskLock.Spindle ) return preset;
 		if ( preset == SWDiskShape.Medium ) return SWDiskShape.Known(id) ? id : preset;

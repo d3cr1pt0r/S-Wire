@@ -8,21 +8,21 @@ void CheckLocator( SWChecks t )
 			var finder = new GameObject().AddComponent<SWFinder>();
 			finder.NPCs = false;
 			finder.Locators = true;
-			finder.ScanInterval = 0.15f;
+			finder.PaintTarget = false;
 			var sensor = new GameObject().AddComponent<SWBeacon>();
 			sensor.AutoFind = true;
 			var point = SWMounted( "swire/sensors/waypoint.prefab", 40, 0 );
 			var locator = SWMounted( "swire/sensors/locator.prefab", 100, 0 );
-			void Scan() { for ( int i = 0; i < 20; i++ ) scene.GameTick( 0.02 ); }
+			void Scan() { finder.TickFinder( 1f ); for ( int i = 0; i < 20; i++ ) scene.GameTick( 0.02 ); }
 			Scan();
 			t.Check( finder.Marked == locator && sensor.ActiveBeacon == locator, "Locators-only Finder and Sensor skip closer Waypoint" );
 			locator.Destroy();
 			Scan();
 			t.Check( !finder.Marked.IsValid() && !sensor.ActiveBeacon.IsValid(), "Waypoint alone cannot satisfy Locator search" );
-			finder.WireDevices = true;
+			finder.EntityClasses = "unused " + SWFinder.EntityClass( point );
 			Scan();
 			t.Check( finder.Marked == point && SWBeacon.Provider( point ) == point.GetComponent<SWWaypoint>(), "Waypoint remains a Wire device and route provider" );
-			finder.WireDevices = false;
+			finder.EntityClasses = "";
 			locator = SWMounted( "swire/sensors/locator.prefab", 80, 0 );
 			Scan();
 			t.Check( finder.Marked == locator && sensor.ActiveBeacon == locator, "reacquire a replacement Locator" );

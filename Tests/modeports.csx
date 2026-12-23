@@ -770,8 +770,8 @@ void CheckOperationModes( SWChecks t )
 				{
 					d.MaxTargets = place.MaxTargets = i;
 					inputs += i + "-NextTarget," + i + "-HoldTarget,";
-					outputs += i + "," + i + "_Ent/Entity," + i + "_Pos/Vector,";
-					CheckModeGuide( t, place, d, preview, live, inputs + "Hold,Ignore/EntityList,Next,Ignore Entity/Entity,Origin/Vector", outputs + "X,Y,Z,Magnitude,Count,Valid,Distance,Entity/Entity,Position/Vector", i + " slot", i + "-NextTarget" );
+					outputs += i + "," + i + "_Ent/Entity,";
+					CheckModeGuide( t, place, d, preview, live, inputs + "Hold,Ignore/EntityList", outputs.TrimEnd( ',' ), i + " slot", i + "-NextTarget" );
 				}
 				SWCable.Connect( high, "Out", d, "2-NextTarget" );
 				SWCable.Connect( high, "Out", d, "2-HoldTarget" );

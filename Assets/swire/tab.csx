@@ -416,8 +416,8 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		if ( _subject is SWLcdPanel lcd ) return $"{lcd.Body.Key}|{lcd.Interactive}";
 		if ( _subject is SWPlaceRadio radioTool ) return $"{radioTool.Signals}|{radioTool.Channel}|{radioTool.Secure}";
 		if ( _subject is SWRadio radioDevice ) return $"{radioDevice.Signals}|{radioDevice.Channel}|{radioDevice.Secure}";
-		if ( _subject is SWPlaceTargetFinder finderTool ) return $"{finderTool.MaxTargets}|{finderTool.Shape}|{finderTool.ScanInterval}";
-		if ( _subject is SWFinder finderDevice ) return $"{finderDevice.MaxTargets}|{finderDevice.Shape}|{finderDevice.ScanInterval}";
+		if ( _subject is SWPlaceTargetFinder finderTool ) return $"{finderTool.MaxTargets}";
+		if ( _subject is SWFinder finderDevice ) return $"{finderDevice.MaxTargets}";
 		if ( _subject is SWPlaceInteractiveprop interactivePropTool ) return $"{interactivePropTool.OpenPanel}|{interactivePropTool.SwitchCount}|{interactivePropTool.KnobCount}|{interactivePropTool.ButtonCount}";
 		if ( _subject is SWInteractiveProp interactivePropDevice ) return $"{interactivePropDevice.OpenPanel}|{interactivePropDevice.SwitchCount}|{interactivePropDevice.KnobCount}|{interactivePropDevice.ButtonCount}";
 		if ( _subject is SWPlaceRanger rangerTool ) return $"{rangerTool.ZeroOnMiss}|{rangerTool.HighResolution}|{rangerTool.Distance}|{rangerTool.OutputDistance}|{rangerTool.OutputPosition}|{rangerTool.OutputMotion}|{rangerTool.OutputAngle}|{rangerTool.OutputColour}|{rangerTool.OutputValue}|{rangerTool.OutputSteamId}|{rangerTool.OutputUniqueId}|{rangerTool.OutputIds}|{rangerTool.OutputNormal}";

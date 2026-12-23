@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/detection/target_finder.prefab",
   "Title": "Wire Target Finder",
-  "Description": "Starts with NPCs. Enable Players or Props to track them. Set range and scan interval. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles.",
+  "Description": "Tracks NPCs by default. Reload to sample an entity class. Wire 1 to a Beacon Sensor and pulse 1-NextTarget to lock onto a spare.",
   "Category": "Wire/Detection/Beacon",
   "__references": [],
   "__version": 0

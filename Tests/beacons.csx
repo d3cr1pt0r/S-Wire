@@ -86,6 +86,7 @@ void CheckBeacons( SWChecks t )
 
 void CheckFinder( SWChecks t )
 {
+	CheckFinderPlacement( t );
 	var scene = new Scene();
 	try
 	{
@@ -99,13 +100,56 @@ void CheckFinder( SWChecks t )
 			var a = SWMounted( "swire/sensors/locator.prefab", 80f, 0f );
 			var b = SWMounted( "swire/sensors/locator.prefab", 140f, 0f );
 			var c = SWMounted( "swire/sensors/locator.prefab", 200f, 0f );
-			t.Check( finder.NPCs && !finder.Props && !finder.Players && finder.HighlightTargets, "Wiremod finder starts with NPC tracking and painting" );
-			t.Check( finder.Radius == 1000 && finder.MinRange == 1 && finder.MaxCandidates == 1 && finder.ScanInterval == 1f, "Wiremod finder limits and period" );
-			finder.ScanInterval = 0.15f;
+			t.Check( finder.NPCs && !finder.Props && !finder.Players && finder.PaintTarget, "Wiremod finder starts with NPC tracking and painting" );
+			t.Check( finder.Radius == 1000 && finder.MinRange == 1 && finder.MaxBogeys == 1, "Wiremod finder limits and period" );
+			t.Check( SWFinder.SteamId( 76561197960265731UL ) == "STEAM_0:1:1", "Steam ID account conversion" );
+			t.Check( SWTipText.Body( finder ) == "No Target", "empty finder overlay" );
 			finder.Props = false;
 			finder.Locators = true;
+			var next = new GameObject().AddComponent<SWValue>();
+			var release = new GameObject().AddComponent<SWValue>();
+			release.Value = 0f;
+			next.Value = 0f;
+			SWCable.Connect( next, "Out", finder, "1-NextTarget" );
+			SWCable.Connect( release, "Out", finder, "1-HoldTarget" );
+			void Cycle() { next.Out.Emit( next, 0f ); next.Out.Emit( next, 1f ); }
+			void Unlock() { release.Out.Emit( release, 1f ); release.Out.Emit( release, 0f ); }
+			finder.TickFinder( 1f );
+			finder.TickFinder( 0.9f );
+			Cycle();
+			t.Check( finder.Marked == a, "first scan consumed the only bogey" );
+			finder.TickFinder( 0.11f );
+			Cycle();
+			t.Check( finder.Marked == b, "next scan populated the spare" );
+			finder.Radius = 100;
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == b, "NextTarget holds beyond range" );
+			Unlock();
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == a, "release automatic hold" );
+			finder.Radius = 1000;
+			var ignored = new GameObject().AddComponent<SWArray>();
+			ignored.ArrayValue = SW2Value.Zero( "r" );
+			ignored.ArrayValue.Items.Store( "0", SW2Value.Entity( a ), true );
+			t.Check( SWCable.Connect( ignored, "Array", finder, "Ignore" ).IsValid(), "Ignore accepts E2 arrays" );
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == b, "E2 ignore skips closest" );
+			SWCable.Unlink( finder, "Ignore" );
+			finder.MaxBogeys = 0;
+			finder.ResetSelection();
+			finder.TickFinder( 1f );
+			Cycle();
+			t.Check( finder.Marked == a, "zero bogeys clamps to channel count" );
+			finder.MaxBogeys = 3;
+			finder.ResetSelection();
+			finder.TickFinder( 1f );
+			Cycle();
+			t.Check( finder.Marked == b, "explicit extra bogeys allow immediate cycling" );
+			Cycle();
+			t.Check( finder.Marked == a, "second pulse uses the next index in the rotated list" );
+			finder.MaxBogeys = 1;
 			finder.MaxTargets = 2;
-			SWCable.Connect( finder, "2_Pos", beacon, "Target" );
+			SWCable.Connect( finder, "2", beacon, "Target" );
 			SWCable.Connect( finder, "2_Ent", probe, "Entity" );
 			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
 			t.Check( finder.Marked == a && finder.EntityAt( 2 ) == b, "finder ranks nearest two" );
@@ -135,25 +179,28 @@ void CheckFinder( SWChecks t )
 			control.Out.Emit( control, 1f );
 			c.WorldPosition = Vector3.Forward * 40f;
 			scene.GameTick( 0.04 );
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.EntityAt( 2 ) == b && finder.Marked == a, "hold one channel" );
 			control.Out.Emit( control, 0f );
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == a && finder.EntityAt( 2 ) == c, "release replaces farther channel" );
-			finder.Next();
+			Cycle();
 			t.Check( finder.Marked == b, "cycle skips targets on other channels" );
 			marker.Items.Add( b );
 			t.Check( SWCable.Connect( marker, "Entities", finder, "Ignore" ).IsValid(), "finder list filter" );
 			var ranger = new GameObject().AddComponent<SWRanger>();
 			t.Check( SWCable.Connect( marker, "Entities", ranger, "Ignore" ).IsValid(), "ranger list filter" );
-			finder.Calculate( 0.3f );
-			t.Check( finder.Marked == a && finder.Count.Value == 2f, "marker ignore list" );
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == b, "ignore does not break held channel" );
+			Unlock();
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == a, "marker ignore list" );
 			finder.MaxTargets = 1;
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == c && finder.EntityAt( 2 ) == null, "resize channel set" );
 			t.Check( beacon.Calculate( 0.02f ) == Vector3.Zero, "no offset to missing channel" );
 			finder.MinRange = 50f;
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == a, "finder minimum range" );
 			SWCable.Unlink( beacon, "Target" );
 			SWCable.Unlink( probe, "Entity" );
@@ -162,38 +209,42 @@ void CheckFinder( SWChecks t )
 			var player = GameObject.Clone( "prefabs/engine/player.prefab" );
 			player.WorldPosition = Vector3.Forward * 100f;
 			finder.Locators = false;
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == null, "players opt in" );
 			finder.Players = true;
 			finder.PlayerNames = "no match";
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == null, "exclude unlisted players" );
 			finder.PlayerNames = "";
-			finder.HighlightTargets = true;
-			finder.Calculate( 0.3f );
-			t.Check( finder.Marked == player && finder.Highlights[0] == player, "player target without a prop body" );
-			var lamp = GameObject.Clone( "entities/sents/lights/spotlight.prefab" ).GetComponent<SpotLightEntity>();
-			var gimbal = new GameObject().AddComponent<SWGimbal>();
-			gimbal.Support = lamp.GameObject;
-			lamp.GetComponent<Rigidbody>().Gravity = false;
-			gimbal.DegreesPerSecond = 720f;
-			SWCable.Connect( finder, "Position", gimbal, "Target" );
-			SWCable.Connect( finder, "Valid", gimbal, "On" );
-			SWCable.Connect( finder, "Valid", lamp, "On" );
-			t.Check( lamp.On && gimbal.On == 1f && gimbal.Target == finder, "player spotlight circuit activated" );
+			finder.PaintTarget = true;
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == player && finder.Acquired, "player target without a prop body" );
+			var skin = player.GetComponentInChildren<SkinnedModelRenderer>();
+			finder.PlayerColor = skin.Tint;
+			finder.CheckPlayerColor = true;
+			finder.TickFinder( 1f );
+			t.Check( !finder.Acquired, "default color mode excludes matching players" );
+			finder.TargetPlayerColor = true;
+			finder.CheckBuddyList = true;
+			finder.OnBuddyList = true;
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == player && finder.Painted.Count == 0, "matching player without CPPI, protected from painting" );
+			finder.CheckPlayerColor = false;
+			finder.CheckBuddyList = false;
+			var lamp = new GameObject().AddComponent<SWIndicator>();
+			SWCable.Connect( finder, "1", lamp, "A" );
+			t.Check( lamp.A == 1f, "numbered flag high" );
 			var visitor = GameObject.Clone( "prefabs/engine/player.prefab" );
 			visitor.WorldPosition = Vector3.Left * 75f;
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == visitor, "closer player replaces first" );
+			finder.TickFinder( 1f );
 			finder.Hold = 1f;
-			for ( int i = 0; i < 10; i++ ) scene.GameTick( 0.02 );
-			var direction = (visitor.WorldPosition - lamp.WorldPosition).Normal;
-			t.Check( lamp.WorldRotation.Forward.Dot( direction ) > 0.98f, "gimbal follows closer player" );
-			t.Check( finder.GetComponent<HighlightOutline>().IsValid(), "finder highlight is active" );
+			t.Check( SWTipText.Body( finder ) == "Target Acquired - Locked", "locked finder overlay" );
 			player.WorldPosition = Vector3.Forward * 55f;
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == visitor, "hold despite new closest player" );
-			finder.Next();
+			Cycle();
 			t.Check( finder.Marked == player, "cycle between players" );
 			var volume = new GameObject().AddComponent<SWTrigger>();
 			volume.Dimensions = Vector3.One * 256f;
@@ -202,12 +253,63 @@ void CheckFinder( SWChecks t )
 			visitor.WorldPosition = Vector3.Left * (finder.Radius + 100f);
 			t.Check( volume.Evaluate( 0.2f ) == 1f && volume.EntityAt( 2 ) == visitor, "trigger reports exiting player" );
 			player.WorldPosition = Vector3.Forward * (finder.Radius + 150f);
-			finder.Calculate( 0.3f );
+			finder.TickFinder( 1f );
 			t.Check( finder.Marked == player, "global hold across range" );
 			finder.Hold = 0f;
-			finder.Calculate( 0.3f );
-			t.Check( finder.Marked == null && finder.Valid.Value == 0f, "lose player on release" );
-			t.Check( !lamp.On && gimbal.On == 0f && !finder.Highlights.ContainsKey( 0 ), "empty finder switches off spotlight circuit" );
+			Unlock();
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == null && !finder.Acquired, "lose player on release" );
+			t.Check( lamp.A == 0f && finder.Painted.Count == 0, "empty finder clears flag and paint" );
+			finder.Locators = true;
+			finder.TickFinder( 1f );
+			t.Check( finder.Marked == a, "locator back in range" );
+			a.Destroy();
+			scene.GameTick( 0.02 );
+			finder.TickFinder( 1f );
+			t.Check( !finder.Acquired && lamp.A == 0f, "deleted target cleared, ignored and too-close contacts excluded" );
+		}
+	}
+	finally { scene.Destroy(); }
+}
+
+// Tool preferences can supply values outside the slider bounds before the first edit.
+void CheckFinderPlacement( SWChecks t )
+{
+	var scene = new Scene();
+	try
+	{
+		using ( scene.Push() )
+		{
+			var avatar = GameObject.Clone( "prefabs/engine/player.prefab" );
+			avatar.NetworkSpawn( true, Connection.Local );
+			avatar.GetComponent<Rigidbody>().MotionEnabled = false;
+			new GameObject().AddComponent<CameraComponent>();
+			var inv = avatar.GetComponent<PlayerInventory>();
+			inv.SetToolMode( "SWPlaceTargetFinder" );
+			var gun = inv.GetWeapon<Toolgun>();
+			var tool = gun.GetMode<SWPlaceTargetFinder>();
+			var support = RamProp( avatar.WorldPosition + Vector3.Up * 150, false );
+			var contact = new Transform( Vector3.Up * 4, Rotation.LookAt( Vector3.Up ) );
+			var listener = new GameObject().AddComponent<SWTestSpawnListener>();
+			t.Check( tool.Active, "finder tool equipped" );
+			tool.MinRange = 0;
+			tool.Radius = 512;
+			tool.Players = true;
+			tool.NPCs = false;
+			tool.PlaceRequest( support, contact, 0, true, false, tool.Settings(), false );
+			var obj = listener.Created;
+			t.Check( listener.Before == 1 && listener.After == 1 && obj.IsValid(), "finder placement with zero minimum publishes once" );
+			if ( !obj.IsValid() ) return;
+			var finder = obj.GetComponent<SWFinder>();
+			var weld = obj.GetComponentInChildren<FixedJoint>();
+			t.Check( tool.MinRange == 1 && finder.MinRange == 1 && finder.Radius == 512 && finder.Players && !finder.NPCs, "finder range bounded before placement" );
+			t.Check( obj.Network.Active && obj.GetComponent<Ownable>().Owner == Connection.Local && weld.IsValid(), "finder owned and welded" );
+			tool.Radius = 12000;
+			tool.PlaceRequest( obj, Transform.Zero, 0, true, false, tool.Settings(), false );
+			t.Check( finder.Radius == 10000 && listener.After == 1, "finder upper range bounded on update" );
+			Player.RunUndo( Connection.Local );
+			scene.GameTick( 0.02 );
+			t.Check( !obj.IsValid() && !weld.IsValid() && support.IsValid(), "undo removes finder and weld only" );
 		}
 	}
 	finally { scene.Destroy(); }

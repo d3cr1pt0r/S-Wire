@@ -249,14 +249,6 @@ void CheckDevices( SWChecks t )
 			ranger.ShowLaser = false;
 			scene.GameTick( 0.04 );
 			t.Check( ranger.BeamOffset == Vector3.Zero && ranger.HitObject == tablet.GameObject, "laser is optional" );
-			var finder = new GameObject().AddComponent<SWFinder>();
-			finder.Shape = SWFindShape.Cone;
-			finder.Radius = 72f;
-			scene.GameTick( 0.04 );
-			t.Near( finder.BeamOffset.z, 72f, "cone centerline follows the search radius" );
-			finder.Shape = SWFindShape.Sphere;
-			scene.GameTick( 0.04 );
-			t.Check( finder.BeamOffset == Vector3.Zero, "undirected search clears the beam" );
 			var panel = SWTestPrefab( "swire/controls/keypad.prefab" );
 			var pad = panel.GetComponent<SWKeypad>();
 			pad.GetComponent<Rigidbody>().MotionEnabled = false;

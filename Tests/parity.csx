@@ -323,6 +323,9 @@ void CheckPickerControls( SWChecks t )
 			t.Check( soundTool.SelectedSound == SWModel.GunSound(401,""), "copy updates the sound picker" );
 
 			var filterTool = new GameObject().AddComponent<SWPlaceTargetFinder>();
+			t.Check( SWModel.Choices( filterTool ).Length == 2 && filterTool.ModelId == 310, "finder model menu" );
+			filterTool.Housing = 430;
+			t.Check( filterTool.ModelId == 310, "finder rejects camera housing" );
 			var filters = panel.AddChild<UISheet>();
 			filters.Target = filterTool;
 			filters.Rebuild();
@@ -331,14 +334,25 @@ void CheckPickerControls( SWChecks t )
 			var prop = RamProp(Vector3.Forward*120f,false);
 			prop.AddComponent<ModelRenderer>().Model = SWModel.Stock(400);
 			filterTool.Props = true;
-			filterTool.ScanInterval = 0.15f;
+			filterTool.PaintTarget = true;
 			filterTool.PropModels = SWModel.Stock(400).ResourcePath;
 			var finder = filterTool.Build(support,Transform.Zero,true,true,filterTool.Settings()).GetComponent<SWFinder>();
 			for ( int i=0; i<10; i++ ) scene.GameTick(0.02);
-			t.Check( finder.Marked == prop, "selected prop model matches" );
+			var paintedModel = prop.GetComponent<ModelRenderer>();
+			t.Check( finder.Marked == prop && paintedModel.Tint == Color.Red, "selected prop model painted" );
 			finder.PropModels = SWModel.Stock(401).ResourcePath;
 			for ( int i=0; i<10; i++ ) scene.GameTick(0.02);
-			t.Check( !finder.Marked.IsValid(), "other prop models excluded" );
+			finder.TickFinder( 1f );
+			t.Check( !finder.Marked.IsValid() && paintedModel.Tint == Color.White, "other models excluded and tint restored" );
+			finder.PropModels += "," + SWModel.Stock(400).ResourcePath;
+			finder.TickFinder( 1f );
+			t.Check( paintedModel.Tint == Color.Red, "model list" );
+			paintedModel.Tint = Color.Blue;
+			finder.ResetSelection();
+			t.Check( paintedModel.Tint == Color.Blue, "preserve an intervening recolor" );
+			finder.TickFinder( 1f );
+			finder.Enabled = false;
+			t.Check( paintedModel.Tint == Color.Blue, "disable restores target tint" );
 
 			units.SourceUnit = SWUnit.MetersPerSecond;
 			units.DestinationUnit = SWUnit.KilometersPerHour;

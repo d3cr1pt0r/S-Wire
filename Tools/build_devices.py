@@ -98,7 +98,7 @@ DEVICES = [
     # detection
     ("emarker", "SWMarker", "Entity Marker", "Detection", "Right-click the marker and a prop to link them. R clears the link. A wired Ranger overrides the target."),
     ("marker_list", "SWMarkerList", "Advanced Marker", "Detection", "Connect Entity and pulse Add Entity or Remove Entity. Read the full Entities list or the first ten numbered outputs."),
-    ("target_finder", "SWFinder", "Target Finder", "Detection", "Starts with NPCs. Enable Players or Props to track them. Set range and scan interval. Wire 1_Pos to a Beacon Sensor or Gimbal. Hold locks and Next cycles."),
+    ("target_finder", "SWFinder", "Target Finder", "Detection", "Tracks NPCs by default. Reload to sample an entity class. Wire 1 to a Beacon Sensor and pulse 1-NextTarget to lock onto a spare."),
     ("damage_detector", "SWDamage", "Damage Detector", "Detection", "Wire an entity or list. Clk pulses for each reported hit. Damage totals the sample. Health-only changes lack attacker and impulse data."),
     ("friendslist", "SWFriends", "Friends List", "Detection", "Enter names separated by commas. Check a player or wire a list to Any or All. Checked pulses 1 for a match or -1 for a miss."),
     ("serverinfo", "SWServer", "Server Info", "Detection", "Read Players, MaxPlayers and Uptime. Connect ServerName to the Source input of a Text Screen."),
@@ -681,6 +681,17 @@ def build_tools():
                     default = {"Signals": " = 4;"}.get(field, default)
                 if key == "target_finder":
                     default = {"MaxTargets": " = 1;"}.get(field, default)
+                    # Saved tool settings bypass slider bounds. Keep the tool and spawn request in sync.
+                    if field in {"MinRange", "Radius", "MaxTargets", "MaxBogeys"}:
+                        member = "_" + field[0].lower() + field[1:]
+                        bound = {"MaxTargets": "Math.Clamp( value, 1, 10 )",
+                                 "MaxBogeys": "Math.Clamp( value, 0, 30 )"}.get(
+                                     field, "SWMath.Limit( SWMath.Clean( value ), 1f, 10000f )")
+                        lines.extend([f'\t{tp} {member}{default}',
+                                      f'\t[Property{attrs}] public {tp} {field}',
+                                      '\t{', f'\t\tget => {member};',
+                                      f'\t\tset => {member} = {bound};', '\t}'])
+                        continue
                 if key == "interactiveprop":
                     default = {"SwitchCount": " = 2;", "KnobCount": " = 1;", "ButtonCount": " = 1;"}.get(field, default)
                 if key == "ranger":
