@@ -295,7 +295,7 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Beacon Sensor | Target · Vector, Restart | Distance (default), Magnitude, Offset, Found, Arrived. [Other measurement choices](BeaconPorts.md) |
 | Buoyancy | Percent, Entity · Entity | Out |
 | Button | — | Out, Pressed |
-| Camera Controller | Seat · Entity, Vehicles · EntityList, Distance, MaxDistance, FLIR, UnRoll, Direction · Vector, Parent · Entity, FilterEntities · EntityList, Activated, X, Y, Z, Pitch, Yaw, Roll, FOV, Camera · Video, Position · Vector, Angle · Vector | X, Y, Z, Magnitude, On, HitPos, CamPos · Vector, CamDir · Vector, CamAng · Angle, Trace · Ranger |
+| Camera Controller | Seat · Entity, Vehicles · EntityList, Distance, MaxDistance, FLIR, UnRoll, Direction · Vector, Parent · Entity, FilterEntities · EntityList, Activated, X, Y, Z, Pitch, Yaw, Roll, FOV, Camera · Video, Position · Vector, Angle · Angle | X, Y, Z, Magnitude, On, HitPos · Vector, CamPos · Vector, CamDir · Vector, CamAng · Angle, Trace · Ranger |
 | [Clock](ClockPorts.md) · Square by default | Run, Reset, PulseTime, GapTime, Min, Max · [other waves](ClockPorts.md#inventory-and-acceptance-criteria) | Out |
 | Clutch | Target · Entity, Strength, Range, NoCollide, Friction, Pairs · EntityList | Out |
 | Colorer | Fire, R, G, B, A, Length, RGB · Vector | Out |

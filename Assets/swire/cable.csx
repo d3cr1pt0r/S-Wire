@@ -189,6 +189,8 @@ public sealed class SWCable : Component
 	void Bind()
 	{
 		if ( _input != null || !Source.IsValid() || !Target.IsValid() || Target.GameObject != GameObject ) return;
+		if ( Target is SWCameraControl && InputName=="Zoom" ) InputName="FOV";
+		if ( Source is SWCameraControl && Output=="XYZ" ) Output="HitPos";
 		if ( Target is SWLcd )
 		{
 			if ( InputName=="Character" ) InputName="Char";

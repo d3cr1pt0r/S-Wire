@@ -43,13 +43,13 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public override string Description => "A clock flashes an indicator and increments a counter. The screen mirrors its output.";
 	public override string PrimaryAction => this is SWPlacePixel && _canCopy ? "" : _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
 	SWHudIndicator _aimedGauge;
-	public override string SecondaryAction => this is SWPlaceEgpHud && _linking.IsValid() ? "Link chair  ·  Hold Shift for more" :
+	public override string SecondaryAction => LinksChairs && _linking.IsValid() ? "Link chair  ·  Hold Shift for more" :
 		this is SWPlaceHudindicator ?
 		(_linking.IsValid() ? "Cancel linking" : _aimedGauge.IsValid() && _aimedGauge.Registered ? "Registered · Unregister" : "Register  ·  Shift + right-click copies") : _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
 		this is SWPlaceHologrid ? "Select Holo Emitter  ·  Shift + right-click copies grid" :
 		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : this is SWPlaceCdDisk ? "Sample physics prop" :
 		_canPlaceLock ? (_placingLock ? "Release to place Disk Lock" : "Place Disk Lock · Hold to preview") : null;
-	public override string ReloadAction => this is SWPlaceEgpHud && _linking.IsValid() ? "Unlink chair  ·  Same HUD clears links" :
+	public override string ReloadAction => LinksChairs && _linking.IsValid() ? "Unlink chair  ·  Same device clears links" :
 		this is SWPlaceHudindicator && (_linking.IsValid() || _canCopy) ?
 		(_linking.IsValid() ? "Toggle chair  ·  Same indicator clears links" : "Select indicator to link" + ModelHint) : _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" :
 		IsEgp && _canCopy ? "Reload drawing" + ModelHint :
@@ -135,6 +135,15 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			options.Target = Game.TypeLibrary.GetSerializedObject(SWEmitterOptions.Current()).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
 			options.Rebuild();
 			body.AddChild<SWReloadEmitters>();
+		}
+		if ( this is SWPlaceCam )
+		{
+			var personal=body.AddChild<UISheet>();
+			personal.Target=Game.TypeLibrary.GetSerializedObject(SWCameraOptions.Current()).Where(x=>UISheet.PropertiesAndButtons(x)).ToList();
+			personal.Rebuild();
+			var leave=body.AddChild<SWLeaveCamera>();
+			leave.Text="Leave camera view (Backspace)";
+			leave.Style.Set("pointer-events:all; cursor:pointer; padding:6px; color:white; background-color:#193952;");
 		}
 		if ( this is SWPlaceRtCamera || this is SWPlaceRtScreen )
 		{
@@ -322,11 +331,11 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( !FireToolAction(action,true) ) return;
 		if ( clear || device is SWHolo && (target == device.GameObject || IsWorldObject(target)) )
 		{
-			if ( device is SWGraphicsHud hud && target.IsValid() )
+			if ( LinksChairs && target.IsValid() )
 			{
-				if ( !AllowedLink(target) || hud.DirectLinks==null ) return;
-				var chair=hud.Chair(target);
-				if ( !chair.IsValid() || !hud.DirectLinks.Remove(chair) ) return;
+				if ( !AllowedLink(target) || device.DirectLinks==null ) return;
+				var chair=device.ChairForLink(target);
+				if ( !chair.IsValid() || !device.DirectLinks.Remove(chair) ) return;
 			}
 			else if ( device is SWClutch clutch && target.IsValid() && AllowedLink(target) ) clutch.UnlinkProp(target);
 			else if ( device is SWMarkerList list ) list.Clear();
@@ -377,7 +386,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	// Only the local player's active tool owns these temporary link marks.
 	bool _multiLink;
 	List<SWLine> _marks=new List<SWLine>();
-	void MarkChairs( SWGraphicsHud hud )
+	bool LinksChairs => this is SWPlaceEgpHud || this is SWPlaceCam;
+	void MarkChairs( SWDevice hud )
 	{
 		int count=0;
 		if ( hud.IsValid() && hud.DirectLinks!=null )
@@ -397,8 +407,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool LinkControl( SelectionPoint hit )
 	{
 		if ( !CanLink ) return false;
-		if ( this is SWPlaceEgpHud && _linking is SWGraphicsHud hud && hud.IsValid() )
+		if ( LinksChairs && _linking.IsValid() )
 		{
+			var hud=_linking;
 			bool unlink=Input.Pressed("reload");
 			if ( !unlink && !Input.Pressed("attack2") ) return false;
 			if ( hit.IsValid() && !hit.IsPlayer && !hit.IsWorld )
@@ -461,7 +472,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		else if ( _linking.AcceptLink(hit.GameObject) )
 		{
 			LinkRequest(_linking,hit.GameObject,null,false);
-			if ( !(this is SWPlaceCam || this is SWPlaceBuoyancy ||
+			if ( !(this is SWPlaceBuoyancy ||
 				this is SWPlaceExitPoint || this is SWPlaceFreezer || this is SWPlaceMarkerList || this is SWPlaceDamageDetector) ) _linking = null;
 		}
 		else Notices.AddNotice("info","Choose a compatible target or press R to cancel.",2f);
@@ -517,8 +528,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var hit = TraceSelect();
 		if ( this is SWPlaceTrigger trigger )
 			SWZonePreview.Inspect( trigger, hit.IsValid() && !hit.IsPlayer ? hit.GameObject : null );
-		if ( this is SWPlaceEgpHud )
-			MarkChairs(hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) as SWGraphicsHud : null);
+		if ( LinksChairs )
+			MarkChairs(hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) : null);
 		if ( IsEgp && Input.Pressed("reload") && hit.IsValid() && !hit.IsPlayer &&
 			!_linking.IsValid() && Match(hit.GameObject) is SWEgpCanvas projection )
 		{

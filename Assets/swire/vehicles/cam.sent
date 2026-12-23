@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/vehicles/cam.prefab",
   "Title": "Wire Camera Controller",
-  "Description": "Steer a Camera feed or enable Player View for the owner or linked seats while Activated. HitPos follows the view ray.",
+  "Description": "Switch the owner or linked drivers to a wired view. Right-click to link seats. Backspace leaves the view.",
   "Category": "Wire/Vehicle Control",
   "__references": [],
   "__version": 0

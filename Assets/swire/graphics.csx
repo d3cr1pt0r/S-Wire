@@ -587,57 +587,7 @@ public sealed class SWGraphicsHud : SWEgpCanvas
 		return camera.PointToScreenNormal(target)*CanvasSize;
 	}
 
-	// Direct chairs win. For a body in a contraption, choose the accessible
-	// seat nearest the HUD. Bound the walk and never cross a map attachment.
-	public GameObject Chair( GameObject obj )
-	{
-		if ( !CanChange(obj) ) return null;
-		var chair=obj.GetComponentInParent<BaseChair>();
-		if ( chair.IsValid() ) return CanChange(chair.GameObject) ? chair.GameObject : null;
-		var body=obj.GetComponentInParent<Rigidbody>();
-		var start=body.IsValid() ? body.GameObject : obj;
-		var pending=new List<GameObject> { start };
-		GameObject best=null;
-		float distance=float.MaxValue;
-		int remaining=256;
-		for ( int i=0; i<pending.Count; i++ )
-		{
-			var current=pending[i];
-			foreach ( var candidate in current.GetComponentsInChildren<BaseChair>() )
-			{
-				float d=(candidate.WorldPosition-WorldPosition).LengthSquared;
-				if ( d>=distance || !CanChange(candidate.GameObject) ) continue;
-				distance=d;
-				best=candidate.GameObject;
-			}
-			var rb=current.GetComponent<Rigidbody>();
-			if ( !rb.IsValid() || remaining<=0 ) continue;
-			foreach ( var joint in rb.Joints )
-			{
-				if ( --remaining<0 || pending.Count>=64 ) break;
-				if ( !joint.IsValid() || !joint.Active || joint.IsBroken ) continue;
-				foreach ( var end in new GameObject[] { joint.Object1,joint.Object2 } )
-				{
-					if ( !end.IsValid() ) continue;
-					var other=end.GetComponentInParent<Rigidbody>();
-					if ( other.IsValid() && !pending.Contains(other.GameObject) && CanChange(other.GameObject) )
-						pending.Add(other.GameObject);
-				}
-			}
-		}
-		return best;
-	}
-
-	public bool LinkVehicle( GameObject obj )
-	{
-		if ( !Networking.IsHost || DirectLinks!=null && DirectLinks.Count>=128 ) return false;
-		var chair=Chair(obj);
-		if ( !chair.IsValid() ) return false;
-		if ( DirectLinks==null ) DirectLinks=new List<GameObject>();
-		if ( DirectLinks.Contains(chair) ) return false;
-		DirectLinks.Add(chair);
-		return true;
-	}
+	public GameObject Chair( GameObject obj ) => ChairForLink(obj);
 
 	// Reference cables deliver the provider once. Sample its contents and
 	// apply additions on changes so an unchanged array cannot undo an unlink.
@@ -646,19 +596,7 @@ public sealed class SWGraphicsHud : SWEgpCanvas
 	void SampleVehicles()
 	{
 		if ( !_vehicles.IsValid() || !_vehicles.Active ) { _lastVehicles.Clear(); return; }
-		_incoming.Clear();
-		if ( _vehicles is SWArray array )
-		{
-			if ( array.ArrayValue!=null )
-				foreach ( var item in array.ArrayValue.Items.Values )
-					if ( item.Kind=="e" && item.Object.IsValid() && _incoming.Count<128 ) _incoming.Add(item.Object);
-		}
-		else
-		{
-			var list=_vehicles.Entities;
-			for ( int i=0; list!=null && i<list.Count && i<128; i++ )
-				if ( list[i].IsValid() ) _incoming.Add(list[i]);
-		}
+		SWChairLinks.EntitiesFrom(_vehicles,_incoming);
 		if ( _lastVehicles.SequenceEqual(_incoming) ) return;
 		bool added=false;
 		foreach ( var obj in _incoming ) if ( LinkVehicle(obj) ) added=true;

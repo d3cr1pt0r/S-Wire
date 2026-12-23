@@ -263,7 +263,7 @@ void CheckCameraPorts( SWChecks t )
 			var eyes = new GameObject().AddComponent<SWEyePod>();
 			SWCable.Connect(vehicles,"Entities",eyes,"Vehicles");
 			var camera = new GameObject().AddComponent<SWCameraControl>();
-			camera.PlayerView = true;
+			Ownable.Set( camera.GameObject, Connection.Local );
 			camera.Activated = 1f;
 			camera.PosX = 250f;
 			var dir = new GameObject().AddComponent<SWVector>();
@@ -272,11 +272,11 @@ void CheckCameraPorts( SWChecks t )
 			var distance = new GameObject().AddComponent<SWValue>();
 			distance.Value = 100f;
 			SWCable.Connect( distance,"Out",camera,"Distance" );
-			for ( int i=0; i<5; i++ ) scene.GameTick(.02);
+			for ( int i=0; i<10; i++ ) scene.GameTick(.02);
 			t.Check( exitWire.IsValid() && exit.Reading == 1f && seat.ExitPoints[0].WorldPosition.z == 54f, "exit point seat list and local offset" );
 			t.Check( eyes.Chair == seat, "eye pod vehicle list" );
 			t.Check( SWPorts.Find(camera,"CamDir",true) != null && camera.PositionAt(2).Dot(Vector3.Left)>0.99f, "camera direction" );
-			t.Near( camera.PositionAt(1).y, -100f, "camera distance" );
+			t.Near( camera.PositionAt(1).y, 0f, "unparented fixed camera ignores distance" );
 			t.Check( SWPorts.Find(camera,"Trace",true) != null && SWPorts.Find(camera,"CamAng",true) != null, "camera trace outputs" );
 			camera.Activated = 0f;
 			camera.Calculate(.02f);

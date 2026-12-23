@@ -31,7 +31,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `balloondeployer` | Partial | One native balloon with adjustable lift and tether length, optional welding, popping control, an entity reference and retraction. |
 | `buoyancy` | Partial | Applies a ratio from −10 to 10 to linked or mounted bodies in water. At 1, Sandbox supplies its normal buoyancy and drag. |
 | `button` | Partial | Moving hold and toggle controls, configurable levels, Pressed, Entity and EntID. Sandbox buttons still provide Pressed. |
-| `cam` | Partial | Owner and seat views, FOV, distance, direction, parent-relative position, trace, filters and a viewer-local infrared effect. |
+| `cam` | Partial | [Camera Controller](CameraController.md) supports owner and driver views, mouse orbit, zoom, auto unclip, draw controls and 22 Wirelink registers. FLIR is approximate. Remote handoff remains unverified. |
 | `cd_disk` | Partial | [Variable tracks and stacks](OpticalDisk.md), 512 numeric slots per sector, four ring models and nine finishes. [Lock seating and release](OpticalDiskLock.md) tested in Play. Current package client visuals remain open. |
 | `cd_ray` | Partial | [Optical Head](OpticalDiskHead.md) places locks and transfers 512-slot blocks via wires, Memory and E2. Position, waits, ownership and moving sectors tested. See the report for client asset and manual checks. |
 | `characterlcd` | Partial | [Character LCD](CharacterLCD.md) has clocked redraw, cursor writes, scrolling, contrast, original glyphs and 34 housings. Seven offer controls. Remote interaction remains unverified. |

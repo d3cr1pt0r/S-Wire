@@ -146,6 +146,9 @@ void CheckVehicles( SWChecks t )
 			exitKey.Out.Emit( exitKey );
 			pod.Lock = 1f;
 			t.Near( pod.Evaluate( 0.02f ), 0f, "seat vacated" );
+			view.Activated = -1;
+			view.Calculate(0.02f);
+			t.Check( view.Viewers == "" && view.On.Value == 0f && view.PositionAt(1)==Vector3.Zero, "no camera viewer after ejection" );
 			t.Check( !seat.IsOccupied && !seat.Enabled && pod.PositionAt( 1 ) == Vector3.Zero, "lock vacant seat and clear aim" );
 			var other = new GameObject().AddComponent<SWPod>();
 			other.Support = seat.GameObject;

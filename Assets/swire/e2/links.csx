@@ -83,12 +83,13 @@ public sealed class SW2Links
 		if ( !link.IsValid() || !link.Active || link.Scene != Chip.Scene ) return SW2Value.Zero( sig.Result );
 		var memory = link as SWMemory;
 		var cpu = link as SW2Chip;
+		var camera = link as SWCameraControl;
 		bool writable = _world.Writable( link.GameObject ) && link.AcceptsWriteFrom( Chip );
 		switch ( op )
 		{
 			case "entity": return SW2Value.Entity( link.GameObject );
 			case "isvalid": return SW2Math.B(true);
-			case "ishispeed": return SW2Math.B( memory != null || cpu != null );
+			case "ishispeed": return SW2Math.B( memory != null || cpu != null || camera != null );
 			case "inputs": case "outputs":
 				var array = SW2Value.Zero("r");
 				var pins = link.Pins();
@@ -104,7 +105,8 @@ public sealed class SW2Links
 				new SWPorts().Deliver( link,port,c.N,c.N > 0.5f,null );
 				return SW2Math.B(true);
 		}
-		if ( (memory == null && cpu == null) || (op.StartsWith("write") && !writable) || (cpu != null && !Chip.SharesOwner(cpu.GameObject)) ) return SW2Value.Zero( sig.Result );
+		if ( camera != null && !op.StartsWith("write") ) return SW2Value.Zero(sig.Result);
+		if ( (memory == null && cpu == null && camera == null) || (op.StartsWith("write") && !writable) || (cpu != null && !Chip.SharesOwner(cpu.GameObject)) ) return SW2Value.Zero( sig.Result );
 		if ( op=="writepixels" )
 		{
 			if ( !(memory is SWDigital screen) || b.Integers==null || !vm.Charge(b.Length/256) ) return SW2Math.N(0);
@@ -115,11 +117,11 @@ public sealed class SW2Links
 			int length = c.Length;
 			if ( !vm.Charge(length*6) ) return SW2Math.N(0);
 			for ( int j=0; j<length; j++ )
-				if ( !Write(memory,cpu,b.N+j,c.Kind=="i"?c.IntegerAt(j):c.Numbers[j]) ) return SW2Math.N(j);
+				if ( !Write(memory,cpu,camera,b.N+j,c.Kind=="i"?c.IntegerAt(j):c.Numbers[j]) ) return SW2Math.N(j);
 			return SW2Math.N(length);
 		}
 		if ( op == "readcell" ) return SW2Math.N( Read(memory,cpu,b.N) );
-		if ( op == "writecell" ) return SW2Math.B( Write(memory,cpu,b.N,c.N) );
+		if ( op == "writecell" ) return SW2Math.B( Write(memory,cpu,camera,b.N,c.N) );
 		if ( op == "readarray" )
 		{
 			var array = SW2Value.Zero("r");
@@ -143,8 +145,8 @@ public sealed class SW2Links
 		// A sequential legacy page write must never run into the console's command registers.
 		bool legacyPage = memory is SWConsole && b.N < 2048f;
 		for ( int i = 0; i < count; i++ )
-			if ( (legacyPage && b.N + i >= 2000f) || !vm.Charge(6) || !Write(memory,cpu,b.N+i,numbers ? c.Items.Values[i].N : (float)c.S[i]) ) return SW2Math.N(i);
-		if ( !numbers && (!legacyPage || b.N + count < 2000f) ) Write(memory,cpu, b.N+count,0f );
+			if ( (legacyPage && b.N + i >= 2000f) || !vm.Charge(6) || !Write(memory,cpu,camera,b.N+i,numbers ? c.Items.Values[i].N : (float)c.S[i]) ) return SW2Math.N(i);
+		if ( !numbers && (!legacyPage || b.N + count < 2000f) ) Write(memory,cpu,camera, b.N+count,0f );
 		return SW2Math.N(count);
 	}
 	float Read( SWMemory memory, SW2Chip cpu, float cell )
@@ -152,8 +154,9 @@ public sealed class SW2Links
 		if ( memory != null ) return memory.Read(cell);
 		return cell>=0 && cell<cpu.Cells.Length ? cpu.Cells[(int)cell] : 0f;
 	}
-	bool Write( SWMemory memory, SW2Chip cpu, float cell, float value )
+	bool Write( SWMemory memory, SW2Chip cpu, SWCameraControl camera, float cell, float value )
 	{
+		if ( camera != null ) return camera.WriteCell(cell,value);
 		if ( memory != null ) return memory.WriteCell(cell,value);
 		if ( cell<0 || cell>=cpu.Cells.Length ) return false;
 		cpu.Cells[(int)cell] = value;

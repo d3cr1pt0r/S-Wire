@@ -618,3 +618,79 @@ public sealed class SWEgpHudButton : Sandbox.UI.Label
 		if ( !Unlink ) Notices.AddNotice("info","HUD drawings reloaded.",2f);
 	}
 }
+
+// Walk both ends of native joints without crossing world welds. Seat
+// selection checks access at every hop. Camera filtering is read-only.
+public static class SWChairLinks
+{
+	// Array cables carry E2 entity snapshots. Ordinary markers expose a list.
+	public static void EntitiesFrom( SWDevice source, List<GameObject> result )
+	{
+		result.Clear();
+		if ( !source.IsValid() || !source.Active ) return;
+		if ( source is SWArray array )
+		{
+			if ( array.ArrayValue==null ) return;
+			foreach ( var value in array.ArrayValue.Items.Values )
+			{
+				if ( result.Count>=128 ) break;
+				if ( value.Kind=="e" && value.Object.IsValid() ) result.Add(value.Object);
+			}
+			return;
+		}
+		var list=source.Entities;
+		for ( int i=0; list!=null && i<list.Count && i<128; i++ )
+			if ( list[i].IsValid() ) result.Add(list[i]);
+	}
+
+	public static void Assembly( GameObject obj, List<GameObject> pending, SWDevice device )
+	{
+		pending.Clear();
+		var body=obj.GetComponentInParent<Rigidbody>();
+		var start=body.IsValid() ? body.GameObject : obj;
+		if ( SW2World.IsWorld(start) ) return;
+		pending.Add(start);
+		int remaining=512;
+		for ( int i=0; i<pending.Count && remaining>0; i++ )
+		{
+			var current=pending[i];
+			var rb=current.GetComponent<Rigidbody>();
+			var collider=rb.IsValid() ? null : current.GetComponent<Collider>();
+			if ( !rb.IsValid() && !collider.IsValid() ) continue;
+			var joints=rb.IsValid() ? rb.Joints : collider.Joints;
+			foreach ( var joint in joints )
+			{
+				if ( --remaining<0 || pending.Count>=128 ) break;
+				if ( !joint.IsValid() || !joint.Active || joint.IsBroken ) continue;
+				for ( int n=0; n<2; n++ )
+				{
+					var end=n==0 ? joint.Object1 : joint.Object2;
+					if ( !end.IsValid() ) continue;
+					var other=end.GetComponentInParent<Rigidbody>();
+					if ( !other.IsValid() || pending.Contains(other.GameObject) || SW2World.IsWorld(other.GameObject) ) continue;
+					if ( device==null || device.CanChange(other.GameObject) ) pending.Add(other.GameObject);
+				}
+			}
+		}
+	}
+
+	public static GameObject Closest( SWDevice device, GameObject obj )
+	{
+		if ( !device.CanChange(obj) ) return null;
+		var chair=obj.GetComponentInParent<BaseChair>();
+		if ( chair.IsValid() ) return device.CanChange(chair.GameObject) ? chair.GameObject : null;
+		var pending=new List<GameObject>();
+		Assembly(obj,pending,device);
+		GameObject best=null;
+		float distance=float.MaxValue;
+		foreach ( var current in pending )
+			foreach ( var candidate in current.GetComponentsInChildren<BaseChair>() )
+			{
+				float d=(candidate.WorldPosition-device.WorldPosition).LengthSquared;
+				if ( d>=distance || !device.CanChange(candidate.GameObject) ) continue;
+				distance=d;
+				best=candidate.GameObject;
+			}
+		return best;
+	}
+}

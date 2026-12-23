@@ -341,6 +341,7 @@ void CheckWithDefaultLimits( SWChecks t )
     CheckPixel( t );
     CheckHudIndicator( t );
     CheckCameraPorts( t );
+    CheckCameraController( t );
     CheckOriginalPhysics( t );
     CheckThruster( t );
     CheckVectorMount( t );

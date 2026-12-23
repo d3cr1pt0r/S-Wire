@@ -137,7 +137,7 @@ DEVICES = [
     ("eyepod", "SWEyePod", "Eye Pod", "Vehicles", "Measure driver movement or angles. Set the view, freeze individual axes and pulse Reset to center."),
     ("exit_point", "SWExit", "Exit Point", "Vehicles", "Mark a seat and set Position and Angle in world or seat-local coordinates. Disable to restore the previous exits."),
     ("vehicle", "SWVehicle", "Vehicle Controller", "Vehicles", "Mount on an empty buggy or wire its marker. Raise Engine to enable throttle, steering and handbrake."),
-    ("cam", "SWCameraControl", "Camera Controller", "Vehicles", "Steer a Camera feed or enable Player View for the owner or linked seats while Activated. HitPos follows the view ray."),
+    ("cam", "SWCameraControl", "Camera Controller", "Vehicles", "Switch the owner or linked drivers to a wired view. Right-click to link seats. Backspace leaves the view."),
     # end vehicles
     # worldtools
     ("balloondeployer", "SWBalloon", "Balloon Deployer", "Mechanics", "Choose a shape and pulse Deploy for a tethered balloon. Set Length and Force during flight. 500 gives the standard lift. Weld replaces the tether on deployment. Retract removes the balloon."),
@@ -295,14 +295,14 @@ def housing(key, category):
         136: "button", 250: "dynamic_button egp_emitter egp_hud", 54: "expression2", 70: "value values", 71: "relay",
         300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter", 429: "rt_camera",
-        303: "speed", 304: "spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
+        303: "speed", 304: "cam spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "signal_pop timed_pop explosive simple_explosive detonator", 308: "gps waypoint",
         309: "hydraulic motor servo clutch", 310: "target_finder", 311: "water buoyancy",
         312: "keyboard", 313: "numpad", 314: "gyro gimbal", 316: "bus extbus router dish gpulib_switcher",
         317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
         332: "plug dataplug", 333: "socket datasocket",
         334: "emarker marker_list damage_detector exit_point weight", 335: "spawner teleporter",
-        441: "cd_disk", 444: "cd_lock", 336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle cam",
+        441: "cd_disk", 444: "cd_lock", 336: "vthruster", 38: "store data_port meter", 4: "friendslist serverinfo pod eyepod vehicle",
         3: "timer clock delay", 5: "vector text", 43: "gate function range multi if measure vector_gate units",
     }
     for model, keys in defaults.items():
@@ -605,7 +605,7 @@ def build_tools():
             depth, span = "Shape == null ? 0f : Shape.Model.Bounds.Size.x", "Shape == null ? 0f : Shape.Model.Bounds.Size.y"
         if kind in SCREENS:
             depth, span = "ScreenFit().Size.x", "ScreenFit().Size.y"
-        icon = {"SWRenderCamera": "videocam", "SWRenderScreen": "tv", "SWGraphicsHud": "dashboard", "SWGraphicsEmitter": "cast", "SWIndicator": "lightbulb", "SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
+        icon = {"SWCameraControl": "videocam", "SWRenderCamera": "videocam", "SWRenderScreen": "tv", "SWGraphicsHud": "dashboard", "SWGraphicsEmitter": "cast", "SWIndicator": "lightbulb", "SWHudIndicator": "speed", "SWServo": "rotate_right", "SWDecoder": "looks_one", "SWHydraulic": "unfold_more"}.get(kind, "memory")
         lines.extend(["", "[HiddenToolMode]", f'[Title( "Wire {name}" ), Group( "Wire / {GROUP[key]}" ), Icon( "{icon}" )]',
                       f'public sealed class {cls} : SWPlacement', '{',
                       f'\tpublic override string AssetPath => "{prefab}";',

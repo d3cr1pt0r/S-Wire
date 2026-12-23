@@ -1,0 +1,95 @@
+// Run once in a fresh single-player swire_testing host. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count==1 && Game.ActiveScene.Name=="swire_testing" )
+{
+	var scene=Game.ActiveScene;
+	using ( scene.Push() )
+	{
+		var player=Player.FindForConnection(Connection.Local);
+		var inv=player.GetComponent<PlayerInventory>();
+		inv.SetToolMode("SWPlaceCam");
+		var tool=inv.GetWeapon<Toolgun>().GetMode<SWPlaceCam>();
+		var map=scene.GetAllComponents<MapInstance>().First().GameObject;
+		var spec=new GameObject().AddComponent<SWPlaceCam>();
+		var eye=scene.Camera.WorldPosition;
+		var pos=eye+Vector3.Up*160;
+		var pose=new Transform(eye+player.EyeTransform.Forward*90,Rotation.LookAt(Vector3.Up));
+		tool.PlaceRequest(map,map.WorldTransform.ToLocal(pose),0,false,true,spec.Settings(),false);
+		var cam=scene.GetAllComponents<SWCameraControl>().Last();
+		spec.GameObject.Destroy();
+		var camera=scene.Camera;
+		var fov=camera.FieldOfView;
+		var source=new GameObject().AddComponent<SWValue>();
+		source.Value=-1;
+		SWCable.Connect(source,"Out",cam,"Activated");
+		cam.PosX=pos.x;
+		cam.PosY=pos.y;
+		cam.PosZ=pos.z;
+		cam.FOV=42;
+		cam.DrawPlayer=false;
+		cam.Infrared=true;
+		var parent=new GameObject().AddComponent<ModelRenderer>();
+		parent.Model=Model.Load("models/dev/box.vmdl");
+		parent.WorldPosition=pos+Vector3.Forward*50;
+		var marker=new GameObject().AddComponent<SWMarker>();
+		marker.Support=parent.GameObject;
+		int n=0, failures=0;
+		void Expect(bool ok,string detail)
+		{
+			if ( !ok ) { failures++; Log.Warning("CamPlay failed "+detail); }
+		}
+		scene.AddHook(GameObjectSystem.Stage.StartUpdate,-500,()=>{
+			n++;
+			if ( n%50!=0 || n>400 ) return;
+			Log.Info("CamPlay "+n+" position "+camera.WorldPosition+" fov "+camera.FieldOfView+" local "+scene.GetSystem<SWCameraViews>().Local.IsValid());
+			if ( n==50 )
+			{
+				Expect(cam.BodyId==304 && cam.On.Value==1 && SWViewers.Local(cam.Viewers),"owner placement");
+				Expect((camera.WorldPosition-pos).Length<1 && MathF.Abs(camera.FieldOfView-Screen.CreateVerticalFieldOfView(42,9f/16f))<0.1f,"takeover");
+				Expect(camera.RenderExcludeTags.Has("viewer") && camera.GetComponent<ColorAdjustments>().IsValid(),"hidden body and FLIR");
+				cam.FOV=0;
+				cam.Infrared=false;
+				cam.DrawPlayer=true;
+				cam.ClientMovement=true;
+				cam.Distance=80;
+			}
+			if ( n==100 )
+			{
+				Expect(MathF.Abs(camera.FieldOfView-fov)<0.1f && !camera.GetComponent<ColorAdjustments>().IsValid(),"FOV and FLIR release");
+				Expect(camera.WorldRotation.Forward.Dot(cam.PositionAt(2))>0.99f && (cam.PositionAt(1)-camera.WorldPosition).Length<2,"orbit and aim");
+				cam.LeaveView();
+			}
+			if ( n==150 )
+			{
+				Expect(cam.On.Value==0 && cam.Viewers=="" && cam.Activated!=0 && (camera.WorldPosition-pos).Length>50,"manual leave");
+				source.Value=0;
+			}
+			if ( n==200 ) { cam.FreeMove=true; cam.UnRoll=true; source.Value=1; }
+			if ( n==250 )
+			{
+				Expect(cam.On.Value==1 && scene.GetSystem<SWCameraViews>().Local==cam,"retrigger");
+				source.Value=0;
+			}
+			if ( n==300 )
+			{
+				Expect(cam.On.Value==0 && !scene.GetSystem<SWCameraViews>().Local.IsValid(),"release");
+				SWCable.Connect(marker,"Entity",cam,"Parent");
+				cam.DrawParent=false;
+				cam.FOV=40;
+				cam.Infrared=true;
+				source.Value=1;
+			}
+			if ( n==350 )
+			{
+				Expect(cam.On.Value==1 && !parent.SceneObject.RenderingEnabled,"parent hidden");
+				Player.RunUndo(Connection.Local);
+			}
+			if ( n==400 )
+			{
+				Expect(!cam.IsValid() && !scene.GetSystem<SWCameraViews>().Local.IsValid(),"active undo");
+				Expect(parent.SceneObject.RenderingEnabled &&
+					!camera.GetComponent<ColorAdjustments>().IsValid() && MathF.Abs(camera.FieldOfView-fov)<0.1f,"active undo restores camera");
+				Log.Info("CamPlay failures "+failures);
+			}
+		},"CamPlay","camera");
+	}
+}

@@ -1169,7 +1169,7 @@ public sealed class SWGuide
 		}
 	}
 
-	void Vehicles( string id )
+	void Vehicles( string id, Component subject )
 	{
 		switch ( id )
 		{
@@ -1218,22 +1218,36 @@ public sealed class SWGuide
 				Out( "Speed, Gear", "The car’s current speed and gear." );
 				break;
 			case "SWPlaceCam":
-				Start( "Aim a camera or move a player’s view to a chosen point.", "Connect Camera to Video on a Sandbox Camera, or enable Player View for yourself. Link seats for a driver view. Raise Activated to start and lower it to give the view back." );
-				In( "Camera", "The Sandbox Camera feed to steer." );
-				In( "Seat, Vehicles", "Show the view to the occupant of one seat or a list of seats." );
-				In( "Activated", "Keep positive to control the view." );
-				In( "X, Y, Z, Position", "View origin as coordinates or a single vector. Position wins when connected." );
-				In( "Pitch, Yaw, Roll, Angle", "Rotation in degrees. Angle supplies all three together." );
-				In( "Direction, UnRoll", "A nonzero direction overrides rotation. UnRoll keeps the horizon level." );
-				In( "Parent", "With Parent Local on, move and turn relative to this object." );
-				In( "Distance, MaxDistance", "Pull the camera back from the origin and limit how far players can zoom out." );
-				In( "FOV, FLIR", "Field of view in degrees and the switch for grayscale infrared view." );
-				In( "FilterEntities", "List of objects to ignore when checking what the lens points at." );
-				Out( "On", "1 while controlling a view or camera." );
-				Out( "CamPos, CamDir, CamAng", "Lens position, forward direction and rotation." );
+				bool mouse=(subject as SWCameraControl)?.ClientMovement ?? (subject as SWPlaceCam)?.ClientMovement ?? false;
+				bool owner=(subject as SWCameraControl)?.PlayerView ?? (subject as SWPlaceCam)?.PlayerView ?? true;
+				Start( "Switch to a remote view or steer a Sandbox Camera.", owner ?
+					"Connect Position to a GPS and Activated to a switch. Turn it on to see from the GPS. Backspace leaves the view. Switch off and on to return." :
+					"Owner viewing is off. Link a chair to show the view to its driver, or wire Camera to steer a video feed." );
+				Tip( "Link drivers", "Right-click the controller, then a chair or an attached prop. Hold Shift to add more. Select the controller and press R on a chair to unlink it, or on the controller to clear all. Yellow lines show linked chairs." );
+				Tip( "Status", "Red means unlinked, orange means waiting for a driver or signal, and green means active. Another controller cannot take over an occupied view." );
+				Tip( "Aim", mouse ? "Move the mouse to orbit Position. Free movement lets you roll over the top. Move relative to parent makes the orbit turn with the vehicle. Enable mouse wheel zoom to pull back farther." :
+					"Use Angle or Direction to point the camera. Enable Client movement to let each viewer orbit Position with the mouse instead." );
+				Tip( "Obstacles", "Auto unclip pulls the camera in when a wall blocks it. Ignore water lets it pass through the surface. Turn off Draw Player or Draw Parent if the view is inside a body." );
+				Tip( "Smooth speed", "Lower the speed for a softer follow. This preference affects every controller you view and stays with you when you copy a build." );
+				In( "Camera", "Connect Video on a Sandbox Camera to steer its lens. Turn off owner viewing for a feed alone." );
+				In( "Seat, Vehicles", "Seat adds a single chair. A new Vehicles list replaces the linked chairs. Use an Advanced Marker or an E2 array of entities." );
+				In( "Activated", "Any nonzero value starts the view for the owner or linked drivers. Zero releases it." );
+				In( "X, Y, Z, Position", "Set the view origin or orbit center. Position supplies all three coordinates together." );
+				In( "Pitch, Yaw, Roll, Angle", "Set rotation in degrees. Angle supplies all three together. Mouse control ignores these wires." );
+				In( "Direction, UnRoll", "Aim along a vector. In free movement, hold UnRoll to level the view with the parent or horizon." );
+				In( "Parent", "Follow a marked prop as it moves and turns. Use parent-local coordinates to supply offsets from the prop instead of world coordinates." );
+				In( "Distance, MaxDistance", "Distance pulls back a parented or orbiting view. MaxDistance limits extra wheel zoom. Total pullback stops at 16,000 units." );
+				In( "FOV, FLIR", "Set player field of view up to 90°. Zero restores the usual view. FLIR highlights warm objects in grayscale." );
+				In( "FilterEntities", "Ignore these objects when aiming, in addition to the connected parts of the parent or controller." );
+				Out( "On", "1 while someone is viewing or a video feed is being steered. An empty chair alone gives 0." );
+				Out( "CamPos, CamDir, CamAng", "Lens position, forward direction and rotation from the first viewer, updated ten times a second. Wheel zoom is private." );
 				Out( "HitPos, X, Y, Z", "End of the sight line as a world position or separate numbers." );
 				Out( "Magnitude", "Distance from the world origin to the end of the sight line." );
-				Out( "Trace", "The full aim result, including the object hit." );
+				Out( "Trace", "Aim result with the object hit, position, normal and distance." );
+				Cell( "Wirelink", "Use the Wirelink tool on this controller. Connect your E2 chip’s Cam input to Wirelink. Write Cam[4] = 45 to narrow the view. These cells are write-only. " + WriteAccess );
+				Cell( "1–5  ·  View", "1 activates, 2 sets Parent by numeric entity ID, 3 and 4 set FOV, 5 switches FLIR. Use the Parent wire for a marked prop." );
+				Cell( "6–13  ·  Pose", "6–8 set X, Y, Z. 9 sets Distance. 10–12 set pitch, yaw and roll. 13 switches UnRoll." );
+				Cell( "14–22  ·  Switches", "14 parent-local coordinates, 15 client movement, 16 free movement, 17 localized movement, 18 wheel zoom, 19 auto unclip, 20 ignore water, 21 draw player and 22 draw parent." );
 				break;
 		}
 	}
@@ -2392,7 +2406,7 @@ public sealed class SWGuide
 		guide.Controls( id, subject );
 		guide.Detection( id, subject );
 		guide.Physics( id, subject );
-		guide.Vehicles( id );
+		guide.Vehicles( id, subject );
 		guide.Visuals( id, subject );
 		guide.Effects( id, subject );
 		int index = OperationIndex( subject );

@@ -67,6 +67,11 @@ public static class SWTipText
 		if ( target is SWClock clock ) return clock.DeviceName + " = " + N(clock.Out.Value);
 		if ( target is SWRelay relay ) return relay.TipValues();
 		if ( target is SWSound sound ) return (sound.Playing ? "Playing" : "Stopped") + "   Volume = " + N(sound.Volume) + "%";
+		if ( target is SWCameraControl cam ) return (cam.Activated!=0 ? "Activated" : "Off") + (cam.On.Value!=0 ? " · Viewing" : "") +
+			"\nCoordinates " + (cam.ParentLocal ? "local" : "world") + " · Movement " + (cam.ClientMovement ? "mouse" : "wired") +
+			(cam.FreeMove ? " · Free" : "") + (cam.LocalMove ? " · Local" : "") + (cam.ClientZoom ? " · Zoom" : "") +
+			"\nUnclip " + (!cam.AutoUnclip ? "off" : cam.IgnoreWater ? "solids" : "solids and water") +
+			"\nPlayer " + (cam.DrawPlayer ? "visible" : "hidden") + " · Parent " + (cam.DrawParent ? "visible" : "hidden");
 		if ( target is SWRenderCamera camera ) return camera.Live ? "Live · " + camera.LensFov + "°" : "Off";
 		if ( target is SWRenderScreen view ) return view.SourceCamera.IsValid() ? "Receiving video" : "No video";
 		if ( target is SWEgpCanvas graphics ) return "Objects = " + graphics.Order.Count;

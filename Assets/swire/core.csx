@@ -192,9 +192,20 @@ public class SWDevice : Component
 		if ( this is SWFreezer || this is SWBuoyancy || this is SWClutch ) return obj.GetComponentInParent<Rigidbody>().IsValid();
 		return this is SWDamage || this is SWMarker || this is SWMarkerList || this is SWHolo || this is SWDetonator;
 	}
+	public GameObject ChairForLink( GameObject obj ) => SWChairLinks.Closest(this,obj);
+	public bool LinkVehicle( GameObject obj )
+	{
+		if ( !Networking.IsHost || DirectLinks!=null && DirectLinks.Count>=128 ) return false;
+		var chair=ChairForLink(obj);
+		if ( !chair.IsValid() ) return false;
+		if ( DirectLinks==null ) DirectLinks=new List<GameObject>();
+		if ( DirectLinks.Contains(chair) ) return false;
+		DirectLinks.Add(chair);
+		return true;
+	}
 	public bool ToggleLink( GameObject obj )
 	{
-		if ( this is SWGraphicsHud hud ) return hud.LinkVehicle(obj);
+		if ( this is SWGraphicsHud || this is SWCameraControl ) return LinkVehicle(obj);
 		if ( !AcceptLink(obj) || this is SWClutch ) return false;
 		if ( this is SWMarkerList list )
 		{

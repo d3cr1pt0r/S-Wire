@@ -75,21 +75,26 @@ public sealed class SWPlaceVehicle : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Camera Controller" ), Group( "Wire / Vehicle Control" ), Icon( "memory" )]
+[Title( "Wire Camera Controller" ), Group( "Wire / Vehicle Control" ), Icon( "videocam" )]
 public sealed class SWPlaceCam : SWPlacement
 {
 	public override string AssetPath => "swire/vehicles/cam.prefab";
 	public override string ToolId => "SWPlaceCam";
-	public override string Description => "Steer a Camera feed or enable Player View for the owner or linked seats while Activated. HitPos follows the view ray.";
+	public override string Description => "Switch the owner or linked drivers to a wired view. Right-click to link seats. Backspace leaves the view.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
-	public override int DefaultHousing => 4;
+	public override int DefaultHousing => 304;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public bool PlayerView { get; set; }
-	[Property] public bool ClientMovement { get; set; }
-	[Property] public bool ClientZoom { get; set; }
-	[Property] public bool AutoUnclip { get; set; }
+	[Property, Title( "Show owner when no seat is linked" )] public bool PlayerView { get; set; } = true;
 	[Property, Title( "Use parent-local coordinates" )] public bool ParentLocal { get; set; }
+	[Property, Title( "Client movement" )] public bool ClientMovement { get; set; }
+	[Property, Title( "Free movement (360°)" ), EnabledIf( "ClientMovement", true )] public bool FreeMove { get; set; }
+	[Property, Title( "Move relative to parent" ), EnabledIf( "ClientMovement", true )] public bool LocalMove { get; set; }
+	[Property, Title( "Mouse wheel zoom" ), EnabledIf( "ClientMovement", true )] public bool ClientZoom { get; set; }
+	[Property, Title( "Auto unclip" )] public bool AutoUnclip { get; set; }
+	[Property, Title( "Ignore water when unclipping" ), EnabledIf( "AutoUnclip", true )] public bool IgnoreWater { get; set; }
+	[Property] public bool DrawPlayer { get; set; } = true;
+	[Property] public bool DrawParent { get; set; } = true;
 	public override string Settings() => WriteConfiguration<SWCameraControl>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCameraControl>();
 }

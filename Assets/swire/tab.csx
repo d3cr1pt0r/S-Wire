@@ -385,6 +385,8 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		if ( _subject is SWHoloGrid gridDevice ) return $"{gridDevice.WorldMode}";
 		if ( _subject is SWPlaceHoloemitter holoTool ) return $"{holoTool.KeepLatestDot}|{holoTool.MaxFadeTime}";
 		if ( _subject is SWHolo holoDevice ) return $"{holoDevice.FrameMode}|{holoDevice.KeepLatestDot}|{holoDevice.MaxFadeTime}";
+		if ( _subject is SWPlaceCam cameraTool ) return $"{cameraTool.PlayerView}|{cameraTool.ClientMovement}";
+		if ( _subject is SWCameraControl cameraDevice ) return $"{cameraDevice.PlayerView}|{cameraDevice.ClientMovement}";
 		if ( _subject is SWPlaceRtScreen renderScreenTool ) return $"{renderScreenTool.Effect}";
 		if ( _subject is SWRenderScreen renderScreenDevice ) return $"{renderScreenDevice.Effect}";
 		if ( _subject is SWPlaceButton buttonTool ) return $"{buttonTool.Toggle}|{buttonTool.OutputEntity}|{buttonTool.OnValue}|{buttonTool.OffValue}";

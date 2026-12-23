@@ -31,7 +31,7 @@ Signal Pop, Timed Pop, Spark Light and FX Emitter remain available for cosmetic 
 | [Interactive Panel](../Assets/swire/controls.csx) | Choose 0–16 switches, knobs and momentary buttons each. Use opens the panel. Disable **Open Panel** for the original face controls. |
 | [User](../Assets/swire/controls.csx) | Hold `Fire` to keep pressing the original Wire control even if it moves. Return to zero to release. Short pulses still work. |
 | [Value Bank](../Assets/swire/constants.csx) | Mix eight labeled numbers with a string, a vector and a pitch/yaw/roll angle. |
-| [Camera Controller](../Assets/swire/vehicles.csx) | Enable **Player View** for the owner or link `Seat` or `Seats` for occupants. Set `Activated` high to switch and low to release. Feed steering is still available. |
+| [Camera Controller](../Assets/swire/camera.csx) | A nonzero `Activated` shows the owner or linked drivers the view. Use `Seat` or `Vehicles`. Press Backspace to leave. [Camera checks](CameraController.md). |
 | [Eye Pod](../Assets/swire/vehicles.csx) | Drive `SetPitch`, `SetYaw` or `SetViewAngle`. Use **Freeze Pitch** and **Freeze Yaw** for axis locks. `UnfreezePitch` and `UnfreezeYaw` release axes independently. |
 | [RT Camera and RT Screen](../Assets/swire/views.csx) | Under Visuals, link the screen’s `Camera` to `Video`. Set `Active` and camera `FOV`. On the screen, `Scale X` and `Scale Y` define the visible fraction. `Scroll X` and `Scroll Y` set its origin. Try scale 0.5 and scroll 0.25 on both axes to see the central quarter. |
 | [HUD Indicator](../Assets/swire/media.csx) | Select bar, number, gradient, circle or semicircle. Show it to the owner, guests opting in with Use or linked seat occupants. |
