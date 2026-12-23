@@ -12,7 +12,7 @@ public sealed class SWLimitRule
 	{
 		if ( !Networking.IsHost || !ServerSettings.CanEdit ) return;
 		var limits = SWLimits.Current();
-		if ( limits.Rules[Key] != this ) return;
+		if ( !limits.Rules.TryGetValue( Key, out var current ) || current != this ) return;
 		int next = Math.Clamp( value, Min, Max );
 		if ( next == Value ) return;
 		Value = next;
@@ -26,14 +26,16 @@ public sealed class SWLimits
 	static readonly SWLimits[] Shared = new SWLimits[1];
 	public Dictionary<string,SWLimitRule> Rules = new Dictionary<string,SWLimitRule>();
 	bool _host;
-	// Breen preserves static objects on hot reload. Bump when changing the schema.
-	const int Version = 7;
+	// Breen preserves static objects on hot reload. Gate categories track the
+	// picker automatically. Bump Version for other changes to the rules.
+	const int Version = 8;
 	int _version;
+	string _gateCategories;
 
 	public static SWLimits Current()
 	{
 		var limits = Shared[0];
-		if ( limits == null || limits._version != Version || limits._host != Networking.IsHost )
+		if ( limits == null || limits._version != Version || limits._gateCategories != SWCatalog.GateCategories || limits._host != Networking.IsHost )
 		{
 			limits = new SWLimits();
 			limits._version = Version;
@@ -163,9 +165,9 @@ public sealed class SWLimits
 		Add( "sound_level", "Sound emitter level", 140, 0, 140 );
 
 		_group = "Allowed gate categories";
-		foreach ( string name in new string[] { "Arithmetic", "Logic", "Comparison", "Bitwise", "Trigonometry",
-			"Functions", "Multi-input", "Vector", "Vector measures", "Text", "Time", "Angle", "Entity", "Collections", "Memory", "Highspeed", "Server" } )
-			Switch( "gate_" + name.ToLower().Replace(" ", "_").Replace("-", "_"), name );
+		_gateCategories = SWCatalog.GateCategories;
+		foreach ( string name in _gateCategories.Split( '|' ) )
+			Switch( "gate_" + name.ToLowerInvariant().Replace(" ", "_").Replace("-", "_"), name );
 
 		_group = "Player limits";
 		Switch( "limit_host", "Apply per-player counts to the host", false );
@@ -489,7 +491,8 @@ public sealed class SWLimits
 				if ( configured && (family == "max_gates" || device is SWServer) )
 				{
 					string gate = GateGroup( device );
-					if ( gate != "" && !Rules[gate].Enabled() ) return false;
+					// A missing category must follow the rejected-spawn cleanup path.
+					if ( gate != "" && (!Rules.TryGetValue( gate, out var rule ) || !rule.Enabled()) ) return false;
 				}
 				if ( !count || family == "" ) continue;
 				if ( !requested.ContainsKey( family ) ) requested[family] = 0;

@@ -304,6 +304,7 @@ def run_editor(game, paths):
 void CheckWithDefaultLimits( SWChecks t )
 {
     CheckServerLimits( t );
+    CheckGatePlacement( t );
     CheckLogic( t );
     CheckConsolidation( t );
     CheckBasicGates( t );
@@ -379,6 +380,7 @@ void CheckWithDefaultLimits( SWChecks t )
 if ( !Game.IsPlaying )
 {
     var t = new SWChecks();
+    CheckLiveLimits( t );
     var saved = SWLimits.Current().Rules;
     try
     {

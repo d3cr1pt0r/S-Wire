@@ -645,4 +645,5 @@ public static class SWCatalog
 		menu.Item( "Time", "Triangle", "SWPlaceClock", (int)SWWave.Triangle, "Clock" );
 		menu.Item( "Time", "Sine", "SWPlaceClock", (int)SWWave.Sine, "Clock" );
 	}
+	public const string GateCategories = "Arithmetic|Logic|Comparison|Bitwise|Trigonometry|Functions|Multi-input|Vector|Vector measures|Text|Time|Angle|Entity|Collections|Memory|Server|Highspeed";
 }

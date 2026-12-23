@@ -780,6 +780,13 @@ def build_catalog():
     for key, cls, *_ in sorted(DEVICES, key=lambda row: row[1] in bases):
         lines.append(f'\t\tif ( device is {cls} ) return "{tool(key)}";')
     lines += ['\t\treturn "";', "\t}", "\tpublic static void Gates( SWGatePicker menu )", "\t{"]
+    categories = {}
+
+    def gate(key, family, title, index, alias=False):
+        categories[family] = None
+        suffix = f', "{names[key]}"' if alias else ""
+        lines.append(f'\t\tmenu.Item( "{family}", "{title}", "{tool(key)}", {index}{suffix} );')
+
     source = "\n".join((OUT / f"{n}.csx").read_text() for n in ("gates", "vectors", "text", "advancedgates"))
     for key, enum, category in [
             ("gate", "SWBinaryOp", "Arithmetic"), ("function", "SWUnaryOp", "Functions"),
@@ -804,15 +811,15 @@ def build_catalog():
                      "Angles Radians": "Angles (radians)", "To String Value": "To String"}.get(title, title)
             if family == "Logic":
                 title = title.upper()
-            lines.append(f'\t\tmenu.Item( "{family}", "{title}", "{tool(key)}", (int){enum}.{operation} );')
+            gate(key, family, title, f"(int){enum}.{operation}")
     for key, family in (("if","Logic"), ("router","Logic"), ("array","Collections"), ("units","Arithmetic"),
                         ("quadratic","Arithmetic"), ("grid_ram","Memory"), ("write_only","Memory")):
-        lines.append(f'\t\tmenu.Item( "{family}", "{names[key]}", "{tool(key)}", 0 );')
+        gate(key, family, names[key], 0)
     for key, (family, _, choices) in GATE_CHOICES.items():
         for selection, title in choices.items():
             index = str(selection or 0) if not isinstance(selection, str) else f"(int){selection}"
-            lines.append(f'\t\tmenu.Item( "{family}", "{title}", "{tool(key)}", {index}, "{names[key]}" );')
-    lines.extend(["\t}", "}"])
+            gate(key, family, title, index, alias=True)
+    lines.extend(["\t}", f'\tpublic const string GateCategories = "{"|".join(categories)}";', "}"])
     path = OUT / "catalog.csx"
     text = "\n".join(lines) + "\n"
     if not path.exists() or path.read_text() != text:

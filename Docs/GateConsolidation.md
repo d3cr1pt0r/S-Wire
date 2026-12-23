@@ -33,3 +33,23 @@ For each row check removal from the top-level list and Entities, Gate search, se
 - Tests/Play/input-catalog.csx.in checked Constant Value and Button selection, hidden legacy entries and live help for slot 20 in Q and the inspector. Tests/consolidation.csx ran 34 checks in an isolated scene during Play. These included repeated and signed Set signals, custom levels, initial state, simulated contact, the five pages of controls, copy, validation and signal delivery.
 - The full editor run with `python3 Tools/check.py --editor <sbox-installation>` passed 69,020 checks with zero failures. Tests/modeports.csx serialized and reloaded a wired Value → Switch → Indicator circuit built from the legacy prefabs, then changed the source and confirmed the downstream response. It also checked the survival and removal of routed wires on Clock, Latch, Entity, Button, Server Info and Constant Value slots 1 and 20.
 - No physical mouse or keyboard walkthrough, independent visual or sound review, second client, Workshop build or user-supplied historical save was tested. The editor was returned to stopped Play.
+
+## Gate placement and Undo regression
+
+The reference revision above checks category bans in `wire/wiregates.lua` and `entities/gmod_wire_gate.lua` before making a gate. In `wire/tool_loader.lua`, LeftClick_PostMake groups the new gate and its weld under the placing player’s Undo. Copy and in-place updates do not add a new gate. S&Wire uses Sandbox’s player Undo stack and a weld child on the chip.
+
+The editor log showed three exceptions in SWLimits.Allows on 23 December. A comparison in the running editor found 196 rules in both the cached and fresh schemas. The cache retained max_signal_pop and max_timed_pop in place of gate_highspeed and gate_server. The settings version had stayed at 7. SWSpawn.Publish threw after building a chip and before networking it or recording Undo. The earlier tests installed fresh defaults before checking settings, and the Play probe called Build directly.
+
+Acceptance checks
+
+- Compare the live rule keys to the current schema before substituting test defaults. Check that the host’s configured limits survive, removed rules disappear and both new categories default to enabled.
+- For every picker choice, select the action, send the placement request through the toolgun, require exactly one published chip with the right owner and weld, copy its settings, and verify that the displayed category alone controls placement. Undo must remove the chip and weld while retaining the support.
+- Exercise disabled categories and player limits, including the separate Server Info quota. A refused spawn must leave no chip or Undo entry behind. Repeat the published placement and Undo checks on a fresh single-player Play host using the actual settings.
+
+Results
+
+- The live schema check failed on the four keys above before the fix and passed after hot reload in the same editor. There were no custom overrides on that host. Version 8 invalidates the previous cache. The picker generator now supplies the category names for both the settings and the cache comparison. A missing category rejects publication and uses the existing cleanup path.
+- `Tests/gateplacement.csx` now runs the live key comparison before the editor harness installs defaults. The placement tests exercise 229 distinct choices across 28 placement modes and 17 categories. All 229 published, matched their configured category, copied back and undid successfully. Tests also covered refused Server and Highspeed placements, a missing Server rule and the separate server quota. The earlier chip remained undoable after those refusals.
+- The updated `Tests/Play/gate-catalog.csx.in` ran on a fresh single-player swire_testing host with its actual settings. It selected all 229 choices in Q, invoked PlaceRequest, checked network publication and welds and called Player.RunUndo. After the following frame all 229 chips and welds had been removed and the map remained. A separate live check connected Server Info’s Players and ServerName to two receivers, verified their readings and confirmed Undo removed both cables and retained both receivers.
+- The full editor suite passed 71,024 checks with zero failures. The catalog and generated asset checks passed.
+- This is scripted placement and Undo coverage. Physical key presses, a second client and exhaustive signal behavior for every operation were outside this regression run. Undo history is created at placement time. Chips from a failed placement before the fix have no history entry.

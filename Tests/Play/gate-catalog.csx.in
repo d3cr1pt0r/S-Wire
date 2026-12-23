@@ -1,40 +1,94 @@
-// Run on a local swire_testing host. Replace TOOL_ID with the placement class.
-if ( Game.IsPlaying && Networking.IsHost )
+// Run once on a fresh single-player swire_testing host with default gate limits.
+// Leave Play idle until the GateCatalog summary. Use the live cache throughout.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
 {
-	using ( Game.ActiveScene.Push() )
+	var scene = Game.ActiveScene;
+	using ( scene.Push() )
 	{
 		var root = new GameObject();
-		try
+		var tab = root.AddComponent<ScreenPanel>().GetPanel().AddChild<SWTab>();
+		var menu = tab.Descendants.OfType<SWComponentTree>().First();
+		var player = Player.FindForConnection( Connection.Local );
+		var gun = player.GetComponent<PlayerInventory>().GetWeapon<Toolgun>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		var contact = map.WorldTransform.ToLocal( new Transform( player.EyeTransform.Position + Vector3.Up * 150, Rotation.LookAt( Vector3.Up ) ) );
+		var initial = scene.GetAllComponents<SWDevice>().ToList();
+		var modes = gun.GameObject.GetComponents<SWPlacement>( true ).Where( x => x.IsGate ).ToList();
+		var saved = modes.Select( m => m.GateIndex ).ToList();
+		var capacity = gun.GetMode<SWPlaceRam>().Capacity;
+		menu.Tree.Select( menu.Primary["SWPlaceGate"] );
+		tab.Tick();
+		var picker = tab.Descendants.OfType<SWGatePicker>().First();
+		var rows = picker.Tree.Roots.SelectMany( x => x.Gates ).ToList();
+		int failures = 0, placed = 0, undone = 0, index = 0, step = 0;
+		SWDevice device = null;
+		FixedJoint weld = null;
+		IDisposable hook = null;
+		hook = scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
 		{
-			var panel = root.AddComponent<ScreenPanel>().GetPanel();
-			var tab = panel.AddChild<SWTab>();
-			var menu = tab.Descendants.OfType<SWComponentTree>().First();
-			var player = Player.FindForConnection( Connection.Local );
-			var gun = player.GetComponent<PlayerInventory>().GetWeapon<Toolgun>();
-			string id = "TOOL_ID";
-			int failures = menu.Primary.ContainsKey( id ) ? 1 : 0;
-			menu.Tree.Select( menu.Primary["SWPlaceGate"] );
-			tab.Tick();
-			var picker = tab.Descendants.OfType<SWGatePicker>().First();
-			var rows = picker.Tree.Roots.SelectMany( x => x.Gates ).Where( x => x.Tool == id ).ToList();
-			if ( rows.Count == 0 ) failures++;
-			foreach ( var row in rows )
+			if ( index == rows.Count )
+			{
+				hook.Dispose();
+				for ( int i = 0; i < modes.Count; i++ ) modes[i].GateIndex = saved[i];
+				gun.GetMode<SWPlaceRam>().Capacity = capacity;
+				root.Destroy();
+				if ( rows.Count != 229 || placed != rows.Count || undone != placed ) failures++;
+				Log.Info( "GateCatalog choices " + rows.Count + " published " + placed + " undone " + undone + " failures " + failures );
+				return;
+			}
+			var row = rows[index];
+			string label = row.Parent.Title + " / " + row.Title;
+			if ( step == 0 )
 			{
 				picker.Tree.Select( row );
 				tab.Tick();
 				var mode = gun.GetCurrentMode() as SWPlacement;
-				if ( mode == null || !mode.IsGate || mode.ToolId != id || mode.GateIndex != row.Index ) { failures++; continue; }
-				var chip = mode.Build( root, new Transform( player.EyeTransform.Position + Vector3.Up * 100, Rotation.Identity ), false, true, mode.Settings() );
-				if ( !chip.IsValid() ) { failures++; continue; }
-				var d = mode.Match( chip );
-				mode.GateIndex = rows[0].Index;
-				mode.Copy( d );
-				if ( mode.GateIndex != row.Index || SWCatalog.ToolFor( chip ) != id ||
-					SWGuide.Build( id, d ).Summary == "" || d.Pins().Outputs.Count == 0 ) failures++;
-				chip.Destroy();
+				if ( !mode.IsValid() || !mode.IsGate || mode.ToolId != row.Tool || mode.GateIndex != row.Index || menu.Primary.ContainsKey( row.Tool ) && row.Tool != "SWPlaceGate" )
+				{
+					Log.Warning( "GatePlay selection failed " + label );
+					failures++;
+					index++;
+					return;
+				}
+				mode.PlaceRequest( map, contact, 0, true, true, mode.Settings(), false, true );
+				step = 1;
+				return;
 			}
-			Log.Info( "GateCatalog " + id + " choices " + rows.Count + " failures " + failures );
-		}
-		finally { root.Destroy(); }
+			if ( step == 1 )
+			{
+				var mode = gun.GetCurrentMode() as SWPlacement;
+				var created = scene.GetAllComponents<SWDevice>().Where( x => !initial.Contains( x ) ).ToList();
+				if ( created.Count != 1 || !created[0].GameObject.Network.Active || mode.Match( created[0].GameObject ) != created[0] )
+				{
+					Log.Warning( "GatePlay publication failed " + label + " devices " + created.Count );
+					failures++;
+					index = rows.Count;
+					return;
+				}
+				device = created[0];
+				weld = device.GetComponentInChildren<FixedJoint>();
+				placed++;
+				mode.Copy( device );
+				if ( !weld.IsValid() || mode.GateIndex != row.Index || SWCatalog.ToolFor( device.GameObject ) != row.Tool ||
+					SWGuide.Build( row.Tool, device ).Summary == "" || device.Pins().Outputs.Count == 0 )
+				{
+					Log.Warning( "GatePlay configuration failed " + label );
+					failures++;
+				}
+				Player.RunUndo( Connection.Local );
+				step = 2;
+				return;
+			}
+			if ( device.IsValid() || weld.IsValid() || !map.IsValid() )
+			{
+				Log.Warning( "GatePlay Undo failed " + label );
+				failures++;
+				index = rows.Count;
+				return;
+			}
+			undone++;
+			step = 0;
+			index++;
+		}, "GateCatalog", "placement and Undo" );
 	}
 }
