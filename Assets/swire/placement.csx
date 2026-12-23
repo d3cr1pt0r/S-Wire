@@ -13,7 +13,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool _mountWorld, _worldConfigured;
 	[Property, Title( "Allow Weld to World" ), EnabledIf( "Attach", true ), Description( "Weld to floors and walls. Turn off to freeze the device there instead." )] public bool MountToWorld
 	{
-		get => _worldConfigured ? _mountWorld : !IsEgp && !(this is SWPlaceLocator);
+		get => _worldConfigured ? _mountWorld : !IsEgp && !(this is SWPlaceLocator || this is SWPlaceWaypoint);
 		set { _worldConfigured = true; _mountWorld = value; }
 	}
 	public virtual string ToolId => "";
@@ -34,21 +34,21 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public virtual float Depth => 28f;
 	public virtual float Span => 40f;
 	bool PlaceOnly => this is SWPlacePixel || this is SWPlaceGpulibSwitcher;
-	public override string PrimaryAction => PlaceOnly && _canCopy ? "" : _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
+	public override string PrimaryAction => this is SWPlaceWaypoint ? (_linking.IsValid() ? "Select next waypoint" : "Create or update waypoint") : PlaceOnly && _canCopy ? "" : _turn != null ? "Confirm rotation  ·  Shift snaps 45°" : _updating ? "Update settings" : "Place";
 	SWHudIndicator _aimedGauge;
-	public override string SecondaryAction => this is SWPlaceBeacon && _linking.IsValid() ? "Select a beacon" : this is SWPlaceGpulibSwitcher && _linking.IsValid() ? "Select a screen" : LinksChairs && _linking.IsValid() ? "Link chair  ·  Hold Shift for more" :
+	public override string SecondaryAction => this is SWPlaceWaypoint ? (_linking.IsValid() ? "Select next waypoint" : "Link to next waypoint") : this is SWPlaceBeacon && _linking.IsValid() ? "Select a beacon" : this is SWPlaceGpulibSwitcher && _linking.IsValid() ? "Select a screen" : LinksChairs && _linking.IsValid() ? "Link chair  ·  Hold Shift for more" :
 		this is SWPlaceHudindicator ?
 		(_linking.IsValid() ? "Cancel linking" : _aimedGauge.IsValid() && _aimedGauge.Registered ? "Registered · Unregister" : "Register  ·  Shift + right-click copies") : _turn != null ? "Cancel rotation" : _linking.IsValid() ? (_linking is SWClutch ? (_pairStart.IsValid() ? "Select second prop or map" : "Select first prop") : "Link or unlink target") :
 		this is SWPlaceHologrid ? "Select Holo Emitter  ·  Shift + right-click copies grid" :
 		_canCopy ? (CanLink ? "Link target  ·  Shift + right-click copies" : "Copy settings") : this is SWPlaceCdDisk ? "Sample physics prop" :
 		_canPlaceLock ? (_placingLock ? "Release to place Disk Lock" : "Place Disk Lock · Hold to preview") : null;
-	public override string ReloadAction => this is SWPlaceTargetFinder ? "Sample entity class" + ModelHint : LinksChairs && _linking.IsValid() ? "Unlink chair  ·  Same device clears links" :
+	public override string ReloadAction => this is SWPlaceWaypoint ? (_linking.IsValid() ? "" : "Remove next link") : this is SWPlaceTargetFinder ? "Sample entity class" + ModelHint : LinksChairs && _linking.IsValid() ? "Unlink chair  ·  Same device clears links" :
 		this is SWPlaceHudindicator && (_linking.IsValid() || _canCopy) ?
 		(_linking.IsValid() ? "Toggle chair  ·  Same indicator clears links" : "Select indicator to link" + ModelHint) : _turn != null ? "Cancel rotation" : _linking.IsValid() ? "Cancel or unlink" :
 		IsEgp && _canCopy ? "Reload drawing" + ModelHint :
 		this is SWPlaceHologrid && _canCopy ? "Disconnect Reference" + ModelHint :
 		CanLink && _canCopy ? "Clear links" + ModelHint : "Rotate 45°  ·  " + Angle + "°" + ModelHint;
-	public override bool UseSnapGrid => true;
+	public override bool UseSnapGrid => !(this is SWPlaceWaypoint);
 	[Property, Title( "Spawn angle" ), Range( -180, 180 ), Step( 15 )] public int Angle { get; set; }
 	bool _updating;
 	bool _canCopy;
@@ -61,7 +61,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	[Property, Hide] public int Housing
 	{
 		get => DefaultHousing==SWScreenFit.Auto && _housing!=0 ? SWScreenFit.Design(_housing) : _housing;
-		set => _housing = this is SWPlaceBeacon ? 0 : (this is SWPlaceRtCamera || this is SWPlaceLocator || this is SWPlaceTargetFinder) && value != 0 ? SelectHousing(value) :
+		set => _housing = this is SWPlaceBeacon ? 0 : (this is SWPlaceRtCamera || this is SWPlaceLocator || this is SWPlaceWaypoint || this is SWPlaceTargetFinder) && value != 0 ? SelectHousing(value) :
 			this is SWPlaceCdRay && !SWDiskHead.Models.Contains(value) ? 0 :
 			IsThruster && value != 0 ? SWModel.ThrustHousing( value ) : value;
 	}
@@ -101,7 +101,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		if ( this is SWPlaceMotor ) body = body.AddChild<SWMotorSettings>().Bind( this );
 		if ( this is SWPlaceValues ) body = body.AddChild<SWConstantSettings>().Bind();
 		var sheet = body.AddChild<UISheet>();
-		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
+		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x) &&
+			(!(this is SWPlaceWaypoint) || x.Name != "Angle" && x.Name != "Attach" && x.Name != "MountToWorld")).ToList();
 		sheet.Rebuild();
 		if ( IsEgp )
 		{
@@ -165,7 +166,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	}
 	protected bool ApplySelectedModel()
 	{
-		if ( !CanChangeModel || !Input.Down("run") || !Input.Pressed("reload") ) return false;
+		if ( this is SWPlaceWaypoint || !CanChangeModel || !Input.Down("run") || !Input.Pressed("reload") ) return false;
 		var hit = TraceSelect();
 		var device = hit.IsValid() && !hit.IsPlayer ? Match(hit.GameObject) : null;
 		if ( !device.IsValid() ) return false;
@@ -177,7 +178,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	public void ChangeModel( SWDevice device, int id )
 	{
 		if ( !Networking.IsHost || !Active || !Player.IsValid() || Player.Network.Owner != Rpc.Caller || !device.IsValid() || device.Scene != Scene ) return;
-		if ( !CanChangeModel || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
+		if ( this is SWPlaceWaypoint || !CanChangeModel || Match(device.GameObject) != device || !CanTarget(device.GameObject) ) return;
 		if ( (device.WorldPosition-Player.EyeTransform.Position).Length > 4096f || id != (IsThruster ? SWModel.ThrustHousing( id ) : SelectHousing(id)) ) return;
 		if ( device is SWDiskHead && !SWDiskHead.Models.Contains(id) ) return;
 		if ( !FireToolAction(ToolInput.Primary,true) ) return;
@@ -271,7 +272,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				_preview.PreviewButton(button.Caption,Color.White);
 			else if ( this is SWPlaceDynamicButton variable )
 				_preview.PreviewButton(variable.Caption,variable.OffColor);
-			if ( this is SWPlaceLocator locator && !locator.CreateFlat )
+			if ( !CreateFlatMount )
 				tx = StandOnEdge( tx, _preview.Dimensions.x );
 			else if ( this is SWPlaceLcd character && !character.CreateFlat || this is SWPlaceGraphics screen && !screen.CreateFlat || this is SWPlaceScope scope && !scope.CreateFlat )
 				tx = SWPlacement.StandOnEdge( tx, ScreenFit().Size.x );
@@ -324,7 +325,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		}
 		if ( LinkSource(device.GameObject) != device ) return;
 		if ( !clear && !AllowedLink(target) ) return;
-		var action = this is SWPlaceHudindicator || clear && (this is SWPlaceGpulibSwitcher || this is SWPlaceBeacon) ? ToolInput.Reload : ToolInput.Secondary;
+		var action = this is SWPlaceHudindicator || clear && (this is SWPlaceGpulibSwitcher || this is SWPlaceBeacon || this is SWPlaceWaypoint) ? ToolInput.Reload : ToolInput.Secondary;
 		if ( !FireToolAction(action,true) ) return;
 		if ( device is SWBeacon beacon )
 		{
@@ -333,6 +334,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			BeaconNotice( invalid ? "Link cleared. Select a Locator, Waypoint, Target Finder, Pod Controller or Pointer Receiver." :
 				clear ? "Direct link cleared." : beacon.Wired( "Target" ) ? "Linked. The Target wire still takes priority." : "Beacon linked." );
 		}
+		else if ( clear && device is SWWaypoint point ) point.SetNext( null );
 		else if ( clear || device is SWHolo && (target == device.GameObject || IsWorldObject(target)) )
 		{
 			if ( LinksChairs && target.IsValid() )
@@ -425,6 +427,32 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	bool LinkControl( SelectionPoint hit )
 	{
 		if ( !CanLink ) return false;
+		if ( this is SWPlaceWaypoint )
+		{
+			bool selectable = hit.IsValid() && !hit.IsPlayer;
+			var point = selectable ? Match( hit.GameObject ) : null;
+			if ( Input.Pressed("reload") )
+			{
+				if ( !_linking.IsValid() && point.IsValid() ) LinkRequest( point, null, null, true );
+				return true;
+			}
+			if ( _linking.IsValid() )
+			{
+				if ( selectable && (Input.Pressed("attack1") || Input.Pressed("attack2")) )
+				{
+					if ( point.IsValid() ) LinkRequest( _linking, point.GameObject, null, false );
+					_linking = null;
+				}
+				return true;
+			}
+			if ( Input.Pressed("attack2") && point.IsValid() )
+			{
+				_linking = point;
+				ClearPreview();
+				return true;
+			}
+			return false;
+		}
 		if ( LinksChairs && _linking.IsValid() )
 		{
 			var hud=_linking;
@@ -464,7 +492,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			LinkRequest(aimed,null,null,true);
 			return true;
 		}
-		if ( !Input.Pressed("attack2") && !(_linking is SWWaypoint && Input.Pressed("attack1")) ) return false;
+		if ( !Input.Pressed("attack2") ) return false;
 		var existing = valid ? LinkSource(hit.GameObject) : null;
 		if ( !_linking.IsValid() )
 		{
@@ -532,6 +560,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		get
 		{
+			if ( this is SWPlaceWaypoint ) return 0;
 			bool indicator = this is SWPlaceIndicator lamp && lamp.RotateSegment;
 			if ( !indicator && !(this is SWPlaceHudindicator gauge && gauge.RotateSegment) ) return Angle;
 			int id = ModelId;
@@ -575,7 +604,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var obj = hit.GameObject;
 		var existing = Match( obj );
 		_canCopy = existing != null;
-		bool force = Input.Down( "run" );
+		bool force = !(this is SWPlaceWaypoint) && Input.Down( "run" );
 		_updating = existing != null && !force && !PlaceOnly;
 		bool blocked = PlaceOnly && existing != null;
 		var aim = hit.WorldTransform();
@@ -613,7 +642,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			Copy( existing );
 			ShootEffects( hit );
 		}
-		if ( blocked || !Input.Pressed( "attack1" ) ) return;
+		if ( blocked || !Input.Pressed( "attack1" ) && !(this is SWPlaceWaypoint && Input.Pressed("attack2")) ) return;
 		_linking = this is SWPlaceClutch ? existing : null;
 		_pairStart = null;
 		if ( IsThruster && !_updating )
@@ -630,7 +659,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			var local = frame.WorldTransform.ToLocal( ThrustPose( aim.Position, aim.Forward, Angle ) );
 			MountRequest( obj, body, local, Attach, Settings(), MountToWorld );
 		}
-		else PlaceRequest( obj, hit.LocalTransform, (MountAngle + 360) % 360, Attach, force, Settings(), this is SWPlaceWaypoint waypoint && waypoint.AutoLink, MountToWorld, CreateFlatMount );
+		else if ( this is SWPlaceWaypoint waypoint )
+			PlaceRequest( obj, hit.LocalTransform, 0, !Input.Down("walk"), false, Settings(), waypoint.AutoLink, false, waypoint.CreateFlat );
+		else PlaceRequest( obj, hit.LocalTransform, (MountAngle + 360) % 360, Attach, force, Settings(), false, MountToWorld, CreateFlatMount );
 		ShootEffects( hit );
 	}
 
@@ -656,7 +687,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	public virtual GameObject CloneDevice() => AssetPath == "" ? null : Sandbox.GameObject.Clone( AssetPath );
 
-	bool CreateFlatMount => !(this is SWPlaceLocator locator) || locator.CreateFlat;
+	bool CreateFlatMount => this is SWPlaceWaypoint point ? point.CreateFlat : !(this is SWPlaceLocator locator) || locator.CreateFlat;
 
 	public static Transform StandOnEdge( Transform mount, float height )
 	{
@@ -784,7 +815,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 						{
 							case "Housing":
 								int housing = value.GetValue<int>();
-								if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceLocator || this is SWPlaceRtCamera || this is SWPlaceIndicator || this is SWPlaceTargetFinder) && housing != 0 && SelectHousing(housing) != housing ) return false;
+								if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceLocator || this is SWPlaceWaypoint || this is SWPlaceRtCamera || this is SWPlaceIndicator || this is SWPlaceTargetFinder) && housing != 0 && SelectHousing(housing) != housing ) return false;
 								if ( this is SWPlaceCdRay && housing != 0 && !SWDiskHead.Models.Contains(housing) ) return false;
 								if ( IsThruster && housing != 0 && housing != SWModel.ThrustHousing( housing ) ) return false;
 								break;
@@ -794,7 +825,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 								break;
 							case "Range":
 								float range = value.GetValue<float>();
-								if ( !float.IsFinite(range) || this is SWPlaceCdRay && (range < 1 || range > 512) ) return false;
+								if ( !float.IsFinite(range) || this is SWPlaceWaypoint && (range < 1 || range > 2000) || this is SWPlaceCdRay && (range < 1 || range > 512) ) return false;
 								break;
 							case "Force": case "ForceMin": case "ForceMax":
 								float number = value.GetValue<float>();
@@ -858,7 +889,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 	{
 		// Sandbox applies properties in order and catches conversion exceptions.
 		// Validate the whole edit before a mode setter can disconnect anything.
-		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceLocator || this is SWPlaceRtCamera || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
+		if ( (SWScreenFit.Known(DefaultHousing) || this is SWPlaceLocator || this is SWPlaceWaypoint || this is SWPlaceRtCamera || this is SWPlaceMotor || this is SWPlaceServo || this is SWPlaceCdRay || this is SWPlaceColorer || this is SWPlaceSpeed || this is SWPlaceScreen || this is SWPlaceRelay ||
 			this is SWPlaceRadio || this is SWPlaceTargetFinder || this is SWPlaceInteractiveprop || this is SWPlaceRanger ||
 			this is SWPlaceTextreceiver || this is SWPlaceValues || IsThruster || this is SWPlacePlug ||
 			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceIndicator || this is SWPlaceHudindicator || this is SWPlaceHoloemitter || this is SWPlaceHologrid || IsProjection || this is SWPlaceRtScreen) &&
@@ -876,6 +907,12 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		var existing = force ? null : Match( support );
 		if ( existing != null )
 		{
+			if ( existing is SWWaypoint point )
+			{
+				var range = Json.ParseToJsonObject( settings )["Range"];
+				if ( range != null ) point.Range = range.GetValue<float>();
+				return point.GameObject;
+			}
 			if ( existing is SWDisk existingDisk ) return SWPlaceCdDisk.UpdateDisk( existingDisk, settings );
 			int previous = existing.BodyId;
 			var function = existing as SWFunction;
@@ -905,7 +942,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			ApplyConfiguration( device, settings );
 			if ( device is SWDisk optical ) SWPlaceCdDisk.Seat( optical, tx, settings );
 			device.RefreshBody();
-			if ( device is SWLocator && !createFlat )
+			if ( (device is SWLocator || device is SWWaypoint) && !createFlat )
 				obj.WorldTransform = StandOnEdge( tx, obj.GetComponent<BoxCollider>(true).Scale.x );
 			else if ( device is SWGraphics screen && !screen.CreateFlat || device is SWScope scope && !scope.CreateFlat )
 				obj.WorldTransform = SWPlacement.StandOnEdge( tx, device.ScreenFace.Size.x );

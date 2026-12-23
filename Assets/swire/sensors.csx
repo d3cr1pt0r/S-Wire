@@ -190,7 +190,7 @@ public sealed class SWBeacon : SWVectorSource
 	{
 		if ( !obj.IsValid() ) return null;
 		var device = obj.GetComponentInParent<SWDevice>();
-		return device is SWBeaconPoint || device is SWFinder || device is SWPod || device is SWLaserReceiver ? device : null;
+		return device is SWLocator || device is SWWaypoint || device is SWFinder || device is SWPod || device is SWLaserReceiver ? device : null;
 	}
 
 	SWDevice _wiredTarget;
@@ -202,7 +202,7 @@ public sealed class SWBeacon : SWVectorSource
 		{
 			_wiredTarget = value;
 			_pointerPosition = value is SWLaserReceiver && SWCable.At( this, "Target" )?.Output == "Pos";
-			BeginTracking();
+			ResetSample();
 		}
 	}
 
@@ -211,9 +211,8 @@ public sealed class SWBeacon : SWVectorSource
 
 	public void LinkBeacon( SWDevice provider )
 	{
-		_restartPoint = null;
 		DirectLinks = provider.IsValid() ? new List<GameObject> { provider.GameObject } : null;
-		if ( !_wiredTarget.IsValid() ) BeginTracking();
+		if ( !_wiredTarget.IsValid() ) ResetSample();
 	}
 
 	// Store the requested switches separately from the effective fallback.
@@ -329,28 +328,30 @@ public sealed class SWBeacon : SWVectorSource
 	}
 	public SWOutput Bearing { get; set; } = new SWOutput();
 	public SWOutput Elevation { get; set; } = new SWOutput();
-	public SWOutput Arrived { get; set; } = new SWOutput();
 	public override string DeviceName => "Beacon";
 	SWOutput _found = new SWOutput();
 	SWLocator _nearest;
 	float _scan;
-	SWDevice _origin;
-	SWWaypoint _goal;
-	SWWaypoint _restartPoint;
-	[Sync( SyncFlags.FromHost )] public bool RouteFinished { get; private set; }
+	float _waypointDelay;
+	bool _ended;
 
-	public void Restart()
+	void ResetSample()
 	{
-		if ( !Target.IsValid() && _restartPoint.IsValid() ) LinkBeacon( _restartPoint );
-		else BeginTracking();
+		_waypointDelay = 0;
+		_ended = false;
+		ActiveBeacon = null;
 	}
 
-	void BeginTracking()
+	protected override void Step( float dt )
 	{
-		_origin = Target;
-		_goal = _origin as SWWaypoint;
-		RouteFinished = false;
-		ActiveBeacon = null;
+		if ( Target is SWWaypoint )
+		{
+			_waypointDelay -= dt;
+			if ( _waypointDelay > 0 ) return;
+			_waypointDelay = .04f;
+		}
+		else if ( _ended && !AutoFind && !Target.IsValid() ) return;
+		base.Step( dt );
 	}
 
 	SWLocator Nearest( float dt )
@@ -371,44 +372,10 @@ public sealed class SWBeacon : SWVectorSource
 		return _nearest;
 	}
 
-	void EndRoute()
-	{
-		// A Target cable remains attached. A direct link is released, retaining
-		// only the first point for a subsequent Restart pulse.
-		if ( !_wiredTarget.IsValid() )
-		{
-			_restartPoint = _origin as SWWaypoint;
-			DirectLinks = null;
-			_origin = null;
-		}
-		_goal = null;
-		RouteFinished = true;
-	}
-
-	// A newly selected waypoint gets its own radius test on the next step.
-	// This also bounds work and arrivals on a fully overlapping circular route.
-	SWWaypoint FollowRoute()
-	{
-		if ( RouteFinished ) return null;
-		if ( !_goal.IsValid() || !_goal.Active )
-		{
-			EndRoute();
-			return null;
-		}
-		if ( (_goal.WorldPosition - WorldPosition).Length < _goal.Radius )
-		{
-			_goal = _goal.Next;
-			if ( !_goal.IsValid() || !_goal.Active ) EndRoute();
-			Arrived.Emit( this );
-		}
-		return RouteFinished ? null : _goal;
-	}
-
 	public override Vector3 Calculate( float dt )
 	{
 		var source = Target;
-		if ( _origin != source ) BeginTracking();
-		var provider = source is SWWaypoint ? FollowRoute() : source;
+		var provider = source;
 		if ( AutoFind && !source.IsValid() ) provider = Nearest( dt );
 		else _scan = 0;
 		var channel = provider as SWChannelSource;
@@ -441,11 +408,26 @@ public sealed class SWBeacon : SWVectorSource
 				// Wiremod's receiver beacon is a stationary world origin. Pos is a separate vector.
 				moving = null;
 			}
-			else if ( provider is SWBeaconPoint ) point = provider.WorldPosition;
+			else if ( provider is SWWaypoint waypoint )
+			{
+				// Wiremod samples the old position, then asks the new provider for velocity.
+				point = waypoint.WorldPosition;
+				if ( (point - WorldPosition).Length < waypoint.Range )
+				{
+					var next = waypoint.Next;
+					moving = next.IsValid() ? next.GameObject : null;
+					ActiveBeacon = moving;
+					_ended = !moving.IsValid();
+					if ( _wiredTarget.IsValid() ) _wiredTarget = next;
+					else if ( _ended ) DirectLinks = null;
+					else DirectLinks[0] = moving;
+				}
+			}
+			else if ( provider is SWLocator ) point = provider.WorldPosition;
 			else if ( provider is SWVectorSource vector ) point = vector.Sample;
 			else { valid = false; moving = null; }
 		}
-		Send( _found, valid ? 1f : 0f );
+		Send( _found, valid && ActiveBeacon.IsValid() ? 1f : 0f );
 		var offset = valid ? point - WorldPosition : Vector3.Zero;
 		if ( (Measurements & 1) != 0 ) Send( _distance, offset.Length );
 		if ( OutputWorld ) Axes( 0, point );
@@ -512,9 +494,7 @@ public sealed class SWBeacon : SWVectorSource
 			p.Output( "Magnitude", Magnitude );
 			p.Reference( "Offset" );
 			p.Output( "Found", _found );
-			p.Output( "Arrived", Arrived );
 		}
-		if ( p.Pulse( "Restart" ) ) Restart();
 	}
 }
 
@@ -880,9 +860,10 @@ public sealed class SWEntityProbe : SWVectorSource
 	}
 }
 
-// Route points and Locators share measurements, but only Locators are search targets.
-public class SWBeaconPoint : SWVectorSource
+[Icon( "location_on" ), Title( "Wire Locator" )]
+public sealed class SWLocator : SWVectorSource
 {
+	public override string DeviceName => "Locator";
 	[RequireComponent] public Rigidbody Body { get; set; }
 	public SWOutput VX { get; set; } = new SWOutput();
 	public SWOutput VY { get; set; } = new SWOutput();
@@ -909,44 +890,79 @@ public class SWBeaconPoint : SWVectorSource
 	}
 }
 
-[Icon( "location_on" ), Title( "Wire Locator" )]
-public sealed class SWLocator : SWBeaconPoint
-{
-	public override string DeviceName => "Locator";
-}
-
 [Icon( "flag" ), Title( "Wire Waypoint" )]
-public sealed class SWWaypoint : SWBeaconPoint
+public sealed class SWWaypoint : SWDevice
 {
-	SWWaypoint _next;
-	public SWWaypoint Next
-	{
-		get => _next.IsValid() ? _next : LinkedObject.IsValid() ? LinkedObject.GetComponentInParent<SWWaypoint>() : null;
-		set => _next = value;
-	}
-	[Property, ClientEditable, Range( 1, 2000 )] public float Radius { get; set; } = 150f;
+	[Property, ClientEditable, Range( 1, 2000 )] public float Range { get; set; } = 150f;
 	public override string DeviceName => "Waypoint";
-	List<GameObject> _route = new List<GameObject>();
-	public override List<GameObject> Entities
+	[Sync( SyncFlags.FromHost )] public GameObject Destination { get; private set; }
+	public SWWaypoint Next => Destination.IsValid() ? Destination.GetComponent<SWWaypoint>() : null;
+
+	// Every member shares one ordered array. Rebuild only the affected group
+	// when an edge is cut, including incoming links at branches and cycles.
+	List<SWWaypoint> _group;
+	public SW2Value Waypoints { get; private set; }
+	void PublishGroup( List<SWWaypoint> group )
 	{
-		get
+		var array = SW2Value.Zero( "r" );
+		foreach ( var point in group )
 		{
-			_route.Clear();
-			var current = this;
-			while ( current.IsValid() && current.Active && !_route.Contains( current.GameObject ) && _route.Count < 128 )
-			{
-				_route.Add( current.GameObject );
-				current = current.Next;
-			}
-			return _route;
+			array.Items.Keys.Add( array.Items.Keys.Count.ToString() );
+			array.Items.Values.Add( SW2Value.Entity( point.GameObject ) );
+			point._group = group;
+			point.Waypoints = array;
 		}
+	}
+
+	protected override void OnEnabled()
+	{
+		base.OnEnabled();
+		PublishGroup( new List<SWWaypoint> { this } );
+	}
+
+	void Join( SWWaypoint next )
+	{
+		if ( !next.IsValid() || next._group == _group ) return;
+		_group.AddRange( next._group );
+		PublishGroup( _group );
+	}
+
+	void Rebuild( bool removing )
+	{
+		var previous = _group;
+		foreach ( var point in previous )
+		{
+			if ( !point.IsValid() || removing && point == this ) continue;
+			if ( removing && point.Destination == GameObject ) point.Destination = null;
+			point.PublishGroup( new List<SWWaypoint> { point } );
+		}
+		foreach ( var point in previous )
+			if ( point.IsValid() && (!removing || point != this) ) point.Join( point.Next );
+	}
+
+	public void SetNext( SWWaypoint next )
+	{
+		if ( !Networking.IsHost || next.IsValid() && (next.Scene != Scene || !next.Active) ) return;
+		if ( Next == next ) return;
+		bool replacing = Next.IsValid();
+		Destination = next.IsValid() ? next.GameObject : null;
+		if ( replacing ) Rebuild( false );
+		else Join( next );
+	}
+
+	protected override void OnDisabled()
+	{
+		if ( Networking.IsHost && _group != null )
+		{
+			Destination = null;
+			Rebuild( true );
+		}
+		base.OnDisabled();
 	}
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		base.DefinePorts( p );
-		p.Reference( "Waypoints", SWLink.EntityList );
-		if ( p.Link( "Next", SWLink.Waypoint ) ) Next = p.Source as SWWaypoint;
+		p.Reference( "Waypoints", SWLink.Array, 1 );
 	}
 }
 

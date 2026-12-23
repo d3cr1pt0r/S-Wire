@@ -181,7 +181,7 @@ Weld a **Locator** to the point you want to track. Pick the compact Locator puck
 
 Wire `Position` to a Beacon Sensor’s `Target` or use the sensor’s right-click link. The Locator also provides `X`, `Y`, `Z`, distance from the world origin through `Magnitude`, and velocity along each world axis through `VX`, `VY`, `VZ`. The **Locators** filter on a Target Finder skips Waypoints.
 
-Beacon Sensor starts with **Distance**. Choose any combination of Distance, Relative XYZ, Bearing and elevation, World XYZ, Direction and Target velocity. With all six off, Distance returns. Changing the selection disconnects every wire on removed outputs. Adding them back requires rewiring. Magnitude, Offset, Found and Arrived stay available.
+Beacon Sensor starts with **Distance**. Choose any combination of Distance, Relative XYZ, Bearing and elevation, World XYZ, Direction and Target velocity. With all six off, Distance returns. Changing the selection disconnects every wire on removed outputs. Adding them back requires rewiring. Magnitude, Offset and Found stay available.
 
 Relative XYZ and Offset use right, forward and up on new tool placements. Turn off **Local axes for XYZ and Offset** for world-aligned displacement. Direction always uses world axes. Normalize Direction and Normalize Velocity independently to get unit vectors without changing the wiring. Zero stays zero. For example, with a level sensor facing world +X and a stationary Locator 100 units ahead, Distance reads 100. Direction_X reads 100, or 1 when normalized.
 
@@ -189,7 +189,9 @@ The white arrow points toward the lens. A level target straight ahead gives zero
 
 A wire on `Target` overrides the direct link. Use a position vector, a numbered Finder output, or any numeric output from a Pod Controller or Pointer Receiver. The wire identifies the source even when the signal is zero. A directly linked Finder uses slot 1. An empty Finder returns the sensor's own world position and velocity with `Found` at 0. A Pod Controller gives the driver's aim point and vehicle velocity. Wiremod's Pointer Receiver beacon returns the world origin and zero velocity. To track the laser spot, wire `Pos` to `Target`.
 
-For a route, connect the first Waypoint’s `Next` to the second Waypoint’s `Position`. Link the sensor to the first point or wire its `Target` to that point’s `Position`. Inside a waypoint's radius, the sensor pulses `Arrived` and advances once per physics step, even where radii overlap. At the end it stops tracking and releases the direct link. A wired route stays connected. Pulse `Restart` to follow the route again or link the last point back to the first for a circuit. Automatic search looks for Locators only.
+For a route, turn on **Auto-link previous** and place Waypoints in order. With the Waypoint tool, right-click a point and click a destination with either button to change the route. Aim at a point to see its outgoing beam. Reload clears that link. Left-click a point to adjust its **Range**. Hold Walk to place a loose point. Turn off **Create Flat to Surface** to mount it on edge.
+
+With the Beacon Sensor tool, right-click the sensor and then the first Waypoint. Inside the point’s range the sensor reports that position once more and switches to the next point. At the end it unlinks. Link the last point back to the first to make a circuit. Each point’s `Waypoints` output supplies the same array of connected entities, including branches.
 
 Water Sensor checks for water every 0.125 seconds. Buoyancy uses a ratio from −10 to 10 on its `Percent` input. A value of 1 keeps normal lift. Right-click the controller and each body to link more than one.
 

@@ -127,7 +127,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `vehicle` | Partial | Vehicle Controller uses chassis forces for an empty grounded Sandbox buggy and native commands for an NPC driver. A player keeps control of the seat. |
 | `vthruster` | Partial | Thrust opposite a vector, XYZ or pitch and yaw direction. Local, world and local XY with world Z, optional magnitude scaling and force limits. Optional two-click rotation, upper force point, held pause and water overrides. [Torque changes and checks](Thruster.md). |
 | `watersensor` | Partial | Water presence and depth at the module position. |
-| `waypoint` | Partial | Independent Beacon Sensor routes with direct linking, auto link, radius 150, arrival pulse and bounded route list. |
+| `waypoint` | Partial | [Waypoint](Waypoint.md) has a shared Waypoints array, directed links, automatic linking, range 150 and an aimed beam. Remote clients remain unverified. |
 | `weight` | Partial | Weight sets mass on its own body or a marked prop. Nonpositive inputs leave mass unchanged. Disabling restores the earlier override. |
 | `wheel` | Partial | [Sandbox Wheel tool](Wheel.md) with the native picker, suspension, steering and bindings. Wiremod selectors, torque, axle settings and Use reversal. Percentage braking uses the native joint. |
 

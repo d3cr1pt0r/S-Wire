@@ -11,12 +11,47 @@ public sealed class SWWorldTips : GameObjectSystem, Component.ISceneStage
 
 	public SWWorldTips( Scene scene ) : base( scene ) {}
 
-	static Component Trace( Player player, bool buttons, out float distance )
+	LineRenderer _beam;
+	void ShowNext( SWWaypoint point, Vector3 eye )
+	{
+		var next = point.IsValid() ? point.Next : null;
+		if ( !next.IsValid() || (point.WorldPosition - eye).Length >= 4096f || next == point )
+		{
+			if ( _beam.IsValid() ) _beam.GameObject.Destroy();
+			_beam = null;
+			return;
+		}
+		if ( !_beam.IsValid() )
+		{
+			var obj = new GameObject( true, "Waypoint beam" );
+			obj.Flags = GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
+			obj.NetworkMode = NetworkMode.Never;
+			_beam = obj.AddComponent<LineRenderer>();
+			_beam.UseVectorPoints = true;
+			_beam.VectorPoints = new List<Vector3>();
+			_beam.Width = 8f;
+			_beam.Color = new Color( 1, 1, 1, 192f / 255f );
+			_beam.Opaque = _beam.Lighting = _beam.CastShadows = false;
+			var texture = _beam.Texturing;
+			texture.Material = Material.Load( "weapons/physgun/physgun_beam.vmat" );
+			texture.Texture = Texture.Load( "textures/particles/base_trail.vtex" );
+			texture.WorldSpace = true;
+			texture.UnitsPerTexture = 10f;
+			texture.Scroll = -3f;
+			_beam.Texturing = texture;
+		}
+		_beam.VectorPoints.Clear();
+		_beam.VectorPoints.Add( point.WorldPosition );
+		_beam.VectorPoints.Add( next.WorldPosition );
+	}
+
+	Component Trace( Player player, bool buttons, out float distance, bool local = false )
 	{
 		var eye = player.EyeTransform;
-		var hit = player.Scene.Trace.FromTo( eye.Position, eye.Position + eye.Forward * (buttons ? 512f : Range) )
+		var hit = player.Scene.Trace.FromTo( eye.Position, eye.Position + eye.Forward * (local ? 4096f : Range) )
 			.IgnoreGameObjectHierarchy( player.GameObject ).Run();
 		distance = hit.Distance;
+		if ( local ) ShowNext( hit.Hit ? hit.GameObject.GetComponentInParent<SWWaypoint>() : null, eye.Position );
 		if ( !hit.Hit ) return null;
 		var target = SWTipText.Target( hit.GameObject );
 		if ( buttons && target is SWButtonBase && (target.WorldPosition - eye.Position).Length < 512f ) return target;
@@ -31,16 +66,18 @@ public sealed class SWWorldTips : GameObjectSystem, Component.ISceneStage
 		var player = Player.FindLocalPlayer();
 		var camera = Scene.Camera;
 		if ( !player.IsValid() || !player.Active || player.Scene != Scene || player.Health <= 0 ||
-			!camera.IsValid() || SpawnMenuHost.IsOpen || Mouse.Visible || !Hud.IsVisible( HudElement.ToolInfo ) )
+			!camera.IsValid() )
 		{
+			ShowNext( null, Vector3.Zero );
 			Hide();
 			return;
 		}
 
 		var options = SWTipOptions.Current();
-		if ( !options.Text && !options.Outline ) { Hide(); return; }
 		float distance;
-		var target = Trace( player, options.Outline, out distance );
+		var target = Trace( player, options.Outline, out distance, true );
+		if ( SpawnMenuHost.IsOpen || Mouse.Visible || !Hud.IsVisible( HudElement.ToolInfo ) ||
+			!options.Text && !options.Outline ) { Hide(); return; }
 		if ( !target.IsValid() ) { Hide(); return; }
 
 		if ( _hud == null || !_hud.Valid )

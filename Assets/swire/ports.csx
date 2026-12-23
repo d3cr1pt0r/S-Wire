@@ -1,6 +1,6 @@
 // Breen discards delegates at script reload. Keep only the port description on a
 // chip and dispatch through the current device code, even for an existing cable.
-public enum SWLink { Number, Vector, Text, Memory, Bank, Graphics, Waypoint, Transfer, Ranger, Video, Entity, Grid, Array, Wire, Table, Matrix, Quaternion, Complex, Vector4, Trace, EntityList, Angle }
+public enum SWLink { Number, Vector, Text, Memory, Bank, Graphics, Transfer, Ranger, Video, Entity, Grid, Array, Wire, Table, Matrix, Quaternion, Complex, Vector4, Trace, EntityList, Angle }
 
 public sealed class SWPin
 {
@@ -34,7 +34,6 @@ public sealed class SWPin
 			case SWLink.Memory: return source is SWMemory;
 			case SWLink.Bank: return source is SWMemoryEndpoint;
 			case SWLink.Graphics: return source is SWEgpCanvas;
-			case SWLink.Waypoint: return source is SWWaypoint;
 			case SWLink.Transfer: return source is SWTransfer;
 			case SWLink.Ranger: return source is SWRanger;
 			case SWLink.Video: return source is CameraFeed;

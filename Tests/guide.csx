@@ -334,7 +334,7 @@ string BeaconOutputs( int mask )
 	if ( (mask & 8) != 0 ) outputs += "World_X,World_Y,World_Z,";
 	if ( (mask & 16) != 0 ) outputs += "Direction_X,Direction_Y,Direction_Z,";
 	if ( (mask & 32) != 0 ) outputs += "Velocity_X,Velocity_Y,Velocity_Z,";
-	return outputs + "Magnitude,Offset,Found,Arrived";
+	return outputs + "Magnitude,Offset,Found";
 }
 
 void BeaconChoices( SWPlaceBeacon tool, int mask )
@@ -369,8 +369,8 @@ void CheckBeaconHelp( SWChecks t, SWPlaceBeacon tool, SWBeacon sensor )
 		live.Tick();
 		var pins = sensor.Pins();
 		string outputs = BeaconOutputs( i );
-		t.Check( pins.Inputs.Count == 2 && pins.Inputs[0].Name == "Target" && pins.Inputs[0].Kind == SWLink.Vector &&
-			pins.Inputs[0].BeaconInput && pins.Inputs[1].Name == "Restart" && pins.Inputs[1].Kind == SWLink.Number &&
+		t.Check( pins.Inputs.Count == 1 && pins.Inputs[0].Name == "Target" && pins.Inputs[0].Kind == SWLink.Vector &&
+			pins.Inputs[0].BeaconInput &&
 			string.Join( ",", pins.Outputs.Select( x => x.Name ) ) == outputs &&
 			pins.Outputs.All( x => x.Kind == SWLink.Number && x.Reference == (x.Name == "Offset") && (x.Reference || x.Port != null) ), "Beacon ordered pins " + i );
 		var guide = SWGuide.Build( "SWPlaceBeacon", tool );
@@ -384,7 +384,7 @@ void CheckBeaconHelp( SWChecks t, SWPlaceBeacon tool, SWBeacon sensor )
 		{
 			var view = SWGuide.Build( "SWPlaceBeacon", subject );
 			SWCheckGuide( t, "SWPlaceBeacon", subject, pins );
-			t.Check( string.Join( ",", view.Rows.Where( r => r.Page == "Inputs" ).Select( r => r.Names ) ) == "Target,Restart" &&
+			t.Check( string.Join( ",", view.Rows.Where( r => r.Page == "Inputs" ).Select( r => r.Names ) ) == "Target" &&
 				string.Join( ",", view.Rows.Where( r => r.Page == "Outputs" ).Select( r => r.Names ) ).Replace( " ", "" ) == outputs &&
 				!view.Rows.Any( r => r.Page == "Memory" ) && view.Rows.Any( r => r.Title == "Try it" && r.Text == example ), "Beacon exact guide " + i );
 		}

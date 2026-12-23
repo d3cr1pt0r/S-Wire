@@ -70,13 +70,13 @@ public sealed class SWPlaceWaypoint : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/waypoint.prefab";
 	public override string ToolId => "SWPlaceWaypoint";
-	public override string Description => "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 308;
-	[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }
-	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property, Range( 1, 2000 )] public float Radius { get; set; } = 150f;
+	public override string Description => "Right-click a Waypoint, then click its destination. Reload removes the next link. Enable Auto-link previous to build a route as you place points.";
+	public override float Depth => SWModel.Size(ModelId).x;
+	public override float Span => SWModel.Size(ModelId).y;
+	public override int DefaultHousing => 452;
+	[Property, Title( "Auto-link previous" )] public bool AutoLink { get; set; }
+	[Property, Title( "Create Flat to Surface" )] public bool CreateFlat { get; set; } = true;
+	[Property, Range( 1, 2000 )] public float Range { get; set; } = 150f;
 	public override string Settings() => WriteConfiguration<SWWaypoint>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWaypoint>();
 }

@@ -20,15 +20,15 @@
         "__guid": "57af3546-61f3-5022-bf05-434a4ac99bb1",
         "__enabled": true,
         "Flags": 0,
-        "DefaultHousing": 308
+        "DefaultHousing": 452
       },
       {
         "__type": "Sandbox.BoxCollider",
         "__guid": "1fdff8d1-d0f1-5df4-95f0-ef2f9ddf06de",
         "__enabled": true,
         "Flags": 0,
-        "Center": "0,0,1.45",
-        "Scale": "14,20,2.9"
+        "Center": "0,0,1.5",
+        "Scale": "12,8,3"
       },
       {
         "__type": "Sandbox.Rigidbody",

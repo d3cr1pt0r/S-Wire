@@ -182,8 +182,8 @@ public class SWDevice : Component
 
 	public bool AcceptLink( GameObject obj )
 	{
-		if ( !obj.IsValid() || obj == GameObject || obj.Scene != Scene || obj.GetComponentInParent<Player>().IsValid() ) return false;
-		if ( this is SWWaypoint ) return obj.GetComponentInParent<SWWaypoint>().IsValid() && obj.GetComponentInParent<SWWaypoint>() != this;
+		if ( !obj.IsValid() || obj == GameObject && !(this is SWWaypoint) || obj.Scene != Scene || obj.GetComponentInParent<Player>().IsValid() ) return false;
+		if ( this is SWWaypoint ) return obj.GetComponentInParent<SWWaypoint>().IsValid();
 		if ( this is SWBeacon ) return SWBeacon.Provider( obj ).IsValid();
 		if ( this is SWGpuSwitcher ) return SWGpuSwitcher.Supports( obj.GetComponentInParent<SWDevice>() );
 		if ( this is SWRenderScreen ) return obj.GetComponentInParent<CameraFeed>().IsValid();
@@ -208,6 +208,11 @@ public class SWDevice : Component
 	{
 		if ( this is SWGraphicsHud || this is SWCameraControl ) return LinkVehicle(obj);
 		if ( !AcceptLink(obj) || this is SWClutch ) return false;
+		if ( this is SWWaypoint waypoint )
+		{
+			waypoint.SetNext( obj.GetComponentInParent<SWWaypoint>() );
+			return true;
+		}
 		if ( this is SWBeacon beacon )
 		{
 			beacon.LinkBeacon( SWBeacon.Provider( obj ) );

@@ -1,0 +1,99 @@
+// Load once during fresh single-player swire_testing Play. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection( Connection.Local );
+		var inventory = player.GetComponent<PlayerInventory>();
+		inventory.SetToolMode( "SWPlaceWaypoint" );
+		var tool = inventory.GetWeapon<Toolgun>().GetMode<SWPlaceWaypoint>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		var eye = player.EyeTransform;
+		var center = eye.Position + eye.Forward * 72;
+		var right = eye.Rotation.Right;
+		int failures = 0;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning( "WaypointPlay failed " + description );
+		}
+		SWWaypoint Place( Vector3 pos, bool auto, bool flat )
+		{
+			var aim = new Transform( pos, Rotation.LookAt( -eye.Forward ) );
+			tool.PlaceRequest( map, map.WorldTransform.ToLocal(aim), 0, true, false, "{\"Range\":16}", auto, false, flat );
+			var point = scene.GetAllComponents<SWWaypoint>().OrderBy( x => (x.WorldPosition - pos).Length ).First();
+			Expect( point.GameObject.Network.Active && !point.GetComponent<Rigidbody>().MotionEnabled &&
+				point.BodyId == SWModel.Powerbox && !point.GetComponentInChildren<ModelRenderer>().Model.IsError, "published Powerbox" );
+			Expect( (flat ? point.WorldRotation.Up : point.WorldRotation.Forward).Dot(-eye.Forward) > .999f, "face seating" );
+			return point;
+		}
+		var a = Place( center, false, true );
+		var b = Place( center + right * 40, true, false );
+		var c = Place( center - right * 40, false, true );
+		Expect( a.Next == b && !b.Next.IsValid() && a.Waypoints == b.Waypoints, "auto-link previous" );
+		void Click( string action, SWDevice aimed )
+		{
+			Expect( tool.TraceSelect().GameObject == aimed.GameObject, "trace " + action );
+			try { Input.SetAction( action, true ); tool.OnControl(); }
+			finally { Input.SetAction( action, false ); }
+		}
+		bool Beam() => scene.GetAllComponents<LineRenderer>().Any( l => l.GameObject.Name == "Waypoint beam" &&
+			l.GameObject.NetworkMode == NetworkMode.Never && l.VectorPoints[0] == a.WorldPosition && l.VectorPoints[1] == b.WorldPosition );
+		float next = Time.Now + .5f;
+		SWLocator support = null;
+		int step = 0;
+		IDisposable hook = null;
+		hook = scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			if ( Time.Now < next ) return;
+			next = Time.Now + .3f;
+			switch ( step++ )
+			{
+				case 0:
+					Expect( Beam(), "aimed beam" );
+					Click( "reload", a );
+					Expect( !a.Next.IsValid(), "reload unlinks" );
+					break;
+				case 1:
+					Expect( !Beam(), "unlink removes beam" );
+					Click( "attack2", a );
+					a.WorldPosition = center - right * 20;
+					b.WorldPosition = center;
+					break;
+				case 2:
+					Click( "attack1", b );
+					Expect( a.Next == b, "manual selection" );
+					a.WorldPosition = center;
+					b.WorldPosition = center + right * 40;
+					b.SetNext( c );
+					Expect( a.Waypoints == c.Waypoints && c.Waypoints.Items.Values.Count == 3, "joined group" );
+					inventory.SetToolMode( "SWPlaceLocator" );
+					break;
+				case 3:
+					Expect( Beam(), "beam independent of tool" );
+					Player.RunUndo( Connection.Local );
+					break;
+				case 4:
+					Expect( !c.IsValid() && !b.Next.IsValid() && a.Waypoints.Items.Values.Count == 2, "undo rebuilds group" );
+					a.WorldPosition = center - right * 30;
+					var locatorTool = inventory.GetWeapon<Toolgun>().GetMode<SWPlaceLocator>();
+					var aim = new Transform( center, Rotation.LookAt( -eye.Forward ) );
+					locatorTool.PlaceRequest( map, map.WorldTransform.ToLocal(aim), 0, true, true, "{}", false, false );
+					support = scene.GetAllComponents<SWLocator>().Single();
+					inventory.SetToolMode( "SWPlaceWaypoint" );
+					break;
+				default:
+					try { Input.SetAction( "walk", true ); Click( "attack2", support ); }
+					finally { Input.SetAction( "walk", false ); }
+					var loose = scene.GetAllComponents<SWWaypoint>().FirstOrDefault( p => p != a && p != b );
+					Expect( loose.IsValid() && loose.GetComponent<Rigidbody>().MotionEnabled &&
+						!loose.GetComponentInChildren<FixedJoint>().IsValid(), "Walk and right-click place loose on a prop" );
+					hook.Dispose();
+					Log.Info( "WaypointPlay failures " + failures );
+					break;
+			}
+		}, "WaypointPlay", "links" );
+	}
+}

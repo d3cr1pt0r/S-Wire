@@ -649,7 +649,6 @@ public sealed class SWGuide
 	bool _localAxes, _unitDirection, _unitVelocity, _autoFind;
 	float _searchRange;
 	GameObject _linkedBeacon;
-	bool _routeFinished;
 	SWCable _targetWire;
 
 	// Compare only choices that affect the current instructions. In particular,
@@ -666,7 +665,7 @@ public sealed class SWGuide
 				(sensor.OutputDirection && _unitDirection != sensor.NormalizeDirection) ||
 				(sensor.OutputVelocity && _unitVelocity != sensor.NormalizeVelocity) ||
 				_autoFind != sensor.AutoFind || (_autoFind && _searchRange != sensor.MaxRange) ||
-				_targetWire != SWCable.At( sensor, "Target" ) || _linkedBeacon != sensor.ActiveBeacon || _routeFinished != sensor.RouteFinished;
+				_targetWire != SWCable.At( sensor, "Target" ) || _linkedBeacon != sensor.ActiveBeacon;
 		return false;
 	}
 
@@ -689,7 +688,6 @@ public sealed class SWGuide
 			_searchRange = sensor.MaxRange;
 			_targetWire = SWCable.At( sensor, "Target" );
 			_linkedBeacon = sensor.ActiveBeacon;
-			_routeFinished = sensor.RouteFinished;
 		}
 		else if ( subject is SWPlaceBeacon tool )
 		{
@@ -747,8 +745,7 @@ public sealed class SWGuide
 		}
 		Start( "Measure " + string.Join( ", ", names ) + " from a beacon.",
 			"Point the white arrow and lens along world +X, level. Right-click it, then right-click a Locator 100 units ahead. Leave Target unwired. Connect Screen A to " + Rows[0].Names.Split( ',' )[0] + "." + example );
-		if ( _routeFinished && !_linkedBeacon.IsValid() ) Tip( "Current target", "Route ended. Pulse Restart to follow it again." );
-		else if ( _targetWire.IsValid() ) Tip( "Current target", "Target is wired to " + _targetWire.Output + ". It takes priority over direct links." );
+		if ( _targetWire.IsValid() ) Tip( "Current target", "Target is wired to " + _targetWire.Output + ". It takes priority over direct links." );
 		else if ( _linkedBeacon.IsValid() ) Tip( "Current target", "Tracking " + _linkedBeacon.Name + "." );
 		Tip( "Choosing outputs", "Distance is the default and returns if all groups are off. Updates disconnect every wire on removed outputs. Adding them back requires rewiring. Other wires stay connected. Normalizing changes values only." );
 		Tip( "Tracking", "Right-click the sensor, then a Locator, Waypoint, Target Finder, Pod Controller or Pointer Receiver. Aim at the sensor to see its yellow link. Reload clears direct links. Shift + right-click copies settings." );
@@ -756,11 +753,9 @@ public sealed class SWGuide
 		Tip( "Search", _autoFind ? "When unlinked, search for the nearest Locator every 0.2 seconds " +
 			(_searchRange > 0 ? "within " + _searchRange + " units." : "at any distance.") : "Automatic search is off. Enable it to find a nearby Locator when unlinked." );
 		In( "Target", "Wire a position vector, a numbered Target Finder output such as 2, or a number from a Pod Controller or Pointer Receiver. The wire overrides the direct link, even at zero. A directly linked Finder uses channel 1." );
-		In( "Restart", "Pulse to return to the first waypoint." );
 		Out( "Magnitude", "Distance in units, always available." );
 		Out( "Offset", "Vector displacement in units, " + axes + "." );
 		Out( "Found", "1 with a target, otherwise 0." );
-		Out( "Arrived", "Pulses once per waypoint reached. The sensor advances one point per physics step and stops at the end." );
 	}
 
 	void Detection( string id, Component subject )
@@ -799,20 +794,16 @@ public sealed class SWGuide
 				Out( "Magnitude", "Speed in units per second in either mode." );
 				Tip( "Changing mode", "Only replaced readings lose their wires. Reconnect them after switching back." );
 				break;
-			case "SWPlaceLocator":
 			case "SWPlaceWaypoint":
-				if ( id == "SWPlaceWaypoint" )
-				{
-					Start( "Lay out a route that a Beacon Sensor can follow.", "Enable Auto Link as you place points, or right-click one point and click the next. Link the sensor to the first point. Entering the radius advances it. Reload clears a link." );
-					In( "Next", "Connect to the next Waypoint’s Position. This takes priority over a manual link." );
-					Out( "Waypoints", "An entity list starting here and following the route until it ends, repeats or reaches 128 points." );
-				}
-				else
-				{
-					Start( "Track a point on a moving prop.", "Weld the Locator to the prop. Right-click a Beacon Sensor, then the Locator, or wire Position to the sensor’s Target." );
-					Tip( "Mounting", "Leave Create Flat to Surface on to lay the base against the surface. Turn it off to stand new Locators on edge. Either way, the readings use world axes." );
-					Tip( "Finding a Locator", "Enable Locators on a Target Finder to track these beacons. Waypoints are separate route points." );
-				}
+				Start( "Guide a Beacon Sensor along a route.", "Enable Auto-link previous and place three points. Link a Beacon Sensor to the first point. Inside each point’s range it measures that point once more and switches to the next. At the end it unlinks." );
+				Tip( "Links", "Right-click a point and click its destination with either button. Aim at a point to see its outgoing beam. Reload removes that link. Link the last to the first to loop." );
+				Tip( "Placement", "Turn off Create Flat to Surface to stand the model on edge. Hold Walk to place it loose. Left-click an existing point to update only its range." );
+				Out( "Waypoints", "An array of all connected points, shared by every point in the group. A lone point lists itself." );
+				break;
+			case "SWPlaceLocator":
+				Start( "Track a point on a moving prop.", "Weld the Locator to the prop. Right-click a Beacon Sensor, then the Locator, or wire Position to the sensor’s Target." );
+				Tip( "Mounting", "Leave Create Flat to Surface on to lay the base against the surface. Turn it off to stand new Locators on edge. Either way, the readings use world axes." );
+				Tip( "Finding a Locator", "Enable Locators on a Target Finder to track these beacons. Waypoints are separate route points." );
 				Position( "Position" );
 				Out( "VX, VY, VZ", "Velocity along each world axis in units per second." );
 				break;

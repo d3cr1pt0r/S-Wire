@@ -61,7 +61,7 @@ void SWTestCatalog( SWChecks t )
 				t.Check( mode != null && mode.AssetPath == path, path + " placement mode" );
 				t.Check( mode != null && !string.IsNullOrWhiteSpace( mode.Description ), path + " tool instructions" );
 				bool egp = mode is SWPlaceGraphics || mode is SWPlaceEgpEmitter || mode is SWPlaceEgpHud;
-				bool weldWorld = !egp && !(mode is SWPlaceLocator);
+				bool weldWorld = !egp && !(mode is SWPlaceLocator || mode is SWPlaceWaypoint);
 				t.Check( mode.MountToWorld == weldWorld && (egp ? !mode.Attach : mode.Attach || mode is SWPlacePlug || mode is SWPlaceDataplug || mode is SWPlaceCdDisk), path + " placement defaults" );
 				t.Check( !mode.Settings().Contains("CustomModel"), path + " no custom model field" );
 				var spawn = SWSpawn.Begin( scene, Connection.Local, path, Transform.Zero );
@@ -91,7 +91,7 @@ void SWTestCatalog( SWChecks t )
 					if ( mode != null )
 					{
 						var device = mode.Match( go );
-						t.Check( device != null && mode.Settings().Contains( "Caption" ), path + " settings" );
+						t.Check( device != null && (mode is SWPlaceWaypoint ? mode.Settings().Contains("Range") && !mode.Settings().Contains("Caption") : mode.Settings().Contains( "Caption" )), path + " settings" );
 						if ( device != null )
 						{
 							mode.Copy( device );

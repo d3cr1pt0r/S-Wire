@@ -82,6 +82,14 @@ public sealed class SWArrayChannel : SWArray
 	protected override void Step( float dt ) {}
 	public bool Refresh()
 	{
+		if ( Device is SWWaypoint waypoint && waypoint.IsValid() && waypoint.Active )
+		{
+			if ( ArrayValue == waypoint.Waypoints ) return false;
+			ArrayValue = waypoint.Waypoints;
+			Capacity = 4096;
+			Used = ArrayValue.Items.Values.Count;
+			return true;
+		}
 		var list = Device.IsValid() && Device.Active ? Device.NumericArray : null;
 		int count = list == null ? 0 : Math.Min( list.Count, Limit );
 		var items = Device is SWConnector connector ? connector.ReceivedItems : null;

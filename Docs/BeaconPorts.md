@@ -1,6 +1,6 @@
 # Beacon Sensor · Phase 3 row 24
 
-See the [current tracking and housing review](#23-december-2026--tracking-and-housing-review) for the changes to the December 21 implementation.
+The [Waypoint review](Waypoint.md) supersedes the earlier route behavior recorded below. The sensor no longer has Restart or Arrived. Link directly to a Waypoint. On arrival the sensor reports the current position and selects the next provider for velocity and subsequent samples.
 
 ## Inventory before implementation
 

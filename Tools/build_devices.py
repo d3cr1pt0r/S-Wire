@@ -52,7 +52,7 @@ DEVICES = [
     ("gyro", "SWGyroscope", "Gyroscope", "Sensors", "Pitch, yaw and roll in degrees on X, Y and Z. Signed or unsigned."),
     ("speed", "SWSpeedometer", "Speedometer", "Sensors", "Read velocity in world or local space, angular velocity and speed in mph and km/h."),
     ("locator", "SWLocator", "Locator", "Sensors", "Mount a tracking point on a prop. Right-click a Beacon Sensor, then this Locator to track its position and velocity."),
-    ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority."),
+    ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Right-click a Waypoint, then click its destination. Reload removes the next link. Enable Auto-link previous to build a route as you place points."),
     ("trigger", "SWTrigger", "Trigger", "Sensors", "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers."),
     ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "The arrow points forward. Right-click the sensor, then a beacon. Aim at the sensor to see its yellow link. Reload clears the link."),
     ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read Dist and Hit. Choose additional measurements for position, motion, colour, values and identity."),
@@ -311,7 +311,7 @@ def housing(key, category):
         450: "beacon", 451: "locator", 300: "ranger probe trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter", 429: "rt_camera",
         303: "speed", 304: "gpulib_switcher cam spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
-        306: "output textreceiver", 307: "explosive simple_explosive detonator", 308: "gps waypoint",
+        306: "output textreceiver", 307: "explosive simple_explosive detonator", 308: "gps", 452: "waypoint",
         309: "hydraulic motor servo clutch", 310: "target_finder", 311: "water buoyancy",
         312: "keyboard", 313: "numpad", 314: "gyro gimbal", 316: "bus extbus router dish",
         317: "radio twoway_radio", 318: "las_receiver", 319: "freezer", 320: "sound",
@@ -502,6 +502,8 @@ def save(key, root, width=20, depth=14):
     kind = root["Components"][0]["__type"] if root["Components"] else ""
     if kind in SCREENS:
         depth, width, height = screen_geometry(kind)[2]
+    if key == "waypoint":
+        depth, width, height = 12, 8, 3
     if key == "locator":
         depth, width, height = 6.4, 6.4, 2.6
     if key == "beacon":
@@ -587,7 +589,7 @@ def build_tools():
             span = "12f"
         if kind == "SWRenderCamera":
             depth, span = "SWModel.CameraSize(ModelId).x", "SWModel.CameraSize(ModelId).y"
-        if kind == "SWLocator":
+        if kind in {"SWLocator", "SWWaypoint"}:
             depth, span = "SWModel.Size(ModelId).x", "SWModel.Size(ModelId).y"
         if kind == "SWBeacon":
             depth, span = "8f", "6f"
@@ -642,7 +644,8 @@ def build_tools():
             if kind == "SWLocator":
                 lines.append('\t[Property, Title( "Create Flat to Surface" ), Description( "Turn off to stand new Locators on their edge." )] public bool CreateFlat { get; set; } = true;')
             if kind == "SWWaypoint":
-                lines.append('\t[Property, Title( "Auto Link" )] public bool AutoLink { get; set; }')
+                lines.append('\t[Property, Title( "Auto-link previous" )] public bool AutoLink { get; set; }')
+                lines.append('\t[Property, Title( "Create Flat to Surface" )] public bool CreateFlat { get; set; } = true;')
             if kind == "SWTrigger":
                 lines.append('\t[Property, Title( "Detection Zone Preview" )] public SWZoneMode ZonePreview { get; set; } = SWZoneMode.Contextual;')
             if kind in {"SWButton", "SWDynamicButton"}:
@@ -652,6 +655,8 @@ def build_tools():
             if key in {"lcd", "scope"}:
                 lines.append('\t[Property, Title( "Interactive (if available)" )] public bool Interactive { get; set; } = true;')
             for attrs, tp, field, default in settings(kind):
+                if kind == "SWWaypoint" and field == "Caption":
+                    continue
                 if key == "indicator":
                     default = {"Low": " = Color.Red;", "High": " = Color.Green;"}.get(field, default)
                 if key == "hudindicator" and field == "HudDescription":
