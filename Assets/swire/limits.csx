@@ -164,7 +164,7 @@ public sealed class SWLimits
 
 		_group = "Allowed gate categories";
 		foreach ( string name in new string[] { "Arithmetic", "Logic", "Comparison", "Bitwise", "Trigonometry",
-			"Functions", "Multi-input", "Vector", "Vector measures", "Text", "Time", "Angle", "Entity", "Collections", "Memory" } )
+			"Functions", "Multi-input", "Vector", "Vector measures", "Text", "Time", "Angle", "Entity", "Collections", "Memory", "Highspeed", "Server" } )
 			Switch( "gate_" + name.ToLower().Replace(" ", "_").Replace("-", "_"), name );
 
 		_group = "Player limits";
@@ -431,15 +431,17 @@ public sealed class SWLimits
 		if ( d is SWIf || d is SWRouter ) return "gate_logic";
 		if ( d is SWRange ) return "gate_comparison";
 		if ( d is SWMulti ) return "gate_multi_input";
-		if ( d is SWVectorGate ) return "gate_vector";
+		if ( d is SWVectorGate || d is SWVector ) return "gate_vector";
 		if ( d is SWMeasure ) return "gate_vector_measures";
 		if ( d is SWText ) return "gate_text";
-		if ( d is SWCalendar ) return "gate_time";
+		if ( d is SWClock || d is SWDelay || d is SWTimer || d is SWCalendar ) return "gate_time";
+		if ( d is SWReadPort || d is SWWritePort ) return "gate_highspeed";
+		if ( d is SWServer ) return "gate_server";
 		if ( d is SWAngleGate ) return "gate_angle";
-		if ( d is SWEntityGate ) return "gate_entity";
+		if ( d is SWEntityGate || d is SWEntityProbe ) return "gate_entity";
 		if ( d is SWArray ) return "gate_collections";
 		if ( d is SWUnits || d is SWQuadratic ) return "gate_arithmetic";
-		if ( d is SWGridRam || d is SWWriteOnly ) return "gate_memory";
+		if ( d is SWGridRam || d is SWWriteOnly || d is SWCounter || d is SWLatch || d is SWRam ) return "gate_memory";
 		return "";
 	}
 
@@ -484,7 +486,7 @@ public sealed class SWLimits
 					if ( !Rules[key].Enabled() ) return false;
 				}
 				string family = Family( device );
-				if ( configured && family == "max_gates" )
+				if ( configured && (family == "max_gates" || device is SWServer) )
 				{
 					string gate = GateGroup( device );
 					if ( gate != "" && !Rules[gate].Enabled() ) return false;

@@ -1,7 +1,7 @@
 {
   "Prefab": "swire/controls/values.prefab",
-  "Title": "Wire Value Bank",
-  "Description": "Choose each output type. Enter a number, text, X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank. Output Names labels A through H.",
+  "Title": "Wire Constant Value",
+  "Description": "Set Value for A and Out. For up to 20 more outputs choose a type and enter a value. Use X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank.",
   "Category": "Wire/Input, Output",
   "__references": [],
   "__version": 0

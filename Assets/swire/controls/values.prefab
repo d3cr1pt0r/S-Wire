@@ -3,7 +3,7 @@
     "__guid": "5ee7d4fd-7c61-5ded-a045-909c5e53099d",
     "__version": 2,
     "Flags": 0,
-    "Name": "Wire Value Bank",
+    "Name": "Wire Constant Value",
     "Position": "0,0,0",
     "Rotation": "0,0,0,1",
     "Scale": "1,1,1",

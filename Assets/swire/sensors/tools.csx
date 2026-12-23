@@ -158,7 +158,7 @@ public sealed class SWPlaceRanger : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Entity Probe" ), Group( "Wire / Detection" ), Icon( "memory" )]
+[Title( "Wire Entity Probe" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
 public sealed class SWPlaceProbe : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/probe.prefab";
@@ -169,6 +169,8 @@ public sealed class SWPlaceProbe : SWPlacement
 	public override int DefaultHousing => 300;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public SWProbe Operation { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
 	public override string Settings() => WriteConfiguration<SWEntityProbe>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWEntityProbe>();
 }

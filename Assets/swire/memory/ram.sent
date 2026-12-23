@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/memory/ram.prefab",
-  "Title": "Wire RAM",
-  "Description": "Write Data at AddrWrite while Clk is positive. Read AddrRead. Cell numbering starts at zero.",
-  "Category": "Wire/Advanced",
-  "__references": [],
-  "__version": 0
-}

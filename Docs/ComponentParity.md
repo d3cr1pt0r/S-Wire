@@ -52,7 +52,7 @@ Compared the primary and additional categories of every mapped tool against the 
 | `speedometer` | Changed | Independent angular option, pitch, yaw, roll, local axes and Wiremod speed conversion. Vehicle calibration remains unverified. | [Navigation](../Tests/original.csx#L55) |
 | `watersensor` | Changed | Sampled every 0.125 seconds. Checked volume entry, depth and leaving water in Play. Depth is an extension for box volumes. | [Water](../Tests/original.csx#L618) |
 | `las_receiver` | Changed | Wire Pointer sends a typed trace that expires on release. The activation and channel interface is specific to Sandbox. | [TraceLinks](../Tests/original.csx#L1) |
-| `value` | Adapted | Value and Value Bank provide constant signals. Tested numeric wiring. Bank size and supported types are bounded. | [Links](../Tests/links.csx#L1) |
+| `value` | Adapted | Constant Value provides A through H and up to 20 numbered outputs. See [migration checks](GateConsolidation.md). | [Links](../Tests/links.csx#L1) |
 | `relay` | Changed | One pole and two positions by default. Position precedes pole, so 1A feeds A on position one. Play routed 5 through this path. | [OriginalControls](../Tests/original.csx#L118) |
 | `input` | Adapted | Creator and seat key bindings use Sandbox input actions. Check physical keyboard layouts on a remote client. | [Controls](../Tests/controls.csx#L8) |
 | `adv_input` | Changed | Start 5, speed 1 and limits 0–10. Verified the top limit in Play. Key binding names depend on Sandbox. | [OriginalControls](../Tests/original.csx#L118) |
@@ -372,7 +372,7 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Sound Emitter | Sample, Level, SampleName · Text, Repeat, Volume, PitchRelative, Play, Stop, Toggle, A | Memory, Properties · Array, Duration, Property Sound |
 | Spark Light | Lit | Out |
 | Speedometer | — | Out, MPH, KPH, Velocity · Vector, Magnitude |
-| Switch | Toggle, Set | Out |
+| Switch (legacy) | Toggle, Set | Out |
 | Target Finder | 1-NextTarget, 1-HoldTarget, Hold, Ignore · EntityList, Next, Ignore Entity · Entity, Origin · Vector | 1, 1_Ent · Entity, 1_Pos · Vector, X, Y, Z, Magnitude, Count, Valid, Distance, Entity · Entity, Position · Vector |
 | Teleporter | X, Y, Z, Sound, Jump, TargetPos · Vector, TargetAngle · Vector, Entity · Entity | Out |
 | Text Entry | Block Input, Reset, Prompt | Out, User · Entity, Text · Text, Entered, Key, In Use |
@@ -384,8 +384,8 @@ This snapshot lists the default placement modes after the changes. Expanding opt
 | Turret | Fire, Shoot, Sound · Text, Tracer · Text, Damage, Delay, Force, Spread, NumBullets | Out, HitEntity · Entity, Bullet · Ranger |
 | Two-way Radio | Eject, A, B, C, D | Connected, A, B, C, D |
 | User | Fire | Out |
-| Value | — | Out |
-| Value Bank | — | Out, Value1, A, B, C, D, E, F, G, H, String · Text, Vector · Vector, Angle · Angle |
+| Value (legacy) | — | Out |
+| Constant Value | — | Out, Value1, A, B, C, D, E, F, G, H, String · Text, Vector · Vector, Angle · Angle |
 | Vector | InX, InY, InZ | X, Y, Z, Magnitude, Vector |
 | Vector Thruster | Mul, X, Y, Z, Vector · Vector, Direction · Vector, Entity · Entity | — |
 | Vehicle Controller | Lock, Engine, Throttle, Steering, Handbrake, Boost, Vehicle · Entity | Out, Speed, Gear, Vehicle · Entity |

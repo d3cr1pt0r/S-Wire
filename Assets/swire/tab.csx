@@ -188,6 +188,7 @@ public sealed class SWTab : Sandbox.UI.Panel, IUtilityTab
 		}
 		var host = _body;
 		if ( device is SWMotor ) host = _body.AddChild<SWMotorSettings>().Bind( device );
+		if ( device is SWConstants ) host = _body.AddChild<SWConstantSettings>().Bind();
 		var inspector = host.AddChild<GameObjectInspector>();
 		_housingInspector = device != null && (device is SWDisk || device is SWDiskHead || device is SWGraphics || device.TracksInputChanges || device.TracksOutputChanges) ? inspector : null;
 		return true;
@@ -261,6 +262,66 @@ public sealed class SWMotorSettings : Sandbox.UI.Panel
 		if ( _rpm.IsValid() ) _rpm.SetClass( "hidden", !speed );
 		if ( _friction.IsValid() ) _friction.SetClass( "hidden", speed );
 		if ( _torque.IsValid() ) _torque.Text = speed ? "Max torque" : "Torque";
+	}
+}
+
+// Keep the native property editors and their bindings alive while browsing slots.
+public sealed class SWConstantPage : Sandbox.UI.Label
+{
+	public SWConstantSettings Settings;
+	public int First;
+	protected override void OnClick( Sandbox.UI.MousePanelEvent e ) => Settings.ShowSlots( First );
+}
+
+public sealed class SWConstantSettings : Sandbox.UI.Panel
+{
+	const int PageSize = 4;
+	int _first = 1;
+	UISheetRow _anchor;
+	public SWConstantSettings Bind()
+	{
+		StyleSheet.AddInline( """
+		SWConstantSettings {
+			flex-direction: column; width: 100%;
+			.slot-pages { gap: 4px; padding: 4px 0; }
+			.slot-page { flex-grow: 1; text-align: center; padding: 6px; font-size: 13px;
+				pointer-events: all; cursor: pointer; color: white; background-color: #193952; }
+			.slot-page:hover { background-color: #26749b; }
+			.slot-page.active { background-color: #106e61; }
+		}
+		""", "swire/valuesettings" );
+		var bar = AddChild<Sandbox.UI.Panel>();
+		bar.Classes = "slot-pages";
+		for ( int i = 1; i <= SWConstantSlots.Count; i += PageSize )
+		{
+			var page = bar.AddChild<SWConstantPage>();
+			page.Settings = this;
+			page.First = i;
+			page.Text = i + "–" + (i + PageSize - 1);
+			page.Classes = "slot-page";
+			page.SetClass( "active", i == _first );
+		}
+		return this;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( !_anchor.IsValid() ) ShowSlots( _first );
+	}
+
+	public void ShowSlots( int first )
+	{
+		_first = first;
+		foreach ( var page in Descendants.OfType<SWConstantPage>() ) page.SetClass( "active", page.First == first );
+		foreach ( var row in Descendants.OfType<UISheetRow>() )
+		{
+			var name = row.Children.OfType<Sandbox.UI.Label>().FirstOrDefault()?.Text;
+			if ( name == null || (!name.StartsWith( "Type " ) && !name.StartsWith( "Value " )) ) continue;
+			if ( !int.TryParse( name.Substring( name.IndexOf( ' ' ) + 1 ), out int slot ) ) continue;
+			_anchor = row;
+			row.SetClass( "hidden", slot < first || slot >= first + PageSize );
+		}
 	}
 }
 
@@ -363,8 +424,8 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		if ( _subject is SWRanger rangerDevice ) return $"{rangerDevice.ZeroOnMiss}|{rangerDevice.HighResolution}|{rangerDevice.Distance}|{rangerDevice.OutputDistance}|{rangerDevice.OutputPosition}|{rangerDevice.OutputMotion}|{rangerDevice.OutputAngle}|{rangerDevice.OutputColour}|{rangerDevice.OutputValue}|{rangerDevice.OutputSteamId}|{rangerDevice.OutputUniqueId}|{rangerDevice.OutputIds}|{rangerDevice.OutputNormal}";
 		if ( _subject is SWPlaceTextreceiver textReceiverTool ) return $"{textReceiverTool.LuaPatterns}|{textReceiverTool.Matches}|{textReceiverTool.IgnoreCase}|{textReceiverTool.ListenToChat}|{textReceiverTool.Channel}|{textReceiverTool.Prefix}";
 		if ( _subject is SWTextReceiver textReceiverDevice ) return $"{textReceiverDevice.LuaPatterns}|{textReceiverDevice.Matches}|{textReceiverDevice.IgnoreCase}|{textReceiverDevice.ListenToChat}|{textReceiverDevice.Channel}|{textReceiverDevice.Prefix}";
-		if ( _subject is SWPlaceValues constantsTool ) return $"{constantsTool.OutputNames}|{constantsTool.Type1}|{constantsTool.Value1}|{constantsTool.Type2}|{constantsTool.Value2}|{constantsTool.Type3}|{constantsTool.Value3}|{constantsTool.Type4}|{constantsTool.Value4}";
-		if ( _subject is SWConstants constantsDevice ) return $"{constantsDevice.OutputNames}|{constantsDevice.Type1}|{constantsDevice.Value1}|{constantsDevice.Type2}|{constantsDevice.Value2}|{constantsDevice.Type3}|{constantsDevice.Value3}|{constantsDevice.Type4}|{constantsDevice.Value4}";
+		if ( _subject is SWPlaceValues constantsTool ) return $"{constantsTool.OutputNames}|{constantsTool.Slots.Revision}";
+		if ( _subject is SWConstants constantsDevice ) return $"{constantsDevice.OutputNames}|{constantsDevice.Slots.Revision}";
 		if ( _subject is SWPlaceVthruster vectorThrusterTool ) return $"{vectorThrusterTool.Axes}|{vectorThrusterTool.AngleInputs}|{vectorThrusterTool.UseMagnitude}";
 		if ( _subject is SWVectorThruster vectorThrusterDevice ) return $"{vectorThrusterDevice.Axes}|{vectorThrusterDevice.AngleInputs}|{vectorThrusterDevice.UseMagnitude}";
 		if ( _subject is SWPlacePlug plugTool ) return $"{plugTool.ArrayInput}";
@@ -389,8 +450,9 @@ public sealed class SWHelp : Sandbox.UI.Panel
 		if ( _subject is SWCameraControl cameraDevice ) return $"{cameraDevice.PlayerView}|{cameraDevice.ClientMovement}";
 		if ( _subject is SWPlaceRtScreen renderScreenTool ) return $"{renderScreenTool.Effect}";
 		if ( _subject is SWRenderScreen renderScreenDevice ) return $"{renderScreenDevice.Effect}";
-		if ( _subject is SWPlaceButton buttonTool ) return $"{buttonTool.Toggle}|{buttonTool.OutputEntity}|{buttonTool.OnValue}|{buttonTool.OffValue}";
+		if ( _subject is SWPlaceButton buttonTool ) return $"{buttonTool.Toggle}|{buttonTool.OutputEntity}|{buttonTool.OnValue}|{buttonTool.OffValue}|{buttonTool.PositiveSetOnly}|{buttonTool.StartOn}";
 		if ( _subject is SWPlaceDynamicButton dynamicTool ) return $"{dynamicTool.Toggle}|{dynamicTool.OutputEntity}|{dynamicTool.OnValue}|{dynamicTool.OffValue}";
+		if ( _subject is SWButton b ) return $"{b.Toggle}|{b.OutputEntity}|{b.OnValue}|{b.OffValue}|{b.PositiveSetOnly}|{b.StartOn}";
 		if ( _subject is SWButtonBase button ) return $"{button.Toggle}|{button.OutputEntity}|{button.OnValue}|{button.OffValue}";
 		if ( _subject is SWPlaceLatch tool && (int)tool.Mode >= 4 ) return $"{tool.OnValue}|{tool.OffValue}";
 		if ( _subject is SWLatch latch && (int)latch.Mode >= 4 ) return $"{latch.OnValue}|{latch.OffValue}";
@@ -619,7 +681,7 @@ public sealed class SWGatePicker : Sandbox.UI.Panel
 		return "folder";
 	}
 
-	public void Item( string family, string title, string tool, int index )
+	public void Item( string family, string title, string tool, int index, string alias = "" )
 	{
 		var group = _groups.FirstOrDefault( x => x.Title == family );
 		if ( group == null )
@@ -635,7 +697,7 @@ public sealed class SWGatePicker : Sandbox.UI.Panel
 		var gate = new SWGateChoice();
 		gate.Parent = group;
 		gate.Title = title;
-		gate.SearchText = (" " + family + " " + title).ToLowerInvariant();
+		gate.SearchText = (" " + family + " " + title + " " + alias).ToLowerInvariant();
 		gate.Tool = tool;
 		gate.Index = index;
 		group.Gates.Add( gate );

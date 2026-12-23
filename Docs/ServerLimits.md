@@ -8,7 +8,7 @@ As the host, hold **Q**, open **Utilities** and scroll to the **S&Wire** heading
 | E2 Extensions | Which of 15 host API groups chips can use |
 | Screen Limits | EGP placement, drawing limits, Multi-segment LCD design budgets, Digital Screen refill rate and oscilloscope history |
 | Device Settings | Weapons, explosives, spawning, teleporting, clutch, pods, holo emitters, finding targets, forcers and sound |
-| Gate Categories | The 15 categories in the S&Wire gate picker |
+| Gate Categories | The 17 categories in the S&Wire gate picker |
 | Player Limits | 111 device counts and whether those counts apply to the host |
 
 **Start at 16,384 weighted ops, 2,000 µs per owner and 5,000 µs across the scene.** The CPU limits defer subsequent chip steps. They cannot interrupt an expensive call already running. A step that runs out of ops faults with a source line. A deferred chip keeps its state. Test with your own scripts and player count before increasing these values. The upper ends of the sliders set configuration bounds. They can exceed a busy server’s capacity.
@@ -60,7 +60,7 @@ The reference is [Garry’s Mod Wiremod d2535e0](https://github.com/wiremod/wire
 
 | Wiremod owner controls and defaults | S&Wire implementation |
 | --- | --- |
-| `sbox_maxwire_*`, defaults in `lua/wire/stools` | 0–999 per family. Examples include 20 expressions, 20 Digital Screens, 100 gates, five shared EGP devices and 30 Wire Wheels. Value banks and Values share a count. S&Wire-only tools use a related family or a default of 20. Native TV and Camera remain Sandbox devices. |
+| `sbox_maxwire_*`, defaults in `lua/wire/stools` | 0–999 per family. Examples include 20 expressions, 20 Digital Screens, 100 gates, five shared EGP devices and 30 Wire Wheels. Constant Value shares a count with saved Value chips. Server gates still use the Server Info limit. S&Wire-only tools use a related family or a default of 20. Native TV and Camera remain Sandbox devices. |
 | `wire_banned_gate_categories` empty, E2 extension enable/disable | Named switches matching the port’s gate picker and host dispatch groups. All start enabled. Core language features stay available. E2 prop and hologram creation have separate switches. |
 | `wire_expression2_quotatick` 25,000, `quotasoft` 10,000, `quotahard` 100,000, `quotatime` and `quota_global` −1, `quota_average` 100, `unlimited` 0 | A bounded per-step quota from 2,048 to 65,536, a soft percentage and separate owner and scene CPU limits. S&Wire uses direct validated Breen and cooperative admission. It has no Lua rolling debt, worst-chip kill or unlimited mode. |
 | E2 `timers_limit` 100, `print_max_length` 10,000, `file_max_size` 1,024 KiB, `file_max_queue` 5 | 32 timers, 240 characters per print and 16 private files up to 1,024 characters. Each chip queues one file request at a time. |

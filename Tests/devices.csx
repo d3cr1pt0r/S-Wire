@@ -83,7 +83,7 @@ void CheckWireTab( SWChecks t )
 			var picker = tab.Descendants.OfType<SWGatePicker>().First();
 			var tree = picker.Tree;
 			var groups = tree.Roots.ToList();
-			t.Check( groups.Count == 15 && groups.Sum( g => g.Gates.Count ) == 192, "all gate categories and operations" );
+			t.Check( groups.Count == 17 && groups.Sum( g => g.Gates.Count ) == 229, "all gate categories and operations" );
 			var modes = gun.GameObject.GetComponents<SWPlacement>( true ).ToList();
 			foreach ( var group in groups )
 				foreach ( var item in group.Gates )
@@ -91,6 +91,8 @@ void CheckWireTab( SWChecks t )
 					var mode = modes.First( m => m.ToolId == item.Tool );
 					int originalIndex = mode.GateIndex;
 					mode.GateIndex = item.Index;
+					t.Check( mode.IsGate && mode.GateIndex == item.Index && (item.Tool == "SWPlaceGate" || !devices.ContainsKey( item.Tool )),
+						"select gate only inside picker " + item.Title );
 					var guide = SWGuide.Build( item.Tool, mode );
 					t.Check( !string.IsNullOrWhiteSpace( guide.Summary ) && guide.Rows.Any( r => r.Page == "Setup" ),
 						"guide for " + group.Title + " / " + item.Title );
@@ -117,6 +119,9 @@ void CheckWireTab( SWChecks t )
 			picker.Tick();
 			t.Check( tree.Roots.Contains( logic ) && logic.Matches.Count == 1 && logic.Matches[0] == unary
 				&& tree.Roots.All( group => group.Matches.Count != 0 && tree.OpenItems.Contains( group ) ), "grouped gate search" );
+			search.Text = "clock";
+			picker.Tick();
+			t.Check( tree.Roots.Sum( g => g.Matches.Count( x => x.Tool == "SWPlaceClock" ) ) == 5, "old clock name finds waves" );
 			search.Text = "missing search";
 			picker.Tick();
 			t.Check( !tree.Roots.Any() && tree.Style.Display == Sandbox.UI.DisplayMode.None, "empty tree search" );

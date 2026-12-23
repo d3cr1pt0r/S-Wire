@@ -6,12 +6,12 @@ void CheckGuide( SWChecks t )
 		using ( scene.Push() )
 		{
 			var obj = new GameObject();
-			var left = obj.AddComponent<SWValue>();
-			var right = new GameObject().AddComponent<SWValue>();
+			var left = obj.AddComponent<SWConstants>();
+			var right = new GameObject().AddComponent<SWConstants>();
 			var gate = new GameObject().AddComponent<SWGate>();
 			var screen = new GameObject().AddComponent<SWScreen>();
-			left.Value = 2f;
-			right.Value = 3f;
+			left.ValueA = 2f;
+			right.ValueA = 3f;
 			SWCable.Connect( left, "Out", gate, "A" );
 			SWCable.Connect( right, "Out", gate, "B" );
 			SWCable.Connect( gate, "Out", screen, "A" );
@@ -158,7 +158,7 @@ void CheckComponentHelp( SWChecks t )
 			help.ShowPage( "Outputs" );
 			bank.OutputNames = "speed, torque";
 			help.Tick();
-			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains( "A speed, B torque" ) ), "guide follows Value Bank labels" );
+			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text.Contains( "A speed, B torque" ) ), "guide follows Constant Value labels" );
 			bank.ExposeWirelink = true;
 			help.Tick();
 			t.Check( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Wirelink" ), "guide describes added Wirelink" );

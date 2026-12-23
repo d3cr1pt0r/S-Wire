@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/memory/latch.prefab",
-  "Title": "Wire Latch",
-  "Description": "Pulse Clk to sample Data or toggle between two levels. Transparent follows Data while Clk is high. Toggle While needs a positive While.",
-  "Category": "Wire/Chips, Gates",
-  "__references": [],
-  "__version": 0
-}

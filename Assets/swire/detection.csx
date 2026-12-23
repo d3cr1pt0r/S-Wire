@@ -697,17 +697,38 @@ public sealed class SWFriends : SWNumber
 	}
 }
 
+public enum SWServerOp { Combined, Hostname, NumPlayers, MaxPlayers, Uptime }
+
 [Icon( "memory" ), Title( "Wire Server Info" )]
 public sealed class SWServer : SWTextSource
 {
-	public override string DeviceName => "Server Info";
+	[Sync( SyncFlags.FromHost )] public override NetDictionary<string, int> RetiredOutputs { get; set; } = new NetDictionary<string, int>();
+	SWServerOp _operation;
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable] public SWServerOp Operation
+	{
+		get => _operation;
+		set
+		{
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWServerOp.Uptime ) return;
+			var old = BeforePortEdit();
+			_operation = value;
+			if ( old != null ) OutputsChanged( old );
+		}
+	}
+	protected override int Layout => (int)Operation;
+	public override string DeviceName => Operation == SWServerOp.Combined ? "Server Info" : Operation.ToString();
 	public SWOutput Players { get; set; } = new SWOutput();
 	public SWOutput MaxPlayers { get; set; } = new SWOutput();
 	public SWOutput Uptime { get; set; } = new SWOutput();
 
 	public override float Evaluate( float dt )
 	{
+		if ( Operation == SWServerOp.MaxPlayers ) return Networking.MaxPlayers;
+		if ( Operation == SWServerOp.NumPlayers ) return Connection.All.Count;
+		if ( Operation == SWServerOp.Uptime ) return Time.Now;
 		Text = SWText.Clip( Networking.ServerName, 256 );
+		if ( Operation == SWServerOp.Hostname ) return 0;
 		Send( Players, Connection.All.Count );
 		Send( MaxPlayers, Networking.MaxPlayers );
 		Send( Uptime, Time.Now );
@@ -715,6 +736,8 @@ public sealed class SWServer : SWTextSource
 	}
 	protected override void OnUpdate()
 	{
+		if ( Operation == SWServerOp.Hostname ) { Show( SWText.Clip( Networking.ServerName, 22 ) ); return; }
+		if ( Operation != SWServerOp.Combined ) { base.OnUpdate(); return; }
 		Show( SWText.Clip( Networking.ServerName, 22 ) + "\n" + Connection.All.Count + " / " + Networking.MaxPlayers );
 	}
 
@@ -728,7 +751,9 @@ public sealed class SWServer : SWTextSource
 
 	protected override void DefinePorts( SWPorts p )
 	{
+		if ( Operation == SWServerOp.Hostname ) { p.Reference( "Out", SWLink.Text ); return; }
 		base.DefinePorts( p );
+		if ( Operation != SWServerOp.Combined ) return;
 		p.Output( "Players", Players );
 		p.Output( "MaxPlayers", MaxPlayers );
 		p.Output( "Uptime", Uptime );

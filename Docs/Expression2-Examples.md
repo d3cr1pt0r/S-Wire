@@ -51,7 +51,7 @@ Use **Port Inspector** for the named inputs and outputs on any S&Wire device, in
 
 ```csharp
 // Add two numbers. Set two Values to 2 and 3.
-// A and B <- Value.Out. Screen.A <- Out. Expect 5.
+// A and B <- Constant Value.Out. Screen.A <- Out. Expect 5.
 [Input] float A;
 [Input] float B;
 [Output] float Out;
@@ -114,7 +114,7 @@ void OnTimer(string name)
 ### Cruise
 
 ```csharp
-// Speed <- Speedometer.KPH or Value.Out. Target <- Value.Out set to 50.
+// Speed <- Speedometer.KPH or Constant Value.Out. Target <- Constant Value.Out set to 50.
 // Screen.A <- Throttle and Screen.B <- Brake. Try speed 40, 50 and 60.
 // Both outputs range from 0 to 1. Scale for your vehicle.
 [Input] float Speed;
@@ -246,7 +246,7 @@ void OnStop() { ResetRound("Stopped"); }
 ### Trace a wire
 
 ```csharp
-// Feed <- Value.Out. Screen.A <- Echo. Wire a second screen too.
+// Feed <- Constant Value.Out. Screen.A <- Echo. Wire a second screen too.
 // Use the chip to count destinations. Compare Feed with the named read.
 [Input] float Feed;
 [Output] float Echo;
@@ -264,9 +264,9 @@ void OnUse() { Screens = IoOutputEntities("Echo").Count(); }
 ### Patch panel
 
 ```csharp
-// Add Wirelink to a Value set to 7. Source <- Value.Wirelink.
+// Add Wirelink to a Constant Value set to 7. Source <- Constant Value.Wirelink.
 // Leave Patch empty. Screen.A <- Echo. Use this chip to connect its own
-// Patch input to Value.Out. Use again to remove only that connection.
+// Patch input to Constant Value.Out. Use again to remove only that connection.
 [Input] Wirelink Source;
 [Input] float Patch;
 [Output] float Echo;
@@ -302,7 +302,7 @@ void OnTick() { Echo = Patch; }
 
 ```csharp
 // Sound <- Sound Emitter.Memory. Leave Repeat off. Pick a sound in the tool.
-// Use this chip to start or stop. Optional Tempo <- Value.Out (60 to 240 BPM).
+// Use this chip to start or stop. Optional Tempo <- Constant Value.Out (60 to 240 BPM).
 // The pattern holds semitones above the base pitch. Negative steps are rests.
 [Input] Wirelink Sound;
 [Input] float Tempo;
@@ -501,7 +501,7 @@ void OnInterval()
 ### Console meter
 
 ```csharp
-// Screen <- Console Screen.Memory. Level <- Value.Out (0 to 100).
+// Screen <- Console Screen.Memory. Level <- Constant Value.Out (0 to 100).
 // Try one row, then increase Rows for a bar. Keep the same character size.
 [Input] Wirelink Screen;
 [Input] float Level;
@@ -701,7 +701,7 @@ void OnTick()
 
 ```csharp
 // Pick Elevator and Low bit first. Screen <- Multi-segment LCD.Memory.
-// Direction <- Value.Out. Try 1 for up, -1 for down and 0 to stop.
+// Direction <- Constant Value.Out. Try 1 for up, -1 for down and 0 to stop.
 [Input] Wirelink Screen;
 [Input] float Direction;
 
@@ -751,7 +751,7 @@ void OnTick()
 
 ```csharp
 // Pick Battery and Low bit first. Screen <- Multi-segment LCD.Memory.
-// Charge <- Value.Out from 0 to 100. Try 75 for three bars.
+// Charge <- Constant Value.Out from 0 to 100. Try 75 for three bars.
 [Input] Wirelink Screen;
 [Input] float Charge;
 
@@ -791,7 +791,7 @@ void OnTick()
 ### RAM history
 
 ```csharp
-// Memory <- RAM.Memory. Sample <- Value.Out. Clock <- Button.Pressed.
+// Memory <- RAM.Memory. Sample <- Constant Value.Out. Clock <- Button.Pressed.
 // On fresh RAM, the ninth press returns sample one in Overwritten.
 // The average uses only filled cells until the eight-slot ring wraps.
 [Input] Wirelink Memory;
@@ -819,7 +819,7 @@ void OnInput(string name)
 ### ROM lookup
 
 ```csharp
-// Memory <- ROM.Memory. Address <- Value.Out. Set ROM Values to 10 20 30.
+// Memory <- ROM.Memory. Address <- Constant Value.Out. Set ROM Values to 10 20 30.
 // Address 1 gives 20. ROM starts writable. Wire 0 to AllowWrite to protect addressed cells.
 [Input] Wirelink Memory;
 [Input] int Address;
@@ -889,7 +889,7 @@ void OnInterval()
 
 ```csharp
 // Drive <- Flash Drive.Memory. Use a spare drive ID. Try a second drive with the same owner and ID.
-// Slot and Value <- Value.Out. Save and Load <- separate Button.Pressed outputs.
+// Slot and Value <- Constant Value.Out. Save and Load <- separate Button.Pressed outputs.
 // Save replaces one cell. Load reads it. OK reports success.
 [Input] Wirelink Drive;
 [Input] int Slot;
@@ -913,7 +913,7 @@ void OnInput(string name)
 ### Port bridge
 
 ```csharp
-// Port <- Data Port.Memory. Data Port.Port0 <- Value.Out set to 12.
+// Port <- Data Port.Memory. Data Port.Port0 <- Constant Value.Out set to 12.
 // Screen.A <- Data Port.Port1. Expect 24. Reads sample inputs and writes drive outputs.
 [Input] Wirelink Port;
 [Output] float Received;
@@ -973,7 +973,7 @@ void OnTick()
 
 ```csharp
 // Head <- Optical Head.Memory. Leave the head's numeric inputs unwired.
-// Sector <- Value.Out (22). Data <- another Value.Out. Write <- Button.Out.
+// Sector <- Constant Value.Out (22). Data <- another Constant Value.Out. Write <- Button.Out.
 // Aim at track 3 on a default Medium disk and tap Write. Turn the disk slowly
 // until local sector 9 passes. Keep the same disk seated until Written is 1.
 // Read the block first so only the second number changes. Cell 512 is the
@@ -1067,7 +1067,7 @@ void OnUse() { OK = RadioLink.WriteArray(0, array(0, 0)) == 2; }
 
 ```csharp
 // Link <- Data Transferer.Memory. Aim the transferer at a fresh Data Store.
-// Data Transferer.A <- Value.Out set to 42. Data Transferer.Send <- Switch.Out.
+// Data Transferer.A <- Constant Value.Out set to 42. Data Transferer.Send <- Button.Out with Toggle enabled.
 // Compare Outgoing and Received. Turn Send on, wait a poll, then turn it off.
 // Aim at a Satellite Dish with Receiver <- another Data Transferer.Memory to relay.
 [Input] Wirelink Link;
@@ -1088,7 +1088,7 @@ void OnInterval()
 
 ```csharp
 // Dock a Plug and Socket on matching channels. Use Tools > Wirelink on the Plug.
-// Link <- Plug.Wirelink. Socket.A <- Value.Out. Screen.A <- Remote.
+// Link <- Plug.Wirelink. Socket.A <- Constant Value.Out. Screen.A <- Remote.
 // Swap ends or try Two-way Radio on a matching nonzero channel.
 // Use this chip to cycle A to H (A to D on the radios). Eject and rejoin.
 [Input] Wirelink Link;
@@ -1228,7 +1228,7 @@ void OnTick()
 
 ```csharp
 // Display <- Graphics Screen.EGP. Leave Degrees open for a six-second sweep.
-// Connect Degrees <- Value.Out to hold the needle, including at zero.
+// Connect Degrees <- Constant Value.Out to hold the needle, including at zero.
 [Input] float Degrees;
 [Input] Graphics Display;
 [Output] float Out;
@@ -1271,7 +1271,7 @@ void OnTick()
 ### EGP compass
 
 ```csharp
-// Display <- Graphics Screen.EGP. Heading <- Gyroscope.Yaw or Value.Out.
+// Display <- Graphics Screen.EGP. Heading <- Gyroscope.Yaw or Constant Value.Out.
 // Parenting rotates the triangle with its face. Positive EGP angles turn left.
 [Input] Graphics Display;
 [Input] float Heading;
@@ -1300,7 +1300,7 @@ void OnTick()
 
 ```csharp
 // Display <- Graphics Screen.EGP. Free-running sine trace until Signal connects.
-// Signal <- Signal recorder.Rate or Value.Out (0 to 100). Freeze <- Switch.Out.
+// Signal <- Signal recorder.Rate or Constant Value.Out (0 to 100). Freeze <- Button.Out with Toggle enabled.
 [Input] Graphics Display;
 [Input] float Signal;
 [Input] float Freeze;
@@ -1334,7 +1334,7 @@ void OnInterval()
 ### EGP pages
 
 ```csharp
-// Display <- Graphics Screen.EGP. Page <- Switch.Out. Flip between Standby and Running.
+// Display <- Graphics Screen.EGP. Page <- Button.Out with Toggle enabled. Flip between Standby and Running.
 // Rebuild the saved drawings on connection or clear. Restart discards both frames.
 [Input] Graphics Display;
 [Input] float Page;
@@ -1509,7 +1509,7 @@ void OnInterval()
 
 ```csharp
 // Board <- EGP Emitter.EGP. Use the chip to count down from 3.
-// Result <- Reaction Lights.TimeMs or Value.Out. Try 245.
+// Result <- Reaction Lights.TimeMs or Constant Value.Out. Try 245.
 // Move the sign with the emitter's Position, Angle and Scale inputs.
 [Input] Graphics Board;
 [Input] float Result;
@@ -1669,7 +1669,7 @@ void OnStop() { HoloDelete(1); }
 
 ```csharp
 // Target <- Entity Marker.Entity on your own movable prop.
-// Lift <- Value.Out. Try 1000. Enable <- Switch.Out. Frozen props stay still.
+// Lift <- Constant Value.Out. Try 1000. Enable <- Button.Out with Toggle enabled. Frozen props stay still.
 [Input] float Enable;
 [Input] Entity Target;
 [Input] float Lift;

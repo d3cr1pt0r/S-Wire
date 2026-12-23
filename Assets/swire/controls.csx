@@ -180,7 +180,7 @@ public class SWButtonBase : SWInteractive
 		Send( _entId, 0f );
 		base.ReleaseOutputs();
 	}
-	public void SetState( float n ) { Pushed = n != 0; _activator = null; }
+	public void SetState( float n ) { Pushed = this is SWButton button && button.PositiveSetOnly ? n > 0 : n != 0; _activator = null; }
 	public void Flip() { Pushed = !Pushed; _activator = null; }
 	public override void Touch( float x, float y, bool down )
 	{
@@ -201,7 +201,7 @@ public class SWButtonBase : SWInteractive
 		if ( OutputEntity ) p.Output( "EntID", _entId );
 		if ( OutputEntity ) p.Reference( "Entity", SWLink.Entity, 1 );
 		if ( !Toggle && !p.Releasing ) return;
-		if ( p.Number( "Set" ) && p.Changed ) SetState( p.Value );
+		if ( p.Number( "Set" ) && (p.Changed || this is SWButton button && button.PositiveSetOnly) ) SetState( p.Value );
 		if ( p.Pulse( "Toggle" ) ) Flip();
 	}
 }
@@ -209,6 +209,15 @@ public class SWButtonBase : SWInteractive
 [Icon( "memory" ), Title( "Wire Button" )]
 public sealed class SWButton : SWButtonBase
 {
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Start on (Toggle)" )] public bool StartOn { get; set; }
+	[Sync( SyncFlags.FromHost )]
+	[Property, ClientEditable, Title( "Positive Set only (Toggle)" )] public bool PositiveSetOnly { get; set; }
+	protected override void OnStart()
+	{
+		base.OnStart();
+		if ( Networking.IsHost && Toggle && StartOn && !Wired( "Set" ) && !Wired( "Toggle" ) ) SetState( 1 );
+	}
 	public SWOutput Pressed { get; set; } = new SWOutput();
 	protected override void Step( float dt )
 	{

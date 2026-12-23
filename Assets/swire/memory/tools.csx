@@ -6,14 +6,17 @@ public sealed class SWPlaceLatch : SWPlacement
 {
 	public override string AssetPath => "swire/memory/latch.prefab";
 	public override string ToolId => "SWPlaceLatch";
-	public override string Description => "Pulse Clk to sample Data or toggle between two levels. Transparent follows Data while Clk is high. Toggle While needs a positive While.";
+	public override string Description => "Pulse Clk to sample Data or toggle between two levels. D-Latch follows Data while Clk is high. Toggle While needs a positive While.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public SWLatchMode Mode { get; set; }
+	[Property, Hide] public SWLatchMode Mode { get; set; }
 	[Property] public float OnValue { get; set; } = 1f;
 	[Property] public float OffValue { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override int GateIndex { get => (int)Mode; set => Mode = (SWLatchMode)value; }
 	public override string Settings() => WriteConfiguration<SWLatch>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWLatch>();
 }
@@ -31,12 +34,14 @@ public sealed class SWPlaceCounter : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float Amount { get; set; } = 1f;
 	[Property] public bool UseData { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
 	public override string Settings() => WriteConfiguration<SWCounter>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWCounter>();
 }
 
 [HiddenToolMode]
-[Title( "Wire RAM" ), Group( "Wire / Advanced" ), Icon( "memory" )]
+[Title( "Wire RAM" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
 public sealed class SWPlaceRam : SWPlacement
 {
 	public override string AssetPath => "swire/memory/ram.prefab";
@@ -47,12 +52,19 @@ public sealed class SWPlaceRam : SWPlacement
 	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Range( 1, 131072 )] public int Capacity { get; set; } = 1024;
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override int GateIndex
+	{
+		get => Capacity == 8 || Capacity == 64 || Capacity == 1024 || Capacity == 32768 || Capacity == 131072 ? Capacity : 0;
+		set { if ( value != 0 ) Capacity = value; else if ( GateIndex != 0 ) Capacity = 256; }
+	}
 	public override string Settings() => WriteConfiguration<SWRam>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWRam>();
 }
 
 [HiddenToolMode]
-[Title( "Wire Read Port" ), Group( "Wire / Advanced" ), Icon( "memory" )]
+[Title( "Wire Read Port" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
 public sealed class SWPlaceReadPort : SWPlacement
 {
 	public override string AssetPath => "swire/memory/read_port.prefab";
@@ -63,6 +75,8 @@ public sealed class SWPlaceReadPort : SWPlacement
 	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public bool Clocked { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
 	public override string Settings() => WriteConfiguration<SWReadPort>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWReadPort>();
 }
@@ -111,7 +125,7 @@ public sealed class SWPlaceBus : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Write Port" ), Group( "Wire / Advanced" ), Icon( "memory" )]
+[Title( "Wire Write Port" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
 public sealed class SWPlaceWritePort : SWPlacement
 {
 	public override string AssetPath => "swire/memory/write_port.prefab";
@@ -121,6 +135,8 @@ public sealed class SWPlaceWritePort : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 38;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
 	public override string Settings() => WriteConfiguration<SWWritePort>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWWritePort>();
 }

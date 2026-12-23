@@ -75,6 +75,15 @@ void CheckServerLimits( SWChecks t )
 			t.Check( !limits.Allows(scene,null,batch), "disallowed gate operation" );
 			gate.Operation = SWBinaryOp.Add;
 			t.Check( limits.Allows(scene,null,batch), "other gate family still allowed" );
+			var highspeed = new GameObject().AddComponent<SWReadPort>();
+			var server = new GameObject().AddComponent<SWServer>();
+			var reports = new List<GameObject> { server.GameObject };
+			rules["gate_highspeed"].Value = 0;
+			t.Check( !limits.Allows( scene, null, new List<GameObject> { highspeed.GameObject } ) && limits.Allows( scene, null, reports ), "independent Highspeed ban" );
+			rules["gate_server"].Value = 0;
+			t.Check( !limits.Allows( scene, null, reports ), "Server gate ban" );
+			rules["gate_server"].Value = 1;
+			rules["gate_highspeed"].Value = 1;
 			var screen = new GameObject().AddComponent<SWGraphics>();
 			screen.Make(3,1);
 			var frame = screen.Snapshot();

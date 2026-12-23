@@ -6,7 +6,7 @@
 
 1. Open the S&Wire tab and select **Chips, Gates → Expression 2**. Right-click away from a chip to open the editor.
 2. Select **Start here → Adder** in Examples and click **Validate**. Close the editor and left-click a surface to place it. Aim at it with **S&Wire → Tools → Debugging Tool** to see its status and live ports.
-3. Place two Wire Value devices and one Wire Screen. Set the values to 2 and 3. Use **Wiring Tool** to select input `A` on the chip and then `Out` on the first Value. Connect `B` to the second Value. Select `A` on the screen and connect it to `Out` on the chip. Expect 5.
+3. Place two Constant Value devices and one Wire Screen. Set the values to 2 and 3. Use **Wiring Tool** to select input `A` on the chip and then `Out` on the first Constant Value. Connect `B` to the second Value. Select `A` on the screen and connect it to `Out` on the chip. Expect 5.
 4. Right-click the chip with the Expression 2 tool. Replace `+` with `*` and click **Upload**. The screen should show 6. The inspector shows the host revision, operation count, fields and console.
 5. Change `A` to `Missing` inside the method. Click **Validate** to select `Missing`. Open **Problems** below the code to see all reported errors. The last uploaded program keeps running.
 

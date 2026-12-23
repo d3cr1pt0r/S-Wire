@@ -271,7 +271,7 @@ public sealed class SWAngleGate : SWVectorSource
 public enum SWEntityOp
 {
 	Position, Angles, Velocity, LocalVelocity, AngularVelocity, Directions, Mass, MassCenter, WorldToLocal,
-	LocalToWorld, Bearing, Elevation, Name, IsValidEntity, IsPlayer, Equal, NotEqual, Select
+	LocalToWorld, Bearing, Elevation, Name, IsValidEntity, IsPlayer, Equal, NotEqual, Select, IsFrozen, Scale
 }
 
 [Title( "Wire Entity Gate" )]
@@ -286,7 +286,7 @@ public sealed class SWEntityGate : SWVectorSource
 		get => _operation;
 		set
 		{
-			if ( value == _operation || (int)value < 0 || (int)value > (int)SWEntityOp.Select ) return;
+			if ( value == _operation || (int)value < 0 || (int)value > (int)SWEntityOp.Scale ) return;
 			var previous = BeforePortEdit();
 			_operation = value;
 			if ( previous != null ) CommitPorts( previous );
@@ -331,6 +331,8 @@ public sealed class SWEntityGate : SWVectorSource
 				case SWEntityOp.Velocity: if ( body.IsValid() ) value = body.Velocity; break;
 				case SWEntityOp.LocalVelocity: if ( body.IsValid() ) value = obj.WorldRotation.Inverse * body.Velocity; break;
 				case SWEntityOp.AngularVelocity: if ( body.IsValid() ) value = body.AngularVelocity * (180f / MathF.PI); break;
+				case SWEntityOp.Scale: value = obj.WorldScale; break;
+				case SWEntityOp.IsFrozen: n = body.IsValid() && !body.MotionEnabled ? 1f : 0f; break;
 				case SWEntityOp.Mass: if ( body.IsValid() ) n = body.Mass; break;
 				case SWEntityOp.MassCenter: if ( body.IsValid() ) value = body.WorldTransform.PointToWorld( body.MassCenter ); break;
 				case SWEntityOp.WorldToLocal: value = tx.PointToLocal( v ); break;
@@ -370,7 +372,7 @@ public sealed class SWEntityGate : SWVectorSource
 				p.Reference( "Up", SWLink.Vector, 3 );
 				break;
 			case SWEntityOp.Mass: case SWEntityOp.Bearing: case SWEntityOp.Elevation: case SWEntityOp.IsValidEntity:
-			case SWEntityOp.IsPlayer: case SWEntityOp.Equal: case SWEntityOp.NotEqual: p.Output( "Out", Result ); break;
+			case SWEntityOp.IsFrozen: case SWEntityOp.IsPlayer: case SWEntityOp.Equal: case SWEntityOp.NotEqual: p.Output( "Out", Result ); break;
 			default: p.Reference( "Vector", SWLink.Vector ); break;
 		}
 	}

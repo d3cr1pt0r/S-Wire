@@ -1,0 +1,52 @@
+if ( Game.IsPlaying && Networking.IsHost )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var root = new GameObject();
+		try
+		{
+			var panel = root.AddComponent<ScreenPanel>().GetPanel();
+			var tab = panel.AddChild<SWTab>();
+			var menu = tab.Descendants.OfType<SWComponentTree>().First();
+			var player = Player.FindForConnection( Connection.Local );
+			var gun = player.GetComponent<PlayerInventory>().GetWeapon<Toolgun>();
+			int failures = menu.Primary.ContainsKey( "SWPlaceSwitch" ) || menu.Primary.ContainsKey( "SWPlaceValue" ) ? 1 : 0;
+			menu.Tree.Select( menu.Primary["SWPlaceValues"] );
+			tab.Tick();
+			var mode = gun.GetCurrentMode() as SWPlaceValues;
+			tab.Descendants.OfType<UISheet>().First().Rebuild();
+			var pages = tab.Descendants.OfType<SWConstantSettings>().First();
+			pages.ShowSlots( 17 );
+			if ( !pages.Descendants.OfType<UISheetRow>().Any( x => !x.HasClass( "hidden" ) && x.Children.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Value 20" ) ) ) failures++;
+			var help = tab.Descendants.OfType<SWHelp>().First();
+			help.Toggle();
+			help.ShowPage( "Outputs" );
+			var prevType = mode.Type20;
+			var prevValue = mode.Value20;
+			mode.Type20 = SWConstantKind.Text;
+			mode.Value20 = "last";
+			help.Tick();
+			if ( !help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Value20" ) ) failures++;
+			var chip = mode.Build( root, new Transform( player.EyeTransform.Position + Vector3.Up * 100, Rotation.Identity ), false, true, mode.Settings() );
+			var bank = chip.GetComponent<SWConstants>();
+			mode.Type20 = prevType;
+			mode.Value20 = prevValue;
+			tab.Inspect( chip );
+			help = tab.Descendants.OfType<SWHelp>().First();
+			help.Toggle();
+			help.ShowPage( "Outputs" );
+			bank.Value20 = "";
+			help.Tick();
+			if ( help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Value20" ) ) failures++;
+			bank.Value20 = "again";
+			help.Tick();
+			if ( !help.Descendants.OfType<Sandbox.UI.Label>().Any( l => l.Text == "Value20" ) ) failures++;
+			chip.Destroy();
+			menu.Tree.Select( menu.Primary["SWPlaceButton"] );
+			tab.Tick();
+			if ( !(gun.GetCurrentMode() is SWPlaceButton) ) failures++;
+			Log.Info( "GateCatalog combined inputs failures " + failures );
+		}
+		finally { root.Destroy(); }
+	}
+}

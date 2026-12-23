@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 import uuid
-from build_devices import EXTRA_GROUPS, GATE_MODES, FOLDERS
+from build_devices import EXTRA_GROUPS, GATE_MODES, LEGACY_TOOLS, FOLDERS
 from import_device_models import MODELS, resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -156,7 +156,7 @@ def check_tool_inputs():
     free_text = {
         "Caption", "HudDescription", "Combination", "Literal", "Matches", "Message", "NameFilter", "Names",
         "NpcNames", "OutputNames", "PlayerNames", "Prefix", "SecondLabel", "SteamIds",
-        "Value1", "Value2", "Value3", "Value4", "Values",
+        *(f"Value{i}" for i in range(1, 21)), "Values",
     }
     for path in WIRE.rglob("*.csx"):
         for attrs, name in re.findall(r"\[Property([^\]]*)\] public (?:override )?string (\w+)", path.read_text()):
@@ -226,7 +226,7 @@ def check_files(game):
     object_ids = set()
     paths = []
     # Gate variants use their own port schemas and share one catalog entry.
-    variants = {f"swire/{FOLDERS[key]}/{key}.prefab" for key in GATE_MODES[1:]}
+    variants = {f"swire/{FOLDERS[key]}/{key}.prefab" for key in GATE_MODES[1:] + LEGACY_TOOLS}
     for path in sorted(WIRE.rglob("*.sent")):
         entry = json.loads(path.read_text())
         catalog.add((entry["Category"], entry["Title"]))
@@ -248,7 +248,7 @@ def check_files(game):
     if locations != documented or len(catalog) != len(paths):
         raise ValueError(f"Device list mismatch or duplicate entry {locations ^ documented}")
     if variants.intersection(paths):
-        raise ValueError("Gate variants must only appear inside Gate")
+        raise ValueError("Gate variants and legacy devices must not have spawn entries")
     paths.extend(sorted(variants))
     for prefab in paths:
         if not prefab.startswith("swire/"):
@@ -305,6 +305,7 @@ void CheckWithDefaultLimits( SWChecks t )
 {
     CheckServerLimits( t );
     CheckLogic( t );
+    CheckConsolidation( t );
     CheckBasicGates( t );
     CheckGatePorts( t );
     CheckLatchModes( t );

@@ -3,14 +3,8 @@ public static class SWCatalog
 {
 	public static void Fill( SWComponentTree tab )
 	{
-		tab.Entry( "Chips, Gates", "Clock", "SWPlaceClock" );
-		tab.Entry( "Chips, Gates", "Counter", "SWPlaceCounter" );
-		tab.Entry( "Chips, Gates", "Delay", "SWPlaceDelay" );
 		tab.Entry( "Chips, Gates", "Expression 2", "SWPlaceExpression2" );
 		tab.Entry( "Chips, Gates", "Gate", "SWPlaceGate" );
-		tab.Entry( "Chips, Gates", "Latch", "SWPlaceLatch" );
-		tab.Entry( "Chips, Gates", "Timer", "SWPlaceTimer" );
-		tab.Entry( "Chips, Gates", "Vector", "SWPlaceVector" );
 		tab.Entry( "Visuals", "Colorer", "SWPlaceColorer" );
 		tab.Entry( "Visuals", "Display Switcher", "SWPlaceGpulibSwitcher" );
 		tab.Entry( "Visuals", "FX Emitter", "SWPlaceFxEmitter" );
@@ -40,7 +34,6 @@ public static class SWCatalog
 		tab.Entry( "Detection", "Advanced Marker", "SWPlaceMarkerList" );
 		tab.Entry( "Detection", "Damage Detector", "SWPlaceDamageDetector" );
 		tab.Entry( "Detection", "Entity Marker", "SWPlaceEmarker" );
-		tab.Entry( "Detection", "Entity Probe", "SWPlaceProbe" );
 		tab.Entry( "Detection", "GPS", "SWPlaceGps" );
 		tab.Entry( "Detection", "Gyroscope", "SWPlaceGyro" );
 		tab.Entry( "Detection", "Pointer Receiver", "SWPlaceLasReceiver" );
@@ -53,14 +46,12 @@ public static class SWCatalog
 		tab.Entry( "Detection/Beacon", "Target Finder", "SWPlaceTargetFinder" );
 		tab.Entry( "Detection/Beacon", "Waypoint", "SWPlaceWaypoint" );
 		tab.Entry( "Input, Output", "Button", "SWPlaceButton" );
+		tab.Entry( "Input, Output", "Constant Value", "SWPlaceValues" );
 		tab.Entry( "Input, Output", "Dynamic Button", "SWPlaceDynamicButton" );
 		tab.Entry( "Input, Output", "Friends List", "SWPlaceFriendslist" );
 		tab.Entry( "Input, Output", "Interactive Panel", "SWPlaceInteractiveprop" );
 		tab.Entry( "Input, Output", "Keypad", "SWPlaceKeypad" );
 		tab.Entry( "Input, Output", "Lever", "SWPlaceLever" );
-		tab.Entry( "Input, Output", "Switch", "SWPlaceSwitch" );
-		tab.Entry( "Input, Output", "Value", "SWPlaceValue" );
-		tab.Entry( "Input, Output", "Value Bank", "SWPlaceValues" );
 		tab.Entry( "Input, Output/Data Transfer", "Plug", "SWPlacePlug" );
 		tab.Entry( "Input, Output/Data Transfer", "Radio", "SWPlaceRadio" );
 		tab.Entry( "Input, Output/Data Transfer", "Relay", "SWPlaceRelay" );
@@ -105,7 +96,6 @@ public static class SWCatalog
 		tab.Entry( "Physics/Force", "Thruster", "SWPlaceThruster" );
 		tab.Entry( "Physics/Force", "Vector Thruster", "SWPlaceVthruster" );
 		tab.Entry( "Physics/Force", "Wheel", "SWPlaceWheel" );
-		tab.Entry( "Other", "Server Info", "SWPlaceServerinfo" );
 		tab.Entry( "Other", "Turret", "SWPlaceTurret" );
 		tab.Entry( "Other", "User", "SWPlaceUser" );
 		tab.Entry( "Other/Sound", "Sound Emitter", "SWPlaceSound" );
@@ -123,10 +113,7 @@ public static class SWCatalog
 		tab.Entry( "Advanced", "Data Socket", "SWPlaceDatasocket" );
 		tab.Entry( "Advanced", "Extended Bus", "SWPlaceExtbus" );
 		tab.Entry( "Advanced", "Flash Drive", "SWPlaceHdd" );
-		tab.Entry( "Advanced", "RAM", "SWPlaceRam" );
 		tab.Entry( "Advanced", "ROM", "SWPlaceRom" );
-		tab.Entry( "Advanced", "Read Port", "SWPlaceReadPort" );
-		tab.Entry( "Advanced", "Write Port", "SWPlaceWritePort" );
 		tab.Entry( "Visuals", "Camera Controller", "SWPlaceCam" );
 		tab.Entry( "Vehicle Control", "Keyboard", "SWPlaceKeyboard" );
 		tab.Entry( "Detection", "Weight", "SWPlaceWeight" );
@@ -247,7 +234,7 @@ public static class SWCatalog
 		if ( device is SWEffects ) return "Wire FX Emitter";
 		if ( device is SWSpark ) return "Wire Spark Light";
 		if ( device is SWDualInput ) return "Wire Dual Input";
-		if ( device is SWConstants ) return "Wire Value Bank";
+		if ( device is SWConstants ) return "Wire Constant Value";
 		if ( device is SWSignalBridge ) return "Wire Signal Bridge";
 		if ( device is SWGraphicsEmitter ) return "Wire EGP Emitter";
 		if ( device is SWGraphicsHud ) return "Wire EGP HUD";
@@ -613,6 +600,8 @@ public static class SWCatalog
 		menu.Item( "Entity", "Equal", "SWPlaceEntityGate", (int)SWEntityOp.Equal );
 		menu.Item( "Entity", "Not Equal", "SWPlaceEntityGate", (int)SWEntityOp.NotEqual );
 		menu.Item( "Entity", "Select", "SWPlaceEntityGate", (int)SWEntityOp.Select );
+		menu.Item( "Entity", "Is Frozen", "SWPlaceEntityGate", (int)SWEntityOp.IsFrozen );
+		menu.Item( "Entity", "Scale", "SWPlaceEntityGate", (int)SWEntityOp.Scale );
 		menu.Item( "Logic", "If", "SWPlaceIf", 0 );
 		menu.Item( "Logic", "Router", "SWPlaceRouter", 0 );
 		menu.Item( "Collections", "Array Gate", "SWPlaceArray", 0 );
@@ -620,5 +609,40 @@ public static class SWCatalog
 		menu.Item( "Arithmetic", "Quadratic Formula", "SWPlaceQuadratic", 0 );
 		menu.Item( "Memory", "Grid RAM", "SWPlaceGridRam", 0 );
 		menu.Item( "Memory", "Write Only Memory", "SWPlaceWriteOnly", 0 );
+		menu.Item( "Server", "Server Info", "SWPlaceServerinfo", (int)SWServerOp.Combined, "Server Info" );
+		menu.Item( "Server", "Hostname", "SWPlaceServerinfo", (int)SWServerOp.Hostname, "Server Info" );
+		menu.Item( "Server", "Num Players", "SWPlaceServerinfo", (int)SWServerOp.NumPlayers, "Server Info" );
+		menu.Item( "Server", "Max Players", "SWPlaceServerinfo", (int)SWServerOp.MaxPlayers, "Server Info" );
+		menu.Item( "Server", "Uptime", "SWPlaceServerinfo", (int)SWServerOp.Uptime, "Server Info" );
+		menu.Item( "Entity", "Entity Probe", "SWPlaceProbe", 0, "Entity Probe" );
+		menu.Item( "Highspeed", "Highspeed Write", "SWPlaceWritePort", 0, "Write Port" );
+		menu.Item( "Highspeed", "Highspeed Read", "SWPlaceReadPort", 0, "Read Port" );
+		menu.Item( "Memory", "RAM (8 cells)", "SWPlaceRam", 8, "RAM" );
+		menu.Item( "Memory", "RAM (64 cells)", "SWPlaceRam", 64, "RAM" );
+		menu.Item( "Memory", "RAM (1 KB)", "SWPlaceRam", 1024, "RAM" );
+		menu.Item( "Memory", "RAM (32 KB)", "SWPlaceRam", 32768, "RAM" );
+		menu.Item( "Memory", "RAM (128 KB)", "SWPlaceRam", 131072, "RAM" );
+		menu.Item( "Memory", "RAM (Custom)", "SWPlaceRam", 0, "RAM" );
+		menu.Item( "Vector", "Compose", "SWPlaceVector", 0, "Vector" );
+		menu.Item( "Time", "Timer", "SWPlaceTimer", (int)SWTimeMode.Timer, "Timer" );
+		menu.Item( "Time", "Accumulator", "SWPlaceTimer", (int)SWTimeMode.Accumulator, "Timer" );
+		menu.Item( "Time", "Smoother", "SWPlaceTimer", (int)SWTimeMode.Smoother, "Timer" );
+		menu.Item( "Time", "Derivative", "SWPlaceTimer", (int)SWTimeMode.Derivative, "Timer" );
+		menu.Item( "Time", "Delta", "SWPlaceTimer", (int)SWTimeMode.Delta, "Timer" );
+		menu.Item( "Time", "Delta (Rectified)", "SWPlaceTimer", (int)SWTimeMode.Delta360, "Timer" );
+		menu.Item( "Time", "Monostable Timer", "SWPlaceTimer", (int)SWTimeMode.Monostable, "Timer" );
+		menu.Item( "Memory", "Latch (Edge triggered)", "SWPlaceLatch", (int)SWLatchMode.Latch, "Latch" );
+		menu.Item( "Memory", "D-Latch", "SWPlaceLatch", (int)SWLatchMode.Transparent, "Latch" );
+		menu.Item( "Memory", "SR-Latch", "SWPlaceLatch", (int)SWLatchMode.SR, "Latch" );
+		menu.Item( "Memory", "RS-Latch", "SWPlaceLatch", (int)SWLatchMode.RS, "Latch" );
+		menu.Item( "Memory", "Toggle", "SWPlaceLatch", (int)SWLatchMode.Toggle, "Latch" );
+		menu.Item( "Memory", "Toggle While", "SWPlaceLatch", (int)SWLatchMode.ToggleWhile, "Latch" );
+		menu.Item( "Time", "Delay", "SWPlaceDelay", 0, "Delay" );
+		menu.Item( "Memory", "Up/Down Counter", "SWPlaceCounter", 0, "Counter" );
+		menu.Item( "Time", "Square Pulse", "SWPlaceClock", (int)SWWave.Square, "Clock" );
+		menu.Item( "Time", "Pulser", "SWPlaceClock", (int)SWWave.Pulse, "Clock" );
+		menu.Item( "Time", "Saw Pulse", "SWPlaceClock", (int)SWWave.Saw, "Clock" );
+		menu.Item( "Time", "Triangle", "SWPlaceClock", (int)SWWave.Triangle, "Clock" );
+		menu.Item( "Time", "Sine", "SWPlaceClock", (int)SWWave.Sine, "Clock" );
 	}
 }

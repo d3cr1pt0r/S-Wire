@@ -97,6 +97,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 		}
 		// Pass serialized properties to avoid recursively rebuilding this custom sheet.
 		if ( this is SWPlaceMotor ) body = body.AddChild<SWMotorSettings>().Bind( this );
+		if ( this is SWPlaceValues ) body = body.AddChild<SWConstantSettings>().Bind();
 		var sheet = body.AddChild<UISheet>();
 		sheet.Target = Game.TypeLibrary.GetSerializedObject(this).Where(x => UISheet.PropertiesAndButtons(x)).ToList();
 		sheet.Rebuild();
@@ -648,6 +649,9 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 					case "OnColor": case "OffColor":
 						if ( !(this is SWPlaceDynamicButton) || !Color.Parse( pair.Value.GetValue<string>() ).HasValue ) return false;
 						break;
+					case "StartOn": case "PositiveSetOnly":
+						if ( !(this is SWPlaceButton) ) return false;
+						pair.Value.GetValue<bool>(); break;
 					case "Toggle": case "OutputEntity": pair.Value.GetValue<bool>(); break;
 					case "OnValue": case "OffValue": if ( !float.IsFinite( pair.Value.GetValue<float>() ) ) return false; break;
 					default: return false;
@@ -693,8 +697,10 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 				opVectorGate.ToString() == name && (int)opVectorGate >= 0 && (int)opVectorGate <= (int)SWVectorOp.ToStringValue;
 			if ( this is SWPlaceAngleGate ) return Enum.TryParse<SWAngleOp>( name, out var opAngleGate ) &&
 				opAngleGate.ToString() == name && (int)opAngleGate >= 0 && (int)opAngleGate <= (int)SWAngleOp.ToStringValue;
+			if ( this is SWPlaceServerinfo ) return Enum.TryParse<SWServerOp>( name, out var report ) &&
+				report.ToString() == name && (int)report >= 0 && (int)report <= (int)SWServerOp.Uptime;
 			if ( this is SWPlaceEntityGate ) return Enum.TryParse<SWEntityOp>( name, out var opEntityGate ) &&
-				opEntityGate.ToString() == name && (int)opEntityGate >= 0 && (int)opEntityGate <= (int)SWEntityOp.Select;
+				opEntityGate.ToString() == name && (int)opEntityGate >= 0 && (int)opEntityGate <= (int)SWEntityOp.Scale;
 			return false;
 		}
 		catch ( Exception ) { return false; }
@@ -776,6 +782,8 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 
 	bool ValidModeChoice( string key, string name )
 	{
+		if ( this is SWPlaceValues && key.StartsWith( "Type" ) )
+			return Enum.TryParse<SWConstantKind>( name, out var kind ) && Enum.IsDefined( kind ) && kind.ToString() == name;
 		switch ( key )
 		{
 			case "DriveMode": return Enum.TryParse<SWMotorMode>( name, out var drive ) && Enum.IsDefined( drive ) && drive.ToString() == name;
@@ -785,8 +793,6 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			case "Exhaust": return Enum.TryParse<SWThrustEffect>( name, out var exhaust ) && Enum.IsDefined( exhaust ) && exhaust.ToString() == name;
 			case "ThrustSound": return Enum.TryParse<SWThrustSound>( name, out var sound ) && Enum.IsDefined( sound ) && sound.ToString() == name;
 			case "Axes": return Enum.TryParse<SWThrustSpace>( name, out var axes ) && Enum.IsDefined( axes ) && axes.ToString() == name;
-			case "Type1": case "Type2": case "Type3": case "Type4":
-				return Enum.TryParse<SWConstantKind>( name, out var kind ) && Enum.IsDefined( kind ) && kind.ToString() == name;
 			case "Dimensions": case "VectorValue": case "AngleValue":
 				return Vector3.TryParse( name, out var v ) && float.IsFinite( v.Length );
 			case "Style": return Enum.TryParse<SWGaugeStyle>( name, out var style ) && Enum.IsDefined(style) && style.ToString() == name;
@@ -814,7 +820,7 @@ public class SWPlacement : ToolMode, ICustomSettingsSheet
 			this is SWPlaceSocket || this is SWPlaceLight || this is SWPlaceIndicator || this is SWPlaceHudindicator || this is SWPlaceHoloemitter || this is SWPlaceHologrid || IsProjection || this is SWPlaceRtScreen) &&
 			!ValidModeSettings( settings ) ) return null;
 		if ( (this is SWPlaceFunction || this is SWPlaceMulti || this is SWPlaceMeasure || this is SWPlaceCalendar ||
-			this is SWPlaceText || this is SWPlaceVectorGate || this is SWPlaceAngleGate || this is SWPlaceEntityGate) &&
+			this is SWPlaceText || this is SWPlaceVectorGate || this is SWPlaceAngleGate || this is SWPlaceEntityGate || this is SWPlaceServerinfo) &&
 			!ValidOperationSettings( settings ) ) return null;
 		if ( (this is SWPlaceButton || this is SWPlaceDynamicButton) && !ValidButtonSettings( settings ) ) return null;
 		if ( this is SWPlaceLatch && !SWLatch.ValidSettings( settings ) ) return null;

@@ -9,9 +9,9 @@ var text = scene.GetAllComponents<SWTextScreen>().Last();
 // SOURCES
 place.Operation = SWEntityOp.Position;
 // PREVIEW
-for ( int i = 0; i <= 18; i++ )
+for ( int i = 0; i <= 20; i++ )
 {
-	tab.PickGate( place.ToolId, i % 18 );
+	tab.PickGate( place.ToolId, i % 20 );
 	Verify( help, place );
 	Expect( d.Operation == SWEntityOp.Position, "preview" );
 }
@@ -39,7 +39,7 @@ if ( n == 150 )
 	Expect( text.Source.Text == a.GameObject.Name, "name result" );
 	var tab = Tab();
 	var help = Help( tab );
-	for ( int i = 17; i >= 0; i-- )
+	for ( int i = 19; i >= 0; i-- )
 	{
 		Choose( tab, ((SWEntityOp)i).ToString() );
 		Verify( help, d );

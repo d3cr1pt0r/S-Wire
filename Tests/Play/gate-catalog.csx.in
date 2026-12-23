@@ -1,0 +1,40 @@
+// Run on a local swire_testing host. Replace TOOL_ID with the placement class.
+if ( Game.IsPlaying && Networking.IsHost )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var root = new GameObject();
+		try
+		{
+			var panel = root.AddComponent<ScreenPanel>().GetPanel();
+			var tab = panel.AddChild<SWTab>();
+			var menu = tab.Descendants.OfType<SWComponentTree>().First();
+			var player = Player.FindForConnection( Connection.Local );
+			var gun = player.GetComponent<PlayerInventory>().GetWeapon<Toolgun>();
+			string id = "TOOL_ID";
+			int failures = menu.Primary.ContainsKey( id ) ? 1 : 0;
+			menu.Tree.Select( menu.Primary["SWPlaceGate"] );
+			tab.Tick();
+			var picker = tab.Descendants.OfType<SWGatePicker>().First();
+			var rows = picker.Tree.Roots.SelectMany( x => x.Gates ).Where( x => x.Tool == id ).ToList();
+			if ( rows.Count == 0 ) failures++;
+			foreach ( var row in rows )
+			{
+				picker.Tree.Select( row );
+				tab.Tick();
+				var mode = gun.GetCurrentMode() as SWPlacement;
+				if ( mode == null || !mode.IsGate || mode.ToolId != id || mode.GateIndex != row.Index ) { failures++; continue; }
+				var chip = mode.Build( root, new Transform( player.EyeTransform.Position + Vector3.Up * 100, Rotation.Identity ), false, true, mode.Settings() );
+				if ( !chip.IsValid() ) { failures++; continue; }
+				var d = mode.Match( chip );
+				mode.GateIndex = rows[0].Index;
+				mode.Copy( d );
+				if ( mode.GateIndex != row.Index || SWCatalog.ToolFor( chip ) != id ||
+					SWGuide.Build( id, d ).Summary == "" || d.Pins().Outputs.Count == 0 ) failures++;
+				chip.Destroy();
+			}
+			Log.Info( "GateCatalog " + id + " choices " + rows.Count + " failures " + failures );
+		}
+		finally { root.Destroy(); }
+	}
+}

@@ -170,7 +170,7 @@ public sealed class SWGuide
 		}
 	}
 
-	void Storage( string id )
+	void Storage( string id, Component subject )
 	{
 		switch ( id )
 		{
@@ -178,9 +178,9 @@ public sealed class SWGuide
 			case "SWPlaceHdd":
 				if ( id == "SWPlaceRam" )
 				{
-					Start( "Remember numbers at separate addresses until you clear the chip.", "Set both addresses to 8, send 22 to Data and pulse Clk. Out stays at 22 when Data changes again." );
+					Start( "Remember numbers at separate addresses until you clear the chip.", "Set both addresses to 0, send 22 to Data and pulse Clk. Out stays at 22 when Data changes again." );
 					In( "Reset", "Clears every cell and blocks all writes while held high." );
-					Memory( "The first address is 0. The default 1,024 cells end at 1023." );
+					Memory( $"Addresses run from 0 to {OperationIndex( subject ) - 1}. Adjust Capacity to use a custom size." );
 					Cell( "Keep a history", "Store each reading at the next address. To keep the last eight, go back to 0 after writing to 7. A new reading now replaces the oldest one." );
 				}
 				else
@@ -436,13 +436,15 @@ public sealed class SWGuide
 		}
 	}
 
-	void ButtonMode( bool toggle, bool identity, float on, float off, bool dynamicColor )
+	void ButtonMode( bool toggle, bool identity, float on, float off, bool dynamicColor, bool positiveOnly = false, bool startOn = false )
 	{
 		Start( (toggle ? "Toggle" : "Momentary") + (dynamicColor ? " color button" : " button") + (identity ? " with player identity." : "."),
+			toggle && startOn ? $"Connect Out to a Screen. It starts at {on}. Press Use to read {off}." :
 			$"Connect Out to a Screen. Press Use to read {on}. " + (toggle ? $"Press again to return to {off}." : $"Release to return to {off}.") );
 		if ( toggle )
 		{
-			In( "Set", "A nonzero change switches on and zero switches off." );
+			In( "Set", positiveOnly ? "Every signal sets the state. Positive turns on. Zero or negative turns off." : "A nonzero change switches on and zero switches off." );
+			if ( !dynamicColor ) Tip( "Switch", startOn ? "New toggle buttons start on unless controlled by a wire." : "Enable Start on to place an active switch. Positive Set only gives the original S&Wire switch behavior." );
 			In( "Toggle", "Send a positive pulse to flip the state remotely." );
 		}
 		Out( "Out", $"On Value {on} while on and Off Value {off} otherwise. Defaults are 1 and 0." );
@@ -461,30 +463,29 @@ public sealed class SWGuide
 		switch ( id )
 		{
 			case "SWPlaceValue":
-				Start( "Supply a steady number to one or more devices.", "Set Value to 42 and place the chip. With the Wiring Tool, select A on a Screen, then Out here. Change Value and click the chip with the Value tool to update it." );
+				Start( "Supply a steady number to one or more devices.", "Set Value to 42 and place the chip. With the Wiring Tool, select A on a Screen, then Out here. Edit Value in the inspector. Use Constant Value for new chips." );
 				Out( "Out", "The number you set. You can connect several inputs to this output." );
 				break;
 			case "SWPlaceValues":
 				var bank = subject as SWConstants;
 				var bankTool = subject as SWPlaceValues;
-				var values = bank != null ? new[] { bank.Value1, bank.Value2, bank.Value3, bank.Value4 } : new[] { bankTool.Value1, bankTool.Value2, bankTool.Value3, bankTool.Value4 };
-				var kinds = bank != null ? new[] { bank.Type1, bank.Type2, bank.Type3, bank.Type4 } : new[] { bankTool.Type1, bankTool.Type2, bankTool.Type3, bankTool.Type4 };
+				var slots = bank != null ? bank.Slots : bankTool.Slots;
 				string types = "";
 				string first = "";
-				for ( int i = 0; i < 4; i++ )
+				for ( int i = 0; i < SWConstantSlots.Count; i++ )
 				{
-					if ( string.IsNullOrWhiteSpace( values[i] ) ) continue;
-					var kind = SWConstants.EffectiveKind( kinds[i], values[i] );
+					if ( string.IsNullOrWhiteSpace( slots.SourceAt( i ) ) ) continue;
+					var kind = SWConstants.EffectiveKind( slots.TypeAt( i ), slots.SourceAt( i ) );
 					string name = "Value" + (i + 1);
 					types += " " + name + " " + kind;
 					if ( first == "" ) first = kind == SWConstantKind.Number ? $"Connect {name} to a Screen. Enter 42 to read 42." :
 						kind == SWConstantKind.Vector ? $"Set {name} to 3,4,0 and connect it to A of Vector Measure in Length mode to read 5." :
 						kind == SWConstantKind.Angle ? $"Set {name} to 0,90,0 and use Angle Gate Decompose to read 90 on Yaw." :
 						$"Enter Hello in {name} and connect it to Source on a Text Screen to display Hello.";
-					Out( name, kind + " set to " + SWText.Clip( values[i], 64 ) + "." );
+					Out( name, kind + " set to " + SWText.Clip( slots.SourceAt( i ), 64 ) + "." );
 				}
-				Start( types == "" ? "Value Bank with fixed outputs only." : "Value Bank." + types, first == "" ? "Set A to 7 to read 7 on Out." : first );
-				Tip( "Editing", "Blank slots are hidden. Clearing or retyping a slot removes its wires. Editing a value or label keeps compatible wires." );
+				Start( types == "" ? "Constant Value with fixed outputs only." : "Set Value for A and Out. Extra outputs include" + types, first == "" ? "Set Value to 7 to read 7 on Out." : first );
+				Tip( "Editing", "Use the numbered tabs to set up to 20 values. Use X,Y,Z for vectors or pitch,yaw,roll for angles. Blank slots are hidden. Clearing or retyping a slot removes its wires. Editing a value or label keeps compatible wires." );
 				string labels = "";
 				var names = SWText.Clip( bank?.OutputNames ?? bankTool?.OutputNames ?? "", 256 ).Split( ',' );
 				for ( int i = 0; i < 8; i++ )
@@ -501,8 +502,8 @@ public sealed class SWGuide
 				Out( "Out", "On Value or Off Value, initially 1 and 0." );
 				break;
 			case "SWPlaceButton":
-				if ( subject is SWButton button ) ButtonMode( button.Toggle, button.OutputEntity, button.OnValue, button.OffValue, false );
-				else if ( subject is SWPlaceButton tool ) ButtonMode( tool.Toggle, tool.OutputEntity, tool.OnValue, tool.OffValue, false );
+				if ( subject is SWButton button ) ButtonMode( button.Toggle, button.OutputEntity, button.OnValue, button.OffValue, false, button.PositiveSetOnly, button.StartOn );
+				else if ( subject is SWPlaceButton tool ) ButtonMode( tool.Toggle, tool.OutputEntity, tool.OnValue, tool.OffValue, false, tool.PositiveSetOnly, tool.StartOn );
 				break;
 			case "SWPlaceDynamicButton":
 				if ( subject is SWDynamicButton dynamicButton ) ButtonMode( dynamicButton.Toggle, dynamicButton.OutputEntity, dynamicButton.OnValue, dynamicButton.OffValue, true );
@@ -572,7 +573,7 @@ public sealed class SWGuide
 				Out( "Out", "1 while sending a press, even if no pad is listening." );
 				break;
 			case "SWPlaceUser":
-				Start( "Operate a nearby Wire control as if a player pressed Use.", "Point the face at a button within reach. Connect Fire to a Switch. Turn it off to release the button even if the target has moved." );
+				Start( "Operate a nearby Wire control as if a player pressed Use.", "Point the face at a button within reach. Connect Fire to a Button with Toggle enabled. Turn it off to release the button even if the target has moved." );
 				In( "Fire", "Raise to press and keep high to hold the control." );
 				Out( "Out", "1 while the device is pressing a control. Check reach and permissions if it stays at 0." );
 				break;
@@ -959,6 +960,17 @@ public sealed class SWGuide
 				Out( "Player, Connected", "Selected player and a 1 if that entry exists." );
 				break;
 			case "SWPlaceServerinfo":
+				var report = (SWServerOp)OperationIndex( subject );
+				if ( report != SWServerOp.Combined )
+				{
+					string description = report == SWServerOp.Hostname ? "Server name as text." :
+						report == SWServerOp.NumPlayers ? "Number of connected players." :
+						report == SWServerOp.MaxPlayers ? "Maximum number of players." : "Elapsed game time in seconds.";
+					Start( description, report == SWServerOp.Hostname ? "Connect Out to Source on a Text Screen." : "Connect Out to A on a Screen." );
+					Out( "Out", description );
+					Tip( "Changing report", "A numeric Out keeps its wires between numeric readings. Changing to or from text disconnects them." );
+					break;
+				}
 				Start( "Build a server sign with live player counts.", "Connect a two-row Screen to Players and MaxPlayers. Connect a Text Screen’s Source to ServerName." );
 				Out( "Players, Out", "Current connection count." );
 				Out( "MaxPlayers", "Server player limit." );
@@ -1042,7 +1054,7 @@ public sealed class SWGuide
 				Out( "Out", "Number of active pairs, or the hinge angle when driving a single hinge." );
 				break;
 			case "SWPlaceLatchJoint":
-				Start( "Weld two bodies together while a signal is on.", "Point at a prop and connect Activate to a Switch. If the weld breaks, turn the switch off and on to try again." );
+				Start( "Weld two bodies together while a signal is on.", "Point at a prop and connect Activate to a Button with Toggle enabled. If the weld breaks, turn the switch off and on to try again." );
 				In( "Activate", "Hold positive to weld. Lower to release." );
 				In( "Ent1, Ent2", "Supply the two bodies directly to weld a pair away from the latch." );
 				Joint();
@@ -1221,7 +1233,7 @@ public sealed class SWGuide
 				bool mouse=(subject as SWCameraControl)?.ClientMovement ?? (subject as SWPlaceCam)?.ClientMovement ?? false;
 				bool owner=(subject as SWCameraControl)?.PlayerView ?? (subject as SWPlaceCam)?.PlayerView ?? true;
 				Start( "Switch to a remote view or steer a Sandbox Camera.", owner ?
-					"Connect Position to a GPS and Activated to a switch. Turn it on to see from the GPS. Backspace leaves the view. Switch off and on to return." :
+					"Connect Position to a GPS and Activated to a Button with Toggle enabled. Turn it on to see from the GPS. Backspace leaves the view. Switch off and on to return." :
 					"Owner viewing is off. Link a chair to show the view to its driver, or wire Camera to steer a video feed." );
 				Tip( "Link drivers", "Right-click the controller, then a chair or an attached prop. Hold Shift to add more. Select the controller and press R on a chair to unlink it, or on the controller to clear all. Yellow lines show linked chairs." );
 				Tip( "Status", "Red means unlinked, orange means waiting for a driver or signal, and green means active. Another controller cannot take over an occupied view." );
@@ -1265,7 +1277,7 @@ public sealed class SWGuide
 				label = string.IsNullOrWhiteSpace( label ) ? "Screen" : SWText.Clip( label, 40 );
 				string second = SWText.Clip( screen?.SecondLabel ?? screenTool?.SecondLabel ?? "", 40 );
 				Start( (rows ? "Two readings" : "One reading") + (floor ? " rounded down." : " with decimals."),
-					$"Wire a Value of 3.5 to A. {label} shows " + (floor ? "3." : "3.5.") + (rows ? $" Connect 8 to B to show 8 on {second}." : "") );
+					$"Wire a Constant Value of 3.5 to A. {label} shows " + (floor ? "3." : "3.5.") + (rows ? $" Connect 8 to B to show 8 on {second}." : "") );
 				In( "A", "First reading under " + label + "." );
 				if ( rows ) In( "B", "Second reading under " + second + "." );
 				In( "Hold", "Keep positive to freeze. Release to resume sampling every 0.05 seconds." );
@@ -1492,7 +1504,7 @@ public sealed class SWGuide
 				Cell( "Wirelink", "Stage XYZ at 1–3, Local at 4, RGB at 5–7, fade at 8, line at 9, ground at 10 and size at 11. Write any value to cell 0 for each dot. Cells 12 and 13 control Clear and Active." );
 				break;
 			case "SWPlaceFxEmitter":
-				Start( "Repeat a particle effect at a chosen interval.", "Pick a thumbnail, wire On to a Switch and set Delay to 1 for one burst per second." );
+				Start( "Repeat a particle effect at a chosen interval.", "Pick a thumbnail, wire On to a Button with Toggle enabled and set Delay to 1 for one burst per second." );
 				In( "On", "Keep positive to repeat." );
 				In( "Effect", "Override the picker with 0 for sparks, 1 for water splash, 2 for stomper dust or 3 for energy orb. Disconnect to restore the picker." );
 				In( "Delay", "Seconds between bursts, from 0.05 to 20." );
@@ -1500,7 +1512,7 @@ public sealed class SWGuide
 				Out( "Out", "Briefly 1 for each burst." );
 				break;
 			case "SWPlaceSpark":
-				Start( "Show a recurring spark effect.", "Connect Lit to a Switch. While on, the light makes a fresh burst of sparks about once a second." );
+				Start( "Show a recurring spark effect.", "Connect Lit to a Button with Toggle enabled. While on, the light makes a fresh burst of sparks about once a second." );
 				In( "Lit", "Keep positive for sparks." );
 				Out( "Out", "1 for the entire time the effect is enabled." );
 				break;
@@ -1591,13 +1603,13 @@ public sealed class SWGuide
 		switch ( mode )
 		{
 			case SWTimeMode.Timer:
-				Start( "Measure elapsed time in seconds.", "Connect Run to a Switch, Reset to a Button and Out to a Screen. Turn the Switch off to pause and on to resume." );
+				Start( "Measure elapsed time in seconds.", "Connect Run to a Button with Toggle enabled, Reset to a Button and Out to a Screen. Turn the Button off to pause and on to resume." );
 				In( "Run", "Count while positive. Zero or a negative value pauses the timer." );
 				In( "Reset", "Keep positive through an update to clear the timer. It stays at zero until released." );
 				Out( "Out", "Elapsed seconds, excluding pauses." );
 				break;
 			case SWTimeMode.Accumulator:
-				Start( "Add a changing amount each second.", "Connect a Value of 2 to A to add two units per second. Use a negative value to subtract." );
+				Start( "Add a changing amount each second.", "Connect a Constant Value of 2 to A to add two units per second. Use a negative value to subtract." );
 				In( "A", "Amount to add per second." );
 				In( "Hold", "Keep positive to freeze the total." );
 				In( "Reset", "Keep positive to clear the total, even while held." );
@@ -1706,7 +1718,7 @@ public sealed class SWGuide
 		if ( mode == SWLatchMode.Latch || mode == SWLatchMode.Transparent )
 		{
 			bool edge = mode == SWLatchMode.Latch;
-			Start( edge ? "Latch samples Data when Clk rises." : "Transparent follows Data while Clk is positive.",
+			Start( edge ? "Latch samples Data when Clk rises." : "D-Latch (Transparent) follows Data while Clk is positive.",
 				"Set Data to 4, raise Clk and change Data to 7. Out " + (edge ? "stays 4 until the next rising edge." : "follows to 7. Lower Clk to hold 7.") );
 			In( "Data", "Number to store. Starts at zero." );
 			In( "Clk", edge ? "Raise above zero to capture once. Lower to rearm." : "Hold positive to track changes. Zero or less freezes the reading." );
@@ -2018,7 +2030,8 @@ public sealed class SWGuide
 			"Set Point directly ahead to read 0 on Out.", "Set Point directly above it to read 90 on Out.",
 			"Connect Name to a Text Screen to read the prop name.", "Remove the prop to see Out change from 1 to 0.",
 			"A prop gives 0 on Out. A player gives 1.", "Connect the same marker to B to read 1 on Out.",
-			"Connect the same marker to B to read 0 on Out.", "Set Choice to 1 to pass A to Entity." };
+			"Connect the same marker to B to read 0 on Out.", "Set Choice to 1 to pass A to Entity.",
+			"Freeze and release the prop to switch Out between 1 and 0.", "Double its size to see (2,2,2) on Vector." };
 		Summary = op + " · " + Summary;
 		Tip( "Try it", "Connect an Entity Marker on a prop to A. " + examples[(int)op] );
 		if ( op == SWEntityOp.Select )
@@ -2040,7 +2053,7 @@ public sealed class SWGuide
 			case SWEntityOp.Directions: Out( "Forward, Right, Up", "World direction vectors. Zero without a target." ); break;
 			case SWEntityOp.Mass: Out( "Out", "Mass or 0 without a physics body." ); break;
 			case SWEntityOp.Bearing: case SWEntityOp.Elevation: Out( "Out", "Degrees or 0 without a target." ); break;
-			case SWEntityOp.IsValidEntity: case SWEntityOp.IsPlayer: case SWEntityOp.Equal: case SWEntityOp.NotEqual:
+			case SWEntityOp.IsFrozen: case SWEntityOp.IsValidEntity: case SWEntityOp.IsPlayer: case SWEntityOp.Equal: case SWEntityOp.NotEqual:
 				Out( "Out", "1 for true and 0 for false." ); break;
 			default: Out( "Vector", op == SWEntityOp.AngularVelocity ? "Degrees per second around each axis. Zero without a body." : "Three components, all zero without a target." ); break;
 		}
@@ -2092,7 +2105,7 @@ public sealed class SWGuide
 				else
 				{
 					var pair = samples[index].Split( '|' );
-					Tip( "Try it", $"Connect a Value of {pair[0]} to A. Read {pair[1]} on Out." );
+					Tip( "Try it", $"Connect a Constant Value of {pair[0]} to A. Read {pair[1]} on Out." );
 					In( "A", index >= 13 && index <= 15 || index == 25 ? "Angle in radians." : index >= 19 && index <= 21 || index == 26 ? "Angle in degrees." : "Number to transform, initially 0." );
 				}
 				Out( "Out", index >= 16 && index <= 18 || index == 26 ? "Angle in radians." : index >= 22 && index <= 24 || index == 25 ? "Angle in degrees." : "Numeric result." );
@@ -2239,6 +2252,8 @@ public sealed class SWGuide
 					case SWEntityOp.Bearing: Summary = "Find the horizontal angle from A to the world position on Point. Out is in degrees, with 0 straight ahead."; break;
 					case SWEntityOp.Elevation: Summary = "Find the vertical angle from A to the world position on Point. Positive degrees mean above the object’s horizon."; break;
 					case SWEntityOp.Name: Summary = "Send the object’s name to a Text Screen through Name."; break;
+					case SWEntityOp.IsFrozen: Summary = "Read 1 when the physics body on A is frozen. A missing body gives 0."; break;
+					case SWEntityOp.Scale: Summary = "Read the world scale of A along all three axes."; break;
 					case SWEntityOp.IsValidEntity: Summary = "Out gives 1 while A points to an object that still exists. Remove the object to see it fall to 0."; break;
 					case SWEntityOp.IsPlayer: Summary = "Send 1 on Out when A belongs to a player. Use a Button with its entity output enabled."; break;
 					case SWEntityOp.Equal: Summary = "Check whether A and B refer to the same object. Two empty inputs also match."; break;
@@ -2386,7 +2401,7 @@ public sealed class SWGuide
 			guide.Out("Button1–Button12","Hold a button for 1. Release for 0. Available buttons depend on the housing.",guide.Series("Button",12));
 			guide.Out("1–9","Use the Keypad housing and hold a numbered key for 1. Release for 0.",guide.Series("",9));
 		}
-		guide.Storage( id );
+		guide.Storage( id, subject );
 		guide.Connections( id, subject );
 		guide.Controls( id, subject );
 		guide.Detection( id, subject );
@@ -2414,6 +2429,8 @@ public sealed class SWGuide
 		if ( subject is SWClock clock ) return (int)clock.Wave;
 		if ( subject is SWPlaceTimer placement ) return (int)placement.Mode;
 		if ( subject is SWTimer timer ) return (int)timer.Mode;
+		if ( subject is SWPlaceRam ramTool ) return ramTool.Capacity;
+		if ( subject is SWRam ram ) return ram.Capacity;
 		if ( subject is SWPlacement tool ) return tool.GateIndex;
 		if ( subject is SWGate gate ) return (int)gate.Operation;
 		if ( subject is SWFunction function ) return (int)function.Operation;
@@ -2424,6 +2441,7 @@ public sealed class SWGuide
 		if ( subject is SWText text ) return (int)text.Operation;
 		if ( subject is SWAngleGate rotation ) return (int)rotation.Operation;
 		if ( subject is SWEntityGate entity ) return (int)entity.Operation;
+		if ( subject is SWServer server ) return (int)server.Operation;
 		if ( subject is SWCalendar time ) return (int)time.Operation;
 		return 0;
 	}

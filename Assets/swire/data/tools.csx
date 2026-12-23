@@ -12,6 +12,8 @@ public sealed class SWPlaceVector : SWPlacement
 	public override int DefaultHousing => 5;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public Vector3 Offset { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
 	public override string Settings() => WriteConfiguration<SWVector>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWVector>();
 }

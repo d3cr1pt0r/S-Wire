@@ -615,8 +615,10 @@ void CheckMenuCategories( SWChecks t )
 					entries.AddRange( child.Children );
 				}
 			}
-			t.Check( entries.Count == 131 && menu.Primary.Count == 128 && roots.Sum( x => x.Count ) == entries.Count, "all tools plus three aliases" );
+			t.Check( entries.Count == 118 && menu.Primary.Count == 115 && roots.Sum( x => x.Count ) == entries.Count, "all tools plus three aliases" );
 			t.Check( entries.Count( x => x.Title == "Gate" ) == 1 && !entries.Any( x => x.Title == "Quadratic" || x.Title == "NOT" || x.Title == "AND" || x.Title == "If" ), "single Gate entry" );
+			t.Check( menu.Primary["SWPlaceValues"].Title == "Constant Value" && !menu.Primary.ContainsKey( "SWPlaceValue" )
+				&& !menu.Primary.ContainsKey( "SWPlaceSwitch" ), "consolidated input menu" );
 			foreach ( var item in entries )
 			{
 				t.Check( menu.Primary[item.Tool].Title == item.Title, "same tool for every location of " + item.Title );
@@ -704,6 +706,22 @@ void CheckLocalUtilities( SWChecks t )
 			t.Near( spark.Evaluate( 0.02f ), 0f, "spark releases on disconnect" );
 			t.Near( server.Players.Value, Connection.All.Count, "server info count" );
 			t.Near( server.MaxPlayers.Value, Networking.MaxPlayers, "server info limit" );
+			var screen = new GameObject().AddComponent<SWScreen>();
+			var line = SWCable.Connect( server, "Out", screen, "A" );
+			server.Operation = SWServerOp.NumPlayers;
+			t.Near( server.Evaluate(0), Connection.All.Count, "player gate" );
+			server.Operation = SWServerOp.MaxPlayers;
+			t.Near( server.Evaluate(0), Networking.MaxPlayers, "player limit gate" );
+			server.Operation = SWServerOp.Uptime;
+			t.Near( server.Evaluate(0), Time.Now, "uptime gate" );
+			t.Check( line.IsValid() && SWCable.At( screen, "A" ) == line, "numeric report retains cable" );
+			server.Operation = SWServerOp.Hostname;
+			var sign = new GameObject().AddComponent<SWTextScreen>();
+			t.Check( SWCable.At( screen, "A" ) == null && SWCable.Connect( server, "Out", sign, "Source" ).IsValid(), "hostname replaces numeric output" );
+			scene.GameTick(0.04);
+			t.Check( sign.Source == server && sign.Source.Text == SWText.Clip( Networking.ServerName, 256 ), "live hostname" );
+			server.Operation = SWServerOp.Combined;
+			t.Check( sign.Source == null && SWCable.At( screen, "A" ) == null, "removed cables stay removed" );
 			latch.Data = 12f;
 			latch.Clk( 1f );
 			latch.Data = 8f;

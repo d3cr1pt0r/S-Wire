@@ -99,6 +99,8 @@ public sealed class SWPlaceButton : SWPlacement
 	[Property] public float OnValue { get; set; } = 1f;
 	[Property] public float OffValue { get; set; }
 	[Property, Title( "Output Entity" )] public bool OutputEntity { get; set; }
+	[Property, Title( "Start on (Toggle)" )] public bool StartOn { get; set; }
+	[Property, Title( "Positive Set only (Toggle)" )] public bool PositiveSetOnly { get; set; }
 	public override string Settings() => WriteConfiguration<SWButton>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWButton>();
 }

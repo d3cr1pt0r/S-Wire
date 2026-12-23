@@ -407,18 +407,34 @@ void CheckOperationModes( SWChecks t )
 				preview.Bind( place.ToolId, place, "Inputs" );
 				live.Bind( place.ToolId, d, "Inputs" );
 				string a = "A/Entity", v = "Vector/Vector", n = "Out";
-				string[] outputs = { v,"Angle/Angle",v,v,v,"Forward/Vector,Right/Vector,Up/Vector",n,v,v,v,n,n,"Name/Text",n,n,n,n,"Entity/Entity" };
-				for ( int i = 0; i < 18; i++ )
+				string[] outputs = { v,"Angle/Angle",v,v,v,"Forward/Vector,Right/Vector,Up/Vector",n,v,v,v,n,n,"Name/Text",n,n,n,n,"Entity/Entity",n,v };
+				for ( int i = 0; i < outputs.Length; i++ )
 				{
 					place.Operation = (SWEntityOp)i;
 					place.Build( root, Transform.Zero, false, false, place.Settings() );
-					string inputs = i == 17 ? "Choice,A/Entity,B/Entity,C/Entity,D/Entity,E/Entity,F/Entity,G/Entity,H/Entity" : i >= 15 ? a+",B/Entity" : i >= 8 && i <= 11 ? a+",Point/Vector" : a;
+					string inputs = i == 17 ? "Choice,A/Entity,B/Entity,C/Entity,D/Entity,E/Entity,F/Entity,G/Entity,H/Entity" : i >= 15 && i <= 16 ? a+",B/Entity" : i >= 8 && i <= 11 ? a+",Point/Vector" : a;
 					CheckModeGuide( t, place, d, preview, live, inputs, outputs[i], place.Operation.ToString(), "A" );
 				}
 				var marker = new GameObject().AddComponent<SWMarker>();
 				var obj = new GameObject( true, "Crate" );
 				obj.WorldPosition = new Vector3( 3, 4, 0 );
 				marker.Support = obj;
+				d.Inputs[0] = marker;
+				obj.WorldScale = Vector3.One * 2;
+				t.Check( d.Calculate( 0 ) == obj.WorldScale, "entity world scale" );
+				d.Operation = SWEntityOp.IsFrozen;
+				d.Calculate( 0 );
+				t.Near( d.Result.Value, 0, "missing body" );
+				var rigid = obj.AddComponent<Rigidbody>();
+				rigid.MotionEnabled = false;
+				d.Calculate( 0 );
+				t.Near( d.Result.Value, 1, "frozen body" );
+				rigid.MotionEnabled = true;
+				d.Calculate( 0 );
+				t.Near( d.Result.Value, 0, "released body" );
+				rigid.Destroy();
+				d.Inputs[0] = null;
+				d.Operation = SWEntityOp.Select;
 				SWCable.Connect( marker, "Entity", d, "H" );
 				SWSendLevel( d, "Choice", 8 );
 				d.Calculate( 0 );
@@ -1301,6 +1317,26 @@ void CheckModeSaves( SWChecks t )
 				for ( int i = 0; i < 3; i++ ) scene.GameTick( 0.02 );
 				return copy;
 			}
+			var circuit = new GameObject();
+			var scalar = GameObject.Clone( "swire/inputs/value.prefab" ).GetComponent<SWValue>();
+			var toggle = GameObject.Clone( "swire/inputs/switch.prefab" ).GetComponent<SWSwitch>();
+			var display = new GameObject().AddComponent<SWIndicator>();
+			scalar.GameObject.Parent = toggle.GameObject.Parent = display.GameObject.Parent = circuit;
+			scalar.Value = 5;
+			toggle.OnValue = 7;
+			SWCable.Connect( scalar, "Out", toggle, "Set" );
+			SWCable.Connect( toggle, "Out", display, "A" );
+			circuit = Reload( circuit );
+			scalar = circuit.GetComponentsInChildren<SWValue>().First();
+			toggle = circuit.GetComponentsInChildren<SWSwitch>().First();
+			display = circuit.GetComponentsInChildren<SWIndicator>().First();
+			t.Check( scalar.Value == 5 && toggle.OnValue == 7 && display.A == 7 && toggle.Wired( "Set" ) && display.Wired( "A" ),
+				"legacy Value and Switch reload with both wires" );
+			scalar.Value = -1;
+			for ( int i = 0; i < 5; i++ ) scene.GameTick( 0.02 );
+			t.Near( display.A, 0, "restored switch still responds to signed Set" );
+			circuit.Destroy();
+
 			void Save( SWPlacement tool, string pin, bool output, string active, string removed )
 			{
 				string label = tool.ToolId + " save " + pin;
@@ -1369,7 +1405,10 @@ void CheckModeSaves( SWChecks t )
 			Save( tools.AddComponent<SWPlaceInteractiveprop>(), "Button2", true, "{\"ButtonCount\":2}", "{\"ButtonCount\":1}" );
 			Save( tools.AddComponent<SWPlaceRanger>(), "Vel X", true, "{\"OutputMotion\":true}", "{\"OutputMotion\":false}" );
 			Save( tools.AddComponent<SWPlaceTextreceiver>(), "Match 2", true, "{\"Matches\":\"a\\nb\"}", "{\"Matches\":\"a\"}" );
-			Save( tools.AddComponent<SWPlaceValues>(), "Value1", true, "{\"Value1\":\"5\"}", "{\"Value1\":\"\"}" );
+			var valuesTool = tools.AddComponent<SWPlaceValues>();
+			Save( valuesTool, "Value1", true, "{\"Value1\":\"5\"}", "{\"Value1\":\"\"}" );
+			Save( valuesTool, "Value20", true, "{\"Value20\":\"5\"}", "{\"Value20\":\"\"}" );
+			Save( tools.AddComponent<SWPlaceServerinfo>(), "Players", true, "{\"Operation\":\"Combined\"}", "{\"Operation\":\"NumPlayers\"}" );
 			Save( tools.AddComponent<SWPlaceBeacon>(), "Direction_X", true, "{\"OutputDirection\":true}", "{\"OutputDirection\":false}" );
 			Save( tools.AddComponent<SWPlaceVthruster>(), "Yaw", false, "{\"AngleInputs\":true}", "{\"AngleInputs\":false}" );
 			Save( tools.AddComponent<SWPlacePlug>(), "In", false, "{\"ArrayInput\":true}", "{\"ArrayInput\":false}" );

@@ -6,14 +6,17 @@ public sealed class SWPlaceTimer : SWPlacement
 {
 	public override string AssetPath => "swire/time/timer.prefab";
 	public override string ToolId => "SWPlaceTimer";
-	public override string Description => "In Timer mode, set Run high to count seconds and low to pause. Reset clears the reading. Change Mode to select a different set of inputs.";
+	public override string Description => "In Timer mode, set Run high to count seconds and low to pause. Reset clears the reading. Choose another Time gate for different inputs.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 3;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public SWTimeMode Mode { get; set; }
+	[Property, Hide] public SWTimeMode Mode { get; set; }
 	[Property, Title( "Smoother Default Rate" )] public float DefaultRate { get; set; } = 1f;
 	[Property, Title( "Monostable Duration (seconds)" )] public float Duration { get; set; } = 1f;
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override int GateIndex { get => (int)Mode; set => Mode = (SWTimeMode)value; }
 	public override string Settings() => WriteConfiguration<SWTimer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWTimer>();
 }
@@ -29,12 +32,15 @@ public sealed class SWPlaceClock : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 3;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
-	[Property] public SWWave Wave { get; set; }
+	[Property, Hide] public SWWave Wave { get; set; }
 	[Property] public bool FreeRunning { get; set; } = true;
 	[Property, Title( "Seconds per cycle" )] public float Seconds { get; set; } = 1f;
 	[Property, Range( 0, 1 ), Title( "Square duty" ), Description( "Fraction of the Square cycle spent high without timing wires." )] public float Duty { get; set; } = 0.5f;
 	[Property] public float Min { get; set; }
 	[Property] public float Max { get; set; } = 1f;
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override int GateIndex { get => (int)Wave; set => Wave = (SWWave)value; }
 	public override string Settings() => WriteConfiguration<SWClock>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWClock>();
 }
@@ -52,6 +58,8 @@ public sealed class SWPlaceDelay : SWPlacement
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property] public float DelaySeconds { get; set; } = 1f;
 	[Property] public float HoldSeconds { get; set; } = 0.5f;
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
 	public override string Settings() => WriteConfiguration<SWDelay>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWDelay>();
 }

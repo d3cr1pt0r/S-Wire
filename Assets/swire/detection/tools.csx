@@ -109,7 +109,7 @@ public sealed class SWPlaceFriendslist : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Server Info" ), Group( "Wire / Other" ), Icon( "memory" )]
+[Title( "Wire Server Info" ), Group( "Wire / Chips, Gates" ), Icon( "memory" )]
 public sealed class SWPlaceServerinfo : SWPlacement
 {
 	public override string AssetPath => "swire/detection/serverinfo.prefab";
@@ -119,6 +119,10 @@ public sealed class SWPlaceServerinfo : SWPlacement
 	public override float Span => 20f;
 	public override int DefaultHousing => 4;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Hide] public SWServerOp Operation { get; set; }
+	public override string Name => "Wire Gate";
+	public override bool IsGate => true;
+	public override int GateIndex { get => (int)Operation; set => Operation = (SWServerOp)value; }
 	public override string Settings() => WriteConfiguration<SWServer>();
 	public override SWDevice Match( GameObject obj ) => obj.GetComponent<SWServer>();
 }

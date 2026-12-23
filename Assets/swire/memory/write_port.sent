@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/memory/write_port.prefab",
-  "Title": "Wire Write Port",
-  "Description": "Supply Address and Data and pulse Clk to write into a linked memory. Out confirms success.",
-  "Category": "Wire/Advanced",
-  "__references": [],
-  "__version": 0
-}

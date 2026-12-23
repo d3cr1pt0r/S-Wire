@@ -1,8 +1,0 @@
-{
-  "Prefab": "swire/detection/serverinfo.prefab",
-  "Title": "Wire Server Info",
-  "Description": "Read Players, MaxPlayers and Uptime. Connect ServerName to the Source input of a Text Screen.",
-  "Category": "Wire/Other",
-  "__references": [],
-  "__version": 0
-}

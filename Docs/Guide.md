@@ -6,7 +6,7 @@ S&Wire is a work-in-progress port of [Wiremod](https://github.com/wiremod/wire) 
 
 See the [component comparison](ComponentParity.md) for verified behavior, known gaps and the current socket names. The latest changes use the new names directly. Reconnect any existing wires that used earlier names.
 
-The 124 spawn entries include 123 addon prefabs and one Sandbox wheel. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
+The 111 spawn entries include 110 addon prefabs and one Sandbox wheel. Use the separate **Wiring Tool** to connect them and **Wire Pointer** to send a world position to a receiver. No Pips setup is needed.
 
 The [coverage inventory](Coverage.md) lists the available behavior and limitations for all 106 upstream tool files and 18 gate families. This is a partial port. See the [Expression 2 guide](Expression2.md) for the in-game editor, C# subset and differences from Wiremod. CPU, GPU, SPU and FPGA are deferred. Explosives and weapons deal gameplay damage. Spark Light is cosmetic. Garry’s Mod dupes and Lua extensions cannot be loaded.
 
@@ -18,11 +18,11 @@ Press **Play** in the s&box editor. Hold **Q** and open **S&Wire** beside Tools.
 
 Start with **Setup** for a circuit to try. **Inputs** and **Outputs** use the names you see while wiring. A pulse means sending 1 and then returning to 0. For devices with special registers, open **Memory** to find addresses and commands. Digital Screen, Console Screen and Character LCD include short programs you can copy directly into an E2 chip. Connect the chip’s **Screen** input to the display’s **Memory** output.
 
-1. Choose **Input, Output → Value**. Set **Value** to `2`, aim at a surface and left-click. Change **Value** to `3` in the same tool and place another chip beside it.
-2. Choose **Chips, Gates → Gate**, set **Operation** to **Add** and place a gate. Choose **Visuals / Screens → Screen** and place a screen.
-3. Choose **S&Wire → Tools → Wiring Tool**. **Click the receiving input first.** Aim at the gate. The **Inputs** list appears to the left of the crosshair before you click. Use the mouse wheel or right-click to highlight `A`. Left-click the gate, then left-click the `2` chip. Its only output connects automatically.
-4. Select `B` on the gate, then click the `3` chip. Select `A` on the screen, then click the gate. The screen should read `5`.
-5. Switch back to **Wire Gate**. Set **Operation** to **Multiply** and left-click the existing gate. The wires stay connected and the screen should read `6`.
+1. Choose **Input, Output → Constant Value**. Set **Value (A and Out)** to `2`, aim at a surface and left-click. Change **Value** to `3` in the same tool and place another chip beside it.
+2. Open **Chips, Gates → Gate**, choose **Arithmetic → Add** and place a gate. Choose **Visuals / Screens → Screen** and place a screen.
+3. Choose **S&Wire → Tools → Wiring Tool**. **Click the receiving input first.** Aim at the gate. The **Inputs** list appears to the left of the crosshair before you click. Use the mouse wheel or right-click to highlight `A`. Left-click the gate, then left-click the `2` chip. Choose `Out` and click again to connect it.
+4. Select `B` on the gate, then connect `Out` from the `3` chip. Select `A` on the screen, then click the gate. The screen should read `5`.
+5. Switch back to **Wire Gate**. Choose **Arithmetic → Multiply** and left-click the existing gate. The wires stay connected and the screen should read `6`.
 
 ### Tool controls
 
@@ -102,15 +102,15 @@ The tree follows [Wiremod’s menu](https://github.com/wiremod/wire/blob/7d8a345
 
 | Category | Devices |
 | --- | --- |
-| Chips, Gates | Clock, Counter, Delay, Expression 2, Gate, Latch, Timer, Vector |
+| Chips, Gates | Expression 2, Gate |
 | Visuals | Camera Controller, Colorer, Display Switcher, FX Emitter, Materializer, Painter, RT Camera, RT Screen, Trail |
 | Visuals/Holographic | Holo Emitter, Holo Grid |
 | Visuals/Indicators | HUD Indicator, Indicator, RGB Pixel, Seven Segment |
 | Visuals/Lights | Lamp, Light |
 | Visuals/Screens | Character LCD, Console Screen, Digital Screen, EGP Emitter, EGP HUD, Graphics Screen, Multi-segment LCD, Oscilloscope, Screen, Text Screen |
-| Detection | Advanced Marker, Damage Detector, Entity Marker, Entity Probe, GPS, Gyroscope, Pointer Receiver, Ranger, Speedometer, Trigger, Water Sensor, Weight |
+| Detection | Advanced Marker, Damage Detector, Entity Marker, GPS, Gyroscope, Pointer Receiver, Ranger, Speedometer, Trigger, Water Sensor, Weight |
 | Detection/Beacon | Beacon Sensor, Locator, Target Finder, Waypoint |
-| Input, Output | Button, Dynamic Button, Friends List, Interactive Panel, Keypad, Lever, Switch, Value, Value Bank |
+| Input, Output | Button, Constant Value, Dynamic Button, Friends List, Interactive Panel, Keypad, Lever |
 | Input, Output/Data Transfer | Plug, Radio, Relay, Signal Bridge, Socket, Two-way Radio |
 | Input, Output/Keyboard Interaction | Advanced Input, Dual Input, Key Input, Keyboard, Numpad, Numpad Output, Text Entry, Text Receiver |
 | Input, Output/Mouse Interaction | Graphics Tablet |
@@ -118,10 +118,10 @@ The tree follows [Wiremod’s menu](https://github.com/wiremod/wire/blob/7d8a345
 | Physics | Balloon Deployer, Clutch, Detonator, Explosive, Gimbal, Igniter, Prop Spawner, Simple Explosive, Spark Light, Teleporter, Weight |
 | Physics/Constraints | Constraint Latch, Fastener, Freezer, Grabber, Hydraulic |
 | Physics/Force | Buoyancy, Forcer, Hoverball, Motor, Servo, Thruster, Vector Thruster, Wheel |
-| Other | Server Info, Turret, User |
+| Other | Turret, User |
 | Other/Sound | Sound Emitter |
 | Memory | Data Store, Data Transferer, Dupe Drive, Optical Disk, Optical Disk Lock, Optical Head, Satellite Dish |
-| Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, RAM, ROM, Read Port, Write Port |
+| Advanced | Address Bus, Data Plug, Data Port, Data Rate, Data Socket, Extended Bus, Flash Drive, ROM |
 
 For a mounted wheel with suspension and Wiremod controls, use **S&Wire → Physics / Force → Wheel**. The Entities entry spawns a loose Basic wheel. You can also apply the Wire Wheel tool to a mounted Sandbox wheel.
 
@@ -129,32 +129,45 @@ For a mounted wheel with suspension and Wiremod controls, use **S&Wire → Physi
 
 ### Wiring recipes
 
-Open **Chips, Gates → Gate**. The picker has 192 operations in 15 categories. Click a category to expand or collapse it, then select an operation. The checkmark shows the equipped gate. Click its name at the top to find it in the tree.
+Open **Chips, Gates → Gate**. The picker has 229 operations in 17 categories. Click a category to expand or collapse it, then select an operation. The checkmark shows the equipped gate. Click its name at the top to find it in the tree.
+
+| Former component | Where to find it |
+| --- | --- |
+| Clock, Delay, Timer | Gate → Time. Choose a wave such as Square Pulse, or choose Delay or Timer. |
+| Counter, Latch, RAM | Gate → Memory. Choose Up/Down Counter, a latch type or a RAM size. |
+| Vector | Gate → Vector → Compose |
+| Read Port, Write Port | Gate → Highspeed → Highspeed Read or Highspeed Write |
+| Entity Probe | Gate → Entity → Entity Probe for all readings together, or pick an individual reading. |
+| Server Info | Gate → Server → Server Info for all readings together, or pick Hostname, Num Players, Max Players or Uptime. |
+| Switch | Input, Output → Button with Toggle enabled |
+| Value, Value Bank | Input, Output → Constant Value |
+
+Existing chips keep their saved settings and wires. Use the inspector to edit a saved Switch or Value. See the [migration checks](GateConsolidation.md) for details.
 
 Type a gate or category name into **Search gates**. Matching branches open automatically. Clear the search to restore your open categories. To change a placed gate, choose another operation on the same device. Switching to a smaller input set disconnects any missing sockets. When you return to eight inputs, reconnect those wires.
 
-<img src="Docs/gate-tree.png" width="360" alt="Wire Gate tree with Logic expanded and XOR selected">
+<img src="gate-tree.png" width="360" alt="Wire Gate tree with Logic expanded and XOR selected">
 
-- **Button options.** On Button and Dynamic Button, enable **Toggle** to wire `Set`. A nonzero value turns the button on. Enable **Output Entity** to get `EntID` and `Entity` for the activator.
+- **Button options.** On Button and Dynamic Button, enable **Toggle** to wire `Set`. A nonzero value turns the button on. To reproduce the old Switch, use Button, enable **Positive Set only** and choose **Start on** if needed. Enable **Output Entity** to get `EntID` and `Entity` for the activator.
 - **Buttons and pulses.** Click Counter’s `Increment` and then Button’s `Pressed`. Click Seven Segment’s `Digit` and then Counter’s `Out`. Holding the button counts once. Select `Reset` and click another button. Key Input and Advanced Input accept creator or driver bindings.
-- **Signals over time.** Set Clock to **Sine**, **Min** to `-1`, **Max** to `1` and **Seconds** to `1`. Select Oscilloscope’s `Y` and then Clock’s `Out`. Enable **Sweep**, or turn it off and wire both axes for an XY plot. A positive `Hold` pauses acquisition.
+- **Signals over time.** Choose **Gate → Time → Sine**. Set **Min** to `-1`, **Max** to `1` and **Seconds** to `1`. Select Oscilloscope’s `Y` and then Clock’s `Out`. Enable **Sweep**, or turn it off and wire both axes for an XY plot. A positive `Hold` pauses acquisition.
 - **Combining inputs.** Add, Multiply, Average, Min, Max and multi-input logic gates use the connected sockets from A through H. One connected value is paired with zero. With `10` on C and `20` on H, Average gives `15`. Connecting `0` to A changes the result to `10`. Disconnecting A restores `15`.
 - **Changing a Gate.** Updating Add to Divide keeps A, B and Out and disconnects C through H. Switching back requires rewiring the removed inputs. Percent uses `Value` and `Max`. Wire 3 and 4 respectively to get 75. Older Percent gates need their A and B wires replaced. [See the operation list.](GatePorts.md)
-- **Clock waves.** Choose **Wave** before wiring. **Square** takes `PulseTime` and `GapTime`. **Saw** adds `SlopeRaiseTime` and `SlopeDescendTime`. Once you wire any stage, unwired stages last zero seconds. **Pulse** takes `TickTime`. Only **Triangle** and **Sine** take `Period`. With no timing wires, use **Seconds per cycle** and, for Square, **Square duty**. Changing Wave restarts the cycle and disconnects inputs that disappear. [Switching back requires rewiring those inputs.](ClockPorts.md)
-- **Latch.** With `Data` at 4, raise `Clk` and then change `Data` to 7. Latch keeps 4, while Transparent follows to 7. Toggle While needs positive `While` to toggle.
+- **Clock waves.** Choose a wave in **Gate → Time** before wiring. **Square Pulse** takes `PulseTime` and `GapTime`. **Saw Pulse** adds `SlopeRaiseTime` and `SlopeDescendTime`. Once you wire any stage, unwired stages last zero seconds. **Pulser** takes `TickTime`. Only **Triangle** and **Sine** take `Period`. With no timing wires, use **Seconds per cycle** and, for Square, **Square duty**. Changing Wave restarts the cycle and disconnects inputs that disappear. [Switching back requires rewiring those inputs.](ClockPorts.md)
+- **Latch.** With `Data` at 4, raise `Clk` and then change `Data` to 7. Latch keeps 4, while D-Latch follows to 7. Toggle While needs positive `While` to toggle.
 - **Screen.** Enable **Two Rows** to add `B`. Switching back clears the second reading, even while `Hold` is high.
 - **Clocked circuits.** With no wire on Counter’s `Clk`, each rising edge of `Increment` or `Decrement` counts once. Wire `Clk` to control when to count. Clock’s `Run` overrides Free Running. Delay accepts a zero-length delay and gives a single high tick for zero hold.
 - **Selection.** In Gate → Multi-input choose **Select**. Choice `1` selects A, `2` selects B and so on up to H. Router sends `Data` to the corresponding output according to `Path`. Use a separate input on a gate for each source you want to combine.
 - **Position.** Select Beacon Sensor’s `Target`, then GPS’s `Vector`. Select Screen’s `A`, then the sensor’s `Magnitude`. Enable **Relative XYZ** for separate numeric offsets. Vector Gate also accepts vector sockets, including the Gyroscope's pitch, yaw and roll in degrees. Ranger traces up from its face by default. Connect its `RangerData` to Entity Probe or Entity Marker. Enable motion, colour or ID outputs in the Ranger settings when needed. A GPS stores points on `Store/Save Pos`. Pulse `Next` to cycle or `Remove Save Position` to delete the selected point.
 - **Wireless.** Match **Channel** and **Secure**. Radio starts on public channel 1 with four numbered signals. Connect an input on one radio to send to the matching output on the others. Increase **Signals** for up to 32 lines. Memory address 0 corresponds to signal 1. Each channel retains its last values until its final radio leaves. Switching channels copies those values into the destination within the same access group. Enable **Secure** on both ends to limit sharing to the same owner.
-- **Value Bank.** Choose a type for each of the four values. For a light’s `RGB`, select **Vector** and enter `255,128,0`. For a Text Screen, select **Text** and enter `ready`. **Angle** takes pitch, yaw and roll in degrees. Leave unused values blank. The A through H outputs remain available.
+- **Constant Value.** Use **Value (A and Out)** for one number. For additional outputs, pick a numbered tab and set each slot’s type and value. The five tabs cover 20 slots. For a light’s `RGB`, select **Vector** and enter `255,128,0`. For a Text Screen, select **Text** and enter `ready`. **Angle** takes pitch, yaw and roll in degrees. Leave unused values blank. The A through H outputs remain available.
 - **Text.** In Gate → Text choose **Literal** and change its text. Select Text Screen’s `Source`, then Text Gate’s `String`. Numeric modes such as Length use `Out` instead. Changing result type disconnects the old receivers. Text operations are capped at 256 characters and Text Screen shows up to 128.
 - On Character LCD, set `CharAddress` to 0, send 65 to `Char` and pulse `Clk` to display A. Each new `Char` writes at the cursor and advances it. A nonzero change to `Clk` also copies the last code to `CharAddress`. For a whole message write consecutive cells through `Memory` and finish with `Screen[1023] = 1;` to redraw. The placement grid starts at 16 × 2 and goes up to 56 × 16. Choose **Create flat to surface** for a wall. Save a named preset to reuse the model, dimensions, colors and control settings.
 - In **Visuals / Screens → Digital Screen**, set **Pixel width** and **Pixel height** from 1 to 512 each. The default is 32 × 16. **Aspect ratio → Match resolution** keeps pixels square. A fixed aspect ratio stretches the grid to fit. **Screen scale** changes the physical size from 0.25× to 10×. For example, choose 320 × 180 at 4× scale for a larger 16∶9 display. Right-click a screen to copy its settings, then left-click to apply changes. Changing the resolution or color mode clears the pixels. Changing only scale or aspect ratio preserves them.
 - Digital Screen coordinates start at the top left. Set `PixelX` from 0 to width minus one, `PixelY` from 0 to height minus one and `PixelG` from 0 to 255. Pulse `Clk` to plot, `Flood` to fill or `Clear` to erase. Turn on **RGB** to use `PixelR`, `PixelG` and `PixelB` with 256 levels per channel. The screen uses point filtering to keep neighboring pixels distinct.
 - **Indicator** turns one number into a color. For a battery, set **A value** to 0 and **B value** to 100. Choose red and green, then connect the charge percentage to input `A`. Aim at the Indicator to see where the reading falls on the color scale. To fade in as the battery charges, lower **A color**’s alpha to zero. Swap the values to reverse the scale. Both colors support alpha.
 - Indicator starts with the **Siren** model and **Matte** finish. Try **Shiny** or **Metal** for more reflection. Use **Rotate segment or station clock 90°** before placing either segment or the large clock. Right-click copies settings. Left-click an existing Indicator to apply them and keep its cable. [See the placement and color checks.](Indicator.md)
-- **Seven Segment** places seven physical bars that move together. Aim at any bar to wire the indicator. Connect `Digit` to show the last digit, or turn on **Manual** to drive the bars separately. Inputs `A` through `F` run clockwise from the top. Connect `G` to a Switch to light the middle bar. A positive `Clear` turns all seven off. Set **On color** and **Off color** in the tool.
+- **Seven Segment** places seven physical bars that move together. Aim at any bar to wire the indicator. Connect `Digit` to show the last digit, or turn on **Manual** to drive the bars separately. Inputs `A` through `F` run clockwise from the top. Connect `G` to a Button with **Toggle** enabled to light the middle bar. A positive `Clear` turns all seven off. Set **On color** and **Off color** in the tool.
 
 ![Four Seven Segment indicators showing 0, 2, 4 and 8 in the editor](seven-segment.png)
 
@@ -186,7 +199,7 @@ To walk through the zone while testing, pin your Trigger with the **Debugging To
 - Place Text Entry and Text Receiver with the same **Channel**. Pulse `Prompt` for the nearby owner or a linked driver. For direct use, turn off **Disable Use**. Press Enter to submit. `Text` holds the submission for one second by default and `Entered` pulses. `Block Input` closes the field. The receiver’s **Prefix** filters submissions. It can also listen to public chat and expose the sender and up to 24 matches.
 - Use Keyboard to open a live text field. Read `Output` for the line, `OutputChar` for the most recent character, `Memory` for its code and `ActiveKeys` for held keys. Pulse `Reset Output String` to clear the line. Hold `Kick` to close and lock the keyboard.
 - Enter comma-separated player names in Friends List. `Friends` lists the connected matches. Wire `CheckEntity`, `CheckSteamID`, `CheckEntityID`, `Any` or `All` to test membership. `Checked` pulses 1 for a match or −1 for a miss.
-- Dual Input sets independent levels for positive, negative and idle states. Value Bank supplies eight fixed numbers, a string, a vector and an angle from one chip. Its `Out` repeats `A`. **Output Names** accepts comma-separated labels such as `Speed, Turn, Brake`. Changing labels preserves the connections.
+- Dual Input sets independent levels for positive, negative and idle states. Constant Value supplies eight fixed numbers, a string, a vector and an angle from one chip. Its `Out` repeats `A`. **Output Names** accepts comma-separated labels such as `Speed, Turn, Brake`. Changing labels preserves the connections.
 
 ### Player-tracking spotlight
 
@@ -236,7 +249,7 @@ Right-click a Pod Controller or Eye Pod and then a chair, mount the controller o
 
 Select **Physics → Constraints → Hydraulic**. Left-click a point on a prop, then a point on another prop or the map. The preview follows both surfaces. You can also right-click the first prop to find the opposite point along the surface normal. Left-click a third time to place the controller. The controller stays attached to the map by default.
 
-- The starting length is the distance between the two points. Wire a Value to `Length` to change the rest length. Read `Length` for the actual distance under load and `Target Length` for the setpoint.
+- The starting length is the distance between the two points. Wire a Constant Value to `Length` to change the rest length. Read `Length` for the actual distance under load and `Target Length` for the setpoint.
 - Use `Out` to extend or `In` to retract. A value of 1 moves the setpoint by 16 units per second at the default speed. The most recently changed direction input wins. Set it to 0 to stop.
 - `Constant` sets spring stiffness and `Damping` controls how quickly motion settles. A zero input restores the corresponding default. For the lighter movable mass `m`, defaults are `100 × m` and `20 × m`. Older controllers wired to a marker through `Target` still work. Retune any values previously set in hertz or damping ratios.
 - **Winch** pulls only. **Fixed Axis** keeps the ends in line. Choose a rope material, width and controller model in the tool settings.
@@ -253,7 +266,7 @@ Left-click an existing controller to rebuild at the same attachment points with 
 - Under **RT Camera**, choose resolution, HDR, filtering and rendering slowdown, then click **Apply to all RT cameras for me**. These settings affect your view of every RT camera. The default 0.8 slowdown renders two visible cameras every other frame. Zero renders every frame. Several screens can share one camera.
 - Under **RT Screen**, set **Render range** and click **Apply range to all RT screens for me**. The default is 512 units. Screens beyond that distance go black. The **Models** picker groups TVs, flat panels, framed monitors and both PCB families together. Hover over a board to see its size. For a centered close-up on a square screen, set both scales to 0.5 and both scroll inputs to 0.25. Negative scale flips the picture. The screen shape adjusts the vertical span. Unplugging a scale sets that axis to zero. Wire 1 to restore it.
 - Select **Screen effect** to change the picture. **Projector** adds `Param NoiseScale`. **Combine display** and **Combine hologram** share two vector tints and a period in seconds. Switching between those two keeps all three wires. Disconnecting sends black for a tint and zero for the period or noise scale.
-- Place Display Switcher on a Sandbox TV. Link `A` and `B` to two RT Camera `Video` outputs. Connect `Select` to a Switch.
+- Place Display Switcher on a Sandbox TV. Link `A` and `B` to two RT Camera `Video` outputs. Connect `Select` to a Button with **Toggle** enabled.
 - Camera Controller switches your view when `Activated` is nonzero. Connect `Position` to a GPS first. Press Backspace to leave or set `Activated` to zero. Right-click the controller and then a chair to show the view to its driver. Hold Shift to link more chairs. With the controller selected, press R on a chair to unlink it or on the controller to clear all links.
 - Enable Client movement to orbit `Position` with the mouse. Set `Distance` for the initial pullback. Use the mouse wheel with zoom enabled. Connect a Sandbox Camera’s `Video` to `Camera` and turn off owner viewing to steer only the feed.
 - Console Screen uses zero-based `CharX` and `CharY` coordinates on a grid of 1–120 columns and 1–60 rows (default 30 × 18). Pulse `Clk` to write the code in `Char`.
@@ -267,7 +280,7 @@ Left-click an existing controller to rebuild at the same attachment points with 
 
 Pick **Visuals / Screens → Multi-segment LCD** for a custom instrument. One panel can have a floor number, arrows and warning lights. Select **Flat panel → Square**, right-click empty space and choose **Elevator**. In **Test**, click the arrows to try them. Choose **Place**, then left-click a wall. The new panel starts clear.
 
-1. Connect **Write Port.Memory ← Multi-segment LCD.Memory**. On the Write Port, connect **Address** and **Data** to separate Value outputs and **Clk** to a momentary Button’s **Pressed**.
+1. Connect **Write Port.Memory ← Multi-segment LCD.Memory**. On the Write Port, connect **Address** and **Data** to separate Constant Value outputs and **Clk** to a momentary Button’s **Pressed**.
 2. Set Address to **0** and Data to **102**. Press and release the button to light **4**.
 3. Set Address to **1** and Data to **1**. Press again to add the up arrow. Send **2** for down or **0** to clear the arrows. The floor stays lit.
 4. Right-click the panel to download a copy. Change a shape and choose **Upload** to keep its wiring and floor. **Save** keeps a local file. **Shift + click** places another clear panel.
@@ -318,7 +331,7 @@ Select Write Port’s `Memory` input, then RAM’s `Memory` output. Repeat for R
 3. Bring the loose disk within 16 units of the spindle. Its edge can enter range first. Leave room for the whole disk to snap into place. A fixed lock holds it still. Use a rotating support to spin it.
 4. Watch `Locked` or `Out` for 1. `DiskEntity` gives you the seated disk. Connect `Disable` to a Button’s `Out`. A value of 1 or more releases the disk and prevents capture. The lock waits two seconds after release or a break before it can grab again.
 5. Aim an **Optical Head** at the ring within 64 units. The first object blocks the beam. Both enables start off, so you can line up a sector without changing it. The default Medium disk has one stack, tracks 2–7 and 172 sectors. Track 3, local sector 9 gives sector 22 and address 11264.
-6. Connect a Value set to 42 to `Value` and a Button’s `Out` to `Write`. Tap the Button, then move the head away. **Writing replaces all 512 numbers in the block.** Holding Write while the disk turns replaces each block the beam samples.
+6. Connect a Constant Value set to 42 to `Value` and a Button’s `Out` to `Write`. Tap the Button, then move the head away. **Writing replaces all 512 numbers in the block.** Holding Write while the disk turns replaces each block the beam samples.
 7. Aim a second head at the same spot and send 1 to `Read`. Check that `Data` and `Out` show 42 and an untouched track reads zero. The first head can still show 42 from its own buffer. A miss clears the position outputs. **Default Zero** hides the buffered number on a miss without erasing it.
 
 White means idle, blue means Write is 1, and other active settings show red. Any nonzero Write takes priority over Read. **Show laser** only changes visibility. Range Sensor, Siren, Beam Caster and Mini LED use the same controls. Set **Range** from 1 to 512 or wire a distance from 0 to 32,000. Zero disables the beam. Turn the disk slowly to avoid passing sectors between samples.

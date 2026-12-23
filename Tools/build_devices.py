@@ -33,13 +33,13 @@ DEVICES = [
     ("if", "SWIf", "If", "Gates", "Select IfTrue or IfFalse using Condition."),
     ("router", "SWRouter", "Router", "Gates", "Route Data to outputs A through H using Path 1 through 8."),
     ("decoder", "SWDecoder", "Seven Segment", "Gates", "Place seven physical bars. Wire Digit for a number or enable Manual to drive A through G. Clear turns every bar off."),
-    ("latch", "SWLatch", "Latch", "Memory", "Pulse Clk to sample Data or toggle between two levels. Transparent follows Data while Clk is high. Toggle While needs a positive While."),
+    ("latch", "SWLatch", "Latch", "Memory", "Pulse Clk to sample Data or toggle between two levels. D-Latch follows Data while Clk is high. Toggle While needs a positive While."),
     ("counter", "SWCounter", "Counter", "Memory", "Count rising edges up or down. Connect Clk to sample the direction on each clock pulse. Reset clears the count."),
     ("ram", "SWRam", "RAM", "Memory", "Write Data at AddrWrite while Clk is positive. Read AddrRead. Cell numbering starts at zero."),
     ("read_port", "SWReadPort", "Read Port", "Memory", "Connect a Memory socket and supply an Address."),
     ("rom", "SWRom", "ROM", "Memory", "Enter numbers from address zero or connect an array to Data. Wire zero to AllowWrite to protect the contents. Pulse Clear to erase."),
     ("bus", "SWAddressBus", "Address Bus", "Memory", "Map four memory devices by start address, size and local offset. Rate counts external accesses per second."),
-    ("timer", "SWTimer", "Timer", "Time", "In Timer mode, set Run high to count seconds and low to pause. Reset clears the reading. Change Mode to select a different set of inputs."),
+    ("timer", "SWTimer", "Timer", "Time", "In Timer mode, set Run high to count seconds and low to pause. Reset clears the reading. Choose another Time gate for different inputs."),
     ("clock", "SWClock", "Clock", "Time", "Choose a wave and its timing. Run overrides Free Running. Updating the wave disconnects inputs it no longer uses."),
     ("delay", "SWDelay", "Delay", "Time", "A pulse on Clk triggers the delay then the hold. Set zero delay for a one-shot."),
     ("screen", "SWScreen", "Screen", "Outputs", "Display A and optionally B. Hold freezes the reading."),
@@ -161,7 +161,7 @@ DEVICES = [
     # end effects
     # constants
     ("dual_input", "SWDualInput", "Dual Input", "Controls", "Choose independent values for positive, negative and idle states. Bind keys for the creator or driver."),
-    ("values", "SWConstants", "Value Bank", "Controls", "Choose each output type. Enter a number, text, X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank. Output Names labels A through H."),
+    ("values", "SWConstants", "Constant Value", "Controls", "Set Value for A and Out. For up to 20 more outputs choose a type and enter a value. Use X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank."),
     # end constants
     ("signal_bridge", "SWSignalBridge", "Signal Bridge", "Controls", "Wire A drives the native To Sandbox output. The native From Sandbox input drives Wire Out."),
     ("egp_emitter", "SWGraphicsEmitter", "EGP Emitter", "Media", "Project an upright E2 drawing. Connect a Graphics input to EGP. Press Use on the base to send the player to User."),
@@ -205,15 +205,15 @@ FOLDERS.update({key: category.lower() for key, (category, _, _) in NATIVE.items(
 # Keep the file layout independent so existing saved prefab paths stay valid.
 # Root order follows wire/client/wiremenus.lua. Tools follows the device groups.
 GROUPS = {
-    "Chips, Gates": "gate expression2 latch counter timer clock delay vector",
+    "Chips, Gates": "gate expression2",
     "Visuals": "colorer fx_emitter gpulib_switcher materializer painter trail rt_camera rt_screen",
     "Visuals/Screens": "lcd multisegmentlcd consolescreen digital graphics scope screen text_screen egp_hud egp_emitter",
     "Visuals/Indicators": "decoder hudindicator indicator pixel",
     "Visuals/Lights": "light lamp",
     "Visuals/Holographic": "holoemitter hologrid",
-    "Detection": "emarker marker_list damage_detector gps gyro las_receiver ranger speed trigger water probe",
+    "Detection": "emarker marker_list damage_detector gps gyro las_receiver ranger speed trigger water",
     "Detection/Beacon": "locator beacon target_finder waypoint",
-    "Input, Output": "value values switch button dynamic_button friendslist interactiveprop keypad lever",
+    "Input, Output": "values button dynamic_button friendslist interactiveprop keypad lever",
     "Input, Output/Data Transfer": "plug socket radio twoway_radio relay signal_bridge",
     "Input, Output/Keyboard Interaction": "advanced dual_input input keyboard numpad output textentry textreceiver",
     "Input, Output/Mouse Interaction": "graphics_tablet",
@@ -221,10 +221,10 @@ GROUPS = {
     "Physics": "clutch balloondeployer gimbal spawner teleporter weight spark detonator explosive simple_explosive igniter",
     "Physics/Constraints": "freezer grabber hydraulic latch_joint nailer",
     "Physics/Force": "buoyancy forcer hoverball motor servo thruster vthruster wheel",
-    "Other": "user serverinfo turret",
+    "Other": "user turret",
     "Other/Sound": "sound",
     "Memory": "cd_disk cd_lock cd_ray dish store transfer dhdd",
-    "Advanced": "bus dataplug datasocket data_port meter extbus hdd ram rom read_port write_port",
+    "Advanced": "bus dataplug datasocket data_port meter extbus hdd rom",
 }
 # WireToolSetup.setCategory accepts extra locations. The original spawn menu
 # adds these to the same tool. Keep a single tool class and spawn asset.
@@ -235,9 +235,27 @@ EXTRA_GROUPS = {
 }
 
 # These tools keep distinct typed ports and saved prefabs. Only Gate is listed.
-GATE_MODES = "gate function range multi if router vector_gate measure text array units calendar quadratic grid_ram write_only angle_gate entity_gate".split()
+# Gate family, setting selected by the picker, and display name keyed by
+# serialized setting. None marks a single action with no mode setting.
+GATE_CHOICES = {
+    "serverinfo": ("Server", "Operation", {"SWServerOp.Combined": "Server Info", "SWServerOp.Hostname": "Hostname", "SWServerOp.NumPlayers": "Num Players", "SWServerOp.MaxPlayers": "Max Players", "SWServerOp.Uptime": "Uptime"}),
+    "probe": ("Entity", "", {None: "Entity Probe"}),
+    "write_port": ("Highspeed", "", {None: "Highspeed Write"}),
+    "read_port": ("Highspeed", "", {None: "Highspeed Read"}),
+    "ram": ("Memory", "Capacity", {8: "RAM (8 cells)", 64: "RAM (64 cells)", 1024: "RAM (1 KB)", 32768: "RAM (32 KB)", 131072: "RAM (128 KB)", None: "RAM (Custom)"}),
+    "vector": ("Vector", "", {None: "Compose"}),
+    "timer": ("Time", "Mode", {"SWTimeMode.Timer": "Timer", "SWTimeMode.Accumulator": "Accumulator", "SWTimeMode.Smoother": "Smoother", "SWTimeMode.Derivative": "Derivative", "SWTimeMode.Delta": "Delta", "SWTimeMode.Delta360": "Delta (Rectified)", "SWTimeMode.Monostable": "Monostable Timer"}),
+    "latch": ("Memory", "Mode", {"SWLatchMode.Latch": "Latch (Edge triggered)", "SWLatchMode.Transparent": "D-Latch", "SWLatchMode.SR": "SR-Latch", "SWLatchMode.RS": "RS-Latch", "SWLatchMode.Toggle": "Toggle", "SWLatchMode.ToggleWhile": "Toggle While"}),
+    "delay": ("Time", "", {None: "Delay"}),
+    "counter": ("Memory", "", {None: "Up/Down Counter"}),
+    "clock": ("Time", "Wave", {"SWWave.Square": "Square Pulse", "SWWave.Pulse": "Pulser", "SWWave.Saw": "Saw Pulse", "SWWave.Triangle": "Triangle", "SWWave.Sine": "Sine"}),
+}
+GATE_MODES = "gate function range multi if router vector_gate measure text array units calendar quadratic grid_ram write_only angle_gate entity_gate".split() + list(GATE_CHOICES)
 GROUP = {key: group for group, keys in GROUPS.items() for key in keys.split()}
 GROUP.update(dict.fromkeys(GATE_MODES, "Chips, Gates"))
+# Retain old prefab paths, tool IDs and inspector support for existing builds.
+LEGACY_TOOLS = ["switch", "value"]
+GROUP.update(dict.fromkeys(LEGACY_TOOLS, "Input, Output"))
 assert GROUP.keys() == FOLDERS.keys(), GROUP.keys() ^ FOLDERS.keys()
 
 
@@ -511,7 +529,7 @@ def save(key, root, width=20, depth=14):
                                 DontBreakAsTemplate=False, __references=[], __version=2))
 
 def entry(key, name, category, help_text, path=None):
-    if key in GATE_MODES[1:]:
+    if key in GATE_MODES[1:] or key in LEGACY_TOOLS:
         return
     write(key + ".sent", dict(Prefab=path or f"swire/{FOLDERS[key]}/{key}.prefab", Title="Wire " + name,
                               Description=help_text, Category="Wire/" + GROUP[key], __references=[], __version=0))
@@ -657,8 +675,13 @@ def build_tools():
                     default = {"OutputDistance": " = true;"}.get(field, default)
                 if key == "textreceiver" and field == "Matches":
                     default = ' = "Hello World";'
-                if key == "values" and field in ("Value1", "Value2", "Value3", "Value4"):
-                    default = ' = "0";' if field == "Value1" else ' = "";'
+                if key == "values" and (slot := re.fullmatch(r"(Type|Value)([0-9]+)", field)):
+                    n = int(slot[2])
+                    if field == "Type1":
+                        lines.append('\tpublic SWConstantSlots Slots { get; private set; } = new SWConstantSlots();')
+                    getter, args = ("TypeAt", f"value, Value{n}") if tp == "SWConstantKind" else ("SourceAt", f"Type{n}, value")
+                    lines.append(f'\t[Property{attrs}] public {tp} {field} {{ get => Slots.{getter}( {n-1} ); set => Slots.Set( {n-1}, {args} ); }}')
+                    continue
                 if key == "thruster" and field in {"Force", "ForceMin", "ForceMax"}:
                     attrs = attrs.replace("Step(0.01f)", "Step(1)")
                 if key == "beacon" and field in ("OutputDistance", "LocalAxes"):
@@ -670,7 +693,7 @@ def build_tools():
                                "StartOn": "", "Radiant": ""}.get(field, default)
                 if key == "twoway_radio" and field == "Channel":
                     default = " = 1;"
-                if key in GATE_MODES and field == "Operation":
+                if key in GATE_MODES and field == GATE_CHOICES.get(key, (None, "Operation"))[1] and tp != "int":
                     attrs += ", Hide"
                 if kind in {"SWHydraulic", "SWMotor"} and field in {"ShowLaser", "Reach"}:
                     continue  # The controller uses the two selected anchors.
@@ -681,8 +704,14 @@ def build_tools():
                 lines.append('\tpublic override string Name => "Wire Gate";')
                 lines.append('\tpublic override bool IsGate => true;')
                 for _, tp, field, _ in settings(kind):
-                    if field == "Operation":
-                        lines.append(f'\tpublic override int GateIndex {{ get => (int)Operation; set => Operation = ({tp})value; }}')
+                    if key == "ram" and field == "Capacity":
+                        preset = " || ".join(f"Capacity == {n}" for n in GATE_CHOICES[key][2] if n)
+                        lines.extend(["\tpublic override int GateIndex", "\t{",
+                                      f"\t\tget => {preset} ? Capacity : 0;",
+                                      "\t\tset { if ( value != 0 ) Capacity = value; else if ( GateIndex != 0 ) Capacity = 256; }",
+                                      "\t}"])
+                    elif field == GATE_CHOICES.get(key, (None, "Operation"))[1]:
+                        lines.append(f'\tpublic override int GateIndex {{ get => (int){field}; set => {field} = ({tp})value; }}')
             # A more specialized module (e.g. Advanced Input) has a tool of its own.
             exclusions = [f"obj.GetComponent<{derived}>() != null"
                           for derived, (base, _) in imports.items() if base == kind]
@@ -779,6 +808,10 @@ def build_catalog():
     for key, family in (("if","Logic"), ("router","Logic"), ("array","Collections"), ("units","Arithmetic"),
                         ("quadratic","Arithmetic"), ("grid_ram","Memory"), ("write_only","Memory")):
         lines.append(f'\t\tmenu.Item( "{family}", "{names[key]}", "{tool(key)}", 0 );')
+    for key, (family, _, choices) in GATE_CHOICES.items():
+        for selection, title in choices.items():
+            index = str(selection or 0) if not isinstance(selection, str) else f"(int){selection}"
+            lines.append(f'\t\tmenu.Item( "{family}", "{title}", "{tool(key)}", {index}, "{names[key]}" );')
     lines.extend(["\t}", "}"])
     path = OUT / "catalog.csx"
     text = "\n".join(lines) + "\n"

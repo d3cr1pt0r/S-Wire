@@ -10,7 +10,7 @@ Of 106 upstream tools, **102** have partial S&Wire implementations and **4** pro
 
 [Servo](Servo.md) adds the Wire Extras Servo 2 controls outside the main Wiremod inventory. It uses Motor’s three-click controller placement, the placed pose as zero, a mass-compensated hinge and an optional angular stop. [Play checks](../Tests/Play/Servo.md) cover physical accuracy and multiplayer.
 
-The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 140 placement modes share the [controls in the guide](Guide.md#tool-controls). The S&Wire tab groups the gate variants under Gate. The default bindings use middle-click to undo a bend. The separate Wirelink tool toggles a socket on S&Wire devices. Cable material selection remains unavailable. Expression 2 exposes a dedicated Wirelink output.
+The [Wiring Tool](https://github.com/wiremod/wire/blob/db3e56d88d309770795235613fe36923f8bfc349/lua/weapons/gmod_tool/stools/wire_adv.lua) lives outside the upstream tool directory counted here. S&Wire implements input-first linking, multi-selection, port cycling, automatic matching, an aim-based port list, movable bends, cancellation and unlinking through Sandbox tool modes. The 140 placement modes cover 111 spawn entries, Gate variants and two hidden modes for older Switch and Value chips. They share the [controls in the guide](Guide.md#tool-controls). The S&Wire tab groups the gate variants under Gate. The default bindings use middle-click to undo a bend. The separate Wirelink tool toggles a socket on S&Wire devices. Cable material selection remains unavailable. Expression 2 exposes a dedicated Wirelink output.
 
 The [upstream HUD](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/weapons/gmod_tool/stools/wire_adv.lua#L1050-L1091) marks occupied inputs red. Its [cable renderer](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/wire/client/cl_wirelib.lua#L76-L82) blinks the selected input's cable. S&Wire also marks existing source outputs and gives them priority over [name and type matching](https://github.com/wiremod/wire/blob/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua/weapons/gmod_tool/stools/wire_adv.lua#L587-L613). For multiple inputs, each connected output on the aimed device is marked and the first match in selection order gets the cursor. Alt automatic matching is unchanged.
 
@@ -123,7 +123,7 @@ S&Wire has no Garry’s Mod dupe importer, WireLib Lua API, original E2 language
 | `turret` | Partial | All seven guns use the model’s `muzzle` attachment for bullets, tracers, sound and flash. Models without that attachment fall back to the turret origin. As in [Wiremod’s turret](https://github.com/wiremod/wire/blob/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua/entities/gmod_wire_turret.lua#L24-L61), shots follow the turret’s forward axis and emit one flash regardless of pellet count, sound or tracer selection. Cooldown suppresses the entire shot. The selected gun supplies the initial sound. Includes Sandbox tracer styles, spread and last-hit reporting. |
 | `twoway_radio` | Partial | Four lines with the closest matching radio. Channel zero disables pairing. |
 | `user` | Partial | Pulse or hold to operate Wire controls. Other Sandbox use actions are excluded. |
-| `value` | Partial | Four independently typed slots alongside eight labeled numbers and string, vector and angle constants. |
+| `value` | Partial | Constant Value has 20 independently typed slots alongside eight labeled numbers and string, vector and angle constants. |
 | `vehicle` | Partial | Vehicle Controller uses chassis forces for an empty grounded Sandbox buggy and native commands for an NPC driver. A player keeps control of the seat. |
 | `vthruster` | Partial | Thrust opposite a vector, XYZ or pitch and yaw direction. Local, world and local XY with world Z, optional magnitude scaling and force limits. Optional two-click rotation, upper force point, held pause and water overrides. [Torque changes and checks](Thruster.md). |
 | `watersensor` | Partial | Water presence and depth at the module position. |
@@ -142,14 +142,14 @@ The implementation uses float signals, a mix of fixed and configurable sockets, 
 | `array` | Array Gate supports one-based read, write, append, clear, count and search on up to 4,096 numbers. |
 | `bitwise` | Integer AND, OR, XOR, NOT and shifts on numeric pins. |
 | `comparison` | Equality with tolerance, order comparisons and inclusive or exclusive range tests. |
-| `entity` | Entity Gate adds local and world transforms, local velocity, mass center, angles, bearing, elevation, name, tests and eight-way selection to the existing probe and markers. |
+| `entity` | Entity Gate adds local and world transforms, local velocity, mass center, frozen state, scale, angles, bearing, elevation, name, tests and eight-way selection to the existing probe and markers. |
 | `find` | Target Finder searches for nearby physics props in a box, cone or sphere with name and ownership filters. |
-| `highspeed` | Read Port and Write Port take Memory links to endpoints, data connectors and buses. |
+| `highspeed` | Highspeed Read and Highspeed Write take Memory links to endpoints, data connectors and buses. |
 | `logic` | AND, OR, XOR, NAND, NOR and XNOR use connected inputs A through H and treat positive numbers as true. NOT has a single input. |
 | `memory` | Latches, clocked Counter, linear RAM, 64 × 64 Grid RAM and Write Only Memory with four cells. |
 | `rangerdata` | Ranger, Pointer Receiver, Camera Controller and Turret publish typed traces for Entity Marker and Entity Probe. Only part of the upstream trace is available. |
 | `selection` | If, Select on Multi Gate, Router, Relay and Seven Segment. |
-| `serverinfo` | Server Info exposes the server name, player count, player limit and scene time. |
+| `serverinfo` | Gate → Server offers individual readings and a combined Server Info gate that exposes the server name, player count, player limit and scene time. |
 | `string` | Text Gate has 20 modes including eight-input concatenation and selection, wired replacement text and a 256-character cap. |
 | `time` | Timer, monostable, accumulation, smoothing, derivative, delta, clock waveforms, Delay, OS time and date, sampled Server Time and the Time/Date Decoder. |
 | `trig` | Gate includes degree and radian operations, atan2 and angle differences. |

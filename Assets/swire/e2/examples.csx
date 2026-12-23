@@ -18,7 +18,7 @@ public sealed class SW2Example
 	}
 
 	public const string Adder = @"// Add two numbers. Set two Values to 2 and 3.
-// A and B <- Value.Out. Screen.A <- Out. Expect 5.
+// A and B <- Constant Value.Out. Screen.A <- Out. Expect 5.
 [Input] float A;
 [Input] float B;
 [Output] float Out;
@@ -69,7 +69,7 @@ void OnTimer(string name)
     Pulse = 1 - Pulse;
 }
 ", " onstart ontimer timer " ) );
-		items.Add( new SW2Example( "Start here", "Cruise", @"// Speed <- Speedometer.KPH or Value.Out. Target <- Value.Out set to 50.
+		items.Add( new SW2Example( "Start here", "Cruise", @"// Speed <- Speedometer.KPH or Constant Value.Out. Target <- Constant Value.Out set to 50.
 // Screen.A <- Throttle and Screen.B <- Brake. Try speed 40, 50 and 60.
 // Both outputs range from 0 to 1. Scale for your vehicle.
 [Input] float Speed;
@@ -129,7 +129,7 @@ void OnInterval()
         Report += "" = "" + Device.ReadOutput(port);
 }
 ", " count getstring hasoutput inputs inputtype interval ishispeed isvalid max oninput oninterval onstart onuse outputs outputtype readoutput scan " ) );
-		items[items.Count-1].Search += @" |value|switch|key input|advanced input|gate|function|multi gate|range|if|router|seven segment|latch|counter|ram|read port|rom|address bus|timer|clock|delay|screen|indicator|rgb pixel|vector|vector gate|vector measure|gps|gyroscope|speedometer|locator|waypoint|trigger|beacon sensor|ranger|entity probe|water sensor|vector thruster|weight|freezer|radio|text gate|text screen|expression 2|digital screen|graphics screen|oscilloscope|multi-segment lcd|character lcd|write port|data store|data transferer|satellite dish|data rate|data port|relay|unit converter|sound emitter|array gate|dupe drive|flash drive|extended bus|optical disk|optical disk lock|optical head|plug|socket|two-way radio|data plug|data socket|entity marker|advanced marker|target finder|damage detector|friends list|server info|constraint latch|grabber|motor|servo|clutch|hydraulic|fastener|forcer|buoyancy|gimbal|teleporter|button|dynamic button|lever|graphics tablet|interactive panel|keypad|numpad|numpad output|user|text entry|keyboard|text receiver|pod controller|eye pod|exit point|vehicle controller|camera controller|balloon deployer|prop spawner|colorer|materializer|painter|trail|console screen|display switcher|hud indicator|pointer receiver|holo grid|holo emitter|fx emitter|spark light|dual input|value bank|signal bridge|egp emitter|egp hud|rt camera|rt screen|detonator|explosive|simple explosive|igniter|turret|calendar|quadratic formula|grid ram|write only memory|angle gate|entity gate|hoverball|lamp|light|thruster|wheel|";
+		items[items.Count-1].Search += @" |value|switch|key input|advanced input|gate|function|multi gate|range|if|router|seven segment|latch|counter|ram|read port|rom|address bus|timer|clock|delay|screen|indicator|rgb pixel|vector|vector gate|vector measure|gps|gyroscope|speedometer|locator|waypoint|trigger|beacon sensor|ranger|entity probe|water sensor|vector thruster|weight|freezer|radio|text gate|text screen|expression 2|digital screen|graphics screen|oscilloscope|multi-segment lcd|character lcd|write port|data store|data transferer|satellite dish|data rate|data port|relay|unit converter|sound emitter|array gate|dupe drive|flash drive|extended bus|optical disk|optical disk lock|optical head|plug|socket|two-way radio|data plug|data socket|entity marker|advanced marker|target finder|damage detector|friends list|server info|constraint latch|grabber|motor|servo|clutch|hydraulic|fastener|forcer|buoyancy|gimbal|teleporter|button|dynamic button|lever|graphics tablet|interactive panel|keypad|numpad|numpad output|user|text entry|keyboard|text receiver|pod controller|eye pod|exit point|vehicle controller|camera controller|balloon deployer|prop spawner|colorer|materializer|painter|trail|console screen|display switcher|hud indicator|pointer receiver|holo grid|holo emitter|fx emitter|spark light|dual input|constant value|signal bridge|egp emitter|egp hud|rt camera|rt screen|detonator|explosive|simple explosive|igniter|turret|calendar|quadratic formula|grid ram|write only memory|angle gate|entity gate|hoverball|lamp|light|thruster|wheel|";
 		items.Add( new SW2Example( "Wirelink tools", "Reaction Lights", @"// Use this chip to arm a round. Wait for green, then press the Button.
 // Tools > Wirelink on Button and Indicator. Leave Indicator.A free.
 // Key <- Button.Wirelink. Light <- Indicator.Wirelink.
@@ -188,7 +188,7 @@ void OnTick()
 }
 void OnStop() { ResetRound(""Stopped""); }
 ", " curtime hasinput hasoutput isvalid oninput onstop ontick ontimer onuse randint readoutput resetround round stoptimer timer writeinput " ) );
-		items.Add( new SW2Example( "Wirelink tools", "Trace a wire", @"// Feed <- Value.Out. Screen.A <- Echo. Wire a second screen too.
+		items.Add( new SW2Example( "Wirelink tools", "Trace a wire", @"// Feed <- Constant Value.Out. Screen.A <- Echo. Wire a second screen too.
 // Use the chip to count destinations. Compare Feed with the named read.
 [Input] float Feed;
 [Output] float Echo;
@@ -202,9 +202,9 @@ void OnTick()
 }
 void OnUse() { Screens = IoOutputEntities(""Echo"").Count(); }
 ", " count ioinputentity iooutputentities ontick onuse readoutput wirelink " ) );
-		items.Add( new SW2Example( "Wirelink tools", "Patch panel", @"// Add Wirelink to a Value set to 7. Source <- Value.Wirelink.
+		items.Add( new SW2Example( "Wirelink tools", "Patch panel", @"// Add Wirelink to a Constant Value set to 7. Source <- Constant Value.Wirelink.
 // Leave Patch empty. Screen.A <- Echo. Use this chip to connect its own
-// Patch input to Value.Out. Use again to remove only that connection.
+// Patch input to Constant Value.Out. Use again to remove only that connection.
 [Input] Wirelink Source;
 [Input] float Patch;
 [Output] float Echo;
@@ -234,7 +234,7 @@ void OnUse()
 void OnTick() { Echo = Patch; }
 ", " connected createwire deletewire entity hasoutput ioinputentity isvalid ontick onuse " ) );
 		items.Add( new SW2Example( "Music and cartridges", "Pocket Sequencer", @"// Sound <- Sound Emitter.Memory. Leave Repeat off. Pick a sound in the tool.
-// Use this chip to start or stop. Optional Tempo <- Value.Out (60 to 240 BPM).
+// Use this chip to start or stop. Optional Tempo <- Constant Value.Out (60 to 240 BPM).
 // The pattern holds semitones above the base pitch. Negative steps are rests.
 [Input] Wirelink Sound;
 [Input] float Tempo;
@@ -415,7 +415,7 @@ void OnInterval()
     offset = (offset + 1) % banner.Length;
 }
 ", " ceil interval isvalid left oninput oninterval onstart repeat rising substring writestring " ) );
-		items.Add( new SW2Example( "Pixels and text", "Console meter", @"// Screen <- Console Screen.Memory. Level <- Value.Out (0 to 100).
+		items.Add( new SW2Example( "Pixels and text", "Console meter", @"// Screen <- Console Screen.Memory. Level <- Constant Value.Out (0 to 100).
 // Try one row, then increase Rows for a bar. Keep the same character size.
 [Input] Wirelink Screen;
 [Input] float Level;
@@ -593,7 +593,7 @@ void OnTick()
 }
 ", " floor isvalid min minquota onstart ontick onuse ops perf randint writepixels " ) );
 		items.Add( new SW2Example( "Multi-segment LCD", "Elevator", @"// Pick Elevator and Low bit first. Screen <- Multi-segment LCD.Memory.
-// Direction <- Value.Out. Try 1 for up, -1 for down and 0 to stop.
+// Direction <- Constant Value.Out. Try 1 for up, -1 for down and 0 to stop.
 [Input] Wirelink Screen;
 [Input] float Direction;
 
@@ -635,7 +635,7 @@ void OnTick()
 }
 ", " curtime digit floor isvalid ontick " ) );
 		items.Add( new SW2Example( "Multi-segment LCD", "Battery gauge", @"// Pick Battery and Low bit first. Screen <- Multi-segment LCD.Memory.
-// Charge <- Value.Out from 0 to 100. Try 75 for three bars.
+// Charge <- Constant Value.Out from 0 to 100. Try 75 for three bars.
 [Input] Wirelink Screen;
 [Input] float Charge;
 
@@ -665,7 +665,7 @@ void OnTick()
     }
 }
 ", " curtime floor isvalid ontick " ) );
-		items.Add( new SW2Example( "Memory and buses", "RAM history", @"// Memory <- RAM.Memory. Sample <- Value.Out. Clock <- Button.Pressed.
+		items.Add( new SW2Example( "Memory and buses", "RAM history", @"// Memory <- RAM.Memory. Sample <- Constant Value.Out. Clock <- Button.Pressed.
 // On fresh RAM, the ninth press returns sample one in Overwritten.
 // The average uses only filled cells until the eight-slot ring wraps.
 [Input] Wirelink Memory;
@@ -689,7 +689,7 @@ void OnInput(string name)
     next = (next + 1) % 8;
 }
 ", " average min oninput readarray rising writecell " ) );
-		items.Add( new SW2Example( "Memory and buses", "ROM lookup", @"// Memory <- ROM.Memory. Address <- Value.Out. Set ROM Values to 10 20 30.
+		items.Add( new SW2Example( "Memory and buses", "ROM lookup", @"// Memory <- ROM.Memory. Address <- Constant Value.Out. Set ROM Values to 10 20 30.
 // Address 1 gives 20. ROM starts writable. Wire 0 to AllowWrite to protect addressed cells.
 [Input] Wirelink Memory;
 [Input] int Address;
@@ -747,7 +747,7 @@ void OnInterval()
 }
 ", " array interval oninput oninterval onstart rising writearray " ) );
 		items.Add( new SW2Example( "Memory and buses", "Flash preset", @"// Drive <- Flash Drive.Memory. Use a spare drive ID. Try a second drive with the same owner and ID.
-// Slot and Value <- Value.Out. Save and Load <- separate Button.Pressed outputs.
+// Slot and Value <- Constant Value.Out. Save and Load <- separate Button.Pressed outputs.
 // Save replaces one cell. Load reads it. OK reports success.
 [Input] Wirelink Drive;
 [Input] int Slot;
@@ -767,7 +767,7 @@ void OnInput(string name)
     else { Preset = Drive[address]; OK = 1; }
 }
 ", " floor oninput readoutput rising writecell " ) );
-		items.Add( new SW2Example( "Memory and buses", "Port bridge", @"// Port <- Data Port.Memory. Data Port.Port0 <- Value.Out set to 12.
+		items.Add( new SW2Example( "Memory and buses", "Port bridge", @"// Port <- Data Port.Memory. Data Port.Port0 <- Constant Value.Out set to 12.
 // Screen.A <- Data Port.Port1. Expect 24. Reads sample inputs and writes drive outputs.
 [Input] Wirelink Port;
 [Output] float Received;
@@ -815,7 +815,7 @@ void OnTick()
 }
 ", " hasinput oninput ontick onuse writecell " ) );
 		items.Add( new SW2Example( "Memory and buses", "Disk sector", @"// Head <- Optical Head.Memory. Leave the head's numeric inputs unwired.
-// Sector <- Value.Out (22). Data <- another Value.Out. Write <- Button.Out.
+// Sector <- Constant Value.Out (22). Data <- another Constant Value.Out. Write <- Button.Out.
 // Aim at track 3 on a default Medium disk and tap Write. Turn the disk slowly
 // until local sector 9 passes. Keep the same disk seated until Written is 1.
 // Read the block first so only the second number changes. Cell 512 is the
@@ -895,7 +895,7 @@ void OnInput(string name)
 void OnUse() { OK = RadioLink.WriteArray(0, array(0, 0)) == 2; }
 ", " array oninput onuse rising writearray writecell " ) );
 		items.Add( new SW2Example( "Data transfer", "Beam courier", @"// Link <- Data Transferer.Memory. Aim the transferer at a fresh Data Store.
-// Data Transferer.A <- Value.Out set to 42. Data Transferer.Send <- Switch.Out.
+// Data Transferer.A <- Constant Value.Out set to 42. Data Transferer.Send <- Button.Out with Toggle enabled.
 // Compare Outgoing and Received. Turn Send on, wait a poll, then turn it off.
 // Aim at a Satellite Dish with Receiver <- another Data Transferer.Memory to relay.
 [Input] Wirelink Link;
@@ -912,7 +912,7 @@ void OnInterval()
 }
 ", " interval oninterval onstart readoutput " ) );
 		items.Add( new SW2Example( "Data transfer", "Link tester", @"// Dock a Plug and Socket on matching channels. Use Tools > Wirelink on the Plug.
-// Link <- Plug.Wirelink. Socket.A <- Value.Out. Screen.A <- Remote.
+// Link <- Plug.Wirelink. Socket.A <- Constant Value.Out. Screen.A <- Remote.
 // Swap ends or try Two-way Radio on a matching nonzero channel.
 // Use this chip to cycle A to H (A to D on the radios). Eject and rejoin.
 [Input] Wirelink Link;
@@ -1034,7 +1034,7 @@ void OnTick()
 }
 ", " cos isvalid ontick onuse sin " ) );
 		items.Add( new SW2Example( "Graphics and HUD", "Dial", @"// Display <- Graphics Screen.EGP. Leave Degrees open for a six-second sweep.
-// Connect Degrees <- Value.Out to hold the needle, including at zero.
+// Connect Degrees <- Constant Value.Out to hold the needle, including at zero.
 [Input] float Degrees;
 [Input] Graphics Display;
 [Output] float Out;
@@ -1073,7 +1073,7 @@ void OnTick()
     Display.egpCircle(17, vec2(256,256), vec2(12,12));
 }
 ", " connected cos drawface egpcircle egpcircleoutline egpclear egpcolor egphasobject egpline isvalid ontick sin tickinterval vec vec2 " ) );
-		items.Add( new SW2Example( "Graphics and HUD", "EGP compass", @"// Display <- Graphics Screen.EGP. Heading <- Gyroscope.Yaw or Value.Out.
+		items.Add( new SW2Example( "Graphics and HUD", "EGP compass", @"// Display <- Graphics Screen.EGP. Heading <- Gyroscope.Yaw or Constant Value.Out.
 // Parenting rotates the triangle with its face. Positive EGP angles turn left.
 [Input] Graphics Display;
 [Input] float Heading;
@@ -1098,7 +1098,7 @@ void OnTick()
 }
 ", " egpangle egpcircle egpclear egpcolor egpfont egphasobject egpparent egptext egptriangle isvalid ontick vec vec2 " ) );
 		items.Add( new SW2Example( "Graphics and HUD", "EGP chart", @"// Display <- Graphics Screen.EGP. Free-running sine trace until Signal connects.
-// Signal <- Signal recorder.Rate or Value.Out (0 to 100). Freeze <- Switch.Out.
+// Signal <- Signal recorder.Rate or Constant Value.Out (0 to 100). Freeze <- Button.Out with Toggle enabled.
 [Input] Graphics Display;
 [Input] float Signal;
 [Input] float Freeze;
@@ -1128,7 +1128,7 @@ void OnInterval()
     Display.egpText(2, Connected(""Signal"") ? ""SIGNAL"" : ""DEMO"", vec2(256,64));
 }
 ", " array clamp connected egpcolor egphasobject egplinestrip egpsize egptext interval isvalid oninterval onstart push sin vec vec2 " ) );
-		items.Add( new SW2Example( "Graphics and HUD", "EGP pages", @"// Display <- Graphics Screen.EGP. Page <- Switch.Out. Flip between Standby and Running.
+		items.Add( new SW2Example( "Graphics and HUD", "EGP pages", @"// Display <- Graphics Screen.EGP. Page <- Button.Out with Toggle enabled. Flip between Standby and Running.
 // Rebuild the saved drawings on connection or clear. Restart discards both frames.
 [Input] Graphics Display;
 [Input] float Page;
@@ -1283,7 +1283,7 @@ void OnInterval()
 }
 ", " clamp count egpalign egpbox egpclear egpcolor egpconnectedusers egpfont egphasobject egproundedbox egpscrsize egpsettext egptext interval isvalid max onegphudconnect oninterval onstart round vec vec2 " ) );
 		items.Add( new SW2Example( "Graphics and HUD", "Finish line", @"// Board <- EGP Emitter.EGP. Use the chip to count down from 3.
-// Result <- Reaction Lights.TimeMs or Value.Out. Try 245.
+// Result <- Reaction Lights.TimeMs or Constant Value.Out. Try 245.
 // Move the sign with the emitter's Position, Angle and Scale inputs.
 [Input] Graphics Board;
 [Input] float Result;
@@ -1425,7 +1425,7 @@ void OnInterval()
 void OnStop() { HoloDelete(1); }
 ", " egpcircle egpclear egpcolor egphasobject egpremove entity findcanquery findincludeclass findinsphere findresult findsortbydistance holocancreate holocolor holocreate holodelete holopos interval isvalid max min oninterval onstart onstop onuse pos tolocal vec vec2 " ) );
 		items.Add( new SW2Example( "World and players", "Balloon", @"// Target <- Entity Marker.Entity on your own movable prop.
-// Lift <- Value.Out. Try 1000. Enable <- Switch.Out. Frozen props stay still.
+// Lift <- Constant Value.Out. Try 1000. Enable <- Button.Out with Toggle enabled. Frozen props stay still.
 [Input] float Enable;
 [Input] Entity Target;
 [Input] float Lift;

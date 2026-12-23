@@ -243,28 +243,61 @@ public sealed class SWPlaceDualInput : SWPlacement
 }
 
 [HiddenToolMode]
-[Title( "Wire Value Bank" ), Group( "Wire / Input, Output" ), Icon( "memory" )]
+[Title( "Wire Constant Value" ), Group( "Wire / Input, Output" ), Icon( "memory" )]
 public sealed class SWPlaceValues : SWPlacement
 {
 	public override string AssetPath => "swire/controls/values.prefab";
 	public override string ToolId => "SWPlaceValues";
-	public override string Description => "Choose each output type. Enter a number, text, X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank. Output Names labels A through H.";
+	public override string Description => "Set Value for A and Out. For up to 20 more outputs choose a type and enter a value. Use X,Y,Z for vectors or pitch,yaw,roll for angles. Leave unused values blank.";
 	public override float Depth => 14f;
 	public override float Span => 20f;
 	public override int DefaultHousing => 70;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
+	[Property, Title( "Value (A and Out)" )] public float ValueA { get; set; } = 1f;
 	[Property, Description( "Enter labels for A through H separated by commas." )] public string OutputNames { get; set; } = "";
 	[Property] public Vector3 VectorValue { get; set; }
 	[Property, Title( "Angle (pitch, yaw, roll)" )] public Vector3 AngleValue { get; set; }
-	[Property, Title( "Type 1" )] public SWConstantKind Type1 { get; set; }
-	[Property, Title( "Value 1" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value1 { get; set; } = "0";
-	[Property, Title( "Type 2" )] public SWConstantKind Type2 { get; set; }
-	[Property, Title( "Value 2" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value2 { get; set; } = "";
-	[Property, Title( "Type 3" )] public SWConstantKind Type3 { get; set; }
-	[Property, Title( "Value 3" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value3 { get; set; } = "";
-	[Property, Title( "Type 4" )] public SWConstantKind Type4 { get; set; }
-	[Property, Title( "Value 4" ), Description( "For vectors enter X,Y,Z. For angles enter pitch,yaw,roll. Leave blank for an unused output." )] public string Value4 { get; set; } = "";
-	[Property] public float ValueA { get; set; } = 1f;
+	public SWConstantSlots Slots { get; private set; } = new SWConstantSlots();
+	[Property, Title( "Type 1" )] public SWConstantKind Type1 { get => Slots.TypeAt( 0 ); set => Slots.Set( 0, value, Value1 ); }
+	[Property, Title( "Value 1" )] public string Value1 { get => Slots.SourceAt( 0 ); set => Slots.Set( 0, Type1, value ); }
+	[Property, Title( "Type 2" )] public SWConstantKind Type2 { get => Slots.TypeAt( 1 ); set => Slots.Set( 1, value, Value2 ); }
+	[Property, Title( "Value 2" )] public string Value2 { get => Slots.SourceAt( 1 ); set => Slots.Set( 1, Type2, value ); }
+	[Property, Title( "Type 3" )] public SWConstantKind Type3 { get => Slots.TypeAt( 2 ); set => Slots.Set( 2, value, Value3 ); }
+	[Property, Title( "Value 3" )] public string Value3 { get => Slots.SourceAt( 2 ); set => Slots.Set( 2, Type3, value ); }
+	[Property, Title( "Type 4" )] public SWConstantKind Type4 { get => Slots.TypeAt( 3 ); set => Slots.Set( 3, value, Value4 ); }
+	[Property, Title( "Value 4" )] public string Value4 { get => Slots.SourceAt( 3 ); set => Slots.Set( 3, Type4, value ); }
+	[Property, Title( "Type 5" )] public SWConstantKind Type5 { get => Slots.TypeAt( 4 ); set => Slots.Set( 4, value, Value5 ); }
+	[Property, Title( "Value 5" )] public string Value5 { get => Slots.SourceAt( 4 ); set => Slots.Set( 4, Type5, value ); }
+	[Property, Title( "Type 6" )] public SWConstantKind Type6 { get => Slots.TypeAt( 5 ); set => Slots.Set( 5, value, Value6 ); }
+	[Property, Title( "Value 6" )] public string Value6 { get => Slots.SourceAt( 5 ); set => Slots.Set( 5, Type6, value ); }
+	[Property, Title( "Type 7" )] public SWConstantKind Type7 { get => Slots.TypeAt( 6 ); set => Slots.Set( 6, value, Value7 ); }
+	[Property, Title( "Value 7" )] public string Value7 { get => Slots.SourceAt( 6 ); set => Slots.Set( 6, Type7, value ); }
+	[Property, Title( "Type 8" )] public SWConstantKind Type8 { get => Slots.TypeAt( 7 ); set => Slots.Set( 7, value, Value8 ); }
+	[Property, Title( "Value 8" )] public string Value8 { get => Slots.SourceAt( 7 ); set => Slots.Set( 7, Type8, value ); }
+	[Property, Title( "Type 9" )] public SWConstantKind Type9 { get => Slots.TypeAt( 8 ); set => Slots.Set( 8, value, Value9 ); }
+	[Property, Title( "Value 9" )] public string Value9 { get => Slots.SourceAt( 8 ); set => Slots.Set( 8, Type9, value ); }
+	[Property, Title( "Type 10" )] public SWConstantKind Type10 { get => Slots.TypeAt( 9 ); set => Slots.Set( 9, value, Value10 ); }
+	[Property, Title( "Value 10" )] public string Value10 { get => Slots.SourceAt( 9 ); set => Slots.Set( 9, Type10, value ); }
+	[Property, Title( "Type 11" )] public SWConstantKind Type11 { get => Slots.TypeAt( 10 ); set => Slots.Set( 10, value, Value11 ); }
+	[Property, Title( "Value 11" )] public string Value11 { get => Slots.SourceAt( 10 ); set => Slots.Set( 10, Type11, value ); }
+	[Property, Title( "Type 12" )] public SWConstantKind Type12 { get => Slots.TypeAt( 11 ); set => Slots.Set( 11, value, Value12 ); }
+	[Property, Title( "Value 12" )] public string Value12 { get => Slots.SourceAt( 11 ); set => Slots.Set( 11, Type12, value ); }
+	[Property, Title( "Type 13" )] public SWConstantKind Type13 { get => Slots.TypeAt( 12 ); set => Slots.Set( 12, value, Value13 ); }
+	[Property, Title( "Value 13" )] public string Value13 { get => Slots.SourceAt( 12 ); set => Slots.Set( 12, Type13, value ); }
+	[Property, Title( "Type 14" )] public SWConstantKind Type14 { get => Slots.TypeAt( 13 ); set => Slots.Set( 13, value, Value14 ); }
+	[Property, Title( "Value 14" )] public string Value14 { get => Slots.SourceAt( 13 ); set => Slots.Set( 13, Type14, value ); }
+	[Property, Title( "Type 15" )] public SWConstantKind Type15 { get => Slots.TypeAt( 14 ); set => Slots.Set( 14, value, Value15 ); }
+	[Property, Title( "Value 15" )] public string Value15 { get => Slots.SourceAt( 14 ); set => Slots.Set( 14, Type15, value ); }
+	[Property, Title( "Type 16" )] public SWConstantKind Type16 { get => Slots.TypeAt( 15 ); set => Slots.Set( 15, value, Value16 ); }
+	[Property, Title( "Value 16" )] public string Value16 { get => Slots.SourceAt( 15 ); set => Slots.Set( 15, Type16, value ); }
+	[Property, Title( "Type 17" )] public SWConstantKind Type17 { get => Slots.TypeAt( 16 ); set => Slots.Set( 16, value, Value17 ); }
+	[Property, Title( "Value 17" )] public string Value17 { get => Slots.SourceAt( 16 ); set => Slots.Set( 16, Type17, value ); }
+	[Property, Title( "Type 18" )] public SWConstantKind Type18 { get => Slots.TypeAt( 17 ); set => Slots.Set( 17, value, Value18 ); }
+	[Property, Title( "Value 18" )] public string Value18 { get => Slots.SourceAt( 17 ); set => Slots.Set( 17, Type18, value ); }
+	[Property, Title( "Type 19" )] public SWConstantKind Type19 { get => Slots.TypeAt( 18 ); set => Slots.Set( 18, value, Value19 ); }
+	[Property, Title( "Value 19" )] public string Value19 { get => Slots.SourceAt( 18 ); set => Slots.Set( 18, Type19, value ); }
+	[Property, Title( "Type 20" )] public SWConstantKind Type20 { get => Slots.TypeAt( 19 ); set => Slots.Set( 19, value, Value20 ); }
+	[Property, Title( "Value 20" )] public string Value20 { get => Slots.SourceAt( 19 ); set => Slots.Set( 19, Type20, value ); }
 	[Property] public float ValueB { get; set; } = 2f;
 	[Property] public float ValueC { get; set; } = 3f;
 	[Property] public float ValueD { get; set; } = 4f;
