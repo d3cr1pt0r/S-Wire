@@ -19,7 +19,7 @@ public class SWDevice : Component
 	string _lastCustom;
 	[Sync( SyncFlags.FromHost ), Property, ClientEditable, Hide] public int Housing { get; set; }
 	[Property, Hide] public int DefaultHousing { get; set; }
-	public int BodyId => SWModel.Select( Housing, DefaultHousing, this is SWIndicator, this is SWRenderScreen );
+	public int BodyId => this is SWBeacon ? SWModel.Beacon : SWModel.Select( Housing, DefaultHousing, this is SWIndicator, this is SWRenderScreen );
 	SWModel _body;
 	protected ModelRenderer HousingRenderer => _body == null ? null : _body.Case;
 	int _lastHousing;
@@ -184,7 +184,7 @@ public class SWDevice : Component
 	{
 		if ( !obj.IsValid() || obj == GameObject || obj.Scene != Scene || obj.GetComponentInParent<Player>().IsValid() ) return false;
 		if ( this is SWWaypoint ) return obj.GetComponentInParent<SWWaypoint>().IsValid() && obj.GetComponentInParent<SWWaypoint>() != this;
-		if ( this is SWBeacon ) return obj.GetComponentInParent<SWLocator>().IsValid() || obj.GetComponentInParent<SWFinder>().IsValid();
+		if ( this is SWBeacon ) return SWBeacon.Provider( obj ).IsValid();
 		if ( this is SWGpuSwitcher ) return SWGpuSwitcher.Supports( obj.GetComponentInParent<SWDevice>() );
 		if ( this is SWRenderScreen ) return obj.GetComponentInParent<CameraFeed>().IsValid();
 		if ( this is SWCameraControl || this is SWGraphicsHud || this is SWHudIndicator || this is SWSeatControl || this is SWTextEntry )
@@ -208,6 +208,11 @@ public class SWDevice : Component
 	{
 		if ( this is SWGraphicsHud || this is SWCameraControl ) return LinkVehicle(obj);
 		if ( !AcceptLink(obj) || this is SWClutch ) return false;
+		if ( this is SWBeacon beacon )
+		{
+			beacon.LinkBeacon( SWBeacon.Provider( obj ) );
+			return true;
+		}
 		if ( this is SWGpuSwitcher )
 		{
 			DirectLinks = new List<GameObject> { obj.GetComponentInParent<SWDevice>().GameObject };

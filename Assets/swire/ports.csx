@@ -20,7 +20,7 @@ public sealed class SWPin
 	{
 		if ( output == null || !source.IsValid() ) return false;
 		if ( Kind == SWLink.Number ) return !output.Reference;
-		if ( BeaconInput && source is SWFinder && output.Slot > 0 && !output.Reference ) return true;
+		if ( BeaconInput && !output.Reference ) return source is SWPod || source is SWLaserReceiver || source is SWFinder && output.Slot > 0;
 		if ( !output.Reference ) return false;
 		if ( Kind==SWLink.EntityList && AcceptArray && output.Kind==SWLink.Array ) return true;
 		if ( Kind == SWLink.Wire ) return source is SWMemory || source is SWEgpCanvas && output.Name == "EGP" || output.Kind == SWLink.Wire;

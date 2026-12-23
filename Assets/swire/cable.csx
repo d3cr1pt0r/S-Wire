@@ -59,7 +59,6 @@ public sealed class SWCable : Component
 	// Old prefab instances can inherit new defaults. Their saved cables are
 	// the evidence of which formerly permanent measurements they use.
 	[Property, Hide] public bool ModePorts { get; set; }
-	[Property, Hide] public bool SelectedMeasurements { get; set; }
 	[Property, Hide] public string Output { get; set; }
 	[Property, Hide] public string InputName { get; set; }
 	[Property, Hide] public Vector3 From { get; set; }
@@ -178,7 +177,6 @@ public sealed class SWCable : Component
 		var cable = target.GameObject.AddComponent<SWCable>( false );
 		cable.Source = source;
 		cable.ModePorts = true;
-		cable.SelectedMeasurements = source is SWBeacon;
 		cable.Target = target;
 		cable.Output = output;
 		cable.InputName = input;
@@ -226,20 +224,14 @@ public sealed class SWCable : Component
 			}
 			ModePorts = true;
 		}
-		if ( Source is SWBeacon beacon && !SelectedMeasurements )
-		{
-			if ( !Source.Active || !Target.Active ) return;
-			beacon.RestoreMeasurement( Output );
-			SelectedMeasurements = true;
-		}
 		var pin = SWPorts.Find( Target, InputName, false );
 		var output = SWPorts.Find( Source, Output, true );
 		if ( pin == null || !pin.Compatible( output, Source ) ) return;
 		_input = pin;
 		IndexSource();
 		if ( Target is SWDevice device ) device.WireChanged( pin.Name, true );
-		// Numbered finder outputs drive a normal flag or a Beacon Sensor by channel.
-		if ( output.Reference || pin.BeaconInput && output.Slot > 0 && Source is SWFinder )
+		// Numeric beacon inputs bind to the provider, independently of signal level.
+		if ( output.Reference || pin.BeaconInput )
 		{
 			// A cable owns its indexed view. Save the original device and port name
 			// so copies reconnect to their own channel, never a transient helper.

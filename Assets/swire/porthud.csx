@@ -145,7 +145,7 @@ public sealed class SWPortHud
 				if ( pick.Device == port.Device && pick.Pin.Name == port.Pin.Name ) picked = true;
 			bool wired = SWCable.At( port.Device, port.Pin.Name ) != null;
 			string state = picked ? "Selected" : (wired ? "Wired" : "");
-			if ( state == "" && port.Pin.Kind != SWLink.Number ) state = port.Pin.Kind.ToString();
+			if ( state == "" && port.Pin.Kind != SWLink.Number ) state = port.Pin.BeaconInput ? "Beacon / Vector" : port.Pin.Kind.ToString();
 			_left.Row( i - first, port.Pin.Name, chip == "" ? port.DeviceLabel() + "  " + state : state, i == index, picked, wired, false );
 		}
 	}

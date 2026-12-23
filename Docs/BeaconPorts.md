@@ -1,5 +1,7 @@
 # Beacon Sensor · Phase 3 row 24
 
+See the [current tracking and housing review](#23-december-2026--tracking-and-housing-review) for the changes to the December 21 implementation.
+
 ## Inventory before implementation
 
 Checked [Wiremod d2535e0ae77755695079c32d7b75c7dba528f3ce](https://github.com/wiremod/wire/tree/d2535e0ae77755695079c32d7b75c7dba528f3ce/lua) at that exact HEAD. No tracked changes. Only plan.txt and review.py were untracked. Paths below start in lua.
@@ -65,3 +67,23 @@ Ran the isolated `swire_testing` scene on s&box 26.12.18. Scripts used the playe
 ### Physical Play still open
 
 No physical keyboard and mouse session was available. In Q, keep How it works open and change Distance, Direction and normalization. Place a sensor and Locator, use right-click to link and follow the example. Cycle both HUD columns. Wire Direction_X to Screen A and Indicator A and give Distance a bend to Screen B. Move the Locator. With Outputs open, remove Direction in the inspector, check both lines vanish and the bent reading continues, switch back and explicitly reconnect. Repeat the removal by tool update, copy the settings and undo. Record physical observations in the [Phase 3 handoff](ComponentPorts-Phase3.md#handoff) when available. Listening, a saved world across an application restart and multiplayer on separate machines remain unverified.
+
+## 23 December 2026 · Tracking and housing review
+
+Compared S&Wire 077c0ff with [Wiremod 7d8a345](https://github.com/wiremod/wire/tree/7d8a34522d78a290c43dc7dd3929e67682ecb65c/lua). The tool, sensor, base entity and shared paths listed above still apply. The earlier inventory missed two providers. In entities/gmod_wire_pod.lua the controller supplies the aim hit and vehicle velocity, falling back to controller velocity. In entities/gmod_wire_las_receiver.lua both beacon methods return zero. The separate Pos vector is a live pointer reading. A numeric Target uses its source even at zero. SetupLinking marks the provider, reselecting it maintains the link and Reload unlinks. A waypoint checks its own radius on every sample, returns that point and selects its successor, or unlinks at the end.
+
+Before changes, detached editor probes reproduced a stall at X=100 on the 0 → 100 → 500 route with both radii 150 and sensor X=50. Leaving and returning was required. Found stayed high after the last point. Repeating a link disconnected it. Direct Pod and Receiver links and Pod Active wiring were rejected. An empty Finder reported World_X=0 at X=750.
+
+Acceptance checks for this revision
+
+- Exercise overlapping points, terminal release, Restart, independent sensors, cycles and deleted goals. Limit transitions to one per physics step. Keep S&Wire's immediate advance, Arrived, wired priority, automatic search and zero on loss. An empty Finder is a linked provider with no acquisition, so Found stays low while world position and velocity follow the sensor.
+- Exercise all five provider classes, repeat selection, replacement, clearing, numeric zero and changing values, Finder channels, and vector overrides. Compare the yellow tool mark with the active provider and verify cleanup on loss, aim change and deselection. Keep ordinary wires separate.
+- Replace the doll with one original compact housing at the user's request. Compare preview, collider, asset bounds and placed rotation on horizontal and vertical surfaces. Check arrow and lens against zero bearing, reject model changes and verify no picker or model shortcut. Recheck the existing guide, settings, wire retirement and serialization tests. Check host placement, movement and link marks in Play separately from physical input and multiplayer.
+
+### Results for December 23
+
+- [Housing in Play](beacon-housing.png) shows the original 8 × 6 × 3 unit mesh with a white arrow pointing toward its lens. The preview, placed renderer and collider share the same dimensions. The housing has no selection control or swap shortcut. Its editable OBJ and VMDL live in `Assets/swire/sensors`. Built with the s&box resource compiler. The close-up used a temporary platform and light.
+- [Link in Play](beacon-link.png) shows the local yellow mark with the sensor tool aimed at the sensor. The Locator 35 units ahead read Distance 35, local Y 35 and both angles zero. The [scripted host fixture](../Tests/Play/beacon.csx.in) used a fresh single-player swire_testing scene, the toolgun, scene traces and scripted input. Placement, moving the target from straight ahead to the right, repeating the link, clearing with Reload and changing tools passed.
+- The [editor fixtures](../Tests/beaconports.csx) cover direct and wired route completion, restart, overlapping routes, deletion, numeric sources, the Pointer Receiver's separate Pos vector, Pod Controller velocity fallback, empty Finder position and velocity, link marks, model restrictions and wall preview. 2,785 focused checks passed. The full editor suite passed 71,106 checks with zero failures (SWireTestab6c6644918d). The earlier two Holo assertions passed on both full implementation runs.
+- The host publishes the active provider. Only the player's equipped tool draws the line. An ended direct route releases its link and retains the first point in memory for Restart. A wired route keeps its cable. Auto search considers Locators only. Local axes default on, and selected groups come from device settings. The previous cable migration and implicit world-axis default were removed.
+- S&Wire retains the shared weld settings, fixed-step sampling, wired priority, immediate waypoint advance, extra outputs and zero on target loss. Link notices use Sandbox UI. Physical controls, audio, an occupied moving vehicle, a saved-world restart, Workshop packaging and multiplayer were not verified in this revision.

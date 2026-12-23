@@ -54,7 +54,7 @@ DEVICES = [
     ("locator", "SWLocator", "Locator", "Sensors", "Output a beacon position and VX, VY and VZ velocity components."),
     ("waypoint", "SWWaypoint", "Waypoint", "Sensors", "Enable Auto Link to join new waypoints in order. Or right-click one and click the next. Reload clears its link. A wired Next takes priority."),
     ("trigger", "SWTrigger", "Trigger", "Sensors", "Aim to see the zone. Pin it with the Debugging Tool to keep it visible. Filter 0 selects all, 1 players and 2 nonplayers."),
-    ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "Right-click the sensor, then a Locator. Choose measurements. Removing a group disconnects its wires. With none selected you get Distance."),
+    ("beacon", "SWBeacon", "Beacon Sensor", "Sensors", "The arrow points forward. Right-click the sensor, then a beacon. Aim at the sensor to see its yellow link. Reload clears the link."),
     ("ranger", "SWRanger", "Ranger", "Sensors", "Aim the face or wire a direction or target position. Read Dist and Hit. Choose additional measurements for position, motion, colour, values and identity."),
     ("probe", "SWEntityProbe", "Entity Probe", "Sensors", "Inspect the object under a Ranger. Read mass, frozen state and a vector property."),
     ("water", "SWWater", "Water Sensor", "Sensors", "Detect whether the device is inside water."),
@@ -308,7 +308,7 @@ def housing(key, category):
     # Prefer dedicated housings, retaining the original board families for arithmetic and storage.
     defaults = {
         136: "button", 250: "dynamic_button egp_emitter egp_hud", 54: "expression2", 70: "value values", 71: "relay",
-        300: "ranger probe locator beacon trigger holoemitter", 301: "grabber forcer latch_joint nailer",
+        450: "beacon", 300: "ranger probe locator trigger holoemitter", 301: "grabber forcer latch_joint nailer",
         302: "user cd_ray transfer colorer materializer painter fx_emitter igniter", 429: "rt_camera",
         303: "speed", 304: "gpulib_switcher cam spark hologrid hudindicator indicator pixel", 305: "input advanced dual_input switch textentry",
         306: "output textreceiver", 307: "explosive simple_explosive detonator", 308: "gps waypoint",
@@ -502,6 +502,8 @@ def save(key, root, width=20, depth=14):
     kind = root["Components"][0]["__type"] if root["Components"] else ""
     if kind in SCREENS:
         depth, width, height = screen_geometry(kind)[2]
+    if key == "beacon":
+        depth, width, height = 8, 6, 3
     if key == "cd_disk":
         # Medium at its native pivot. The disk refits the same hulls on a size change.
         for i in range(32):
@@ -583,6 +585,8 @@ def build_tools():
             span = "12f"
         if kind == "SWRenderCamera":
             depth, span = "SWModel.CameraSize(ModelId).x", "SWModel.CameraSize(ModelId).y"
+        if kind == "SWBeacon":
+            depth, span = "8f", "6f"
         if kind == "SWDiskLock":
             depth, span = "14.39688f", "14.38598f"
         if kind == "SWDisk":
@@ -686,8 +690,7 @@ def build_tools():
                     continue
                 if key == "thruster" and field in {"Force", "ForceMin", "ForceMax"}:
                     attrs = attrs.replace("Step(0.01f)", "Step(1)")
-                if key == "beacon" and field in ("OutputDistance", "LocalAxes"):
-                    # Older sensors default to world offsets. New placements use Wiremod axes.
+                if key == "beacon" and field == "OutputDistance":
                     default = " = true;"
                 if key == "light":
                     # Lamp shares the light driver but starts white and switched on.

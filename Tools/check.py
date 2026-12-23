@@ -90,6 +90,7 @@ def check_model_sources():
     sources = set(models)
     sources.update({WIRE / "gates/segment.vmdl", WIRE / "gates/segment.obj"})
     sources.update({WIRE / "outputs/gravestone.vmdl", WIRE / "outputs/gravestone.obj"})
+    sources.update({WIRE / "sensors/beacon_housing.vmdl", WIRE / "sensors/beacon_housing.obj"})
     for model in models:
         refs = re.findall(r'(?:filename|to) = "(wiremodels/[^"]+)"', model.read_text())
         if len(refs) < 2:

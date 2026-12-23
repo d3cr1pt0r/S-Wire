@@ -13,6 +13,7 @@ void CheckBeacons( SWChecks t )
 			t.Check( one.Entities.Count == 2 && two.Entities.Count == 2, "circular waypoint routes are bounded" );
 			var a = SWMounted( "swire/sensors/beacon.prefab", 25f, 0f ).GetComponent<SWBeacon>();
 			var b = SWMounted( "swire/sensors/beacon.prefab", 60f, 0f ).GetComponent<SWBeacon>();
+			a.LocalAxes = b.LocalAxes = false;
 			a.Target = one;
 			b.Target = one;
 			var arrivals = new GameObject().AddComponent<SWCounter>();
@@ -112,22 +113,24 @@ void CheckFinder( SWChecks t )
 			t.Near( beacon.Magnitude.Value, 140f, "beacon tracks second channel" );
 			var second = new GameObject().AddComponent<SWBeacon>();
 			t.Check( SWCable.Connect( finder, "2", second, "Target" ).IsValid(), "numbered target carries both a flag and a beacon" );
-			t.Near( second.Calculate(0.02f).x, 140f, "numbered beacon uses the selected target" );
+			t.Near( second.Calculate(0.02f).y, 140f, "numbered beacon uses the selected target" );
 			var provider = second.Target;
 			second.OutputWorld = true;
 			second.OutputDistance = false;
 			second.OutputAngles = true;
 			second.OutputWorld = false;
-			t.Check( second.Target == provider && second.Wired( "Target" ) && second.Calculate( 0.02f ).x == 140f &&
+			t.Check( second.Target == provider && second.Wired( "Target" ) && second.Calculate( 0.02f ).y == 140f &&
 				scene.GetAllComponents<SWChannelSource>().Count() == 3, "Beacon edits retain numbered Finder channel without duplicate helpers" );
 			SWCable.Unlink( second, "Target" );
-			t.Check( second.ToggleLink(a) && second.Calculate(0.02f).x == 80f, "direct locator link" );
-			second.LocalAxes = true;
+			t.Check( second.ToggleLink(a) && second.Calculate(0.02f).y == 80f, "direct locator link" );
+			t.Check( second.LocalAxes, "Beacon defaults to local axes" );
 			t.Near( second.Calculate(0.02f).y, 80f, "local beacon Y is forward" );
 			second.WorldRotation = Rotation.FromYaw(90f);
 			t.Near( second.Calculate(0.02f).x, 80f, "local beacon X is right" );
 			t.Near( second.Bearing.Value, 90f, "bearing positive to the right" );
-			t.Check( second.ToggleLink(a) && second.Calculate(0.02f) == Vector3.Zero, "unlink stops tracking" );
+			t.Check( second.ToggleLink(a) && second.Target == a.GetComponent<SWLocator>(), "reselecting the same locator keeps tracking" );
+			second.LinkBeacon( null );
+			t.Check( second.Calculate(0.02f) == Vector3.Zero, "unlink stops tracking" );
 			SWCable.Connect( control, "Out", finder, "2-HoldTarget" );
 			control.Out.Emit( control, 1f );
 			c.WorldPosition = Vector3.Forward * 40f;

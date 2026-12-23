@@ -13,7 +13,7 @@ void CheckBeaconPorts( SWChecks t )
 			var root = tool.Build( floor, Transform.Zero, true, false, tool.Settings() );
 			var sensor = root.GetComponent<SWBeacon>();
 			t.Check( sensor.LocalAxes && !sensor.AutoFind && sensor.MaxRange == 0 && sensor.OutputDistance &&
-				!sensor.NormalizeDirection && !sensor.NormalizeVelocity && sensor.BodyId == 300 &&
+				!sensor.NormalizeDirection && !sensor.NormalizeVelocity && sensor.BodyId == SWModel.Beacon &&
 				root.GetComponent<Rigidbody>().MotionEnabled && root.GetComponentInChildren<FixedJoint>().Body == floor && string.Join( ",", sensor.Pins().Outputs.Select( x => x.Name ) ) == BeaconOutputs( 1 ), "Beacon placement defaults" );
 			// Isolate the exact angle checks from the solver’s small gravity deflection.
 			root.GetComponent<Rigidbody>().Gravity = false;
@@ -136,6 +136,7 @@ void CheckBeaconPorts( SWChecks t )
 			for ( int i = 0; i < 4; i++ ) scene.GameTick( 0.02 );
 			t.Check( !high.Wired( "Increment" ) && !vector.Wired( "A" ) && !inspector.Wired( "Device" ), "Beacon removal clears references" );
 			CheckBeaconRestore( t, scene );
+			CheckBeaconTracking( t, scene );
 		}
 	}
 	finally { scene.Destroy(); }
@@ -161,19 +162,125 @@ void CheckBeaconRestore( SWChecks t, Scene scene )
 		SWPorts.Find( loaded, "World_Z", true ).Port.Connections.Count == 1, "Beacon reload selected measurements" );
 	copy.Destroy();
 	scene.GameTick( 0.02 );
-	var old = Json.ParseToJsonObject( saved );
-	foreach ( var entry in old["Components"].AsArray() )
-	{
-		var obj = entry.AsObject();
-		obj.Remove( "SelectedMeasurements" );
-		foreach ( string key in new string[] { "OutputDistance", "OutputRelative", "OutputAngles", "OutputWorld", "OutputDirection", "OutputVelocity" } ) obj.Remove( key );
-	}
-	var legacy = new GameObject();
-	legacy.Deserialize( old );
-	scene.GameTick( 0.02 );
-	var migrated = legacy.GetComponent<SWBeacon>();
-	t.Check( migrated.OutputWorld && migrated.OutputDistance && !migrated.LocalAxes && legacy.GetComponent<SWIndicator>().Wired( "A" ), "Beacon old save restores required group" );
-	migrated.OutputWorld = false;
-	migrated.OutputWorld = true;
-	t.Check( !legacy.GetComponent<SWIndicator>().Wired( "A" ), "Beacon migration runs once" );
+}
+
+// Wiremod 7d8a345, sensor.lua, gmod_wire_sensor and the five GetBeaconPos providers.
+void CheckBeaconTracking( SWChecks t, Scene scene )
+{
+	var tool = new GameObject().AddComponent<SWPlaceBeacon>();
+	tool.Housing = 300;
+	var sheet = new GameObject().AddComponent<ScreenPanel>().GetPanel().AddChild<UISheet>();
+	sheet.Target = tool;
+	sheet.PropertyFilter = UISheet.PropertiesAndButtons;
+	sheet.Rebuild();
+	t.Check( tool.ModelId == SWModel.Beacon && !sheet.Descendants.OfType<SWModelPicker>().Any() &&
+		!tool.ReloadAction.Contains( "model" ), "Beacon only offers its directional housing" );
+	var wall = new GameObject();
+	var tx = SWPlacement.Placement( new Vector3( 50, 0, 0 ), Vector3.Backward, Vector3.Forward, 0 );
+	tool.Preview( wall, Transform.Zero );
+	tool.Preview( wall, tx );
+	var model = Model.Load( "swire/sensors/beacon_housing.vmdl" );
+	var preview = scene.GetAllComponents<ModelRenderer>().FirstOrDefault( r => r.Model == model );
+	t.Check( !model.IsError && preview.IsValid() && preview.WorldRotation.Forward.Dot( Vector3.Up ) > .999f &&
+		(model.Bounds.Size - new Vector3( 8, 6, 3 )).Length < .001f, "Beacon wall ghost points up and has compact dimensions" );
+	var root = tool.Build( wall, tx, false, false, tool.Settings() );
+	var sensor = root.GetComponent<SWBeacon>();
+	var body = root.GetComponent<Rigidbody>();
+	body.MotionEnabled = false;
+	var mesh = root.GetComponentInChildren<ModelRenderer>();
+	t.Check( mesh.Model == model && mesh.WorldRotation.Forward.Dot( tx.Forward ) > .999f &&
+		(mesh.WorldPosition - preview.WorldPosition).Length < .001f && root.GetComponent<BoxCollider>().Scale == model.Bounds.Size,
+		"Beacon ghost and collider match placed model" );
+	t.Check( tool.Build( root, tx, false, false, "{\"Housing\":300}" ) == null && sensor.BodyId == SWModel.Beacon, "Beacon rejects replacement housing" );
+	var a = SWMounted( "swire/sensors/waypoint.prefab", 0, 0 ).GetComponent<SWWaypoint>();
+	var b = SWMounted( "swire/sensors/waypoint.prefab", 100, 0 ).GetComponent<SWWaypoint>();
+	var c = SWMounted( "swire/sensors/waypoint.prefab", 500, 0 ).GetComponent<SWWaypoint>();
+	a.ToggleLink( b.GameObject );
+	b.ToggleLink( c.GameObject );
+	var arrivals = new GameObject().AddComponent<SWCounter>();
+	SWCable.Connect( sensor, "Arrived", arrivals, "Increment" );
+	root.WorldPosition = Vector3.Forward * 50;
+	root.WorldRotation = Rotation.Identity;
+	sensor.OutputWorld = sensor.OutputVelocity = sensor.OutputAngles = true;
+	sensor.ToggleLink( a.GameObject );
+	sensor.Calculate( .02f );
+	t.Check( sensor.ActiveBeacon == b.GameObject && arrivals.Evaluate(0) == 1, "Beacon advances once in overlapping radii" );
+	sensor.Calculate( .02f );
+	t.Check( sensor.ActiveBeacon == c.GameObject && arrivals.Evaluate(0) == 2 && BeaconValue(sensor,"World_X") == 500, "Beacon advances again without leaving" );
+	tool.MarkLinks( sensor );
+	tool.MarkLinks( sensor );
+	var mark = scene.GetAllComponents<LineRenderer>().FirstOrDefault( l => l.VectorPoints.Last() == c.WorldPosition );
+	t.Check( mark.IsValid() && mark.GameObject.NetworkMode == NetworkMode.Never && !sensor.Wired("Target"), "Beacon tool draws local provider mark" );
+	root.WorldPosition = c.WorldPosition;
+	sensor.Calculate( .02f );
+	sensor.Calculate( .02f );
+	tool.MarkLinks( sensor );
+	scene.GameTick( .02 );
+	t.Check( sensor.RouteFinished && !sensor.LinkedObject.IsValid() && !sensor.ActiveBeacon.IsValid() && BeaconValue(sensor,"Found") == 0 &&
+		arrivals.Evaluate(0) == 3 && !mark.IsValid(), "Beacon terminal release clears the mark and pulses once" );
+	var reset = new GameObject().AddComponent<SWValue>();
+	reset.Value = 0;
+	SWCable.Connect( reset, "Out", sensor, "Restart" );
+	reset.Out.Emit( reset );
+	sensor.Calculate( .02f );
+	t.Check( !sensor.RouteFinished && sensor.ActiveBeacon == a.GameObject, "Beacon Restart after end" );
+	root.WorldPosition = Vector3.Forward * 50;
+	b.ToggleLink( a.GameObject );
+	for ( int i=0; i<10; i++ ) sensor.Calculate( .02f );
+	t.Check( arrivals.Evaluate(0) == 13 && sensor.ActiveBeacon == a.GameObject, "Beacon bounds overlapping cycle to one hop per step" );
+	b.ToggleLink( c.GameObject );
+	sensor.Calculate( .02f );
+	sensor.Calculate( .02f );
+	c.GameObject.Destroy();
+	scene.GameTick( .02 );
+	sensor.Calculate( .02f );
+	t.Check( !sensor.ActiveBeacon.IsValid() && sensor.RouteFinished, "Beacon deleted goal stops route" );
+	sensor.AutoFind = true;
+	sensor.Calculate( .21f );
+	t.Check( !sensor.ActiveBeacon.IsValid(), "Beacon automatic search skips waypoints after route end" );
+	sensor.AutoFind = false;
+	root.WorldPosition = Vector3.Forward * 100;
+	b.DirectLinks = null;
+	t.Check( SWCable.Connect( b, "Position", sensor, "Target" ).IsValid(), "Beacon wired route" );
+	sensor.Calculate( .02f );
+	t.Check( sensor.RouteFinished && sensor.Wired( "Target" ) && !sensor.ActiveBeacon.IsValid(), "Beacon wired end stays connected" );
+	root.WorldPosition = Vector3.Forward * 400;
+	reset.Out.Emit( reset );
+	sensor.Calculate( .02f );
+	t.Check( sensor.ActiveBeacon == b.GameObject, "Beacon wired route restart" );
+	SWCable.Unlink( sensor, "Target" );
+	root.WorldPosition = Vector3.Forward * 50;
+	var pod = new GameObject().AddComponent<SWPod>();
+	var podBody = pod.GameObject.AddComponent<Rigidbody>();
+	podBody.Velocity = new Vector3( 12, 0, 0 );
+	var pointer = new GameObject().AddComponent<SWLaserReceiver>();
+	t.Check( sensor.ToggleLink( pod.GameObject ), "Beacon Pod direct" );
+	sensor.Calculate( .02f );
+	t.Check( sensor.ActiveBeacon == pod.GameObject && BeaconValue(sensor,"Velocity_X") == 12, "Beacon Pod velocity without seat" );
+	t.Check( sensor.ToggleLink( pointer.GameObject ) && SWCable.Connect( pod, "Active", sensor, "Target" ).IsValid(), "Beacon Pod numeric" );
+	pod.ActiveOutput.Emit( pod, 0 );
+	sensor.Calculate( .02f );
+	t.Check( sensor.ActiveBeacon == pod.GameObject && BeaconValue(sensor,"Found") == 1, "Beacon Pod zero still selects provider" );
+	pod.ActiveOutput.Emit( pod, 1 );
+	SWCable.Unlink( sensor, "Target" );
+	pointer.Point( Vector3.Forward * 287 );
+	scene.GameTick( .04 );
+	sensor.Calculate( .02f );
+	t.Check( sensor.ActiveBeacon == pointer.GameObject && BeaconValue(sensor,"World_X") == 0 &&
+		BeaconValue(sensor,"Distance") == 50, "Beacon direct pointer returns origin" );
+	t.Check( SWCable.Connect( pointer, "Active", sensor, "Target" ).IsValid() && sensor.Calculate(.02f).y == -50, "Beacon pointer numeric" );
+	t.Check( SWCable.Connect( pointer, "Pos", sensor, "Target" ).IsValid() && sensor.Calculate(.02f).y == 237, "Beacon wired Pos tracks pointer" );
+	SWCable.Unlink( sensor, "Target" );
+	var finder = new GameObject().AddComponent<SWFinder>();
+	finder.WorldPosition = Vector3.Left * 250;
+	sensor.ToggleLink( finder.GameObject );
+	body.MotionEnabled = true;
+	body.Velocity = Vector3.Forward * 17;
+	sensor.Calculate( .02f );
+	t.Check( sensor.ActiveBeacon == finder.GameObject && BeaconValue(sensor,"Found") == 0 &&
+		BeaconValue(sensor,"World_X") == 50 && BeaconValue(sensor,"Velocity_X") == 17, "Beacon Finder fallback follows sensor" );
+	tool.MarkLinks( sensor );
+	tool.MarkLinks( null );
+	scene.GameTick( .02 );
+	t.Check( !scene.GetAllComponents<LineRenderer>().Any( l => l.VectorPoints.Last() == finder.WorldPosition ), "Beacon mark clears on aim change" );
 }

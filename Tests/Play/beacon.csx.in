@@ -1,0 +1,87 @@
+// Load once during fresh single-player swire_testing Play. Keep loaded until Play stops.
+if ( Game.IsPlaying && Networking.IsHost && Connection.All.Count == 1 )
+{
+	using ( Game.ActiveScene.Push() )
+	{
+		var scene = Game.ActiveScene;
+		var player = Player.FindForConnection( Connection.Local );
+		var inventory = player.GetComponent<PlayerInventory>();
+		var map = scene.GetAllComponents<MapInstance>().First().GameObject;
+		var eye = player.EyeTransform;
+		var center = eye.Position + eye.Forward * 72;
+		var right = eye.Rotation.Right;
+		int failures = 0;
+		void Expect( bool ok, string description )
+		{
+			if ( ok ) return;
+			failures++;
+			Log.Warning( "BeaconPlay failed " + description );
+		}
+		void Place( SWPlacement mode, Vector3 pos, string settings )
+		{
+			inventory.SetToolMode( mode.ToolId );
+			var aim = new Transform( pos, Rotation.LookAt( -eye.Forward ) );
+			mode.PlaceRequest( map, map.WorldTransform.ToLocal(aim), 0, true, true, settings, false, false );
+		}
+		inventory.SetToolMode( "SWPlaceLocator" );
+		var gun = inventory.GetWeapon<Toolgun>();
+		var tool = gun.GetMode<SWPlaceBeacon>();
+		Place( gun.GetMode<SWPlaceLocator>(), center + right * 40, "{}" );
+		Place( tool, center, "{\"OutputAngles\":true,\"OutputRelative\":true,\"LocalAxes\":true}" );
+		var locator = scene.GetAllComponents<SWLocator>().Single();
+		var sensor = scene.GetAllComponents<SWBeacon>().Single();
+		Expect( sensor.GameObject.Network.Active && sensor.BodyId == SWModel.Beacon, "published sensor" );
+		void Click( string action, SWDevice aimed )
+		{
+			Expect( tool.TraceSelect().GameObject == aimed.GameObject, "trace " + aimed.DeviceName );
+			try { Input.SetAction( action, true ); tool.OnControl(); }
+			finally { Input.SetAction( action, false ); }
+		}
+		bool Marked() => scene.GetAllComponents<LineRenderer>().Any( l => l.UseVectorPoints && l.VectorPoints.Count == 2 &&
+			(l.VectorPoints[1] - locator.WorldPosition).Length < .01f );
+		float next = Time.Now + .5f;
+		int step = 0;
+		IDisposable hook = null;
+		hook = scene.AddHook( GameObjectSystem.Stage.StartUpdate, -500, () =>
+		{
+			if ( Time.Now < next ) return;
+			next = Time.Now + .22f;
+			switch ( step++ )
+			{
+				case 0:
+					Click( "attack2", sensor );
+					sensor.WorldPosition = center - right * 40;
+					locator.WorldPosition = center;
+					break;
+				case 1:
+					Click( "attack2", locator );
+					sensor.WorldPosition = center;
+					locator.WorldPosition = center + sensor.WorldRotation.Forward * 60;
+					break;
+				case 2:
+					tool.OnControl();
+					Expect( sensor.ActiveBeacon == locator.GameObject && Marked(), "active link mark" );
+					Expect( MathF.Abs(sensor.Y.Value - 60) < .01f && MathF.Abs(sensor.Bearing.Value) < .01f, "forward reading" );
+					tool.LinkRequest( sensor, locator.GameObject, null, false );
+					locator.WorldPosition = center + sensor.WorldRotation.Right * 50;
+					break;
+				case 3:
+					Expect( MathF.Abs(sensor.Bearing.Value - 90) < .01f && Marked(), "repeat link and motion" );
+					Click( "reload", sensor );
+					break;
+				case 4:
+					Expect( !sensor.ActiveBeacon.IsValid() && !Marked() && sensor.Magnitude.Value == 0, "clear link" );
+					tool.LinkRequest( sensor, locator.GameObject, null, false );
+					break;
+				case 5:
+					inventory.SetToolMode( "SWPlaceLocator" );
+					break;
+				case 6:
+					Expect( !Marked() && sensor.ActiveBeacon == locator.GameObject, "switch tools" );
+					Log.Info( "BeaconPlay failures " + failures );
+					hook.Dispose();
+					break;
+			}
+		}, "BeaconPlay", "links" );
+	}
+}

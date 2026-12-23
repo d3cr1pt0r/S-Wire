@@ -185,15 +185,35 @@ public sealed class SWSpeedometer : SWVectorSource
 [Icon( "radar" ), Title( "Wire Beacon Sensor" )]
 public sealed class SWBeacon : SWVectorSource
 {
-	SWVectorSource _wiredTarget;
-	public SWVectorSource Target
+	// Direct links and numeric Target wires select a provider, even at signal zero.
+	public static SWDevice Provider( GameObject obj )
 	{
-		get
+		if ( !obj.IsValid() ) return null;
+		var device = obj.GetComponentInParent<SWDevice>();
+		return device is SWLocator || device is SWFinder || device is SWPod || device is SWLaserReceiver ? device : null;
+	}
+
+	SWDevice _wiredTarget;
+	bool _pointerPosition;
+	public SWDevice Target
+	{
+		get => _wiredTarget.IsValid() ? _wiredTarget : Provider( LinkedObject );
+		set
 		{
-			if ( _wiredTarget.IsValid() ) return _wiredTarget;
-			return LinkedObject.IsValid() ? LinkedObject.GetComponentInParent<SWVectorSource>() : null;
+			_wiredTarget = value;
+			_pointerPosition = value is SWLaserReceiver && SWCable.At( this, "Target" )?.Output == "Pos";
+			BeginTracking();
 		}
-		set => _wiredTarget = value;
+	}
+
+	// Only the active provider crosses the network. The inspecting player's tool owns the line.
+	[Sync( SyncFlags.FromHost )] public GameObject ActiveBeacon { get; private set; }
+
+	public void LinkBeacon( SWDevice provider )
+	{
+		_restartPoint = null;
+		DirectLinks = provider.IsValid() ? new List<GameObject> { provider.GameObject } : null;
+		if ( !_wiredTarget.IsValid() ) BeginTracking();
 	}
 
 	// Store the requested switches separately from the effective fallback.
@@ -224,15 +244,6 @@ public sealed class SWBeacon : SWVectorSource
 			if ( pin.Port != null && SWPorts.Find( this, pin.Name, true ) == null ) Send( pin.Port, 0 );
 	}
 
-	public void RestoreMeasurement( string name )
-	{
-		// Pre-selection saves always exposed Distance, even if it wasn't wired.
-		if ( name == "X" || name == "Y" || name == "Z" ) OutputRelative = true;
-		if ( name == "Bearing" || name == "Elevation" ) OutputAngles = true;
-		for ( int i = 0; i < AxisNames.Length; i++ )
-			if ( name == AxisNames[i] ) SelectGroup( 8 << (i / 3), true );
-	}
-
 	public static bool ValidSettings( string settings )
 	{
 		try
@@ -243,7 +254,7 @@ public sealed class SWBeacon : SWVectorSource
 				switch ( pair.Key )
 				{
 					case "Caption": pair.Value.GetValue<string>(); break;
-					case "Housing": pair.Value.GetValue<int>(); break;
+					case "Housing": if ( pair.Value.GetValue<int>() != 0 ) return false; break;
 					case "MaxRange": if ( !float.IsFinite( pair.Value.GetValue<float>() ) ) return false; break;
 					case "OutputDistance": case "OutputRelative": case "OutputAngles":
 					case "OutputWorld": case "OutputDirection": case "OutputVelocity":
@@ -298,7 +309,7 @@ public sealed class SWBeacon : SWVectorSource
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable] public bool NormalizeVelocity { get; set; }
 	[Sync( SyncFlags.FromHost )]
-	[Property, ClientEditable, Title( "Local axes for XYZ and Offset" )] public bool LocalAxes { get; set; }
+	[Property, ClientEditable, Title( "Local axes for XYZ and Offset" )] public bool LocalAxes { get; set; } = true;
 	[Sync( SyncFlags.FromHost )]
 	[Property, ClientEditable, Title( "Find nearest locator when unlinked" )] public bool AutoFind { get; set; }
 	[Sync( SyncFlags.FromHost )]
@@ -323,79 +334,125 @@ public sealed class SWBeacon : SWVectorSource
 	SWOutput _found = new SWOutput();
 	SWLocator _nearest;
 	float _scan;
-	SWVectorSource _origin;
+	SWDevice _origin;
 	SWWaypoint _goal;
-	bool _inside;
+	SWWaypoint _restartPoint;
+	[Sync( SyncFlags.FromHost )] public bool RouteFinished { get; private set; }
+
 	public void Restart()
 	{
+		if ( !Target.IsValid() && _restartPoint.IsValid() ) LinkBeacon( _restartPoint );
+		else BeginTracking();
+	}
+
+	void BeginTracking()
+	{
 		_origin = Target;
-		_goal = Target as SWWaypoint;
-		_inside = false;
+		_goal = _origin as SWWaypoint;
+		RouteFinished = false;
+		ActiveBeacon = null;
+	}
+
+	SWLocator Nearest( float dt )
+	{
+		_scan -= dt;
+		if ( _scan <= 0 )
+		{
+			_scan = 0.2f;
+			_nearest = null;
+			float best = MaxRange > 0 ? MaxRange : float.MaxValue;
+			foreach ( var item in Scene.GetAllComponents<SWLocator>() )
+			{
+				if ( !item.Active || item is SWWaypoint ) continue;
+				float distance = (item.WorldPosition - WorldPosition).Length;
+				if ( distance <= best ) { _nearest = item; best = distance; }
+			}
+		}
+		return _nearest;
+	}
+
+	void EndRoute()
+	{
+		// A Target cable remains attached. A direct link is released, retaining
+		// only the first point for a subsequent Restart pulse.
+		if ( !_wiredTarget.IsValid() )
+		{
+			_restartPoint = _origin as SWWaypoint;
+			DirectLinks = null;
+			_origin = null;
+		}
+		_goal = null;
+		RouteFinished = true;
+	}
+
+	// A newly selected waypoint gets its own radius test on the next step.
+	// This also bounds work and arrivals on a fully overlapping circular route.
+	SWWaypoint FollowRoute()
+	{
+		if ( RouteFinished ) return null;
+		if ( !_goal.IsValid() || !_goal.Active )
+		{
+			EndRoute();
+			return null;
+		}
+		if ( (_goal.WorldPosition - WorldPosition).Length < _goal.Radius )
+		{
+			_goal = _goal.Next;
+			if ( !_goal.IsValid() || !_goal.Active ) EndRoute();
+			Arrived.Emit( this );
+		}
+		return RouteFinished ? null : _goal;
 	}
 
 	public override Vector3 Calculate( float dt )
 	{
-		if ( _origin != Target || !Target.IsValid() || !Target.Active || (Target is SWWaypoint && (!_goal.IsValid() || !_goal.Active)) ) Restart();
-		var point = WorldPosition;
-		bool valid = false;
-		GameObject tracked = null;
-		if ( Target.IsValid() && Target.Active )
+		var source = Target;
+		if ( _origin != source ) BeginTracking();
+		var provider = source is SWWaypoint ? FollowRoute() : source;
+		if ( AutoFind && !source.IsValid() ) provider = Nearest( dt );
+		else _scan = 0;
+		var channel = provider as SWChannelSource;
+		var owner = channel.IsValid() ? channel.Device : provider;
+		bool valid = provider.IsValid() && provider.Active && owner.IsValid() && owner.Active;
+		ActiveBeacon = valid ? owner.GameObject : null;
+		Vector3 point = Vector3.Zero;
+		GameObject moving = null;
+		if ( valid )
 		{
-			if ( Target is SWFinder || Target is SWChannelSource && ((SWChannelSource)Target).Device is SWFinder )
+			moving = owner.GameObject;
+			if ( owner is SWFinder || provider is SWMarker || provider is SWMarkerList )
 			{
-				tracked = Resolve( Target );
-				valid = tracked.IsValid();
-				if ( valid ) point = tracked.WorldPosition;
+				moving = Resolve( provider );
+				valid = moving.IsValid();
+				if ( valid ) point = moving.WorldPosition;
+				else if ( owner is SWFinder ) { point = WorldPosition; moving = GameObject; }
 			}
-			else
+			else if ( owner is SWPod pod && (!channel.IsValid() || channel.Slot == 1) )
 			{
-				bool marker = Target is SWMarker || Target is SWMarkerList;
-				tracked = marker ? Resolve( Target ) : Target.GameObject;
-				valid = tracked.IsValid();
-				if ( valid ) point = marker ? tracked.WorldPosition : Target.Sample;
-			}
-		}
-		if ( AutoFind && !Target.IsValid() )
-		{
-			_scan -= dt;
-			if ( _scan <= 0 )
-			{
-				_scan = 0.2f;
-				_nearest = null;
-				float best = MaxRange > 0 ? MaxRange : float.MaxValue;
-				foreach ( var item in Scene.GetAllComponents<SWLocator>() )
+				point = pod.PositionAt( 1 );
+				if ( OutputVelocity )
 				{
-					float distance = (item.WorldPosition - WorldPosition).Length;
-					if ( item.Active && distance <= best ) { _nearest = item; best = distance; }
+					var chair = pod.Chair;
+					if ( chair.IsValid() ) moving = chair.GameObject;
 				}
 			}
-			if ( _nearest.IsValid() && _nearest.Active ) { tracked = _nearest.GameObject; point = tracked.WorldPosition; valid = true; }
+			else if ( provider is SWLaserReceiver && !_pointerPosition )
+			{
+				// Wiremod's receiver beacon is a stationary world origin. Pos is a separate vector.
+				moving = null;
+			}
+			else if ( provider is SWLocator ) point = provider.WorldPosition;
+			else if ( provider is SWVectorSource vector ) point = vector.Sample;
+			else { valid = false; moving = null; }
 		}
 		Send( _found, valid ? 1f : 0f );
-		var offset = point - WorldPosition;
-		if ( _goal.IsValid() && _goal.Active && Target.IsValid() && Target.Active )
-		{
-			offset = _goal.WorldPosition - WorldPosition;
-			bool reached = offset.Length < MathF.Max( _goal.Radius, 0f );
-			if ( reached && !_inside )
-			{
-				Arrived.Emit( this );
-				if ( _goal.Next.IsValid() && _goal.Next.Active )
-				{
-					_goal = _goal.Next;
-					offset = _goal.WorldPosition - WorldPosition;
-					reached = offset.Length < MathF.Max( _goal.Radius, 0f );
-				}
-			}
-			_inside = reached;
-		}
-		if ( _goal.IsValid() && _goal.Active ) tracked = _goal.GameObject;
+		var offset = valid ? point - WorldPosition : Vector3.Zero;
 		if ( (Measurements & 1) != 0 ) Send( _distance, offset.Length );
-		if ( OutputWorld ) Axes( 0, valid ? WorldPosition + offset : Vector3.Zero );
+		if ( OutputWorld ) Axes( 0, point );
 		if ( OutputDirection ) Axes( 3, NormalizeDirection ? offset.Normal : offset );
 		if ( OutputVelocity )
 		{
-			var body = valid && tracked.IsValid() ? tracked.GetComponentInParent<Rigidbody>() : null;
+			var body = moving.IsValid() ? moving.GetComponentInParent<Rigidbody>() : null;
 			var velocity = body.IsValid() ? body.Velocity : Vector3.Zero;
 			Axes( 6, NormalizeVelocity ? velocity.Normal : velocity );
 		}
@@ -412,6 +469,7 @@ public sealed class SWBeacon : SWVectorSource
 	protected override void ReleaseOutputs()
 	{
 		base.ReleaseOutputs();
+		ActiveBeacon = null;
 		foreach ( var axis in _axes ) Send( axis, 0f );
 		Send( _distance, 0f );
 		Send( _found, 0f );
@@ -434,7 +492,7 @@ public sealed class SWBeacon : SWVectorSource
 
 	protected override void DefinePorts( SWPorts p )
 	{
-		if ( p.Link( "Target", SWLink.Vector, true ) ) Target = p.Source as SWVectorSource;
+		if ( p.Link( "Target", SWLink.Vector, true ) ) Target = p.Source as SWDevice;
 		if ( p.Registering )
 		{
 			if ( (Measurements & 1) != 0 ) p.Output( "Distance", _distance );

@@ -649,6 +649,7 @@ public sealed class SWGuide
 	bool _localAxes, _unitDirection, _unitVelocity, _autoFind;
 	float _searchRange;
 	GameObject _linkedBeacon;
+	bool _routeFinished;
 	SWCable _targetWire;
 
 	// Compare only choices that affect the current instructions. In particular,
@@ -665,7 +666,7 @@ public sealed class SWGuide
 				(sensor.OutputDirection && _unitDirection != sensor.NormalizeDirection) ||
 				(sensor.OutputVelocity && _unitVelocity != sensor.NormalizeVelocity) ||
 				_autoFind != sensor.AutoFind || (_autoFind && _searchRange != sensor.MaxRange) ||
-				_targetWire != SWCable.At( sensor, "Target" ) || _linkedBeacon != sensor.LinkedObject;
+				_targetWire != SWCable.At( sensor, "Target" ) || _linkedBeacon != sensor.ActiveBeacon || _routeFinished != sensor.RouteFinished;
 		return false;
 	}
 
@@ -687,7 +688,8 @@ public sealed class SWGuide
 			_autoFind = sensor.AutoFind;
 			_searchRange = sensor.MaxRange;
 			_targetWire = SWCable.At( sensor, "Target" );
-			_linkedBeacon = sensor.LinkedObject;
+			_linkedBeacon = sensor.ActiveBeacon;
+			_routeFinished = sensor.RouteFinished;
 		}
 		else if ( subject is SWPlaceBeacon tool )
 		{
@@ -744,19 +746,21 @@ public sealed class SWGuide
 			example += " Velocity_X reads 0 at rest, then " + (_unitVelocity ? "1" : "20") + " at 20 units/s along +X.";
 		}
 		Start( "Measure " + string.Join( ", ", names ) + " from a beacon.",
-			"Face the sensor along world +X, level. Right-click it, then right-click a Locator 100 units ahead. Leave Target unwired. Connect Screen A to " + Rows[0].Names.Split( ',' )[0] + "." + example );
-		if ( _targetWire.IsValid() ) Tip( "Current target", "Target is wired to " + _targetWire.Output + ". It takes priority over direct links." );
-		else if ( _linkedBeacon.IsValid() ) Tip( "Current target", "Linked to " + _linkedBeacon.Name + ". Reload clears the direct link." );
+			"Point the white arrow and lens along world +X, level. Right-click it, then right-click a Locator 100 units ahead. Leave Target unwired. Connect Screen A to " + Rows[0].Names.Split( ',' )[0] + "." + example );
+		if ( _routeFinished && !_linkedBeacon.IsValid() ) Tip( "Current target", "Route ended. Pulse Restart to follow it again." );
+		else if ( _targetWire.IsValid() ) Tip( "Current target", "Target is wired to " + _targetWire.Output + ". It takes priority over direct links." );
+		else if ( _linkedBeacon.IsValid() ) Tip( "Current target", "Tracking " + _linkedBeacon.Name + "." );
 		Tip( "Choosing outputs", "Distance is the default and returns if all groups are off. Updates disconnect every wire on removed outputs. Adding them back requires rewiring. Other wires stay connected. Normalizing changes values only." );
-		Tip( "Tracking", "Right-click the sensor then a Locator, Waypoint or Target Finder. Reload clears direct links. Measurements update each physics step and return to zero without a target. Shift + right-click copies settings." );
+		Tip( "Tracking", "Right-click the sensor, then a Locator, Waypoint, Target Finder, Pod Controller or Pointer Receiver. Aim at the sensor to see its yellow link. Reload clears direct links. Shift + right-click copies settings." );
+		Tip( "Special targets", "A Pod Controller gives the aim point and vehicle velocity. A Pointer Receiver beacon gives the world origin. Wire its Pos vector to follow the pointer. An empty Finder uses the sensor’s position and velocity with Found at 0." );
 		Tip( "Search", _autoFind ? "When unlinked, search for the nearest Locator every 0.2 seconds " +
 			(_searchRange > 0 ? "within " + _searchRange + " units." : "at any distance.") : "Automatic search is off. Enable it to find a nearby Locator when unlinked." );
-		In( "Target", "A position vector or a numbered Target Finder output such as 2. A wire overrides the direct link. A directly linked Finder uses channel 1." );
+		In( "Target", "Wire a position vector, a numbered Target Finder output such as 2, or a number from a Pod Controller or Pointer Receiver. The wire overrides the direct link, even at zero. A directly linked Finder uses channel 1." );
 		In( "Restart", "Pulse to return to the first waypoint." );
 		Out( "Magnitude", "Distance in units, always available." );
 		Out( "Offset", "Vector displacement in units, " + axes + "." );
 		Out( "Found", "1 with a target, otherwise 0." );
-		Out( "Arrived", "Pulses on entering a waypoint’s radius. The sensor advances if another point is linked." );
+		Out( "Arrived", "Pulses once per waypoint reached. The sensor advances one point per physics step and stops at the end." );
 	}
 
 	void Detection( string id, Component subject )

@@ -48,6 +48,7 @@ public sealed class SWModel
 	// Saved IDs 440–444 belong to the optical devices. The two clock sizes use
 	// the same native mesh with different mounting faces.
 	public const int IndicatorDrum = 445, IndicatorClock = 446, Gravestone = 447, TrafficCone = 448, StationClock = 449;
+	public const int Beacon = 450;
 	static readonly string[] indicatorNames = { "Water barrel", "Clock", "Gravestone", "Traffic cone", "Station clock" };
 	static readonly string[] indicatorPaths = {
 		"models/sbox/warehouse/water_drum/water_drum_01_base.vmdl",
@@ -109,7 +110,7 @@ public sealed class SWModel
 		if ( indicator && IndicatorProp(id) ) return id;
 		if ( preset==SWScreenFit.Auto ) return SWScreenFit.Design(id);
 		if ( SWScreenFit.Known(preset) ) return SWScreenFit.Known(id) && id!=SWScreenFit.Auto && (id<=SWScreenFit.Last || rt || preset==SWScreenFit.Monitor && id<=SWScreenFit.LastLcd) ? id : preset;
-		if ( preset == SWDiskLock.Spindle ) return preset;
+		if ( preset == Beacon || preset == SWDiskLock.Spindle ) return preset;
 		if ( preset == SWDiskShape.Medium ) return SWDiskShape.Known(id) ? id : preset;
 		if ( preset == 429 ) return id == 430 ? 430 : 429;
 		if ( preset == 400 ) return id >= 400 && id <= 406 ? id : preset;
@@ -123,6 +124,7 @@ public sealed class SWModel
 	static float ModelScale( int id ) => id == IndicatorClock ? 0.375f : Fitting(id) ? 2f : id == 432 && LocalSegment(id) ? 0.5f : 1f;
 	public static Model Stock( int id )
 	{
+		if ( id == Beacon ) return Model.Load("swire/sensors/beacon_housing.vmdl");
 		if ( IndicatorProp(id) ) return Model.Load( indicatorPaths[id-IndicatorDrum] );
 		// These two optional models are supplied by Wiremod Port. Standalone games
 		// use the S&Wire seven-segment mesh in two different sizes.
@@ -136,6 +138,7 @@ public sealed class SWModel
 	}
 	public static string Name( int id )
 	{
+		if ( id == Beacon ) return "Beacon Sensor";
 		if ( IndicatorProp(id) ) return indicatorNames[id-IndicatorDrum];
 		if ( id == SWDiskLock.Spindle ) return "Disk spindle";
 		if ( SWDiskShape.Known(id) ) return SWDiskShape.Name(id);
@@ -239,7 +242,7 @@ public sealed class SWModel
 			body.RenderType = ModelRenderer.ShadowRenderType.Off;
 			return;
 		}
-		var replacement = id == SWDiskLock.Spindle ? null : Custom(custom);
+		var replacement = id == Beacon || id == SWDiskLock.Spindle ? null : Custom(custom);
 		if ( id == SWDiskLock.Spindle || SWDiskShape.Known(id) )
 		{
 			body.Model = replacement ?? Body(id);

@@ -106,10 +106,10 @@ public sealed class SWPlaceBeacon : SWPlacement
 {
 	public override string AssetPath => "swire/sensors/beacon.prefab";
 	public override string ToolId => "SWPlaceBeacon";
-	public override string Description => "Right-click the sensor, then a Locator. Choose measurements. Removing a group disconnects its wires. With none selected you get Distance.";
-	public override float Depth => 14f;
-	public override float Span => 20f;
-	public override int DefaultHousing => 300;
+	public override string Description => "The arrow points forward. Right-click the sensor, then a beacon. Aim at the sensor to see its yellow link. Reload clears the link.";
+	public override float Depth => 8f;
+	public override float Span => 6f;
+	public override int DefaultHousing => 450;
 	[Property, Title( "Label" )] public string Caption { get; set; } = "";
 	[Property, Title( "Distance" )] public bool OutputDistance { get; set; } = true;
 	[Property, Title( "Relative XYZ" )] public bool OutputRelative { get; set; }
